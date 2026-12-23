@@ -64,9 +64,13 @@ Jede Datei beginnt mit `G.M = G.M || {};`. Figuren entstehen über `K.make(id, b
 `FX.play(S.fx)` startet und leert die Liste · `FX.update(dt)` · `FX.clear()` · `FX.status(entity,x,y,z,dt,h)` je Figur und Frame · `FX.links(enemies)` Honigfäden.
 view.js baut also weder Modelle noch Effekte, sondern verbindet beides mit dem Spielzustand.
 
-## Farbausgabe (festgelegt in js/view.js)
-Der Renderer gibt linear aus (`LinearEncoding`, `NoToneMapping`). Farben aus `K.PAL` werden NICHT umgerechnet (kein `convertSRGBToLinear`): bei Lichtsumme 1 erscheint genau der notierte Farbton. Die Summe aus Sonne und Himmelslicht sollte auf voll beschienenen Flächen etwa 1 bis 1,25 betragen und im Schatten etwa 0,4 bis 0,55, sonst brennt es aus oder säuft ab.
-`MeshLambertMaterial` kennt in r128 kein `flatShading`; harte Kanten entstehen durch Flächennormalen, die `K.GEO` und `K.bake` schon setzen.
+## Farbausgabe (js/view.js, Klasse Post; js/kit.js) - gilt, ersetzt die alte lineare Ausgabe
+- Die Szene wird linear mit hohem Umfang in ein Zwischenbild gerechnet. Belichtung (`G.LOOK3D.exposure`, Standard 1), ACES (wie three), Farbstimmung und sRGB kommen erst im letzten Durchgang. Der Renderer selbst steht deshalb auf `LinearEncoding`/`NoToneMapping`: bitte NICHT umstellen, sonst wird doppelt entwickelt.
+- Alle Farben, die in Material, Ecken, Instanzen oder Shader gehen, sind linear: `K.lin(hex)`. Texturen `map` mit `encoding = sRGBEncoding`. `K.tint` und Mischungen auf Hexwerten bleiben sRGB.
+- Unbeleuchtetes (MeshBasic, eigene Shader), das genau im notierten Ton erscheinen soll: `K.show(hex)`. Leuchtendes über 1 (`K.glow` = 2,2-fach) strahlt aus.
+- `K.GEO` ist jetzt rund und weich, `K.bake` behält Normalen (kein computeVertexNormals mehr) und schreibt `aMetal`. `K.mat`/`K.bodyMat` sind MeshStandardMaterial.
+- Ebenen (layers): 0 Welt und Figuren (bekommt Umgebungsverdeckung) · 1 Effekte, Bodenmarken, Männerschatten (danach gezeichnet, mit Tiefenprüfung) · 2 Balken (zuletzt, feste Farben). Durchsichtiges der Welt bleibt auf 0.
+- Umgebungslicht: `world.env` → `scene.environment`. `world.setQuality(k)` und `life.setQuality(k)` werden, falls vorhanden, bei `V.setQuality('hoch'|'mittel'|'niedrig')` aufgerufen; jede andere Angabe bedeutet automatisch.
 
 ## Gelände beeinflusst Werte (Wunsch der Nutzer)
 `G.terrain(c, r)` → `{ key, name, lines: ['+25 % Reichweite', ...], range, dmg, armor, heal }` (Faktoren bzw. Zuschläge, neutral = 1/1/0/0). Einzige Quelle für Geländeboni, sim.js rechnet damit, Oberfläche und Darstellung zeigen sie nur an.
@@ -97,3 +101,103 @@ Nur Gold kommt von den Geistern der Burgherren. Bronze und Silber sind weltliche
 - **Gold** (Quelle: Geist): alle bisherigen Geistersegen, Duo-Segen und der eigene Ahn.
 Ablauf: Nach Welle 3, 5 (Boss) und 8 erscheinen die Geister, dann sind alle drei Angebote Gold. Sonst Bronze/Silber gemischt, Silber mit dem Verlauf häufiger; mit etwa 10 % Chance ist EINE der drei Karten Gold. Ultimative Segen brauchen nur noch EINEN früheren Segen desselben Geists, Duo-Segen je einen der beiden.
 Schnittstelle: weiterhin `S.offers` (ids), `S.chooseBlessing(id)`, `S.blessings` (ids, Bronze/Silber dürfen mehrfach vorkommen). `S.blessing(id)` liefert zusätzlich `rank: 'bronze'|'silber'|'gold'` und `source` (Text); `ghost` nur bei Gold. Neu: `S.offerKind` = 'geister' | 'beute', `S.nextGhost()` = Wellen bis zum nächsten sicheren Geisterbesuch, `S.freeRolls` = verbleibende Gratiswürfe. Definitionen in data.js unter `G.BOONS` (Bronze/Silber) neben `G.BLESSINGS` (Gold).
+
+## Großes Schlachtfeld und neues Gelände (Wunsch der Nutzer; ersetzt ältere Maße in diesem Dokument)
+- Feld jetzt 24 Spalten × 13 Zeilen: `G.CFG.W = 24, H = 13, BUILD_MIN = 3, BUILD_MAX = 21, CASTLE_X = 23.2`. x 0..24, z 0..13. Spalten 0-2 sind Waldrand (Aufmarsch der Gegner), danach ist die ganze Breite und Tiefe bebaubar, außer Bachbett, Felsen und Steilhang. Alle Dateien lesen die Maße aus G.CFG, keine festen Zahlen.
+- Neue Datei **js/terrain.js** (geladen nach data.js, vor sim.js; gehört dem Welt-Agenten) ist einzige Quelle für: `G.height, G.streamX, G.inWater, G.ROCKS, G.isRock, G.isSteep(c,r), G.canBuild, G.terrain`. sim.js und data.js definieren davon nichts mehr. `G.blocked(c,r)` = für Gegner unpassierbar (Fels oder Steilwand), für Wegsuche und Bewegung. `G.GATE = {x, z}` = Burgtor, dorthin laufen die Gegner.
+- Gelände natürlich statt Kuppeln: zusammenhängender, unregelmäßiger Höhenzug mit Sattel, sanften Auf- und steilen Abhängen, eine Terrasse, ein Hohlweg, eine flache Aue am Bach mit Furt und Holzbrücke, langer Anstieg zur Burg. Höhen etwa −0.5 bis 2.6.
+- Neue Geländeart `furt`/`ufer` am Bach (Gegner im Wasser langsamer), sonst wie bisher.
+- Raster ist kein Kasten mehr: nur beim Ziehen deutlich, sonst kaum sichtbar, am Rand weich ausgeblendet.
+
+## Leben auf der Karte (js/life.js, geladen nach models-world.js)
+`G.M.life()` → `{group, update(t, {phase, threat}), clear()}`; view.js hängt group in die Szene. Reine Stimmung ohne Einfluss auf Regeln.
+
+## Große Trupps: 20-25 Mann (Wunsch der Nutzer, ersetzt die Truppstärken weiter oben)
+- `G.squadSize(e)`: eigene Trupps Stufe 1/2/3 = 20/22/25, Schildwachen und Speerträger je +0, Unterstützer und Assassinen 20-22; Plünderer 24, Söldner 22, Wiedergänger 23, Wegelagerer 20, Wölfe 20. Beschworene bleiben kleinere Gruppen (Tote und Schatten je 6-8). Riesen, Knochenwall und Setzschild bleiben einzeln, der Setzschild wird eine Reihe von Schilden in Truppbreite.
+- **Stellfläche 2×2 Felder** (`G.CFG.FOOT = 2`): `u.c, u.r` ist das obere linke Feld (kleinstes c und r), Mitte `u.x = c + 1, u.z = r + 1`. Gesetzt wird weiter in Schritten von einem Feld, Trupps dürfen sich nicht überlappen. `G.canPlace(c, r)` = alle vier Felder bebaubar. `S.unitAt(c, r)` findet den Trupp, der dieses Feld bedeckt. Geländebonus und Höhe gelten am Mittelpunkt bzw. gemittelt über die vier Felder (`G.terrainAt(c, r)` für die Stellfläche; `S.rangeAt` rechnet damit).
+- Ablegen auf einem anderen Trupp = tauschen/aufwerten/verschmelzen. Bei freiem Feld mit Überlappung rastet die Vorschau auf den nächsten gültigen Platz in höchstens einem Feld Abstand ein: `S.snap(unit, c, r)` → {c, r} | null.
+- `V.pickCell` liefert weiter das Feld unter dem Zeiger; ui.js rechnet daraus den Ankerpunkt (Zeiger = Mitte des Trupps) und nutzt S.snap.
+- Gegner kommen in weniger, dafür größeren Haufen: grob halb so viele Gruppen je Welle mit doppelter Kraft, höchstens etwa 16 Gruppen gleichzeitig. Block-, Reichweiten- und Abstandsradien passen zur Truppgröße (etwa 1.9 Durchmesser), Gegnergruppen überlappen sich nicht.
+- Leistungsziel: 700 Mann flüssig auf normalem Laptop, 1000 ohne Einbruch auf starkem Rechner, mit vereinfachten Modellen in der Menge und einstellbarer Dichte.
+- **Männer kleiner** (Wunsch der Nutzer): einfache Männer etwa 25 % kleiner als bisher in crowd.js, Hauptmann und Fahnenträger etwa 15 % kleiner und damit weiter erkennbar. Riesen behalten ihre Größe. Feldzeichen bleiben groß, sie tragen die Lesbarkeit. Alles über EINEN Wert `G.CFG_VIEW.man` (Standard 0.75) in crowd.js einstellbar.
+- **Truppbild, verbindlich** (Nutzer: bisher "komplett cramped", soll nach echten Truppen aussehen; ersetzt die Größenangaben darüber): `G.CFG_VIEW.man` Standard **0.55** der bisherigen Männergröße, Hauptmann und Fahnenträger 0.68. Abstand von Mann zu Mann mindestens das 2-fache der Schulterbreite, zwischen den Männern muss Boden sichtbar sein. Beispiel Block: 6 breit × 4 tief auf 1.7 × 1.7 Feldern, zum Nachbartrupp mindestens 0.3 Felder frei. Klare Umrisse: Rechteck (Schildwachen, Speerträger), zwei bis drei lange dünne Reihen (Schützen), Keil (Assassinen), loser Haufen (Plünderer).
+
+### Lage im Gelände (js/terrain.js), Angaben als Felder c,r (Ecke oben links der 2×2-Stellfläche)
+- **Kuppe**: c 9-15, r 0-2, Höhe bis 2.4, etwa +29 bis +31 % Reichweite, Steilwand nach vorn (r 3-4, c 9-12, unpassierbar). Gute Plätze: 9,1 · 11,1 · 13,1. **Sattel** c 14-16, r 2-3, zweiter Rücken c 15-19, r 0-1.
+- **Terrasse** (Südrücken): c 10-13, r 7-9, Höhe 1.1-1.5, flacher Absatz bis c 18 (etwa 1.0). Gute Plätze: 10,8 · 12,8 · 15,8.
+- **Hohlweg**: zwischen beiden, c 8-17, r 4-6, Engstelle c 10-13. Riegel: 10,5 · 12,5.
+- **Furt**: `G.FORD` (etwa x 4.7, z 5.6) · **Holzbrücke**: `G.BRIDGE` (z 10.5) in der **Aue**, c 6-18, r 10-12.
+- **Tor**: `G.GATE` = x CASTLE_X, z 6.5; Anstieg ab c 17. Wege der Gegner als Punktlisten: `G.ROUTES` (0 = Hohlweg, 1 = Aue). Ein dritter, steiler Weg führt hinten über die Kuppe.
+- `G.height` ist die Standhöhe (auf der Brücke die Bohlen), `G.land` der nackte Boden, `G.waterY(z)` der Wasserspiegel, `G.noise(x,z)` 0..1.
+- **Truppstärke nach Rolle** (Wunsch der Nutzer, ersetzt die Zahlen für eigene Trupps darüber), Stufe 1/2/3: Schildwache 20/22/25, Speerträger 20/22/25, Bogenschütze 18/20/22, Assassine 10/12/14, Totengräber 10/12/14, Alchemist 8/10/12, Imker 8/10/12, Glöckner 5/6/7. Fusionen: Mittelwert beider Klassen auf der jeweiligen Stufe, mindestens 6. Gegner und Beschworene unverändert. Kleine Gruppen füllen die Stellfläche nicht künstlich: Sie stehen locker um den Hauptmann, der etwas größer und auffälliger ist (Glöckner: ein Karren oder Tragegestell mit großer Glocke, dazu Träger). Reine Darstellung, Regeln unverändert.
+
+## Realistische Karte (Wunsch der Nutzer, Vorrang; ersetzt frühere Low-Poly- und Farbausgabe-Vorgaben)
+Ziel: Manor-Lords-Stimmung, spätes Herbstlicht. Nichts darf mehr nach harten Dreiecken aussehen. Die Karte ist am wichtigsten, Trupps danach.
+
+**Farb- und Lichtweg (view.js, kit.js: Darstellungs-Agent)**
+- `outputEncoding = sRGBEncoding`, `toneMapping = ACESFilmicToneMapping`, `physicallyCorrectLights` bleibt aus. Farbwerte in PAL bleiben sRGB-Hexwerte; `K.mat/K.tint/K.make` rechnen selbst nach linear um. Für eigene Eckenfarben: `K.lin(hex)` liefert eine lineare THREE.Color. Eigene ShaderMaterials (Effekte, Leben, Balken) müssen danach gleich aussehen wie vorher.
+- `G.LOOK3D = { exposure, ... }` in models-world.js; view.js liest `exposure`.
+- Umgebungslicht: models-world.js liefert `world.env` (Textur aus PMREM eines gemalten Himmels), view.js setzt `scene.environment`. Weltbauer bekommt dafür den Renderer: `G.createWorld(scene-Argumente wie bisher, plus renderer)`; genaue Signatur legt der Welt-Agent fest und trägt sie hier ein.
+- Nachbearbeitung selbst geschrieben (r128-Kern, keine Zusatzdateien aus dem Netz): Umgebungsverdeckung (SSAO) in halber Auflösung, zurückhaltendes Leuchten, leichte Farbstimmung und Randabdunklung, Kantenglättung. Abschaltbar.
+- Qualitätsstufen `V.setQuality('hoch'|'mittel'|'niedrig')`, automatische Rückstufung bleibt.
+
+**Oberflächen `js/surfaces.js` = `G.SURF` (Welt-Agent, ZUERST liefern)**, lädt nach kit.js, alles beim Start prozedural erzeugt, kachelbar, läuft über file://
+- `G.SURF.tex(name)` -> `{ map, normalMap, roughnessMap }`, Namen: `grass, dirt, mud, rock, stonewall, plaster, wood, planks, thatch, shingles, bark, leaves, needles, cloth`. `map` in sRGB, mittlere Helligkeit nahe neutral, damit Eckenfarben tönen können.
+- `G.SURF.mat(name, { color, scale, vertexColors, side, alphaTest })` -> MeshStandardMaterial; Projektion über Weltkoordinaten (triplanar), damit Bauteile keine UVs brauchen. Bei InstancedMesh über Instanzkoordinaten.
+
+**Dateien und Zuständigkeit**
+- `models-world.js` (Welt-Agent): Boden, Bach, Felsen, Licht, Himmel, Nebel, Zusammenbau. Ruft die beiden folgenden auf und entfernt seinen alten Code dafür erst, wenn sie da sind.
+- `js/world-nature.js` = `G.buildNature(ctx)` (Natur-Agent): Bäume, Büsche, Gras, Laub, Totholz, Schilf, Blumen.
+- `js/world-buildings.js` = `G.buildBuildings(ctx)` (Bauten-Agent): Burg, Mauern, Tor, Palas, Kapelle, Dorf, Brücke, Zäune, Karren, Bildstock, Fackelhalter.
+- `ctx = { K, SURF, P, OX, OZ, rng, ground(x,z), pathDist(x,z), laneDist(x,z), slope(x,z), group, TIME, sun }`, Koordinaten wie im heutigen models-world.js. Rückgabe `{ group, update(time, dt, o), ...Lagepunkte }`; Bauten liefern die Werte für `G.WORLD_SPOTS` und die Fackel- und Fensterlichter, Lage und Maße von Tor, Wehrgang und Häusern bleiben gleich.
+- Ladereihenfolge: ..., kit, surfaces, models-units, models-foes, world-nature, world-buildings, models-world, life, ...
+
+**Rahmen**
+- Spielbarkeit zuerst: Trupps und Balken heben sich klar vom Boden ab, Boden im Spielfeld ruhiger als am Rand. Bebaubarkeit und Höhen aus terrain.js bleiben unverändert, sichtbarer Boden höchstens 0.08 daneben.
+- Welt höchstens 1,5 Mio. Dreiecke in Stufe „hoch", 120 Zeichenaufrufe, Aufbau unter 2,5 s. „mittel" etwa die Hälfte. Schattenwurf kleiner Dinge weglassen.
+
+### Stand Welt-Agent
+- `js/surfaces.js` ist da und überall eingebunden, Musterseite `test/surfaces.html`. Alle Optionen stehen im Kopf der Datei; wichtig: `proj: 'wall'` für ebene gedrehte Mauern und Dächer, `proj: 'uv'` (UVs in Weltmaßen) für Türme, Balken und Blattkarten, `turn` dreht die Maserung, `vertex`/`fragment`/`uniforms` für Wind und eigene Farben (`uT` = Zeit). Zusammengefasste Netze brauchen glatte bzw. eigene Normalen, Farben in Ecken linear (`K.lin`).
+- `leaves` und `needles` haben Alpha als Umriss, sind aber Streuflächen. Für einzelne Zweigkarten eigene Textur über `G.SURF.make(name, größe, pixel, s => …)` malen, danach `G.SURF.mat(name, { proj: 'uv', alphaTest: .5, side: THREE.DoubleSide })`.
+- Dunst, warme Aufhellung zur Sonne und Bodennebel stecken künftig im allgemeinen Nebel (ShaderChunk, von models-world.js gesetzt) und gelten für jedes Material mit `fog: true`. Bitte keinen eigenen Dunst einbauen.
+- Aufruf der Welt: `G.M.world({ renderer })`; Rückgabe zusätzlich `env` für `scene.environment` und `setQuality(stufe)`. Ohne Renderer läuft alles, nur ohne Umgebungslicht. Aufbauzeiten je Abschnitt in `G.LOOK3D.times`. `ctx` enthält zusätzlich `quality, shade, noise, LOOK, HOUSES, CHURCH, FIELDS, WALL, LANES, built, fieldAt, nearCastle, inYard`.
+- Vorsicht in eigenem GLSL: three r128 belegt `r0 r1 r4 r5 r6 v0 v1 v4 v5 v6 m0 m1 m4 m5 m6` als Makros, solche Variablennamen führen zu nicht übersetzten Shadern (Teile verschwinden).
+
+## Stufe „ultra" (Wunsch der Nutzer: im Web alles herausholen, so realistisch wie möglich)
+Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 1920x1080, 60 Bilder/s: GPU-Bildzeit höchstens 12 ms in einer großen Welle.
+- Stufen `ultra|hoch|mittel|niedrig`. `ultra` ist Start auf starken Rechnern, automatische Rückstufung bleibt. Der bisherige Rahmen (1,5 Mio. Dreiecke) gilt für `hoch`.
+- `ultra`: bis 5 Mio. Dreiecke im Bild insgesamt (Boden/Fels 1,2, Natur 2,4, Bauten 0,8, Trupps und Leben 0,6), 250 Zeichenaufrufe, Texturen 2048 (Boden, Fels, Mauer) bzw. 1024, Anisotropie 16, Aufbau bis 6 s mit Ladebild.
+- Darstellung: Schattenkaskaden oder eng geführte 4096er Karte mit weichem, nach Abstand breiterem Halbschatten; SSAO voll aufgelöst; Lichtbahnen und Höhennebel; Durchscheinen bei Laub, Gras, Stoff; Spiegelung im Bach; leichte Tiefenunschärfe nur am Bildrand/fern, nie im Spielfeld; zeitliche oder mehrfache Kantenglättung ohne Schlieren.
+- WebGLRenderer mit `powerPreference: 'high-performance'`. Der Rechner hat auch eine Intel-Grafik: Bei jeder Messung den Namen aus WEBGL_debug_renderer_info mit angeben, sonst zählt sie nicht.
+- Farbweg: Abschnitt „Farbausgabe" gilt. Renderer bleibt linear ohne Tonwertkurve, ACES und sRGB im letzten Durchgang. K.lin(hex) für Ecken-, Instanz- und Shaderfarben, K.show(hex) für Unbeleuchtetes.
+- Lesbarkeit der Trupps bleibt Pflicht. Maßstab ist das Bild aus der Spielkamera: erst Licht, Umrisse und Oberflächen, dann Dreieckszahlen.
+
+### Was js/view.js für „ultra" bereitstellt
+- `V.setQuality('ultra'|'hoch'|'mittel'|'niedrig')`, jede andere Angabe = automatisch. Startstufe nach Grafikkarte (RTX, RX 6000/7000, Arc, Apple M → ultra; Intel → mittel). Zurückgestuft wird nach GPU- und CPU-Zeit über 15,5 ms in zwei Messfenstern hintereinander.
+- Die Welt bekommt die Startstufe mit: `G.M.world({ renderer, quality })`; spätere Wechsel über `world.setQuality(k)`.
+- Ladebild: `V.progress` (0..1) und `V.ready`. `G.createView` selbst rechnet am Stück, das Ladebild muss also vorher schon auf dem Schirm sein (zwei requestAnimationFrame warten). Danach `V.frame(dt)` laufen lassen, bis `V.ready` wahr ist.
+- Sonnenschatten: Der PCFSoft-Zweig von three ist ersetzt, Halbschatten wächst mit dem Abstand. view.js setzt `sun.shadow.radius` und in ultra 4096 Kartengröße; Ausschnitt und Bias der Sonnenkamera gehören der Welt.
+- Lichtbahnen und Höhennebel aus der Schattenkarte: `G.LOOK3D.shafts = { color, strength (Standard 0.5), height (Standard 2.2) }`. strength 0 schaltet ab.
+- `V.stats`: calls, tris, trupps, gpu (Name), gpuMs (echte Zeit der Karte), cpuMs, stufe, px.
+
+## Echte Texturen und Scans (`assets/`, CC0 von Poly Haven, von den Nutzern freigegeben)
+- Je Oberfläche `assets/<name>/diff.jpg` (sRGB), `nor.jpg` (OpenGL-Normalen), `arm.jpg` (R = Verdeckung, G = Rauheit, B = Metall), `disp.jpg` (Höhe, für Höhenmischung). Zuordnung: `grass`=leafy_grass, `leaves`-Boden=leaves_forest_ground, `dirt`=forest_ground_04, `mud`=brown_mud_03, `rock`=mossy_rock, `pebbles`=river_small_rocks, `stonewall`=medieval_blocks_03, `rubble`=rustic_stone_wall_02, `plaster`=clay_plaster, `planks`/`wood`=old_planks_02, `thatch`=reed_roof_04, `bark`=pine_bark. Nadeln, Blätter, Schindeln, Stoff bleiben prozedural.
+- `assets/rock_face_01|02/*.gltf` + `.bin` + `textures/`: gescannte Felsen (20.000 und 30.000 Dreiecke) für Felswand und große Brocken. GLTFLoader ist nicht im r128-Kern: kleinen eigenen Leser für genau diese Dateien schreiben, ferne Kopien vereinfachen.
+- `assets/sky/sky_1k.hdr`: Abendhimmel (RGBE) für das Umgebungslicht über PMREM; Leser ebenfalls selbst schreiben. Sonnenrichtung der Szene bleibt maßgeblich.
+- `G.SURF` lädt die Bilder asynchron: `G.SURF.ready` (Promise) und `G.SURF.progress` für das Ladebild. Über file:// verbietet der Browser Bilder in WebGL: dann und bei Ladefehlern still die prozeduralen Texturen behalten. Spielstart wartet höchstens 15 s.
+- Stufe mittel/niedrig: Bilder auf 1024/512 verkleinern. Speicher auf der Grafikkarte in ultra unter 1,5 GB.
+- Die Fotos in Farbe und Helligkeit an PAL angleichen, damit alles aus einem Guss wirkt; Lesbarkeit der Trupps geht vor.
+
+### Stand Welt-Agent: Fotos sind drin
+- `js/surfaces.js` lädt sie selbst beim Start, `tex` und `mat` bleiben unverändert, fertige Materialien ziehen von allein nach. Neue Namen: `rubble`, `pebbles`, `litter` (Laubboden; `leaves` bleibt die gemalte Blatttextur). `wood` bleibt gemalt, weil das Bretterfoto Fugen hat und an einzelnen Balken falsch wirkt; für Bretterflächen `planks` nehmen.
+- Fotos behalten ihre eigene Farbe nur als Abweichung vom Mittel: Der Ton kommt weiter von `color` bzw. Eckenfarben. Ohne `color` gilt der Fototon.
+- Wer eigene Shader baut: `tex(name).uMap, uPack, uMean, uInv` sind gemeinsame Uniforms, die beim Austausch mitwandern (`uPack`: rg Normale, b Rauheit, a Höhe).
+- Ladebild: `G.SURF.progress` und `G.SURF.ready`; vollständig samt Felsscans und Himmelsfoto ist `world.ready`. Beide werden auch bei Fehlern erfüllt. Die Obergrenze von 15 s setzt die Startseite.
+- `G.SURF.load(px)` stellt die Bildgröße um; `world.setQuality` ruft es auf (2048, mittel 1024, niedrig 512).
+
+### Lesbarkeit der Trupps (js/view.js, js/crowd.js)
+- Gegner bekommen rötlich-dunkle Kleidung und eine rote Randkante, eigene Leute hellere, sattere Kleidung und eine cremefarbene. Dunst wirkt auf Männer nur zu 40 %.
+- Niedergetretenes Gras: view.js führt eine kleine Karte des Feldes und hängt sich nach dem Aufbau über `duck()` an die Materialien der Netze `natur-gras`, `-segge`, `-stroh`, `-hochgras`, `-kraut`, `-farn`, `-blumen`. Diese Namen und `#include <project_vertex>` im Shader bitte beibehalten.
+- `G.CFG_VIEW.scene` und `G.CFG_VIEW.levels` sind zum Messen offen; `dauer(bilder)` in test/messung.js misst ohne Bildtakt.
+- `G.SURF.lightShadow(fragmentShader, sucher, weich)` (in `onBeforeCompile`) liest den Sonnenschatten mit weniger Proben; Boden 6/12, Pflanzen 4/6, Standard aus view.js 8/20. Der Boden wird nach allem anderen gezeichnet (`renderOrder` 5), damit Verdecktes nicht gerechnet wird.
+- Die Netznamen `natur-gras`, `natur-segge` usw. nicht ändern: view.js duckt diese Pflanzen unter Trupps.

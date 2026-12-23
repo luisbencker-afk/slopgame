@@ -3,53 +3,34 @@
 const C = G.CFG;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const bump = (x, z, cx, cz, rx, rz, h) => h * Math.exp(-(((x - cx) / rx) ** 2) - (((z - cz) / rz) ** 2));
+const T = C.TERRAIN, FOOT = C.FOOT, HALF = FOOT / 2;
 
-// ---------- Gelände ----------
-G.streamX = z => 5.2 + Math.sin(z * 0.7) * 0.5;
-G.height = (x, z) => {
-  let h = bump(x, z, 11.5, 1.2, 2.6, 1.9, 2.3) + bump(x, z, 10.5, 8.2, 2.4, 1.6, 1.6) + bump(x, z, 16.5, 7.6, 1.8, 1.6, 1.0);
-  h += smooth(16.5, 22, x) * 1.7 + smooth(3, -8, x) * 1.6;
-  h -= 0.55 * Math.exp(-(((x - G.streamX(z)) / 0.75) ** 2));
-  h += 0.09 * Math.sin(x * 1.3 + z * 0.8) + 0.07 * Math.sin(z * 1.9 - x * 0.6);
-  return h;
-};
-G.ROCKS = [[13, 4], [15, 2], [8, 6]];
-G.isRock = (c, r) => G.ROCKS.some(k => k[0] === c && k[1] === r);
-G.canBuild = (c, r) => c >= C.BUILD_MIN && c <= C.BUILD_MAX && r >= 0 && r < C.H && !G.isRock(c, r);
-// Geländeboni: einzige Quelle, Logik und Anzeige lesen beide von hier
-const T = C.TERRAIN, terrains = {};
-const heightRange = h => 1 + Math.round(T.RANGE_PER_M * 100 * Math.max(0, h - T.FLAT)) / 100;
-G.terrain = (c, r) => terrains[c + ',' + r] || (terrains[c + ',' + r] = terrainAt(c, r));
-function terrainAt(c, r) {
-  const at = z => G.height(c + .5, z + .5), h = at(r), t = { key: 'wiese', name: 'Wiese', lines: [], range: heightRange(h), dmg: 1, armor: 0, heal: 0 };
-  const wall = d => Math.max(...[1, 2, 3].map(i => r + d * i).filter(z => z >= 0 && z < C.H).map(at), -9) > h + T.WALL; // steigt der Hang auf dieser Seite an?
-  if (G.ROCKS.some(([a, b]) => Math.abs(a - c) + Math.abs(b - r) === 1)) Object.assign(t, { key: 'deckung', name: 'Deckung am Fels', armor: T.COVER_ARMOR });
-  else if (c >= T.CASTLE_COL) Object.assign(t, { key: 'burg', name: 'Im Schutz der Burg', heal: T.CASTLE_HEAL });
-  else if (h >= T.HILL) Object.assign(t, { key: 'hoehe', name: 'Anhöhe', armor: T.HILL_ARMOR });
-  else if (c < 16 && wall(-1) && wall(1)) Object.assign(t, { key: 'weg', name: 'Hohlweg', armor: T.PASS_ARMOR, dmg: T.PASS_DMG, melee: true });
-  const who = t.melee ? 'Nahkämpfer: ' : '';
-  if (t.range > 1) t.lines.push(`+${Math.round(t.range * 100 - 100)} % Reichweite`);
-  if (t.dmg > 1) t.lines.push(`${who}+${Math.round(t.dmg * 100 - 100)} % Schaden`);
-  if (t.armor) t.lines.push(`${who}+${t.armor} Rüstung`);
-  if (t.heal) t.lines.push(`Heilt im Kampf ${String(t.heal * 100).replace('.', ',')} % Leben je Sekunde`);
-  return t;
-}
-G.inWater = (x, z) => Math.abs(x - G.streamX(z)) < 0.75;
+// ---------- Stellfläche ----------
+// (c, r) ist immer das obere linke von 2×2 Feldern
+const footprint = (c, r) => { const o = []; for (let i = 0; i < FOOT; i++) for (let j = 0; j < FOOT; j++) o.push([c + i, r + j]); return o; };
+G.canPlace = (c, r) => footprint(c, r).every(([a, b]) => G.canBuild(a, b));
+// Geländeart, die mindestens zwei der vier Felder teilen, sonst Wiese; die Reichweite ist der Mittelwert
+const grounds = {};
+G.terrainAt = (c, r) => grounds[c + ',' + r] || (grounds[c + ',' + r] = (() => {
+  const l = footprint(c, r).map(([a, b]) => G.terrain(a, b)), n = k => l.filter(t => t.key === k).length;
+  const t = l.filter(t => t.key !== 'wiese' && n(t.key) >= 2).sort((a, b) => n(b.key) - n(a.key))[0];
+  const range = Math.round(l.reduce((a, x) => a + x.range, 0) / l.length * 100) / 100, lines = (t ? t.lines : []).filter(x => !x.includes('Reichweite'));
+  if (range > 1) lines.unshift(`+${Math.round(range * 100 - 100)} % Reichweite`);
+  return { key: 'wiese', name: 'Wiese', dmg: 1, armor: 0, heal: 0, ...t, range, lines };
+})());
 
-// Wegfelder: mehrere Varianten, damit nicht alle denselben Pfad nehmen
-function flowField(rng) {
+// Wegfelder zum Burgtor. Jedes bevorzugt eine der beiden Straßen und weicht etwas anders von ihr ab
+const toRoute = (x, z, P) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
+function flowField(rng, route) {
   const W = C.W, H = C.H, cost = [], d = new Array(W * H).fill(1e9);
-  for (let i = 0; i < W * H; i++) cost[i] = 1 + rng() * 1.6;
-  const open = [];
-  for (let r = 0; r < H; r++) if (!G.isRock(W - 1, r)) { d[r * W + W - 1] = Math.abs(r - 4) * 0.7; open.push(r * W + W - 1); }
+  for (let i = 0; i < W * H; i++) cost[i] = 1 + rng() * .8 + Math.min(3, toRoute(i % W + .5, (i / W | 0) + .5, route)) * .6;
+  const goal = (G.GATE.z | 0) * W + W - 1, open = [goal]; d[goal] = 0;
   while (open.length) {
     let bi = 0; for (let i = 1; i < open.length; i++) if (d[open[i]] < d[open[bi]]) bi = i;
     const n = open.splice(bi, 1)[0], c = n % W, r = (n / W) | 0;
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const c2 = c + dc, r2 = r + dr;
-      if (c2 < 0 || r2 < 0 || c2 >= W || r2 >= H || G.isRock(c2, r2)) continue;
+      if (c2 < 0 || r2 < 0 || c2 >= W || r2 >= H || G.blocked(c2, r2)) continue;
       const up = Math.max(0, G.height(c + .5, r + .5) - G.height(c2 + .5, r2 + .5)); // Gegner geht von (c2,r2) nach (c,r)
       const nd = d[n] + cost[r2 * W + c2] + up * 2.5, k = r2 * W + c2;
       if (nd < d[k]) { d[k] = nd; if (!open.includes(k)) open.push(k); }
@@ -69,7 +50,7 @@ G.createGame = function (opts = {}) {
     enemies: [], allies: [], fx: [], procs: {}, time: 0, sandbox: !!opts.sandbox,
     chosen: null, banned: null, ancestor: opts.ancestor || null, kills: 0, lastReport: [], picks: {}, earned: 0, leaked: 0, freeRolls: 0, offerKind: 'beute',
   };
-  let nid = 1, timers = [], queue = [], flows = [0, 1, 2, 3].map(() => flowField(rng));
+  let nid = 1, timers = [], queue = [], flows = [0, 1, 2, 3].map(i => flowField(rng, G.ROUTES[i % G.ROUTES.length]));
   const has = id => S.blessings.includes(id);
   // Stapel einer Belohnung; bei Klassenlinien ('s_leben:bogen') nur die, die für u gelten
   const count = (id, u) => S.blessings.reduce((n, b) => { const [k, cls] = b.split(':'); return n + (k === id && (!u || line(u, cls || S.topClass())) ? 1 : 0); }, 0);
@@ -77,33 +58,41 @@ G.createGame = function (opts = {}) {
   const fx = (t, o) => { if (S.fx.length < 400) S.fx.push({ t, ...o }); };
   const later = (t, fn) => timers.push({ t, fn });
   const proc = (u, text) => { S.procs[u.key] = (S.procs[u.key] || 0) + 1; if (text) fx('proc', { x: u.x, z: u.z, text }); };
-  const hAt = o => G.height(o.x, o.z) + (o.unit && has('isolde_u') ? 2 : 0);
+  const hAt = o => G.height(o.x, o.z) + (o.unit && has('isolde_u') ? 1 : 0);
 
   // ---------- Einheiten ----------
   S.stats = u => {
     const d = G.def(u.key), m = C.LVL_MULT ** (u.lvl - 1);
     let hp = d.hp * m, dmg = d.dmg * m, block = d.block, armor = d.armor + (u.lvl - 1) * 2;
-    if (has('kunibert_a')) { hp *= 0.8; dmg *= 1.35; }
-    if (has('namenlos_a')) dmg *= 1.4;
-    if (has('knut_u')) dmg *= 1 + Math.min(0.6, S.gold * 0.02);
-    if (has('balduin_k') && line(u, 'wache')) { block += 2; hp *= 1.25; }
-    if (S.chosen && line(u, S.chosen)) { hp *= 2; dmg *= 1.5; }
+    if (has('kunibert_a')) { hp *= 0.8; dmg *= 1.3; }
+    if (has('namenlos_a')) dmg *= 1.3;
+    if (has('knut_u')) dmg *= 1 + Math.min(0.4, S.gold * 0.02);
+    if (has('balduin_k') && line(u, 'wache')) { block += 1; hp *= 1.4; }
+    if (S.chosen && line(u, S.chosen)) { hp *= 1.5; dmg *= 1.25; }
     if (S.ancestor && has('ahne') && line(u, S.ancestor.cls)) { dmg *= 1.4; hp *= 1.2; }
     hp *= 1 + .03 * count('b_leben') + .1 * count('s_leben', u); dmg *= 1 + .03 * count('b_schaden') + .08 * count('s_schaden', u);
     if (d.kind === 'melee') armor += count('b_ruestung');
     return { hp: Math.round(hp), dmg, block, armor, int: d.int / (1 + .04 * count('s_tempo')), range: d.range + (d.kind === 'ranged' ? .5 * count('s_reichweite') : 0), kind: d.kind };
   };
   S.makeUnit = (key, lvl = 1) => ({ id: nid++, key, lvl, unit: 1, c: -1, r: -1, x: 0, z: 0, alive: true, hp: 1, maxHp: 1, done: 0, total: 0 });
-  // Reichweite am Platz: Gelände, dazu Isoldes zwei Meter
-  const reachAt = (range, c, r) => range * (G.terrain(c, r).range + (has('isolde_u') ? 2 * T.RANGE_PER_M : 0));
-  S.rangeAt = (key, lvl, c, r) => G.canBuild(c, r) ? reachAt(S.stats({ key, lvl }).range, c, r) : 0;
+  // Reichweite am Platz: Gelände, dazu Isoldes ein Meter
+  const reachAt = (range, c, r) => range * (G.terrainAt(c, r).range + (has('isolde_u') ? T.RANGE_PER_M : 0));
+  S.rangeAt = (key, lvl, c, r) => G.canPlace(c, r) ? reachAt(S.stats({ key, lvl }).range, c, r) : 0;
   const reset = u => {
-    const s = S.stats(u), t = G.terrain(u.c, u.r), fits = !t.melee || s.kind === 'melee';
+    const s = S.stats(u), t = G.terrainAt(u.c, u.r), fits = !t.melee || s.kind === 'melee';
     s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg;
-    Object.assign(u, { s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + .5, z: u.r + .5, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
+    Object.assign(u, { s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
       haste: 0, hasteF: 1, inv: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, store: 0, bellCd: 0, souls: 0, moths: 1, used: {}, back: 0, reach: 0 });
   };
-  S.unitAt = (c, r) => S.units.find(u => u.c === c && u.r === r) || null;
+  const covers = (u, c, r) => c >= u.c && c < u.c + FOOT && r >= u.r && r < u.r + FOOT;
+  S.unitAt = (c, r) => S.units.find(u => covers(u, c, r)) || null;
+  const free = (u, c, r) => G.canPlace(c, r) && !S.units.some(w => w !== u && Math.abs(w.c - c) < FOOT && Math.abs(w.r - r) < FOOT);
+  // Nächster freier Platz in höchstens einem Feld Abstand
+  S.snap = (u, c, r) => {
+    let best = null, bd = 9;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if (i * i + j * j < bd && free(u, c + i, r + j)) { bd = i * i + j * j; best = { c: c + i, r: r + j }; }
+    return best;
+  };
   S.cap = () => S.sandbox ? 40 : C.cap(S.wave);
 
   S.canCombine = (a, b) => {
@@ -130,12 +119,12 @@ G.createGame = function (opts = {}) {
   S.move = (u, to) => {
     if (S.phase !== 'prep') return { err: 'Während der Welle kann nicht umgestellt werden.' };
     const onBench = S.bench.indexOf(u);
-    const other = to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r);
+    const other = to.bench !== undefined ? S.bench[to.bench] : S.units.find(w => w !== u && covers(w, to.c, to.r)) || null;
     if (other === u) return { ok: 1 };
-    if (to.bench === undefined && !G.canBuild(to.c, to.r)) return { err: 'Hier kann niemand stehen.' };
+    if (to.bench === undefined && !other && !(to = S.snap(u, to.c, to.r))) return { err: 'Hier ist kein Platz für einen Trupp.' };
     if (other) { const res = S.combine(u, other); if (res) return { ok: 1, res, unit: other }; }
     if (to.bench === undefined && onBench >= 0 && !other && S.units.length >= S.cap()) return { err: `Höchstens ${S.cap()} Trupps auf dem Feld.` };
-    const from = { c: u.c, r: u.r };
+    const from = { c: u.c, r: u.r }; if (other && to.bench === undefined) to = { c: other.c, r: other.r };
     removeUnit(u); if (other) removeUnit(other);
     const put = (w, t) => {
       if (t.bench !== undefined) { S.bench[t.bench] = w; w.c = w.r = -1; }
@@ -144,7 +133,7 @@ G.createGame = function (opts = {}) {
     put(u, to); if (other) put(other, onBench >= 0 ? { bench: onBench } : from);
     return { ok: 1 };
   };
-  S.place = (key, lvl, c, r) => { if (!G.canBuild(c, r) || S.unitAt(c, r)) return null; const u = S.makeUnit(key, lvl); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
+  S.place = (key, lvl, c, r) => { if (!free(null, c, r)) return null; const u = S.makeUnit(key, lvl); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
   S.value = u => G.parts(u.key).length > 1 ? 10 * 2 ** (u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
   S.sell = u => { if (S.phase !== 'prep') return; S.gold += S.value(u); removeUnit(u); };
 
@@ -181,7 +170,7 @@ G.createGame = function (opts = {}) {
   const stun = (e, t) => { e.stun = Math.max(e.stun, e.big ? t * 0.35 : t); };
   const slow = (e, f, t) => { e.slowF = e.slow > 0 ? Math.min(e.slowF, f) : f; e.slow = Math.max(e.slow, t); };
 
-  const HONEY = 0.35; // Anteil, den jeder Mitverklebte erleidet; geteilter Schaden wird nicht noch einmal geteilt
+  const HONEY = 0.5; // Anteil, den jeder Mitverklebte erleidet; geteilter Schaden wird nicht noch einmal geteilt
   function hit(e, amount, src, o = {}) {
     if (!e.alive || amount <= 0) return;
     if (!o.dot) amount = Math.max(amount * 0.25, amount - e.armor * (o.shot ? 1.5 : 1));
@@ -193,7 +182,7 @@ G.createGame = function (opts = {}) {
     const real = Math.min(e.hp, amount);
     if (src) { src.done += real; if (src.owner) src.owner.done += real; }
     e.hp -= amount; e.flash = 0.12;
-    if (!o.dot && has('mechthild_a') && rng() < 0.2) burn(e, 7 + S.wave * 1.5, 3, src);
+    if (!o.dot && has('mechthild_a') && rng() < 0.3) burn(e, 7 + S.wave * 1.5, 3, src);
     if (e.hp <= 0) die(e, src);
   }
   function die(e, src) {
@@ -201,14 +190,14 @@ G.createGame = function (opts = {}) {
     if (e.revive) { e.revive = 0; e.down = 2.2; e.alive = false; fx('puff', { x: e.x, z: e.z, color: 0x6d7a68 }); return; }
     e.alive = false; e.gone = true; S.kills++;
     fx('death', { x: e.x, z: e.z, scale: e.scale });
-    if (e.burn && has('mechthild_u')) { fx('ring', { x: e.x, z: e.z, r: 1.7, color: 0xe2642a }); const d = 30 + e.maxHp * 0.1; later(0.12, () => foes(e, 1.7).forEach(x => { hit(x, d, null, { dot: 1 }); burn(x, 10, 2); })); }
-    if (e.burn && has('duo_gold') && rng() < 0.3) { S.gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
-    if (e.poison) { const p = e.poison, n = foes(e, 2.1); if (n.length) { proc(p.src, 'Die Pest springt über'); fx('ring', { x: e.x, z: e.z, r: 2.1, color: 0x7f9a3a }); n.forEach(x => { if (!x.poison || x.poison.dps < p.dps) x.poison = { ...p, t: 5 }; }); } }
+    if (e.burn && has('mechthild_u')) { fx('ring', { x: e.x, z: e.z, r: 2.4, color: 0xe2642a }); const d = 30 + e.maxHp * 0.15; later(0.12, () => foes(e, 2.4).forEach(x => { hit(x, d, null, { dot: 1 }); burn(x, 10, 2); })); }
+    if (e.burn && has('duo_gold') && rng() < 0.5) { S.gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
+    if (e.poison) { const p = e.poison, n = foes(e, 2.9); if (n.length) { proc(p.src, 'Die Pest springt über'); fx('ring', { x: e.x, z: e.z, r: 2.9, color: 0x7f9a3a }); n.forEach(x => { if (!x.poison || x.poison.dps < p.dps) x.poison = { ...p, t: 5 }; }); } }
     for (const b of e.bees || []) { const n = near(foes(e, 4), e); if (n) { bees(n, b.dps, b.src, Math.max(2, b.t), b.moth); fx('swarm', { x: e.x, z: e.z, x2: n.x, z2: n.z, moth: b.moth }); } }
     const k = src && (src.owner || src);
     if (k && k.unit) {
       const a = ACT[k.key]; if (a.kill) a.kill(k, e);
-      if (has('knut_k') && line(k, 'assa') && rng() < 0.35) { S.gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
+      if (has('knut_k') && line(k, 'assa') && rng() < 0.6) { S.gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
     }
     // Seelen sind für alle da, die Leiche bekommt nur einer
     for (const u of S.units) if (u.alive && ACT[u.key].soul && dist(u, e) <= u.s.range) ACT[u.key].soul(u);
@@ -224,16 +213,16 @@ G.createGame = function (opts = {}) {
     if (a.parry && a.parry(u, e)) return;
     let armor = u.s.armor + (u.out ? 0 : u.ground.armor) + (has('balduin_a') && !u.out ? Math.min(5, Math.floor(u.still / 4)) : 0);
     amount = Math.max(amount * 0.2, amount - armor);
-    if (S.allies.some(w => w.alive && w.kind === 'pavese' && u.x > w.x - 0.2 && dist(w, u) < 2.3)) amount *= 0.5;
+    if (S.allies.some(w => w.alive && w.kind === 'pavese' && u.x > w.x - 0.2 && dist(w, u) < 3.2)) amount *= 0.5;
     u.hp -= amount; u.flash = 0.1;
     if (a.hurt) a.hurt(u, amount, e);
-    if (has('duo_gefecht') && u.hp < u.maxHp * 0.3 && !u.used.gefecht) { u.used.gefecht = 1; u.hp = Math.max(1, u.hp); u.inv = 3; fx('proc', { x: u.x, z: u.z, text: 'Letztes Gefecht' }); return; }
+    if (has('duo_gefecht') && u.hp < u.maxHp * 0.3 && !u.used.gefecht) { u.used.gefecht = 1; u.hp = Math.max(1, u.hp); u.inv = 2; fx('proc', { x: u.x, z: u.z, text: 'Letztes Gefecht' }); return; }
     if (u.hp <= 0) fall(u);
   }
   function fall(u) {
     u.hp = 0;
     if (u.key === 'wache+toten' && !u.used.grave) { u.used.grave = 1; u.alive = false; u.grave = 3; proc(u, 'Grabstein'); return; }
-    if (has('walburga_u') && !S.wakeUsed) { S.wakeUsed = true; u.hp = u.maxHp / 2; u.inv = 1; fx('proc', { x: u.x, z: u.z, text: 'Noch nicht!' }); return; }
+    if (has('walburga_u') && !S.wakeUsed) { S.wakeUsed = true; u.hp = u.maxHp; u.inv = 2; fx('proc', { x: u.x, z: u.z, text: 'Noch nicht!' }); return; }
     const z = S.units.find(t => t !== u && t.alive && t.key === 'alch+glocke' && (t.used.rew || 0) < t.lvl && dist(t, u) <= t.s.range);
     if (z) { z.used.rew = (z.used.rew || 0) + 1; u.hp = u.maxHp; u.inv = 1; proc(z, 'Zeit zurück!'); fx('ring', { x: u.x, z: u.z, r: 1.2, color: 0x9fc4e0 }); return; }
     if (has('kunibert_u') && !u.used.headless) { u.used.headless = 1; u.dying = 4; u.hp = 1; fx('proc', { x: u.x, z: u.z, text: 'Kopflos weiter' }); return; }
@@ -242,12 +231,12 @@ G.createGame = function (opts = {}) {
   function kill(u) {
     u.alive = false; u.hp = 0; u.dying = 0; u.temp = 0;
     fx('death', { x: u.x, z: u.z, scale: 1 });
-    if (has('walburga_a')) S.units.forEach(n => { if (n.alive && n !== u && dist(n, u) < 2.3) heal(n, n.maxHp * 0.35); });
-    if (has('duo_grab') && !u.used.grab) { u.used.grab = 1; for (const s of [-.35, .35]) summon('skel', u.x, u.z + s, 90 * C.LVL_MULT ** (u.lvl - 1), 12 * C.LVL_MULT ** (u.lvl - 1), u); }
+    if (has('walburga_a')) S.units.forEach(n => { if (n.alive && n !== u && dist(n, u) < 3) heal(n, n.maxHp * 0.5); });
+    if (has('duo_grab') && !u.used.grab) { u.used.grab = 1; for (const s of [-.35, .35]) summon('skel', u.x, u.z + s, 120 * C.LVL_MULT ** (u.lvl - 1), 16 * C.LVL_MULT ** (u.lvl - 1), u); }
   }
   function heal(u, a) { if (!u.alive || u.hp >= u.maxHp || u.dying > 0) return; u.hp = Math.min(u.maxHp, u.hp + a); fx('heal', { x: u.x, z: u.z }); }
   function summon(kind, x, z, hp, dmg, owner, o = {}) {
-    if (has('walburga_k')) { hp *= 1.6; dmg *= 1.6; }
+    if (has('walburga_k')) { hp *= 1.8; dmg *= 1.8; }
     const a = { id: nid++, kind, x: clamp(x, .3, C.W - 1.2), z: clamp(z, .3, C.H - .3), hp, maxHp: hp, dmg, owner, alive: true, eng: 0, block: 1, spd: 1.3, int: 1, cd: 0.3, ttl: 25, scale: 1, done: 0, ...o };
     S.allies.push(a); fx('puff', { x: a.x, z: a.z, color: kind === 'shadow' ? 0x2a2433 : 0x8f8a78 }); return a;
   }
@@ -258,8 +247,8 @@ G.createGame = function (opts = {}) {
   const lineFoes = (u, t, len, w) => { const dx = t.x - u.x, dz = t.z - u.z, m = Math.hypot(dx, dz) || 1; return S.enemies.filter(e => { if (!e.alive || (e.fly && u.s.kind !== 'ranged')) return false; const ex = e.x - u.x, ez = e.z - u.z, a = (ex * dx + ez * dz) / m, b = Math.abs(ex * dz - ez * dx) / m; return a > -0.2 && a < len && b < w; }); };
   const boom = (u, p, r, d, bd, color = 0xe2642a) => { fx('ring', { x: p.x, z: p.z, r, color }); foes(p, r).forEach(e => { hit(e, d, u); if (bd) burn(e, bd, 3, u); }); };
   const melee = (u, t, m = 1) => { fx('slash', { x: u.x, z: u.z, x2: t.x, z2: t.z }); hit(t, dmgOf(u, t) * m, u); };
-  const spear = (u, t, m = 1, len = u.s.range) => { fx('thrust', { x: u.x, z: u.z, x2: t.x, z2: t.z, len }); lineFoes(u, t, len + .2, .55).forEach(e => hit(e, dmgOf(u, e) * m * (e.big ? 1.8 : 1), u)); };
-  const knock = (e, u, f) => { if (e.boss) return; if (e.big) f *= .4; const m = dist(e, u) || 1, nx = clamp(e.x + (e.x - u.x) / m * f, .1, C.W - 1), nz = clamp(e.z + (e.z - u.z) / m * f, .2, C.H - .2); if (!G.isRock(nx | 0, nz | 0)) { e.x = nx; e.z = nz; } };
+  const spear = (u, t, m = 1, len = u.s.range) => { fx('thrust', { x: u.x, z: u.z, x2: t.x, z2: t.z, len }); lineFoes(u, t, len + .2, .9).forEach(e => hit(e, dmgOf(u, e) * m * (e.big ? 1.8 : 1), u)); };
+  const knock = (e, u, f) => { if (e.boss) return; if (e.big) f *= .4; const m = dist(e, u) || 1, nx = clamp(e.x + (e.x - u.x) / m * f, .1, C.W - 1), nz = clamp(e.z + (e.z - u.z) / m * f, .2, C.H - .2); if (!G.blocked(nx | 0, nz | 0)) { e.x = nx; e.z = nz; } };
 
   // ---------- Verhalten jeder Klasse und Fusion ----------
   const ACT = {
@@ -267,16 +256,16 @@ G.createGame = function (opts = {}) {
     bogen: { act: (u, t) => shoot(u, t, 0xd9cfae, () => hit(t, dmgOf(u, t), u, { shot: 1 })) },
     assa: { act: (u, t) => { melee(u, t, u.fresh ? 2 : 1); u.fresh = 0; } },
     speer: { act: (u, t) => spear(u, t) },
-    alch: { act: (u, t) => shoot(u, t, 0xe2642a, () => boom(u, t, 1.3, dmgOf(u, t), u.s.dmg * .35), 1.6) },
+    alch: { act: (u, t) => shoot(u, t, 0xe2642a, () => boom(u, t, 2, dmgOf(u, t), u.s.dmg * .35), 1.6) },
     glocke: { act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0xd9c98a }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) { heal(n, u.s.dmg * 1.2); n.hasteF = n.haste > 0 ? Math.max(n.hasteF, 1.1 + .12 * u.lvl) : 1.1 + .12 * u.lvl; n.haste = 3.2; } }); } },
     imker: { act: (u, t) => { fx('swarm', { x: u.x, z: u.z, x2: t.x, z2: t.z }); later(.4, () => { if (t.alive) bees(t, u.s.dmg, u); }); } },
     toten: {
-      act: (u, t) => melee(u, t), corpseR: 4,
-      corpse: (u, e) => { if (mine(u, 'skel').length >= 3) return; summon('skel', e.x, e.z, 70 * L(u), 10 * L(u), u); proc(u, 'Steh auf!'); return true; },
+      act: (u, t) => melee(u, t), corpseR: 6.5,
+      corpse: (u, e) => { if (mine(u, 'skel').length >= 3) return; summon('skel', e.x, e.z, 160 * L(u), 24 * L(u), u); proc(u, 'Steh auf!'); return true; },
     },
 
     'wache+bogen': {
-      start: u => { summon('pavese', Math.max(u.x - 1, .5), u.z, 380 * L(u), 0, u, { spd: 0, block: 3, ttl: 999, armor: 5 }); proc(u, 'Setzschild'); },
+      start: u => { summon('pavese', Math.max(u.x - 1.4, .5), u.z, 380 * L(u), 0, u, { spd: 0, block: 2, ttl: 999, armor: 5 }); proc(u, 'Setzschild'); },
       act: (u, t) => shoot(u, t, 0xd9cfae, () => hit(t, dmgOf(u, t), u, { shot: 1 })),
     },
     'wache+assa': {
@@ -289,11 +278,11 @@ G.createGame = function (opts = {}) {
     },
     'wache+alch': {
       act: (u, t) => { melee(u, t); burn(t, u.s.dmg * .3, 2, u); },
-      hurt: (u, a) => { u.store += a; const need = u.maxHp * .13; if (u.store >= need) { u.store = 0; proc(u, 'Pech!'); boom(u, u, 2, u.s.dmg * 1.6 + need * .5, u.s.dmg * .6); } },
+      hurt: (u, a) => { u.store += a; const need = u.maxHp * .1; if (u.store >= need) { u.store = 0; proc(u, 'Pech!'); boom(u, u, 2.7, u.s.dmg * 1.6 + need * .5, u.s.dmg * .6); } },
     },
     'wache+glocke': {
       act: (u, t) => melee(u, t),
-      hurt: u => { if (u.bellCd > 0) return; u.bellCd = 2.2; proc(u, 'DONG'); fx('ring', { x: u.x, z: u.z, r: 2, color: 0xd9c98a }); foes(u, 2).forEach(e => { stun(e, 1.2); hit(e, u.s.dmg * .6, u); }); },
+      hurt: u => { if (u.bellCd > 0) return; u.bellCd = 2.2; proc(u, 'DONG'); fx('ring', { x: u.x, z: u.z, r: 2.7, color: 0xd9c98a }); foes(u, 2.7).forEach(e => { stun(e, 1.2); hit(e, u.s.dmg * .9, u); }); },
     },
     'wache+imker': {
       act: (u, t) => melee(u, t),
@@ -302,27 +291,27 @@ G.createGame = function (opts = {}) {
     'wache+toten': { act: (u, t) => melee(u, t) },
     'bogen+assa': {
       act: (u, t) => shoot(u, t, 0x9a8fc0, () => hit(t, dmgOf(u, t), u, { shot: 1 }), .15),
-      kill: (u, e) => { if (u.back > 0 || !u.alive || e.fly) return; proc(u, 'Aus dem Schatten'); fx('dash', { x: u.x, z: u.z, x2: e.x, z2: e.z }); u.x = e.x; u.z = e.z; u.back = .7; u.out = true; u.inv = Math.max(u.inv, .7); fx('ring', { x: e.x, z: e.z, r: 1.5, color: 0x9a8fc0 }); later(.15, () => foes(e, 1.5, x => !x.fly).forEach(x => hit(x, u.s.dmg * .8, u))); },
+      kill: (u, e) => { if (u.back > 0 || !u.alive || e.fly) return; proc(u, 'Aus dem Schatten'); fx('dash', { x: u.x, z: u.z, x2: e.x, z2: e.z }); u.x = e.x; u.z = e.z; u.back = .7; u.out = true; u.inv = Math.max(u.inv, .7); fx('ring', { x: e.x, z: e.z, r: 2.2, color: 0x9a8fc0 }); later(.15, () => foes(e, 2.2, x => !x.fly).forEach(x => hit(x, u.s.dmg * .8, u))); },
     },
     'bogen+speer': {
-      act: (u, t) => { const l = lineFoes(u, t, 15, .5); const m = dist(u, t) || 1; fx('bolt', { x: u.x, z: u.z, x2: u.x + (t.x - u.x) / m * 15, z2: u.z + (t.z - u.z) / m * 15 }); if (l.length > 1) proc(u, l.length + ' durchbohrt'); else proc(u); l.forEach(e => later(dist(u, e) * .03, () => hit(e, dmgOf(u, e) * (e.big ? 1.5 : 1), u))); },
+      act: (u, t) => { const l = lineFoes(u, t, 15, .9); const m = dist(u, t) || 1; fx('bolt', { x: u.x, z: u.z, x2: u.x + (t.x - u.x) / m * 15, z2: u.z + (t.z - u.z) / m * 15 }); if (l.length > 1) proc(u, l.length + ' durchbohrt'); else proc(u); l.forEach(e => later(dist(u, e) * .03, () => hit(e, dmgOf(u, e) * (e.big ? 1.5 : 1), u))); },
     },
-    'bogen+alch': { act: (u, t) => shoot(u, t, 0xe2642a, () => { proc(u); boom(u, t, 1.6, dmgOf(u, t), u.s.dmg * .3); }, .8) },
+    'bogen+alch': { act: (u, t) => shoot(u, t, 0xe2642a, () => { proc(u); boom(u, t, 2.3, dmgOf(u, t), u.s.dmg * .3); }, .8) },
     'bogen+glocke': {
       act: (u, t) => shoot(u, t, 0xd9c98a, () => {
         const seen = [t]; let cur = t, m = 1; hit(t, dmgOf(u, t), u, { shot: 1 });
-        for (let i = 1; i <= 4; i++) { const n = near(foes(cur, 3, e => !seen.includes(e)), cur); if (!n) break; seen.push(n); m += .2; const a = cur, mm = m; later(i * .12, () => { fx('shot', { x: a.x, z: a.z, tgt: n, x2: n.x, z2: n.z, dur: .12, color: 0xd9c98a, arc: .3 }); hit(n, dmgOf(u, n) * mm, u, { shot: 1 }); }); cur = n; }
+        for (let i = 1; i <= 4; i++) { const n = near(foes(cur, 3.8, e => !seen.includes(e)), cur); if (!n) break; seen.push(n); m += .4; const a = cur, mm = m; later(i * .12, () => { fx('shot', { x: a.x, z: a.z, tgt: n, x2: n.x, z2: n.z, dur: .12, color: 0xd9c98a, arc: .3 }); hit(n, dmgOf(u, n) * mm, u, { shot: 1 }); }); cur = n; }
         if (seen.length > 2) proc(u, seen.length + 'er-Klang');
       }),
     },
     'bogen+imker': { act: (u, t) => shoot(u, t, 0xe0b040, () => { if (!t.alive) return; if (!(t.mark > 0)) proc(u, 'Markiert'); t.mark = 5; bees(t, u.s.dmg * .3, u); S.enemies.forEach(e => { if (e !== t && e.alive && e.bees && e.bees.length && dist(e, t) < 5) { bees(t, e.bees[0].dps * .5, e.bees[0].src); fx('swarm', { x: e.x, z: e.z, x2: t.x, z2: t.z }); } }); hit(t, dmgOf(u, t), u, { shot: 1 }); }) },
     'bogen+toten': {
-      soul: u => { u.souls = Math.min(6 + u.lvl * 2, u.souls + 2); },
+      soul: u => { u.souls = Math.min(6 + u.lvl * 2, u.souls + 4); },
       act: (u, t) => { shoot(u, t, 0xd9cfae, () => hit(t, dmgOf(u, t), u, { shot: 1 })); if (u.souls) { proc(u, u.souls + ' Seelen'); for (let i = 0; i < u.souls; i++) later(i * .07, () => { const l = foes(u, u.s.range + 2), e = l[i % l.length]; if (e) shoot(u, e, 0x9fe0cf, () => hit(e, u.s.dmg * .7, u), 1.4); }); u.souls = 0; } },
     },
     'assa+speer': {
-      land: (u, t, h0) => { const drop = Math.max(0, h0 - G.height(t.x, t.z)) + (has('isolde_u') ? 2 : 0), m = 1.2 + drop * .8; proc(u, drop > .7 ? 'Sturzflug!' : 'Einschlag'); fx('ring', { x: t.x, z: t.z, r: 1.6, color: 0xc9b48a }); foes(t, 1.6, e => !e.fly).forEach(e => { hit(e, u.s.dmg * m, u); stun(e, .5); }); u.landed = 1; },
-      act: (u, t) => { spear(u, t, 1, 1.8); if (++u.n % 3 === 0) u.tgt = null; },
+      land: (u, t, h0) => { const drop = Math.max(0, h0 - G.height(t.x, t.z)) + (has('isolde_u') ? 1 : 0), m = 1.2 + drop * .8; proc(u, drop > .7 ? 'Sturzflug!' : 'Einschlag'); fx('ring', { x: t.x, z: t.z, r: 2.3, color: 0xc9b48a }); foes(t, 2.3, e => !e.fly).forEach(e => { hit(e, u.s.dmg * m, u); stun(e, .5); }); u.landed = 1; },
+      act: (u, t) => { spear(u, t, 1, 2.6); if (++u.n % 3 === 0) u.tgt = null; },
     },
     'assa+alch': { act: (u, t) => { const dps = u.s.dmg * .6; if (!t.poison || t.poison.dps <= dps) t.poison = { dps, t: 5, src: u }; melee(u, t); if (u.n++ % 3 === 2) u.tgt = null; } },
     'assa+glocke': {
@@ -331,31 +320,31 @@ G.createGame = function (opts = {}) {
     'assa+imker': { pref: e => (e.sting || 0) * 2 + Math.min(e.hp, 900) / 80, act: (u, t) => { t.sting = (t.sting || 0) + 1; if (t.sting % 10 === 0) { proc(u, 'Zehnter Stich'); fx('ring', { x: t.x, z: t.z, r: .8, color: 0xe0b040 }); hit(t, u.s.dmg * 14, u, { dot: 1 }); } else melee(u, t); } },
     'assa+toten': { act: (u, t) => melee(u, t), kill: (u, e) => { if (mine(u, 'shadow').length < 4 + u.lvl) { proc(u, 'Schatten gestohlen'); summon('shadow', e.x, e.z, e.maxHp * .5 + 60 * L(u), 16 * L(u), u, { spd: 2, scale: Math.min(1.8, e.scale) }); } } },
     'speer+alch': {
-      act: (u, t) => { const seen = []; let cur = u, n = t; for (let i = 0; i < 6 && n; i++) { fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; n = near(foes(cur, 2.6, e => !seen.includes(e)), cur); } if (seen.length > 1) proc(u, 'Kettenblitz'); seen.forEach((e, i) => { hit(e, dmgOf(u, e) * .92 ** i, u); stun(e, .25); }); },
+      act: (u, t) => { const seen = []; let cur = u, n = t; for (let i = 0; i < 6 && n; i++) { fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; n = near(foes(cur, 3.4, e => !seen.includes(e)), cur); } if (seen.length > 1) proc(u, 'Kettenblitz'); seen.forEach((e, i) => { hit(e, dmgOf(u, e) * .92 ** i, u); stun(e, .25); }); },
     },
     'speer+glocke': {
-      act: u => { const row = S.units.filter(n => n !== u && n.alive && n.r === u.r && n.s.kind !== 'support'); let k = 0; for (const n of row) { heal(n, u.s.dmg * .6); const t = n.s.kind === 'leap' ? (n.tgt && n.tgt.alive && dist(n, n.tgt) < 1.6 ? n.tgt : null) : target(n); if (t) { ACT[n.key].act(n, t); k++; } } const t = near(foes(u, u.s.range, e => !e.fly), u); if (t) spear(u, t, 1.4); if (k) proc(u, 'Angriff!'); fx('row', { x: u.x, z: u.z }); },
+      act: u => { const row = S.units.filter(n => n !== u && n.alive && Math.abs(n.r - u.r) < FOOT && n.s.kind !== 'support'); let k = 0; for (const n of row) { heal(n, u.s.dmg * .6); const t = n.s.kind === 'leap' ? (n.tgt && n.tgt.alive && dist(n, n.tgt) < 2.4 ? n.tgt : null) : target(n); if (t) { ACT[n.key].act(n, t); k++; } } const t = near(foes(u, u.s.range, e => !e.fly), u); if (t) spear(u, t, 1.4); if (k) proc(u, 'Angriff!'); fx('row', { x: u.x, z: u.z }); },
     },
     'speer+imker': {
-      act: (u, t) => { spear(u, t); const l = foes(t, 1.8).slice(0, 4 + u.lvl); if (l.length > 1) { const free = l.filter(e => !e.honey); if (free.length) proc(u, l.length + ' verklebt'); const id = (l.find(e => e.honey) || {}).honey || nid++; l.forEach(e => { e.honey = id; e.honeyT = 5; }); } l.forEach(e => slow(e, .45, 5)); },
+      act: (u, t) => { spear(u, t); const l = foes(t, 2.7).slice(0, 4 + u.lvl); if (l.length > 1) { const free = l.filter(e => !e.honey); if (free.length) proc(u, l.length + ' verklebt'); const id = (l.find(e => e.honey) || {}).honey || nid++; l.forEach(e => { e.honey = id; e.honeyT = 5; }); } l.forEach(e => slow(e, .45, 5)); },
     },
     'speer+toten': {
-      act: (u, t) => spear(u, t), corpseR: 5,
-      corpse: (u, e) => { if (e.fly || mine(u, 'wall').length >= 3 + u.lvl) return; proc(u, 'Knochenwall'); summon('wall', e.x, e.z, 130 * L(u), 0, u, { spd: 0, block: 3, ttl: 20 }); return true; },
+      act: (u, t) => spear(u, t), corpseR: 6.5,
+      corpse: (u, e) => { if (e.fly || mine(u, 'wall').length >= 2 + u.lvl) return; proc(u, 'Knochenwall'); summon('wall', e.x, e.z, 260 * L(u), 0, u, { spd: 0, block: 1, ttl: 20 }); return true; },
     },
     'alch+glocke': { act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0x9fc4e0 }); foes(u, u.s.range).forEach(e => { slow(e, .55, 2.2); hit(e, u.s.dmg, u); }); } },
-    'alch+imker': { act: (u, t) => shoot(u, t, 0xa07ac0, () => { fx('ring', { x: t.x, z: t.z, r: 1.5, color: 0xa07ac0 }); const l = foes(t, 1.5); l.forEach(e => { if (!e.big) { e.conf = 2; e.confSrc = u; e.tgt = null; } hit(e, dmgOf(u, e), u); }); proc(u, 'Wahn'); }, 1.6) },
+    'alch+imker': { act: (u, t) => shoot(u, t, 0xa07ac0, () => { fx('ring', { x: t.x, z: t.z, r: 2.2, color: 0xa07ac0 }); const l = foes(t, 2.2); l.forEach(e => { if (!e.big) { e.conf = 2; e.confSrc = u; e.tgt = null; } hit(e, dmgOf(u, e), u); }); proc(u, 'Wahn'); }, 1.6) },
     'alch+toten': {
-      act: (u, t) => melee(u, t), corpseR: 5,
-      corpse: (u, e) => { let m = mine(u, 'patch')[0]; proc(u, m ? 'Angenäht' : 'Es lebt!'); if (!m) { summon('patch', e.x, e.z, 300 * L(u), 32 * L(u), u, { spd: 1.1, block: 3, ttl: 999, scale: 1.2, int: 1.3, aoe: 1.1 }); return true; } const g = e.big ? 4 : 1; m.maxHp += 45 * g * L(u); m.hp = Math.min(m.maxHp, m.hp + 90 * g * L(u)); m.dmg += 5 * g * L(u); m.scale = Math.min(2.6, m.scale + .09 * g); return true; },
+      act: (u, t) => melee(u, t), corpseR: 6.5,
+      corpse: (u, e) => { let m = mine(u, 'patch')[0]; proc(u, m ? 'Angenäht' : 'Es lebt!'); if (!m) { summon('patch', e.x, e.z, 300 * L(u), 32 * L(u), u, { spd: 1.1, block: 2, ttl: 999, scale: 1.2, int: 1.3, aoe: 1.9 }); return true; } const g = e.big ? 4 : 2; m.maxHp += 45 * g * L(u); m.hp = Math.min(m.maxHp, m.hp + 90 * g * L(u)); m.dmg += 5 * g * L(u); m.scale = Math.min(2.6, m.scale + .09 * g); return true; },
     },
     'glocke+imker': { act: u => { const l = foes(u, u.s.range).sort((a, b) => (a.bees ? a.bees.length : 0) - (b.bees ? b.bees.length : 0)).slice(0, 3); if (!l.length) return; proc(u, 'Crescendo'); fx('ring', { x: u.x, z: u.z, r: 1.5, color: 0xe0b040 }); l.forEach(t => { fx('swarm', { x: u.x, z: u.z, x2: t.x, z2: t.z }); later(.4, () => { if (t.alive) bees(t, u.s.dmg, u); }); }); } },
     'glocke+toten': {
       act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0x9fe0cf }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) heal(n, u.s.dmg * 1.6); }); foes(u, u.s.range).forEach(e => hit(e, u.s.dmg, u)); },
-      tick: (u, dt) => { u.store += dt; if (u.store < 12) return; const l = S.units.filter(n => !n.alive && !n.grave); if (!l.length) return; u.store = 0; proc(u, 'Das Geläut ruft'); l.forEach(n => { n.alive = true; n.hp = n.maxHp * .6; n.temp = 8; n.x = n.c + .5; n.z = n.r + .5; n.tgt = null; n.cd = .3; n.out = false; fx('ring', { x: n.x, z: n.z, r: 1, color: 0x9fe0cf }); }); },
+      tick: (u, dt) => { u.store += dt; if (u.store < 12) return; const l = S.units.filter(n => !n.alive && !n.grave); if (!l.length) return; u.store = 0; proc(u, 'Das Geläut ruft'); l.forEach(n => { n.alive = true; n.hp = n.maxHp * .6; n.temp = 8; n.x = n.c + HALF; n.z = n.r + HALF; n.tgt = null; n.cd = .3; n.out = false; fx('ring', { x: n.x, z: n.z, r: 1, color: 0x9fe0cf }); }); },
     },
     'imker+toten': {
-      soul: u => { if (u.moths < 6 + u.lvl) { u.moths++; proc(u, u.moths + ' Schwärme'); } },
+      soul: u => { if (u.moths < 6 + u.lvl) { u.moths += 2; proc(u, u.moths + ' Schwärme'); } },
       act: (u, t) => { const l = foes(u, u.s.range + 1).sort((a, b) => a.x < b.x ? 1 : -1); for (let i = 0; i < Math.min(u.moths, Math.max(3, l.length * 2)); i++) { const e = l[i % l.length] || t; fx('swarm', { x: u.x, z: u.z, x2: e.x, z2: e.z, moth: 1 }); later(.4 + i * .05, () => { if (e.alive) bees(e, u.s.dmg, u, 3, 1); }); } },
     },
   };
@@ -374,17 +363,17 @@ G.createGame = function (opts = {}) {
     a.act(u, t); u.k = (u.k || 0) + 1; u.anim = .3;
     if (t) { u.face = Math.atan2(t.x - u.x, t.z - u.z); }
     if ((has('mechthild_k') && line(u, 'alch')) || (has('zwilling_k') && line(u, 'glocke'))) later(.35, () => { const t2 = t && !t.alive ? target(u) : t; if (u.alive && (t2 || !t)) a.act(u, t2); });
-    if (t && has('isolde_k') && line(u, 'bogen')) { const n = near(foes(t, 2.5, e => e !== t), t); if (n) later(.3, () => { fx('shot', { x: t.x, z: t.z, tgt: n, x2: n.x, z2: n.z, dur: .1, color: 0xd9cfae, arc: .1 }); hit(n, dmgOf(u, n) * .6, u, { shot: 1 }); }); }
-    if (!t && has('kunibert_k')) t = near(foes(u, 4, e => !e.fly), u); // der Bannerherr greift ohne festes Ziel an
-    if (t && has('kunibert_k') && line(u, 'speer') && u.k % 4 === 0) { fx('thrust', { x: u.x, z: u.z, x2: t.x, z2: t.z, len: 4 }); lineFoes(u, t, 4, .6).forEach(e => { hit(e, dmgOf(u, e), u); knock(e, u, 1.3); }); }
+    if (t && has('isolde_k') && line(u, 'bogen')) { const n = near(foes(t, 3.4, e => e !== t), t); if (n) later(.3, () => { fx('shot', { x: t.x, z: t.z, tgt: n, x2: n.x, z2: n.z, dur: .1, color: 0xd9cfae, arc: .1 }); hit(n, dmgOf(u, n) * .45, u, { shot: 1 }); }); }
+    if (!t && has('kunibert_k')) t = near(foes(u, 5, e => !e.fly), u); // der Bannerherr greift ohne festes Ziel an
+    if (t && has('kunibert_k') && line(u, 'speer') && u.k % 3 === 0) { fx('thrust', { x: u.x, z: u.z, x2: t.x, z2: t.z, len: 5 }); lineFoes(u, t, 5, .9).forEach(e => { hit(e, dmgOf(u, e), u); knock(e, u, 1.3); }); }
   }
 
   // ---------- Welle ----------
   S.composition = w => { const base = G.WAVES[(w - 1) % G.WAVES.length]; return base; };
-  S.preview = () => Object.entries(S.composition(S.wave)).map(([k, n]) => ({ key: k, name: G.ENEMIES[k].name, much: G.ENEMIES[k].boss ? 'er selbst' : n === 1 ? 'einer' : n <= 3 ? 'ein paar' : n <= 6 ? 'einige' : 'viele' }));
-  S.signs = () => { const c = S.composition(S.wave), n = Object.values(c).reduce((a, b) => a + b, 0), o = []; if (c.koenig) o.push('Der Wald verstummt'); if (c.koloss) o.push('Baumkronen wanken'); if (c.kraehe) o.push('Krähen kreisen'); if (c.wolf) o.push('Geheul im Unterholz'); if (c.wieder) o.push('Modergeruch zieht herüber'); if (n >= 12) o.push('Vögel fliehen in Scharen'); if (!o.length) o.push('Äste knacken'); return o; };
+  S.preview = () => Object.entries(S.composition(S.wave)).map(([k, n]) => ({ key: k, name: G.ENEMIES[k].name, much: G.ENEMIES[k].boss ? 'er selbst' : G.ENEMIES[k].big ? (n === 1 ? 'einer' : 'mehrere') : n === 1 ? 'ein Haufen' : n <= 2 ? 'wenige Haufen' : n <= 4 ? 'mehrere Haufen' : 'viele Haufen' }));
+  S.signs = () => { const c = S.composition(S.wave), n = Object.values(c).reduce((a, b) => a + b, 0), o = []; if (c.koenig) o.push('Der Wald verstummt'); if (c.koloss) o.push('Baumkronen wanken'); if (c.kraehe) o.push('Krähen kreisen'); if (c.wolf) o.push('Geheul im Unterholz'); if (c.wieder) o.push('Modergeruch zieht herüber'); if (n >= 10) o.push('Vögel fliehen in Scharen'); if (!o.length) o.push('Äste knacken'); return o; };
   S.spawn = (key, x, z) => {
-    const d = G.ENEMIES[key], sc = G.waveScale(S.wave) * (has('namenlos_u') ? .75 : 1), ds = G.waveDmg(S.wave) * (has('namenlos_u') ? .75 : 1);
+    const d = G.ENEMIES[key], sc = G.waveScale(S.wave) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave) * (has('namenlos_u') ? .88 : 1);
     const e = { id: nid++, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, flow: (rng() * flows.length) | 0, met: null, sum: 6, shots: 0 };
     S.enemies.push(e); return e;
   };
@@ -396,19 +385,19 @@ G.createGame = function (opts = {}) {
     const list = []; for (const [k, n] of Object.entries(comp || S.composition(S.wave))) for (let i = 0; i < n; i++) list.push(k);
     for (let i = list.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[list[i], list[j]] = [list[j], list[i]]; }
     const bi = list.findIndex(k => k === 'koenig'); if (bi >= 0) list.splice(3, 0, list.splice(bi, 1)[0]);
-    const gap = Math.max(.45, 1.15 - list.length * .025);
-    queue = list.map((k, i) => ({ k, t: .5 + i * gap + (i > list.length / 2 ? 3 : 0) })); S.total = list.length;
+    const gap = Math.max(.8, 2 - list.length * .1);
+    queue = list.map((k, i) => ({ k, t: .5 + i * gap + (i > list.length / 2 ? 2 : 0) })); S.total = list.length;
     return true;
   };
   S.remaining = () => queue.length + S.enemies.filter(e => !e.gone).length;
 
   function stepUnit(u, dt) {
-    if (u.grave > 0) { u.grave -= dt; if (u.grave <= 0) { u.grave = 0; u.alive = true; u.hp = u.maxHp; u.cd = .2; fx('ring', { x: u.x, z: u.z, r: 1.6, color: 0x9fe0cf }); foes(u, 1.6).forEach(e => { hit(e, u.s.dmg * 2, u); stun(e, 1.5); }); } return; }
+    if (u.grave > 0) { u.grave -= dt; if (u.grave <= 0) { u.grave = 0; u.alive = true; u.hp = u.maxHp; u.cd = .2; fx('ring', { x: u.x, z: u.z, r: 2.5, color: 0x9fe0cf }); foes(u, 2.5).forEach(e => { hit(e, u.s.dmg * 2, u); stun(e, 1.5); }); } return; }
     if (!u.alive) return;
     if (u.temp > 0 && (u.temp -= dt) <= 0) return kill(u);
     if (u.dying > 0 && (u.dying -= dt) <= 0) return kill(u);
     u.haste = Math.max(0, u.haste - dt); u.inv = Math.max(0, u.inv - dt); u.bellCd = Math.max(0, u.bellCd - dt); u.still = u.out ? 0 : u.still + dt; u.anim = Math.max(0, (u.anim || 0) - dt);
-    if (u.back > 0 && (u.back -= dt) <= 0) { fx('dash', { x: u.x, z: u.z, x2: u.c + .5, z2: u.r + .5 }); u.x = u.c + .5; u.z = u.r + .5; u.out = false; }
+    if (u.back > 0 && (u.back -= dt) <= 0) { fx('dash', { x: u.x, z: u.z, x2: u.c + HALF, z2: u.r + HALF }); u.x = u.c + HALF; u.z = u.r + HALF; u.out = false; }
     if (u.ground.heal && !u.out && !u.dying) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.ground.heal * dt);
     const a = ACT[u.key]; if (a.tick) a.tick(u, dt);
     u.cd -= dt * (u.haste > 0 ? u.hasteF : 1) * (u.s.kind === 'ranged' && u.eng > 0 ? C.PRESSED : 1);
@@ -418,17 +407,17 @@ G.createGame = function (opts = {}) {
     const t = target(u); if (t) { act(u, t); u.cd = u.s.int; }
   }
   function stepLeap(u, dt) {
-    const home = { x: u.c + .5, z: u.r + .5 };
+    const home = { x: u.c + HALF, z: u.r + HALF };
     if (u.tgt && (!u.tgt.alive || dist(u.tgt, home) > u.s.range + 1.5)) u.tgt = null;
     if (!u.tgt) {
       if (u.cd > 0) return;
       let b = null, bs = -1e9; const pref = ACT[u.key].pref || (e => (e.range ? 6 : 0) - e.hp / 80);
       for (const e of S.enemies) { if (!e.alive || e.fly || e.x < 1.5 || dist(e, home) > u.s.range) continue; const s = pref(e) - (e.poison ? 5 : 0) + dist(e, home) * .2; if (s > bs) { bs = s; b = e; } }
-      if (b) { const h0 = G.height(u.x, u.z); fx('dash', { x: u.x, z: u.z, x2: b.x - .55, z2: b.z }); u.x = Math.max(.3, b.x - .55); u.z = b.z; u.out = true; u.tgt = b; u.cd = .2; u.inv = Math.max(u.inv, .6); u.fresh = 1; const a = ACT[u.key]; if (a.land) a.land(u, b, h0); }
+      if (b) { const h0 = G.height(u.x, u.z); fx('dash', { x: u.x, z: u.z, x2: b.x - 1.4, z2: b.z }); u.x = Math.max(.3, b.x - 1.4); u.z = b.z; u.out = true; u.tgt = b; u.cd = .2; u.inv = Math.max(u.inv, .6); u.fresh = 1; const a = ACT[u.key]; if (a.land) a.land(u, b, h0); }
       else if (u.out && !(u.back > 0)) { fx('dash', { x: u.x, z: u.z, x2: home.x, z2: home.z }); u.x = home.x; u.z = home.z; u.out = false; u.cd = .3; }
       return;
     }
-    const t = u.tgt, d = dist(u, t), reach = t.big ? 1.5 : 1;
+    const t = u.tgt, d = dist(u, t), reach = t.big ? 2.3 : 1.9;
     if (d > reach) { const s = 3.2 * dt / d; u.x += (t.x - u.x) * s; u.z += (t.z - u.z) * s; }
     else if (u.cd <= 0) { act(u, t); u.cd = u.s.int; }
   }
@@ -439,7 +428,7 @@ G.createGame = function (opts = {}) {
     const dir = S.units.some(u => u.alive && u.key === 'glocke+imker'); const bf = dir ? 1.6 : 1;
     a.cd -= dt * bf;
     const t = near(S.enemies.filter(e => e.alive && !e.fly && e.x > .8 && dist(e, a) < 7), a); if (!t) return;
-    const d = dist(a, t), reach = .75 + (t.big ? .5 : 0) + (a.scale > 1.5 ? .3 : 0);
+    const d = dist(a, t), reach = 1.4 + (t.big ? .5 : 0) + (a.scale > 1.5 ? .3 : 0);
     if (d > reach) { const s = a.spd * dt / d; a.x += (t.x - a.x) * s; a.z += (t.z - a.z) * s; a.face = Math.atan2(t.x - a.x, t.z - a.z); }
     else if (a.cd <= 0) { a.cd = a.int; a.anim = .3; if (a.aoe) foes(t, a.aoe).forEach(e => hit(e, a.dmg, a)); else hit(t, a.dmg, a); fx('slash', { x: a.x, z: a.z, x2: t.x, z2: t.z }); }
     if (a.anim) a.anim = Math.max(0, a.anim - dt);
@@ -455,57 +444,79 @@ G.createGame = function (opts = {}) {
     e.flash = Math.max(0, (e.flash || 0) - dt); e.anim = Math.max(0, (e.anim || 0) - dt); e.mark = Math.max(0, e.mark - dt); e.slow = Math.max(0, e.slow - dt);
     if (e.honey && (e.honeyT -= dt) <= 0) e.honey = null;
     dots(e, dt); if (!e.alive) return;
-    if (e.stun > 0) { e.stun -= dt; return; }
     const rage = Math.max(0, S.time - C.RAGE_AT) / 15, sf = e.slow > 0 ? e.slowF : 1;
+    if (e.stun > 0) { e.stun -= dt * (1 + rage); return; }
     e.cd -= dt * (sf < 1 ? .75 : 1);
     if (e.conf > 0) {
-      e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 3), e);
-      if (t) { if (dist(t, e) > .85) walkTo(e, t, dt, sf); else if (e.cd <= 0) { e.cd = e.int; e.anim = .3; fx('slash', { x: e.x, z: e.z, x2: t.x, z2: t.z }); hit(t, Math.max(8, e.dmg) * .7 * (e.confSrc ? L(e.confSrc) : 1), e.confSrc); } return; }
+      e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 4), e);
+      if (t) { if (dist(t, e) > C.TOUCH + .15) walkTo(e, t, dt, sf); else if (e.cd <= 0) { e.cd = e.int; e.anim = .3; fx('slash', { x: e.x, z: e.z, x2: t.x, z2: t.z }); hit(t, Math.max(8, e.dmg) * .7 * (e.confSrc ? L(e.confSrc) : 1), e.confSrc); } return; }
     }
-    if (e.boss && (e.sum -= dt) <= 0) { e.sum = 8; fx('ring', { x: e.x, z: e.z, r: 2, color: 0x7f9a5a }); for (const s of [-.9, .9]) S.spawn('wolf', e.x, clamp(e.z + s, .4, C.H - .4)); }
+    if (e.boss && (e.sum -= dt) <= 0) { e.sum = 8; fx('ring', { x: e.x, z: e.z, r: 2, color: 0x7f9a5a }); { const x = Math.max(.3, e.x - 1.8); S.spawn('wolf', G.blocked(x | 0, e.z | 0) ? e.x : x, e.z); } }
     if (!e.fly) {
       const blockers = [...S.units, ...S.allies];
-      const range = e.range && Math.max(1, e.range - e.shots * .3); // Schützen rücken mit jedem Schuss vor, sonst droht ein Patt
-      if (rage >= 1) e.tgt = null;
-      if (e.tgt && (!e.tgt.alive || dist(e.tgt, e) > (range || 1.5) + .9)) e.tgt = null;
-      if (!e.tgt && rage < 1) {
-        if (range) e.tgt = near(blockers.filter(b => b.alive && dist(b, e) <= range), e);
-        else e.tgt = near(blockers.filter(b => b.alive && !(b.out && b.s && b.s.kind === 'ranged') && b.eng < (b.s ? b.s.block : b.block) && dist(b, e) < 1.35 + (e.big ? .4 : 0)), e);
+      const range = e.range && Math.max(C.TOUCH + .1, e.range - e.shots * .3); // Schützen rücken mit jedem Schuss vor, sonst droht ein Patt
+      e.wild = rage >= 2.5; // letzter Ausweg gegen ein Patt: Sie brechen durch die Reihen
+      if (e.wild) e.tgt = e.bump = null;
+      if (e.bump) { if (e.bump.alive && e.tgt !== e.bump && !(range > 2.5)) e.tgt = null; if (!e.bump.alive) e.bump = null; }
+      if (e.tgt && (!e.tgt.alive || dist(e.tgt, e) > (range || C.AGGRO) + .9)) e.tgt = null;
+      if (!e.tgt && !e.wild) {
+        if (e.bump) e.tgt = e.bump;
+        else if (range) e.tgt = near(blockers.filter(b => b.alive && dist(b, e) <= range), e);
+        else e.tgt = near(blockers.filter(b => b.alive && !(b.out && b.s && b.s.kind === 'ranged') && b.eng < (b.s ? b.s.block : b.block) && dist(b, e) < C.AGGRO + (e.big ? .4 : 0)), e);
         if (e.tgt && !e.range) { e.tgt.eng++; const a = e.tgt.unit && ACT[e.tgt.key]; if (a && a.engage && e.met !== e.tgt.id) { e.met = e.tgt.id; a.engage(e.tgt, e); if (!e.alive) return; } }
       }
       const t = e.tgt;
       if (t) {
         e.face = Math.atan2(t.x - e.x, t.z - e.z);
-        const reach = range || .85 + (e.big ? .5 : 0);
+        const reach = Math.max(range || 0, touch(e, t) + .1);
         if (dist(t, e) > reach) return walkTo(e, t, dt, sf);
         if (e.cd <= 0) {
-          e.cd = e.int; e.anim = .3; const d = e.dmg * (1 + rage);
+          e.cd = e.int; e.anim = .3; const d = e.dmg * (1 + rage + rage * rage);
           if (e.range) { e.shots++; fx('shot', { x: e.x, z: e.z, tgt: t, x2: t.x, z2: t.z, dur: .3, color: 0x8a5a4a, arc: .5 }); later(.3, () => hurt(t, d, e)); }
-          else if (e.big) { fx('ring', { x: t.x, z: t.z, r: 1.2, color: 0x8a7a5a }); blockers.filter(b => b.alive && dist(b, t) < 1.2).forEach(b => hurt(b, b === t ? d : d * .5, e)); }
+          else if (e.big) { fx('ring', { x: t.x, z: t.z, r: 2, color: 0x8a7a5a }); blockers.filter(b => b.alive && dist(b, t) < 2.2).forEach(b => hurt(b, b === t ? d : d * .5, e)); }
           else { fx('slash', { x: e.x, z: e.z, x2: t.x, z2: t.z, foe: 1 }); hurt(t, d, e); }
         }
         return;
       }
       const W = C.W, c = clamp(e.x | 0, 0, W - 1), r = clamp(e.z | 0, 0, C.H - 1), d = flows[e.flow];
       let bc = c + 1, br = r, bd = 1e9;
-      for (const [dc, dr] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || r2 >= C.H || c2 >= W || G.isRock(c2, r2)) continue; if (d[r2 * W + c2] < bd) { bd = d[r2 * W + c2]; bc = c2; br = r2; } }
-      if (c >= W - 1) { bc = W; br = r; }
-      walkTo(e, { x: bc + .5, z: br + .5 }, dt, sf * (1 + rage));
-    } else { e.x += e.spd * sf * dt; e.z += Math.sin(S.time * 2 + e.id) * .4 * dt; e.z = clamp(e.z, .3, C.H - .3); e.face = Math.PI / 2; }
+      for (const [dc, dr] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || r2 >= C.H || c2 >= W || G.blocked(c2, r2)) continue; if (d[r2 * W + c2] < bd) { bd = d[r2 * W + c2]; bc = c2; br = r2; } }
+      walkTo(e, c >= W - 1 ? { x: C.W + .5, z: G.GATE.z } : { x: bc + .5, z: br + .5 }, dt, sf * (1 + rage));
+    } else { e.x += e.spd * sf * dt; e.z += (Math.sin(S.time * 2 + e.id) * .4 + (G.GATE.z - e.z) * .06) * dt; e.z = clamp(e.z, .3, C.H - .3); e.face = Math.PI / 2; }
     if (e.x >= C.CASTLE_X) {
       e.alive = false; e.gone = true;
-      if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 5; fx('proc', { x: 20.5, z: 4.5, text: 'Das Tor hält!' }); }
+      if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 2; fx('proc', { x: G.GATE.x - 1, z: G.GATE.z, text: 'Das Tor hält!' }); }
       if (!(S.gateT > 0)) { S.castle = Math.max(0, S.castle - e.siege); S.leaked += e.siege; fx('castle', { z: e.z, n: e.siege }); }
     }
   }
+  // Trupps und Wälle sind fest: Wer anstößt, bleibt an der Vorderkante stehen und greift an (e.bump)
+  const solid = o => o.alive && !o.out && (o.unit || !o.spd);
+  const touch = (e, o) => (o.unit ? C.TOUCH : C.TOUCH * .8) + (e.big ? .4 : 0);
+  function step(e, nx, nz) {
+    if (G.blocked(nx | 0, nz | 0)) return false;
+    if (!e.wild) for (const l of [S.units, S.allies]) for (const o of l) if (solid(o)) { const d = Math.hypot(nx - o.x, nz - o.z); if (d < touch(e, o) - .05 && d < dist(e, o)) { e.bump = o; return false; } }
+    e.x = nx; e.z = nz; return true;
+  }
   function walkTo(e, p, dt, f) {
     let dx = p.x - e.x, dz = p.z - e.z; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m;
-    for (const o of S.enemies) { if (o === e || !o.alive || o.fly) continue; const ox = e.x - o.x, oz = e.z - o.z, d = Math.hypot(ox, oz); if (d < .55 && d > .001) { dx += ox / d * .5; dz += oz / d * .7; } }
     const up = (G.height(e.x + dx * .3, e.z + dz * .3) - G.height(e.x, e.z)) / .3;
-    const s = e.spd * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? .55 : 1);
+    const s = Math.min(m, e.spd * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? .55 : 1));
     const nx = e.x + dx * s, nz = clamp(e.z + dz * s, .2, C.H - .2);
-    if (!G.isRock(nx | 0, nz | 0)) { e.x = nx; e.z = nz; } else { e.z = clamp(e.z + (e.z % 1 > .5 ? 1 : -1) * s, .2, C.H - .2); }
-    e.face = Math.atan2(dx, dz);
+    e.face = Math.atan2(dx, dz); e.bump = null;
+    if (step(e, nx, nz) || e.bump) return;
+    if (Math.abs(dz) > .2 && step(e, e.x, nz)) return; // am Hindernis entlang
+    if (Math.abs(dx) > .2 && step(e, nx, e.z)) return;
+    const c = (e.x | 0) + .5 - e.x, r = (e.z | 0) + .5 - e.z; step(e, e.x + Math.sign(c) * Math.min(s, Math.abs(c)), e.z + Math.sign(r) * Math.min(s, Math.abs(r)));
+  }
+  // Haufen drängen einander auseinander; wer kämpft, weicht kaum
+  function spread(dt) {
+    const l = S.enemies.filter(e => e.alive && !e.fly);
+    for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) {
+      const a = l[i], b = l[j]; let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); const want = C.TOUCH + (a.big || b.big ? .3 : 0); if (d >= want) continue;
+      if (d < .05) { dx = .01; dz = i % 2 ? .05 : -.05; d = .05; }
+      const wa = a.tgt ? .15 : 1, wb = b.tgt ? .15 : 1, p = Math.min((want - d), 2.4 * dt) / (wa + wb), z = v => clamp(v, .2, C.H - .2), x = v => clamp(v, .05, C.W);
+      const ka = a.bump, kb = b.bump; step(a, x(a.x + dx / d * p * wa), z(a.z + dz / d * p * wa)); step(b, x(b.x - dx / d * p * wb), z(b.z - dz / d * p * wb)); a.bump = ka; b.bump = kb;
+    }
   }
 
   S.step = dt => {
@@ -518,6 +529,7 @@ G.createGame = function (opts = {}) {
     for (const u of [...S.units]) stepUnit(u, dt);
     for (const a of [...S.allies]) stepAlly(a, dt);
     for (const e of [...S.enemies]) stepEnemy(e, dt);
+    spread(dt);
     S.enemies = S.enemies.filter(e => !e.gone); S.allies = S.allies.filter(a => a.alive);
     if (S.castle <= 0 && !S.sandbox) return end('lost');
     if (S.sandbox && S.castle <= 0) S.castle = S.castleMax;
@@ -531,7 +543,7 @@ G.createGame = function (opts = {}) {
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }
     if (S.wave >= C.WAVES) { S.phase = 'won'; return; }
-    S.earned = C.income(S.wave) + (has('knut_a') ? Math.min(5, Math.floor(S.gold / 4)) : 0) + count('s_sold'); S.gold += S.earned;
+    S.earned = C.income(S.wave) + (has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0) + count('s_sold'); S.gold += S.earned;
     S.wave++; S.phase = 'bless'; S.offers = S.rollBlessings(); S.rollShop();
   }
   S.abort = () => { if (S.sandbox && S.phase === 'fight') end('stopped'); };
@@ -600,11 +612,12 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 1, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total)]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
-    if (!d || d.v !== 1 || !(d.castle > 0) || !['prep', 'bless'].includes(d.phase)) return false; // beendete Runs lassen sich nicht fortsetzen
+    if (!d || d.v !== 2 || !(d.castle > 0) || !['prep', 'bless'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
+    if (d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
     for (const k of ['wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); // ältere Stände kennen manches nicht oder anders
     if (d.offerKind === undefined) S.offerKind = 'geister';

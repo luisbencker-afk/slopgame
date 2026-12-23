@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Oberflächen</title><style>html,body{margin:0;background:#333;height:100%;overflow:hidden}canvas{display:block}</style><body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="../js/data.js"></script><script src="../js/kit.js"></script><script src="../js/surfaces.js"></script>
+<script>
+// Alle Oberflächen auf Platte und Kugel, dazu Bauzeit je Textur in times
+const N = ['grass','dirt','mud','rock','stonewall','plaster','wood','planks','thatch','shingles','bark','leaves','needles','cloth','litter','pebbles','rubble'], times = {}; for (const n of N) { const t = performance.now(); G.SURF.tex(n); times[n] = Math.round(performance.now() - t); }
+const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.append(R.domElement); R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.setSize(innerWidth, innerHeight);
+const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(25, innerWidth / innerHeight, .1, 100), sun = new THREE.DirectionalLight(0xffe2bd, 1.8); sun.position.set(-4, 3, 4); S.add(sun, new THREE.HemisphereLight(0xb9c9e0, 0x776655, .5)); S.background = new THREE.Color(.1, .1, .1);
+N.forEach((n, i) => { const x = i % 6 * 2.3 - 5.8, y = 2.5 - (i / 6 | 0) * 2.4, m = G.SURF.mat(n, n === 'leaves' || n === 'needles' ? { alphaTest: .5, side: 2 } : {}), a = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.2, .1), m), b = new THREE.Mesh(new THREE.SphereGeometry(.5, 40, 30), G.SURF.mat(n, { color: 0x8a7a60, proj: i % 2 ? 'tri' : 'uv' })); a.position.set(x - .3, y, 0); b.position.set(x + .75, y - .4, .3); S.add(a, b); });
+C.position.set(0, 0, 17); C.lookAt(0, 0, 0); R.render(S, C); let state; const t1 = performance.now(); G.SURF.ready.then(r => { state = { ...r, ms: Math.round(performance.now() - t1) }; R.render(S, C); });
+</script>

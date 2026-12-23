@@ -3,7 +3,7 @@
 const $ = s => document.querySelector(s);
 const STORE = 'ahnenwacht.v1';
 const ACCENT = 0x9fe0cf;
-const DEMO_MIX = { pluen: 9, wolf: 4, schuetz: 3, koloss: 1 };
+const DEMO_MIX = { pluen: 5, wolf: 2, schuetz: 2, koloss: 1 };
 const FUSION_KEYS = Object.keys(G.FUSIONS);
 
 // ---------- Kleine Helfer ----------
@@ -24,6 +24,7 @@ const ICONS = {
   pause: 'M8 5v14M16 5v14', play: 'M7 4l13 8-13 8z', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16',
   castle: 'M4 21V7h3v3h3V7h4v3h3V7h3v14zM10 21v-5h4v5', coin: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M9 9.5h4.5a2 2 0 010 5H9',
   men: 'M8 11a3 3 0 100-6 3 3 0 000 6zM2.500 20c0-4 2.500-6 5.500-6s5.500 2 5.500 6M16 5.500a3 3 0 010 5.500M17 14c2.700.5 4.500 2.500 4.500 6',
+  horn: 'M2.500 13.500v7M3 14c7 1.500 12-2.500 13.500-11l4.500 1.500C20 14 12 21.500 3 20zM8 14.200l1.500 6M13 10.500l4 4M16.500 3c1-1 4 0 4.500 1.500',
   book: 'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14', dice: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01',
   spirit: 'M5 21V10a7 7 0 0114 0v11l-3-2-2 2-2-2-2 2-2-2zM9.500 10.500h.01M14.500 10.500h.01', skull: 'M7 17a8 8 0 1110 0v3H7zM9 12h.01M15 12h.01M11 20v-2M14 20v-2',
   balduin: 'M4 21V9a8 8 0 0116 0v12zM4 13h16M4 17h16M9 9v4M15 9v4M12 13v4M8 17v4M16 17v4',
@@ -56,7 +57,7 @@ const partsText = key => G.parts(key).map(nameOf).join(' + ');
 const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }, set() { try { localStorage.setItem(STORE, JSON.stringify(mem)); } catch { /* gesperrt: Spiel läuft ohne Speichern weiter */ } } };
 
 // ---------- Zustand ----------
-let V, S, mem = { run: null, ancestor: null, hints: 0 };
+let V, S, mem = { run: null, ancestor: null, hints: 0, density: null };
 let screen = 'title', speed = 1, paused = false, sel = null, drag = null, prevPhase = 'prep', prevCastle = 100;
 let parked = null;            // laufender Run, solange der Übungsplatz offen ist
 let demo = null, pal = null;  // Vorführung; gewählte Figur auf dem Übungsplatz
@@ -148,6 +149,7 @@ function layout() {
 const sizes = new ResizeObserver(() => layout());
 
 function render() {
+  if (infoEl) hideInfo();
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
   document.body.classList.toggle('fighting', fight);
@@ -175,18 +177,18 @@ function renderDock() {
   if (inSand()) return renderSandDock();
   const mine = owned(), free = S.freeRolls || 0;
   const shop = h('div', { class: 'row shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((k, i) => k
-    ? h('button', { type: 'button', class: 'offer' + (mine.some(u => u.key === k && u.lvl < 3) ? ' fits' : ''), title: G.def(k).desc, 'aria-disabled': S.gold < G.CFG.UNIT_COST ? 'true' : null, 'aria-label': `${nameOf(k)} anheuern, ${G.CFG.UNIT_COST} Gold`, onclick: () => buy(i) },
+    ? h('button', { type: 'button', class: 'offer' + (mine.some(u => u.key === k && u.lvl < 3) ? ' fits' : ''), 'data-tip': k, 'aria-disabled': S.gold < G.CFG.UNIT_COST ? 'true' : null, 'aria-label': `${nameOf(k)} anheuern, ${G.CFG.UNIT_COST} Gold`, onclick: () => buy(i) },
       h('span', { class: 'cost' }, icon('coin'), String(G.CFG.UNIT_COST)), face(k, 128), h('span', {}, SHY[k] || nameOf(k)))
     : h('div', { class: 'offer gone' }, 'fort')));
   ui.slots = S.bench.map((u, i) => {
-    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 128), pips(u.lvl)]);
+    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 128), pips(u.lvl)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
   ui.dock.className = ''; ui.dock.replaceChildren(h('div', { class: 'run-dock' }, shop,
     btn([icon('dice'), 'Neu würfeln', free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'dim' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
     h('div', { class: 'reserve' }, h('p', { class: 'cap' }, 'Reserve: aufs Feld ziehen'), h('div', { class: 'row' }, ui.slots)),
-    btn('Welle beginnen', startWave, 'main go')));
+    btn([icon('horn'), h('span', {}, 'Welle beginnen')], startWave, 'main go horn')));
 }
 function changed() { persist(); render(); }
 function buy(i) {
@@ -219,12 +221,12 @@ function select(u) { sel = u; report = null; cardOpen = false; pal = null; rende
 function renderCard() {
   if (sel && !alive(sel)) sel = null;
   ui.dmg = null; ui.card.hidden = !(sel || report); if (ui.card.hidden) return;
-  ui.card.className = report || cardOpen ? '' : 'small';
+  ui.card.className = report ? 'report' : cardOpen ? '' : 'small';
   const keep = ui.card.scrollTop;
   ui.card.replaceChildren(...(report ? reportCard() : unitCard(sel))); ui.card.scrollTop = keep;
 }
 // Gelände: Werte kommen nur aus G.terrain und S.rangeAt. Fehlen sie, entfällt die Anzeige.
-const ground = (c, r) => { try { return (c >= 0 && G.terrain && G.terrain(c, r)) || null; } catch { return null; } };
+const ground = (c, r) => { try { return (c >= 0 && (G.terrainAt ? G.terrainAt(c, r) : G.terrain && G.terrain(c, r))) || null; } catch { return null; } };
 const rangeAt = (key, lvl, c, r) => { try { return (c >= 0 && S.rangeAt && S.rangeAt(key, lvl, c, r)) || 0; } catch { return 0; } };
 const boni = g => (g.lines && g.lines.length ? g.lines.join(', ') : 'kein Bonus');
 // Truppstärke ist reine Darstellung und folgt dem Lebenswert
@@ -237,19 +239,19 @@ const statList = (s, lvl) => h('dl', { class: 'stats' }, [['Leben', num(s.hp)], 
 const levels = n => h('p', { class: 'lvl' }, `Stufe ${n}`, [1, 2, 3].map(i => h('i', { class: i > n ? 'off' : '' })));
 function unitCard(u) {
   const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();
-  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key, r = S.combine(o, u); if (r) { joined(r, a, b); changed(); } } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
+  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key, r = S.combine(o, u); if (r) { joined(r, a, b); changed(); } } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
   const list = base && G.CLASS_KEYS.filter(k => k !== u.key).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
     if (o) return [0, join(o, nameOf(key), `Jetzt mit ${nameOf(k)} verschmelzen`)];
-    return [1, h('button', { type: 'button', class: 'fus', onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, 'mit ' + nameOf(k))))];
+    return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, 'mit ' + nameOf(k))))];
   }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   ui.dmg = h('b', {}, num(u.done || 0));
   ui.squad = h('p', { class: 'dim' }, men(u));
   const g = ground(u.c, u.r), st = { ...S.stats(u) }; st.range = rangeAt(u.key, u.lvl, u.c, u.r) || st.range;
   return [
-    h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, nameOf(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
-    h('div', { class: 'more' }, statList(st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
+    h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, SHY[u.key] || nameOf(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
+    h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
     g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
     h('div', { class: 'acts' }, prep && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
@@ -264,6 +266,49 @@ function reportCard() {
     report.gold && h('p', {}, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
     h('ul', { class: 'bars' }, report.rows.map(r => h('li', {}, face(r.key, 96), h('span', {}, `${nameOf(r.key)} ${r.lvl}`, r.fell && h('span', { class: 'fell' }, ' gefallen')), h('b', {}, num(r.done)), h('span', { class: 'bar' }, h('i', { style: `width:${r.done / max * 100}%` }))))),
     btn('Weiter', close, '', { style: 'width:100%' })].filter(Boolean);
+}
+
+// ---------- Tooltip: Angriff, Fähigkeit, Werte ----------
+const attackText = (key, s) => { const t = G.TIPS && G.TIPS[key]; return t && h('p', { class: 'how' }, h('b', {}, t.art + ': '), t.how(s)); };
+const statsAt = (key, lvl) => { try { return S.stats({ key, lvl }); } catch { return G.def(key); } };
+// Balken im Vergleich zum stärksten Trupp derselben Gruppe (Klassen oder Fusionen) auf derselben Stufe
+function strength(key, lvl) {
+  const peers = (G.FUSIONS[key] ? FUSION_KEYS : G.CLASS_KEYS).map(k => statsAt(k, lvl)), s = statsAt(key, lvl), heals = key === 'glocke';
+  const row = (name, f, show) => h('div', { class: 'bar-row' }, h('span', {}, name), h('span', { class: 'gauge' }, h('i', { style: `width:${Math.max(4, Math.round(f(s) / Math.max(...peers.map(f)) * 100))}%` })), h('b', {}, show(f(s))));
+  return [row('Leben', x => x.hp, num), heals ? row('Heilung', x => x.dmg * 1.2, num) : row('Schaden', x => x.dmg, num), row('Tempo', x => 1 / x.int, v => `alle ${dec(1 / v)} s`), row('Reichweite', x => x.range, dec), row('Rüstung', x => x.armor + .01, num)];
+}
+function infoCard(key, lvl) {
+  const t = (G.TIPS || {})[key], s = statsAt(key, lvl), fus = !!G.FUSIONS[key];
+  const have = !fus && inRun() ? [...new Set(owned().map(u => u.key))].filter(k => G.CLASSES[k] && k !== key).map(k => nameOf(G.fuseKey(key, k)) + ' (mit ' + nameOf(k) + ')') : [];
+  return [h('div', { class: 'info-head' }, face(key, 128), h('div', {}, h('h3', {}, nameOf(key)), h('p', {}, [t && t.art, 'Stufe ' + lvl].filter(Boolean).join(', ')), fus && h('p', { class: 'dim' }, partsText(key)))),
+    t && h('p', {}, h('b', {}, 'Angriff: '), t.how(s)), h('p', {}, h('b', {}, 'Fähigkeit: '), G.def(key).desc),
+    h('div', { class: 'bars-info' }, strength(key, lvl)),
+    t && h('p', { class: 'good' }, h('b', {}, 'Stark: '), t.good), t && h('p', { class: 'bad' }, h('b', {}, 'Schwach: '), t.bad),
+    have.length > 0 && h('p', {}, h('b', {}, 'Verschmilzt mit euren Trupps zu: '), have.slice(0, 3).join(', '))].filter(Boolean);
+}
+let infoEl = null, infoT = 0, infoTouch = false;
+function hideInfo() { clearTimeout(infoT); infoEl = null; const p = $('#info'); if (p.matches(':popover-open')) p.hidePopover(); }
+function showInfo(el) {
+  const [key, lvl] = el.dataset.tip.split(':'), p = $('#info'); if (!el.isConnected || !S || !G.def(key) || !p.showPopover || (drag && drag.on)) return;
+  p.replaceChildren(...infoCard(key, +lvl || 1)); if (p.matches(':popover-open')) p.hidePopover(); p.showPopover(); infoEl = el;
+  const r = el.getBoundingClientRect(), w = p.offsetWidth, hh = p.offsetHeight, gap = 10, M = 8;
+  let x = r.left + r.width / 2 - w / 2, y = r.top - hh - gap;
+  if (y < M) { y = Math.max(M, Math.min(r.top, innerHeight - hh - M)); x = r.right + gap + w <= innerWidth - M ? r.right + gap : r.left - gap - w; if (x < M) { x = r.left + r.width / 2 - w / 2; y = r.bottom + gap + hh <= innerHeight - M ? r.bottom + gap : M; } }
+  p.style.left = Math.max(M, Math.min(x, innerWidth - w - M)) + 'px'; p.style.top = y + 'px';
+}
+function bindInfo() {
+  if (!HTMLElement.prototype.showPopover) return;
+  const at = e => e.target.closest && e.target.closest('[data-tip]');
+  const plan = (el, ms) => { clearTimeout(infoT); infoT = setTimeout(() => showInfo(el), ms); };
+  document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const el = at(e); if (el === infoEl && el) return; const open = !!infoEl; hideInfo(); if (el) plan(el, open ? 60 : 280); });
+  document.addEventListener('focusin', e => { const el = at(e); if (el && el.matches(':focus-visible')) plan(el, 200); });
+  document.addEventListener('focusout', hideInfo);
+  document.addEventListener('pointerdown', e => { hideInfo(); infoTouch = false; const el = at(e); if (el && e.pointerType === 'touch') { clearTimeout(infoT); infoT = setTimeout(() => { if (drag && drag.on) return; drag = null; showInfo(el); infoTouch = true; }, 450); } }, true);
+  document.addEventListener('pointermove', e => { if (e.pointerType === 'touch' && !infoTouch && Math.hypot(e.movementX, e.movementY) > 4) clearTimeout(infoT); if (drag && drag.on) hideInfo(); });
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, e => { if (e.pointerType === 'touch') { clearTimeout(infoT); if (infoTouch) setTimeout(hideInfo, 2500); } }, true);
+  document.addEventListener('click', e => { if (infoTouch) { infoTouch = false; e.preventDefault(); e.stopPropagation(); } }, true); // langes Drücken kauft nichts
+  document.addEventListener('contextmenu', e => { if (at(e)) e.preventDefault(); });
+  document.addEventListener('scroll', hideInfo, true); document.addEventListener('keydown', e => { if (e.key === 'Escape') hideInfo(); });
 }
 
 // ---------- Ziehen und Antippen ----------
@@ -286,14 +331,23 @@ function dragMove(e) {
   }
   drag.x = x; drag.y = y; aim();
 }
+// Stellfläche: Trupps decken FOOT × FOOT Felder, (c, r) ist deren linkes oberes Feld, der Zeiger zeigt auf die Mitte
+const foot = () => G.CFG.FOOT || 1;
+const canStand = (c, r) => G.canPlace ? G.canPlace(c, r) : G.canBuild(c, r);
+function anchor(cell, unit) { // → {c, r, ok}, bei Bedarf auf den nächsten gültigen Platz eingerastet
+  const n = foot(), at = (v, i) => n < 2 ? i : Math.round((v === undefined ? i + .5 : v) - n / 2), c = at(cell.x, cell.c), r = at(cell.z, cell.r);
+  let p = null; if (S.snap) { p = S.snap(unit, c, r); return p ? { c: p.c, r: p.r, ok: true } : { c, r, ok: false }; }
+  return { c, r, ok: canStand(c, r) };
+}
 function aim() {
   const { x, y, u } = drag; let cell = null, slot = -1, other = null, valid = false, tip = null, cls = '';
   if (inRun()) slot = ui.slots.findIndex(s => inBox(s, x, y));
   if (slot < 0 && overField(x, y)) cell = V.pickCell(x, y - drag.lift); // bei Touch liegt das Ziel über dem Finger
   if (slot >= 0) { other = S.bench[slot]; valid = true; }
   else if (cell) {
-    other = S.unitAt(cell.c, cell.r); valid = G.canBuild(cell.c, cell.r);
-    if (!valid) { tip = ['Hier kann niemand stehen.']; cls = 'no'; }
+    other = S.unitAt(cell.c, cell.r); if (other === u) other = null;
+    if (other) { cell = { c: other.c, r: other.r }; valid = true; } else { const a = anchor(cell, u || { key: drag.key, lvl: drag.lvl, c: -1, r: -1 }); cell = { c: a.c, r: a.r }; valid = a.ok; }
+    if (!valid) { tip = [canStand(cell.c, cell.r) ? 'Hier ist kein Platz für einen ganzen Trupp.' : 'Hier kann niemand stehen.']; cls = 'no'; }
     else if (!other && !(u && u.c >= 0) && S.units.length >= S.cap()) { valid = false; tip = [`Höchstens ${S.cap()} Trupps auf dem Feld.`]; cls = 'no'; }
     else if (!u && other) { valid = false; tip = ['Dieses Feld ist besetzt.']; cls = 'no'; }
   }
@@ -354,10 +408,10 @@ function tapSlot(i) {
 }
 function tapField(e) {
   const u = V.pickUnit(e.clientX, e.clientY), cell = V.pickCell(e.clientX, e.clientY);
-  if (pal && S.phase === 'prep') { if (cell && !S.unitAt(cell.c, cell.r)) { placeNew(pal, sand.lvl, cell); return render(); } }
+  if (pal && S.phase === 'prep') { if (cell && !S.unitAt(cell.c, cell.r)) { placeNew(pal, sand.lvl, anchor(cell, { key: pal, lvl: sand.lvl, c: -1, r: -1 })); return render(); } }
   const at = u || (cell && S.unitAt(cell.c, cell.r));
   if (at && S.units.includes(at)) return select(sel === at ? null : at);
-  if (sel && cell && S.phase === 'prep') return moveTo(sel, cell);
+  if (sel && cell && S.phase === 'prep') return moveTo(sel, anchor(cell, sel));
   if (sel) select(null);
 }
 const touches = new Map(); let orbit = null, pinch = 0;
@@ -407,13 +461,21 @@ function dialog(id, content, { lock, onclose, label } = {}) {
 const dhead = (t, d) => h('div', { class: 'dhead' }, h('h2', {}, t), btn(icon('close'), () => $('#' + d).close(), 'x', { 'aria-label': 'Schließen' }));
 const shut = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
 
+// Wie viele Männer je Trupp gezeichnet werden; reine Darstellung. Ohne eigene Wahl entscheidet view.js nach Bildrate.
+const DENSITY = [['voll', 'Voll'], ['mittel', 'Mittel'], ['niedrig', 'Niedrig']];
+const applyDensity = () => { try { mem.density && V.setDensity && V.setDensity(mem.density); } catch (e) { console.warn('Truppdichte', e); } };
+function densityRow() {
+  if (!V.setDensity) return null;
+  const box = h('div', { class: 'opt' }), draw = () => box.replaceChildren(h('span', {}, 'Truppdichte'), segment('Truppdichte', DENSITY, mem.density || V.density || 'voll', v => { mem.density = v; applyDensity(); store.set(); draw(); const b = box.querySelector('[aria-pressed=true]'); b && b.focus(); }), h('p', { class: 'dim' }, 'Weniger Männer, wenn es ruckelt.'));
+  draw(); return box;
+}
 function openMenu() {
   const canSave = S.phase !== 'fight';
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('div', { class: 'stack' },
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))]);
+    densityRow(), h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))]);
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze']];
@@ -434,6 +496,8 @@ function spiritCard(id, b, pick, i) {
     h('span', { class: 'gift' }, b.name), h('span', {}, good), curseEl(curse), h('span', { class: 'tier' }, rankTag(b), tierText(b)));
 }
 const lootCard = (b, pick) => h('button', { type: 'button', class: 'loot ' + rankOf(b), onclick: pick }, h('span', { class: 'from' }, rankTag(b), b.source), h('b', {}, b.name), h('span', {}, b.desc));
+// Glutfunken, während die Geister sprechen
+const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2.5 + Math.random() * 3).toFixed(1)}px;--d:${(5 + Math.random() * 6).toFixed(1)}s;--w:${(-Math.random() * 10).toFixed(1)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px` })));
 function openBless() {
   if ($('#dBless')) return;
   const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister';
@@ -446,7 +510,7 @@ function openBless() {
   const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : 'Nehmt eines davon mit.'),
     h('div', { class: 'spirits' }, offers.map(([id, b], i) => b.ghost ? spiritCard(id, b, () => done(id), i) : lootCard(b, () => done(id)))),
     btn(ghosts ? 'Ohne Segen weiter' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, label: ghosts ? 'Segen wählen' : 'Beute wählen' });
-  d.classList.add(ghosts ? 'visit' : 'spoils');
+  d.classList.add(ghosts ? 'visit' : 'spoils'); if (ghosts) d.prepend(embers(34));
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
 function byRank(ids) {
@@ -484,13 +548,13 @@ function openToggles() {
 let bookKey = 'bogen+assa', bookCls = null;
 function bookDetail(k) {
   const d = G.def(k), fus = !!G.FUSIONS[k];
-  return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), h('p', {}, d.desc), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
+  return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), attackText(k, d), h('p', {}, d.desc), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
 }
 function openBook(k) {
   if (k) bookKey = k; if (k && G.FUSIONS[k]) bookCls = null;
   const body = h('div', { class: 'book' }), K = G.CLASS_KEYS;
   const pick = key => { bookKey = key; draw(); const f = body.querySelector(innerWidth < 1000 ? '.fus[aria-expanded=true]' : `.matrix [aria-pressed=true]`); if (f) f.focus({ preventScroll: innerWidth >= 1000 }); };
-  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), title: nameOf(key), 'aria-pressed': String(key === bookKey), onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, nameOf(key)));
+  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': key, 'aria-pressed': String(key === bookKey), onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, nameOf(key)));
   const draw = () => {
     if (innerWidth >= 1000) {
       const lit = G.parts(bookKey);
@@ -499,7 +563,7 @@ function openBook(k) {
     } else {
       const keys = bookCls ? [bookCls, ...FUSION_KEYS.filter(f => G.parts(f).includes(bookCls))] : FUSION_KEYS;
       body.replaceChildren(h('div', { class: 'flist' }, h('div', { class: 'chips' }, btn('Alle', () => { bookCls = null; draw(); }, '', { 'aria-pressed': String(!bookCls) }), K.map(c => btn(nameOf(c), () => { bookCls = c; bookKey = c; draw(); }, '', { 'aria-pressed': String(bookCls === c) }))),
-        keys.flatMap(f => [h('button', { type: 'button', class: 'fus', 'aria-expanded': String(f === bookKey), onclick: () => f === bookKey ? (bookKey = '', draw()) : pick(f) }, face(f, 96), h('span', {}, nameOf(f), h('small', {}, G.FUSIONS[f] ? partsText(f) : 'Grundklasse'))), f === bookKey && bookDetail(f)])));
+        keys.flatMap(f => [h('button', { type: 'button', class: 'fus', 'data-tip': f, 'aria-expanded': String(f === bookKey), onclick: () => f === bookKey ? (bookKey = '', draw()) : pick(f) }, face(f, 96), h('span', {}, nameOf(f), h('small', {}, G.FUSIONS[f] ? partsText(f) : 'Grundklasse'))), f === bookKey && bookDetail(f)])));
     }
   };
   if (!G.def(bookKey)) bookKey = 'bogen+assa';
@@ -517,17 +581,25 @@ function openSand(save) {
   if (!g.units.length) say('Figur wählen, dann aufs Feld tippen oder ziehen.');
 }
 function leaveSand() { demo = null; pal = null; const p = parked; parked = null; if (p) { enter('run', p); if (p.phase === 'bless') openBless(); } else showTitle(); }
+// Aufstellung ohne feste Feldmaße: Mitte des bebaubaren Bereichs, sonst der nächste freie Platz
+const midfield = () => { const C = G.CFG; return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
+function putNear(g, key, lvl, c, r) {
+  const C = G.CFG, spots = [];
+  for (let x = C.BUILD_MIN; x <= C.BUILD_MAX; x++) for (let y = 0; y < C.H; y++) if (canStand(x, y)) spots.push([Math.hypot(x - c, y - r), x, y]);
+  for (const [, x, y] of spots.sort((a, b) => a[0] - b[0])) { const u = g.place(key, lvl, x, y); if (u) return u; }
+  return null;
+}
 function runDemo(k) {
   if (inRun()) { persist(); parked = S; }
   const g = G.createGame({ sandbox: true, ancestor: mem.ancestor }); g.wave = sand.wave = 5; sand.mix = { ...DEMO_MIX };
-  g.place(k, 1, 12, 4); g.place('wache', 2, 10, 4); g.place('bogen', 2, 12, 3); g.place('speer', 1, 11, 5);
+  const [c, r] = midfield(), n = foot(); [[k, 1, 1, 0], ['wache', 2, -1, 0], ['bogen', 2, 2, -1], ['speer', 1, 0, 1]].forEach(([key, lvl, dc, dr]) => putNear(g, key, lvl, c + dc * n, r + dr * n));
   demo = { key: k, unit: g.units[0], done: false }; enter('sand', g); g.startWave(DEMO_MIX); prevPhase = 'fight'; paused = false; render();
 }
 const nextFusion = k => FUSION_KEYS[(FUSION_KEYS.indexOf(k) + 1) % FUSION_KEYS.length];
 function renderDemo() {
   ui.demo.hidden = !demo; if (!demo) return;
   const k = demo.key; ui.nums = h('p', { class: 'nums' });
-  ui.demo.replaceChildren(face(k, 192), h('div', {}, h('h2', {}, nameOf(k)), h('p', {}, G.def(k).desc), ui.nums),
+  ui.demo.replaceChildren(face(k, 192), h('div', { class: 'note' }, h('h2', {}, nameOf(k)), h('p', {}, G.def(k).desc), ui.nums),
     h('div', { class: 'btns' }, btn('Nochmal', () => runDemo(k)), btn('Nächste Fusion', () => runDemo(nextFusion(k)), 'main'), btn('Frei bauen', () => { if (S.phase === 'fight') S.abort(); demo = null; sand.own = true; prevPhase = S.phase; render(); })));
   demoNums();
 }
@@ -544,7 +616,7 @@ function renderSandDock() {
     tools = [segment('Art', [['k', 'Klassen'], ['f', 'Fusionen']], sand.group, v => { sand.group = v; pal = null; render(); }), segment('Stufe', [[1, 'Stufe 1'], [2, '2'], [3, '3']], sand.lvl, v => { sand.lvl = v; render(); })];
     content = (sand.group === 'k' ? G.CLASS_KEYS : FUSION_KEYS).map(k => {
       const pickPal = () => { pal = pal === k ? null : k; sel = null; report = null; render(); };
-      const b = h('button', { type: 'button', class: 'offer' + (pal === k ? ' sel' : ''), title: G.def(k).desc, 'aria-pressed': String(pal === k), onclick: e => { if (!e.detail) pickPal(); } }, face(k, 128), h('span', { style: 'overflow-wrap:anywhere;hyphens:auto' }, SHY[k] || nameOf(k)));
+      const b = h('button', { type: 'button', class: 'offer' + (pal === k ? ' sel' : ''), 'data-tip': k + ':' + sand.lvl, 'aria-pressed': String(pal === k), onclick: e => { if (!e.detail) pickPal(); } }, face(k, 128), h('span', { style: 'overflow-wrap:anywhere;hyphens:auto' }, SHY[k] || nameOf(k)));
       b.addEventListener('pointerdown', e => grab(e, { key: k, lvl: sand.lvl }, pickPal)); return b;
     });
   } else {
@@ -602,7 +674,7 @@ function showTitle() {
   screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
   document.body.classList.remove('fighting'); document.body.classList.add('on-title'); $('#hud').hidden = true; $('#title').hidden = false; sizes.observe($('#title'));
   S = G.createGame({ sandbox: true, seed: 7 }); // Kulisse
-  [['wache', 11, 4], ['speer', 11, 5], ['bogen', 12, 1], ['toten', 12, 6], ['glocke', 13, 3]].forEach(([k, c, r]) => S.place(k, 1, c, r));
+  const [mc, mr] = midfield(), n = foot(); [['wache', -1, 0], ['speer', -1, 1], ['bogen', 0, -2], ['toten', 0, 2], ['glocke', 1, -1]].forEach(([k, dc, dr]) => putNear(S, k, 1, mc + dc * n, mr + dr * n));
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.`;
   $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', newRun) : btn('Run beginnen', newRun, 'main'), btn('Übungsplatz', () => openSand())].filter(Boolean));
@@ -633,24 +705,41 @@ function loop(t) {
   if ((slowT += dt) > .2) { slowT = 0; if (S.phase === 'fight') { demoNums(); if (ui.dmg && sel) { ui.dmg.textContent = num(sel.done || 0); ui.squad.textContent = men(sel); } } }
 }
 
-function fail(text) { $('#titleBtns').replaceChildren(h('p', { class: 'fail', role: 'alert' }, text)); }
+// Ladebild: verschwindet, sobald Fotos und Vorlagen da sind, spätestens nach 15 Sekunden
+function loading() {
+  const el = $('#load'); if (!el) return;
+  const bar = el.querySelector('i'), text = el.querySelector('p'), t0 = performance.now(); let photos = !(G.SURF && G.SURF.ready), top = 0;
+  if (!photos) Promise.resolve(G.SURF.ready).catch(() => {}).then(() => { photos = true; });
+  const tick = () => {
+    if (!el.isConnected) return;
+    const drawn = V.ready !== false, over = performance.now() - t0 > 15000;
+    top = Math.max(top, .6 * (photos ? 1 : G.SURF.progress || 0) + .4 * (drawn ? 1 : V.progress || 0));
+    bar.style.transform = `scaleX(${top})`; el.setAttribute('aria-valuenow', Math.round(top * 100));
+    text.textContent = top < .35 ? 'Die Burg wird errichtet …' : top < .7 ? 'Der Wald wächst …' : 'Die Krieger sammeln sich …';
+    if ((photos && drawn) || over) { el.classList.add('done'); setTimeout(() => el.remove(), 700); } else setTimeout(tick, 80);
+  };
+  tick();
+}
+function fail(text) { const el = $('#load'); if (el) el.remove();  $('#titleBtns').replaceChildren(h('p', { class: 'fail', role: 'alert' }, text)); }
 function start(data) {
   const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
-  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0 };
+  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null };
   if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
   if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');
   const canvas = $('#field');
   try { V = G.createView(canvas, $('#float')); } catch (e) { console.error(e); return fail('Die 3D-Darstellung startet nicht. Vermutlich ist WebGL im Browser ausgeschaltet oder wird nicht unterstützt.'); }
-  V.canvasEl = canvas; bindInput(canvas);
+  V.canvasEl = canvas; bindInput(canvas); bindInfo(); applyDensity();
   addEventListener('resize', () => { V.resize(); if (screen !== 'title') render(); else layout(); });
   addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
   V.resize(); showTitle();
   if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop); loading();
   G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, render }; // nur zum Prüfen in der Konsole
 }
 const hot = window.claude && window.claude.hot;
 try { hot && hot.snapshot && hot.snapshot(snapshot); } catch (e) { console.warn(e); }
-if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+// erst das Ladebild zeichnen lassen, der Aufbau der Welt blockiert danach kurz
+const go = d => { let on = false; const run = () => { if (!on) { on = true; start(d); } }; requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }; // verdeckte Tabs zeichnen nicht
+if (hot && hot.ready) hot.ready(go); else go((hot && hot.data) || {});
 }

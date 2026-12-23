@@ -2,18 +2,22 @@
 <style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#f{position:absolute;inset:0;overflow:hidden;pointer-events:none}.proc{color:#f4e6bd;font:600 13px Georgia,serif;text-shadow:0 1px 3px #000,0 0 5px #000}#p{position:absolute;bottom:0;left:0;display:flex;flex-wrap:wrap}#p img{width:96px;height:96px;background:#3a352c;margin:2px}</style>
 <canvas id="c"></canvas><div id="f"></div><div id="p"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="../js/data.js"></script><script src="../js/sim.js"></script><script src="../js/kit.js"></script>
-<script src="../js/models-units.js"></script><script src="../js/models-foes.js"></script><script src="../js/models-world.js"></script><script src="../js/effects.js"></script><script src="../js/crowd.js"></script><script>if(/mock=1/.test(location.search)){const L=window.CWLOG={n:0,dead:0,ghost:0,clear:0,bad:0};G.createCrowd=()=>({begin(){},end(){},clear(){L.clear++},isSquad:e=>!e.big&&!["patch","wall","pavese"].includes(e.kind),height:()=>1,squad(e,o){L.n++;if(o.dead)L.dead++;if(o.ghost)L.ghost++;if(!o.tint||!(o.y>-9)||!(o.lvl>0))L.bad++}});}</script><script src="../js/view.js"></script>
+<script src="../js/data.js"></script><script src="../js/terrain.js"></script><script src="../js/sim.js"></script><script src="../js/kit.js"></script><script src="../js/surfaces.js"></script>
+<script src="../js/models-units.js"></script><script src="../js/models-foes.js"></script><script src="../js/world-nature.js"></script><script src="../js/world-buildings.js"></script><script src="../js/models-world.js"></script><script src="../js/life.js"></script><script src="../js/effects.js"></script><script src="../js/crowd.js"></script><script>if(/mock=1/.test(location.search)){const L=window.CWLOG={n:0,dead:0,ghost:0,clear:0,bad:0};G.createCrowd=()=>({begin(){},end(){},clear(){L.clear++},isSquad:e=>!e.big&&!["patch","wall","pavese"].includes(e.kind),height:()=>1,squad(e,o){L.n++;if(o.dead)L.dead++;if(o.ghost)L.ghost++;if(!o.tint||!(o.y>-9)||!(o.lvl>0))L.bad++}});}</script><script src="../js/view.js"></script>
 <script>
 // Testseite nur für js/view.js. Szenen: ?s=klassen|fusionen|gegner|welle|leer
 let V = G.createView(c, f), S, tempo = 1, acc = 0, last = 0, ms = 0; const q = new URLSearchParams(location.search);
 function neu(){ S = G.createGame({ seed: 5, sandbox: true }); V.setGame(S); }
+function stell(k,l,c,r){ for(let d=0;d<5;d++)for(let a=-d;a<=d;a++)for(let b=-d;b<=d;b++) if(Math.max(Math.abs(a),Math.abs(b))===d&&S.place(k,l,c+a,r+b)) return S.units[S.units.length-1]; return null; }
 const szene = {
   leer(){ neu(); },
-  klassen(){ neu(); G.CLASS_KEYS.forEach((k,i)=>{ S.place(k,1+i%3,8+(i%4)*3,i<4?3:6)||S.place(k,1+i%3,9+(i%4)*3,i<4?3:6); }); V.showGrid(true); },
-  fusionen(){ neu(); Object.keys(G.FUSIONS).forEach((k,i)=>{ let c=7+(i%10)*1, r=1+((i/10)|0)*3; S.place(k,1+i%3,c,r)||S.place(k,1+i%3,c,r+1); }); },
+  // Trupps mit Zwischenraum: nimmt den nächsten freien Platz um den gewünschten herum
+  klassen(){ neu(); G.CLASS_KEYS.forEach((k,i)=>stell(k,1+i%3,8+(i%4)*3,i<4?3:7)); V.showGrid(true); },
+  fusionen(){ neu(); Object.keys(G.FUSIONS).slice(+q.get('ab')||0).forEach((k,i)=>stell(k,1+i%3,4+(i%8)*2,1+((i/8)|0)*3)); },
   gegner(){ neu(); S.phase='fight'; Object.keys(G.ENEMIES).forEach((k,i)=>{ S.spawn(k,3+i*2.1,k==='koenig'?3:5); }); ['skel','shadow','patch','wall','pavese'].forEach((k,i)=>S.allies.push({id:900+i,kind:k,x:7+i*2,z:7.5,hp:50,maxHp:100,scale:k==='patch'?1.6:1,alive:true,spd:0,ttl:99,cd:9})); tempo=0; },
-  welle(){ neu(); S.wave=8; [['wache',3,9,4],['wache',2,9,5],['wache+speer',1,9,3],['bogen+alch',2,11,1],['bogen',3,12,1],['speer+alch',1,11,4],['speer+imker',1,9,6],['alch+toten',1,10,5],['assa+glocke',2,14,4],['glocke+toten',1,11,5],['bogen+imker',1,12,2],['assa',2,14,6],['alch+imker',1,11,7],['wache+toten',1,8,4],['imker+toten',1,12,6],['wache+bogen',1,8,5]].forEach(a=>S.place(...a)); S.startWave({pluen:14,wolf:9,schuetz:6,schild:6,wieder:8,kraehe:6,koloss:2,koenig:1}); },
+  welle(){ neu(); S.wave=8; [['wache',3,10,3],['wache+speer',2,10,5],['speer',2,10,7],['wache',1,10,9],['bogen',3,13,2],['bogen+alch',2,13,5],['bogen',1,13,8],['speer+imker',1,8,5],['alch+toten',1,15,6],['glocke',2,15,3],['assa',2,12,10],['imker',1,15,9]].forEach(a=>stell(...a)); S.startWave({pluen:4,wolf:2,schuetz:2,schild:3,wieder:3,kraehe:2,koloss:1}); },
+  // Leistung: ?s=masse&n=700, stehende und kämpfende Trupps
+  masse(){ neu(); const n=+q.get('n')||700; let m=0; for(let c=20;c>9;c-=2)for(let r=0;r<12;r+=2){ if(m>=n*.55) break; const u=stell(G.CLASS_KEYS[(c+r/2)%8|0],2,c,r); if(u) m=S.units.reduce((a,x)=>a+G.squadSize(x),0); } S.phase='fight'; let i=0; while(m<n&&i<60){ const k=['pluen','schild','wieder','schuetz','wolf'][i%5]; S.spawn(k,1+(i/6|0)*1.9,1+(i%6)*2); m+=G.squadSize({key:k}); i++; } },
 };
 function lauf(n){ for(let i=0;i<n;i++) S.step(1/60); }
 let hand = false;
@@ -25,3 +29,4 @@ function loop(t){ const dt=Math.min(.1,(t-last)/1000||0); last=t; if(!hand){ acc
 function portraets(l, px = 120){ p.innerHTML=''; (l||[...G.CLASS_KEYS,...Object.keys(G.FUSIONS),...Object.keys(G.ENEMIES),'skel','shadow','patch','wall','pavese']).forEach(k=>{ const i=new Image(); i.src=V.portrait(k,px); i.title=k; i.style.width=i.style.height=px+'px'; p.append(i); }); }
 if (q.get('p')) portraets();
 </script>
+<script src="messung.js"></script>

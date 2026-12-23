@@ -1,0 +1,4 @@
+<!doctype html><meta charset="utf-8"><title>Bildquellen</title><style>body{margin:0;background:#222;color:#fff;font:12px sans-serif;display:grid;grid-template-columns:repeat(7,1fr);gap:4px}img{width:100%;display:block}</style><body><script>
+for (const n of ['leafy_grass','leaves_forest_ground','forest_ground_04','brown_mud_03','mossy_rock','river_small_rocks','medieval_blocks_03','rustic_stone_wall_02','clay_plaster','old_planks_02','reed_roof_04','pine_bark']) { const d = document.createElement('div'); d.innerHTML = `<img src="../assets/${n}/diff.jpg"><span></span>`; document.body.append(d); const i = d.firstChild; i.onload = () => d.lastChild.textContent = n + ' ' + i.naturalWidth; }
+for (const n of ['rock_face_01','rock_face_02']) { const d = document.createElement('div'); d.innerHTML = `<img src="../assets/${n}/textures/${n}_diff_1k.jpg">${n}`; document.body.append(d); }
+</script>

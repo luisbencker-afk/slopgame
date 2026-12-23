@@ -10,15 +10,13 @@ const out = k => 1 - (1 - k) * (1 - k) * (1 - k); // schnell los, weich aus
 
 // ---------- Farben (einmal umrechnen, dann merken) ----------
 const cols = new Map();
-const C = hex => { let c = cols.get(hex); if (!c) cols.set(hex, c = new THREE.Color(hex)); return c; };
-// Leuchtendes und Bänder sind unbeleuchtet: bei sRGB-Ausgabe würden sie ausbleichen, darum hier kräftiger und tiefer
-let srgb = true; const GAM = new Float32Array(1025); for (let i = 0; i <= 1024; i++) GAM[i] = Math.pow(i / 1024, 1.65);
-const deep = v => srgb ? GAM[clamp(v * 1024 | 0, 0, 1024)] : v;
+const C = hex => { let c = cols.get(hex); if (!c) cols.set(hex, c = K.lin(hex)); return c; };
+const show = c => c.shown || (c.shown = K.show(c)); // Unbeleuchtetes soll nach der Entwicklung im notierten Ton erscheinen
 const tints = new Map();
-const soft = hex => { let c = tints.get(hex); if (!c) tints.set(hex, c = new THREE.Color(K.tint(hex))); return c; };
+const soft = hex => { let c = tints.get(hex); if (!c) tints.set(hex, c = K.lin(K.tint(hex))); return c; };
 // Pfeil oder glühendes Geschoss? Beige, Holz und Braun sind Schäfte, alles Farbige ist Feuer, Gift, Honig, Geist oder Wahn
 const kinds = new Map(), hsl = {};
-const isArrow = hex => { let a = kinds.get(hex); if (a === undefined) { C(hex).getHSL(hsl); const h = hsl.h * 360; kinds.set(hex, a = hsl.s < .2 || (h > 5 && h < 62 && (hsl.s < .4 || (h > 35 && hsl.l > .62)))); } return a; };
+const isArrow = hex => { let a = kinds.get(hex); if (a === undefined) { new THREE.Color(hex).getHSL(hsl); const h = hsl.h * 360; kinds.set(hex, a = hsl.s < .2 || (h > 5 && h < 62 && (hsl.s < .4 || (h > 35 && hsl.l > .62)))); } return a; };
 
 // ---------- Geländehöhe aus einer Tabelle (Bodenwellen fragen sie sehr oft ab) ----------
 const HX = -10, HZ = -5, HS = .25, HW = 149, HH = 81; let table = null;
@@ -30,16 +28,26 @@ function gy(x, z) {
   return (table[n] * (1 - a) + table[n + 1] * a) * (1 - b) + (table[n + HW] * (1 - a) + table[n + HW + 1] * a) * b;
 }
 
+// ---------- Weiche Bildtafeln für Glut und Staub: immer zur Kamera, Breite und Höhe aus der Skalierung, Form aus Rauschen ----------
+const tafel = glow => { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: glow ? THREE.AdditiveBlending : THREE.NormalBlending,
+  vertexShader: `varying vec2 q; varying vec3 col, w; varying float lang; void main() { q = position.xy; col = instanceColor; vec3 c = instanceMatrix[3].xyz; w = c; float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz); lang = clamp(sy / max(sx, 1e-4) - 1., 0., 1.);
+    vec4 v = viewMatrix * modelMatrix * vec4(c, 1.); v.xy += q * vec2(sx, sy) * ${glow ? '1.05' : '1.35'}; v.z += .06; gl_Position = projectionMatrix * v; }`,
+  fragmentShader: `varying vec2 q; varying vec3 col, w; varying float lang;
+    float h(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.y * 7.31); }
+    float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
+    void main() { vec2 p = q; float k = n(p * 2.6 + w.xz * 5. - vec2(0., w.y * 7.));
+      ${glow ? 'p.x += (k - .5) * .7 * lang * (.5 + p.y * .5); p.x *= mix(1., 1.15 + max(p.y, 0.) * 1.6, lang); float r = length(p), a = pow(max(0., 1. - r), 1.6); if (a < .004) discard; gl_FragColor = vec4(mix(col, col.rrr * vec3(1., .72, .36), a * a * .5) * vec3(1., .8, .62) * a * 2.1, 1.);'
+      : 'float r = length(p), a = smoothstep(1., .15, r + (k - .5) * .75) * .42; if (a < .004) discard; gl_FragColor = vec4(col * (.62 + .3 * p.y + .25 * k), a);'} }` }); m.raw = glow; return m; };
 // ---------- Puffer: jeden Frame neu beschrieben ----------
 class Pool {
   constructor(parent, geo, mat, max, order = 0) {
-    this.raw = !!mat.isMeshBasicMaterial;
+    this.raw = !!mat.raw;
     const m = this.m = new THREE.InstancedMesh(geo, mat, max); this.max = max; this.n = 0;
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
     m.frustumCulled = false; m.renderOrder = order; m.count = 0; m.visible = false; this.M = m.instanceMatrix.array; this.Co = m.instanceColor.array; parent.add(m);
   }
-  color(i, c, l) { i *= 3; if (this.raw) { this.Co[i] = deep(c.r * l); this.Co[i + 1] = deep(c.g * l); this.Co[i + 2] = deep(c.b * l); return; } this.Co[i] = c.r * l; this.Co[i + 1] = c.g * l; this.Co[i + 2] = c.b * l; }
+  color(i, c, l) { i *= 3; if (this.raw) { c = show(c); l *= 1.7; } this.Co[i] = c.r * l; this.Co[i + 1] = c.g * l; this.Co[i + 2] = c.b * l; }
   // Brocken, um zwei Achsen gedreht
   put(x, y, z, sx, sy, sz, ry, rx, c, l = 1) {
     if (this.n >= this.max) return; const i = this.n++, k = i * 16, M = this.M, a = Math.cos(ry), b = Math.sin(ry), d = Math.cos(rx), e = Math.sin(rx);
@@ -52,7 +60,7 @@ class Pool {
   }
   flush() { const m = this.m; m.count = this.n; m.visible = this.n > 0; if (!this.n) return; m.instanceMatrix.updateRange.count = this.n * 16; m.instanceMatrix.needsUpdate = true; m.instanceColor.updateRange.count = this.n * 3; m.instanceColor.needsUpdate = true; }
 }
-const cam = { x: 11, y: 14, z: 22, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 }; // zuletzt benutzte Kamera, aus onBeforeRender
+const cam = { x: G.CFG.W / 2, y: 14, z: G.CFG.H + 13, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0 }; // zuletzt benutzte Kamera, aus onBeforeRender
 class Ribbon {
   constructor(parent, quads, order) {
     this.max = quads; this.n = 0; const g = this.g = new THREE.BufferGeometry();
@@ -62,11 +70,11 @@ class Ribbon {
     g.setIndex(new THREE.BufferAttribute(ix, 1)); g.setDrawRange(0, 0);
     const m = this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6 }));
     m.frustumCulled = false; m.renderOrder = order; parent.add(m);
-    m.onBeforeRender = (r, s, c) => { const e = c.matrixWorld.elements; srgb = r.outputEncoding === THREE.sRGBEncoding; cam.rx = e[0]; cam.ry = e[1]; cam.rz = e[2]; cam.ux = e[4]; cam.uy = e[5]; cam.uz = e[6]; cam.x = e[12]; cam.y = e[13]; cam.z = e[14]; };
+    m.onBeforeRender = (r, s, c) => { const e = c.matrixWorld.elements; cam.rx = e[0]; cam.ry = e[1]; cam.rz = e[2]; cam.ux = e[4]; cam.uy = e[5]; cam.uz = e[6]; cam.x = e[12]; cam.y = e[13]; cam.z = e[14]; };
   }
   quad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, c, aa, ab, ac, ad) {
     if (this.n >= this.max) return; const i = this.n++, p = this.P, q = this.C; let k = i * 12;
-    p[k] = ax; p[k + 1] = ay; p[k + 2] = az; p[k + 3] = bx; p[k + 4] = by; p[k + 5] = bz; p[k + 6] = cx; p[k + 7] = cy; p[k + 8] = cz; p[k + 9] = dx; p[k + 10] = dy; p[k + 11] = dz; k = i * 16; const cr = deep(c.r), cg = deep(c.g), cb = deep(c.b);
+    p[k] = ax; p[k + 1] = ay; p[k + 2] = az; p[k + 3] = bx; p[k + 4] = by; p[k + 5] = bz; p[k + 6] = cx; p[k + 7] = cy; p[k + 8] = cz; p[k + 9] = dx; p[k + 10] = dy; p[k + 11] = dz; k = i * 16; c = show(c); const cr = c.r, cg = c.g, cb = c.b;
     for (let j = 0; j < 4; j++, k += 4) { q[k] = cr; q[k + 1] = cg; q[k + 2] = cb; q[k + 3] = j === 0 ? aa : j === 1 ? ab : j === 2 ? ac : ad; }
   }
   // Strich zwischen zwei Punkten, zur Kamera gedreht
@@ -103,9 +111,8 @@ const CHIP = 0, DUST = 1, GLOW = 2, WOOD = 3;
 
 G.createEffects = function ({ scene, floatLayer, project }) {
   const root = new THREE.Group(); root.name = 'effects'; scene.add(root);
-  const lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), glo = new THREE.MeshBasicMaterial({ color: 0xffffff });
-  const dus = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false });
-  const set = (a, b, c, d, r) => ({ chip: new Pool(root, K.GEO.rock, lam, a), wood: new Pool(root, K.GEO.box, lam, b), glow: new Pool(root, K.GEO.rock, glo, c), dust: new Pool(root, K.GEO.rock, dus, d, 4), rib: new Ribbon(root, r, 3) });
+  const lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), glo = tafel(true), dus = tafel(false), eben = new THREE.PlaneGeometry(2, 2);
+  const set = (a, b, c, d, r) => ({ chip: new Pool(root, K.GEO.rock, lam, a), wood: new Pool(root, K.GEO.box, lam, b), glow: new Pool(root, eben, glo, c, 5), dust: new Pool(root, eben, dus, d, 4), rib: new Ribbon(root, r, 3) });
   const E = set(1100, 2400, 600, 700, 9000), Z = set(1600, 64, 1400, 400, 8000);
   const each = (s, f) => { f(s.chip); f(s.wood); f(s.glow); f(s.dust); f(s.rib); };
   const reset = p => { p.n = 0; }, flush = p => p.flush();
@@ -172,7 +179,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       case 'proc': return text(x, z, f.text);
       case 'midnight': nightT = 1.3; return;
       case 'castle': {
-        const cx = 21.1, cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
+        const cx = G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1, cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
         burst(DUST, 13, cx, cy + .35, z, 2.4, 1.5, 1.1, .55, 0, C(P.stone)); burst(CHIP, 8, cx, cy + .9, z, 2.2, 3.2, 1, .17, 9, C(P.stoneDark)); burst(WOOD, 6, cx, cy + .8, z, 2, 3, 1, .22, 9, C(P.wood)); return;
       }
       case 'puff': burst(DUST, 9, x, y + .3, z, 1.5, 1, .75, .38, 0, soft(c ?? P.stone)); burst(CHIP, 3, x, y + .3, z, 1.3, 1.8, .6, .08, 8, soft(c ?? P.stone)); return;
@@ -182,9 +189,9 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     const o = free.pop(); if (!o) return;
     o.t = f.t; o.k = 0; o.dur = f.t === 'shot' ? Math.max(.05, f.dur) : DUR[f.t]; o.x = x; o.z = z; o.y = y; o.x2 = f.x2; o.z2 = f.z2; o.tgt = f.tgt || null; o.seed = Math.random() * 100; o.arc = f.arc || 0; o.r = f.r || f.len || 0; o.flag = !!(f.foe || f.moth); o.c = null;
     if (o.x2 !== undefined) o.y2 = o.tgt ? mid(o.tgt) : gy(o.x2, o.z2) + .6;
-    if (f.t === 'shot') { o.y += .8; o.flag = isArrow(c); o.c = o.flag ? soft(c) : C(c);
+    if (f.t === 'shot') { o.y += G.squadSize ? .42 : .8; o.flag = isArrow(c); o.c = o.flag ? soft(c) : C(c);
       // Salve: ein Ereignis, mehrere Geschosse. Das erste trifft genau nach dur, die übrigen bis 0,16 s später. Kurze Querschläger bleiben einzeln
-      o.n = o.dur < .13 || !G.squadSize ? 1 : live.length > 160 ? 2 : o.flag ? 4 + (o.seed % 3 | 0) : 3; o.hits = 0; o.k0 = o.dur; o.dur += o.n > 1 ? .17 : 0; }
+      o.n = o.dur < .13 || !G.squadSize ? 1 : live.length > 160 ? 3 : o.flag ? 8 + (o.seed % 4 | 0) : 4; o.hits = 0; o.k0 = o.dur; o.dur += o.n > 1 ? .17 : 0; }
     else if (f.t === 'ring') { o.c = soft(c ?? P.linen); if (o.r > 3) o.dur = .8; const n = calm ? 0 : Math.min(14, 4 + o.r * 4 | 0); for (let i = 0; i < n; i++) { const a = (i + Math.random()) / n * TAU, ca = Math.cos(a), sa = Math.sin(a), d = o.r * .55, qx = x + ca * d, qz = z + sa * d; part(i % 3 ? DUST : CHIP, qx, gy(qx, qz) + .1, qz, ca * o.r * 1.2, i % 3 ? .35 : 1.6, sa * o.r * 1.2, .55, i % 3 ? .3 : .09, i % 3 ? 0 : 8, i % 3 ? C(P.path) : o.c); } }
     else if (f.t === 'dash') { burst(DUST, 4, x, y + .3, z, .8, .5, .5, .42, 0, C(P.black)); burst(DUST, 3, o.x2, gy(o.x2, o.z2) + .15, o.z2, 1, .4, .45, .3, 0, C(P.path)); }
     else if (f.t === 'bolt') burst(DUST, 4, x, y + .6, z, .9, .4, .5, .3, 0, C(P.stone));
@@ -205,11 +212,11 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       const R = E.rib, X = o.x2 - o.x, Z = o.z2 - o.z, L = Math.hypot(X, Z) || .1, sx = -Z / L, sz = X / L, t = k * o.dur;
       for (let i = 0; i < o.n; i++) {
         const h = i ? Math.sin(o.seed * 5.3 + i * 4.7) : 0, h2 = i ? Math.sin(o.seed * 9.1 + i * 2.9) : 0, q = (t - (i ? .02 + (i - 1) * .13 / Math.max(1, o.n - 2) : 0)) / o.k0; if (q < 0) continue;
-        const wide = i ? ((i % 2 ? 1 : -1) * (.14 + (i >> 1) * .15)) : 0; off.ax = sx * wide + X / L * h * .2; off.az = sz * wide + Z / L * h * .2; off.bx = sx * h * .34 + X / L * h2 * .3; off.bz = sz * h * .34 + Z / L * h2 * .3; off.by = h2 * .16; off.arc = o.arc * (1 + h * .22) + (o.flag && o.n > 1 ? L * .035 : 0);
+        const wide = i ? ((i % 2 ? 1 : -1) * (.1 + (i >> 1) * .16)) : 0; off.ax = sx * wide + X / L * h * .2; off.az = sz * wide + Z / L * h * .2; off.bx = sx * h * .6 + X / L * h2 * .4; off.bz = sz * h * .6 + Z / L * h2 * .3; off.by = h2 * .16; off.arc = o.arc * (1 + h * .22) + (o.flag && o.n > 1 ? L * .035 : 0);
         if (q >= 1) { if (!(o.hits & 1 << i)) { o.hits |= 1 << i; impact(o, i); } continue; }
         const a = path(o, q, v0), b = path(o, q - Math.min(.5, .3 / L), v1), dx = a.x - b.x + X * .01, dy = a.y - b.y, dz = a.z - b.z + Z * .01;
         if (o.flag) {
-          const e = .5 / (Math.hypot(dx, dy, dz) || 1), m = i ? .85 : 1; E.wood.along(a.x, a.y, a.z, dx, dy, dz, .48 * m, .032, C(P.straw)); E.wood.along(a.x - dx * e * .4, a.y - dy * e * .4, a.z - dz * e * .4, dx, dy, dz, .13 * m, .065 * m, o.c); if (!i) E.wood.along(a.x + dx * e * .5, a.y + dy * e * .5, a.z + dz * e * .5, dx, dy, dz, .09, .06, C(P.iron));
+          const e = .5 / (Math.hypot(dx, dy, dz) || 1), m = i ? .66 : .74; E.wood.along(a.x, a.y, a.z, dx, dy, dz, .48 * m, .021, C(P.straw)); E.wood.along(a.x - dx * e * .4, a.y - dy * e * .4, a.z - dz * e * .4, dx, dy, dz, .13 * m, .046 * m, o.c); if (!i) E.wood.along(a.x + dx * e * .5, a.y + dy * e * .5, a.z + dz * e * .5, dx, dy, dz, .07, .036, C(P.iron));
           const c = path(o, q - 1 / L, v1); R.line(c.x, c.y, c.z, a.x, a.y, a.z, .01, .045, o.c, 0, i ? .22 : .4);
         } else {
           const m = i ? .62 : 1; E.glow.put(a.x, a.y, a.z, .17 * m, .17 * m, .17 * m, T * 9 + i, T * 7, o.c, 1.1); let ax = a.x, ay = a.y, az = a.z;
@@ -227,18 +234,18 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       }
     },
     slash(o, k) { // mehrere kurze Hiebe an der Kampflinie zwischen beiden Trupps
-      const X = o.x2 - o.x, Z = o.z2 - o.z, d = Math.hypot(X, Z) || 1, ux = X / d, uz = Z / d, a = Math.atan2(uz, ux), n = G.squadSize ? 3 : 1, c = C(o.flag ? P.rust : P.bone), N = 7;
+      const X = o.x2 - o.x, Z = o.z2 - o.z, d = Math.hypot(X, Z) || 1, ux = X / d, uz = Z / d, a = Math.atan2(uz, ux), n = G.squadSize ? 5 : 1, c = C(o.flag ? P.rust : P.bone), N = 7;
       for (let j = 0; j < n; j++) {
         const kk = calm ? k : clamp(k * 1.5 - (j * 7 + o.seed | 0) % 3 * .22, 0, 1); if (kk <= 0 || kk >= 1) continue;
-        const w = (j - (n - 1) / 2) * .36, r = n > 1 ? .44 : clamp(d * .85, .55, 1.15), fwd = n > 1 ? Math.max(0, d * .5 - .18) : 0, cx = o.x + ux * fwd - uz * w, cz = o.z + uz * fwd + ux * w, y = gy(cx, cz) + .55, dir = (o.seed + j) % 2 < 1 ? 1 : -1, h = calm ? 1 : out(Math.min(1, kk * 1.7)), fade = Math.min(1, (1 - kk) * 2); let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0;
+        const w = (j - (n - 1) / 2) * .33, r = n > 1 ? .27 : clamp(d * .85, .55, 1.15), fwd = n > 1 ? Math.max(0, d * .5 - .12) : 0, cx = o.x + ux * fwd - uz * w, cz = o.z + uz * fwd + ux * w, y = gy(cx, cz) + (n > 1 ? .3 : .55), dir = (o.seed + j) % 2 < 1 ? 1 : -1, h = calm ? 1 : out(Math.min(1, kk * 1.7)), fade = Math.min(1, (1 - kk) * 2); let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0;
         for (let i = 0; i <= N; i++) { const q = i / N, t = a + dir * (-1.15 + 2.3 * h * q), wd = r * .42 * Math.sin(Math.min(1, q * 1.12) * PI) * (.5 + q * .5), ca = Math.cos(t), sa = Math.sin(t), yy = y + dir * (q * h - .5) * .3, ox = cx + ca * r, oz = cz + sa * r, ix = cx + ca * (r - wd), iz = cz + sa * (r - wd); if (i) E.rib.quad(lx, ly, lz, ox, yy, oz, ix, yy, iz, mx, my, mz, c, .9 * fade * (q - 1 / N), .9 * fade * q, .25 * fade, .25 * fade); lx = ox; ly = yy; lz = oz; mx = ix; my = yy; mz = iz; }
       }
     },
     thrust(o, k) { // Spießreihe: der mittlere Stoß zeigt die volle Reichweite
-      const d = Math.hypot(o.x2 - o.x, o.z2 - o.z) || 1, ux = (o.x2 - o.x) / d, uz = (o.z2 - o.z) / d, n = G.squadSize ? 3 : 1, c = C(P.bone);
+      const d = Math.hypot(o.x2 - o.x, o.z2 - o.z) || 1, ux = (o.x2 - o.x) / d, uz = (o.z2 - o.z) / d, n = G.squadSize ? 5 : 1, c = C(P.bone);
       for (let j = 0; j < n; j++) {
-        const s = j === 1 || n < 2, kk = calm || s ? k : clamp(k * 1.25 - .12 * j, 0, 1); if (kk <= 0 || kk >= 1) continue;
-        const w = n > 1 ? (j - 1) * .27 : 0, L = (o.r || d) * (s ? 1 : .86), h = calm ? 1 : out(Math.min(1, kk * 2)), f = Math.min(1, (1 - kk) * 2) * (s ? 1 : .7), e = L * h, bx = o.x - uz * w, bz = o.z + ux * w, x = bx + ux * e, z = bz + uz * e, y0 = o.y + .5, y = Math.max(gy(x, z) + .45, y0 - .05), mxx = bx + ux * e * .78, mz = bz + uz * e * .78, my = y0 + (y - y0) * .78, t = s ? .16 : .11;
+        const s = j === 2 || n < 2, kk = calm || s ? k : clamp(k * 1.25 - .12 * j, 0, 1); if (kk <= 0 || kk >= 1) continue;
+        const w = n > 1 ? (j - 2) * .3 : 0, L = (o.r || d) * (s ? 1 : .86), h = calm ? 1 : out(Math.min(1, kk * 2)), f = Math.min(1, (1 - kk) * 2) * (s ? 1 : .7), e = L * h, bx = o.x - uz * w, bz = o.z + ux * w, x = bx + ux * e, z = bz + uz * e, y0 = o.y + (n > 1 ? .3 : .5), y = Math.max(gy(x, z) + (n > 1 ? .28 : .45), y0 - .05), mxx = bx + ux * e * .78, mz = bz + uz * e * .78, my = y0 + (y - y0) * .78, t = n > 1 ? .06 : .16;
         E.rib.line(bx + ux * .25, y0, bz + uz * .25, mxx, my, mz, .03, t, c, 0, .75 * f); E.rib.line(mxx, my, mz, x, y, z, t, .01, c, .85 * f, .95 * f);
       }
     },
@@ -283,6 +290,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     const bees = e.bees ? e.bees.length : 0; if (!(e.burn || e.poison || bees || e.stun > 0 || e.slow > 0 || e.mark > 0 || e.conf > 0 || e.inv > 0 || e.haste > 0)) return;
     fresh(); const t = (calm ? 0 : T) + s.p, w = mob ? .4 : clamp(h * .24, .2, .7), R = Z.rib, feet = mob ? .58 : clamp(h * .36, .32, 1.1), big = clamp(Math.sqrt(h), .9, 1.6); let top = y + h + .1;
     if (e.burn) for (let i = 0; i < 8; i++) { const q = (t * 1.5 + i * .37) % 1, a = i * 2.4 + s.p, m = (1 - q * .85) * .19 * big; Z.glow.put(x + Math.cos(a) * w * (1 - q * .5), y + h * (.25 + q * .75), z + Math.sin(a) * w * (1 - q * .5), m, m * 1.7, m, a + q * 2, 0, C(i % 3 ? P.ember : P.lantern)); }
+    if (e.burn && !calm) for (let i = 0; i < 3; i++) { const q = (t * .45 + i / 3 + s.p) % 1, m = (.12 + q * .3) * big * Math.min(1, (1 - q) * 3); Z.dust.put(x + Math.sin(i * 2.1 + s.p + q) * w * .5 + q * .25, y + h * (.8 + q * 1.5), z, m, m, m, 0, 0, C(P.black), 1.6); }
     if (e.poison) for (let i = 0; i < 4; i++) { const q = (t * .7 + i * .29) % 1, a = i * 1.9 + s.p + 1, m = Math.sin(q * PI) * .12 * big; Z.glow.put(x + Math.cos(a) * w * 1.15, y + h * (.8 - q * .6), z + Math.sin(a) * w * 1.15, m, m * 1.25, m, a, 0, C(P.poison)); if (i < 2) { const g = .32 * big; Z.dust.put(x + Math.cos(a + t * .5) * w, y + .12 + i * .1, z + Math.sin(a + t * .5) * w, g, g * .6, g, a, 0, C(P.poison)); } }
     for (let i = 0; i < bees; i++) { const a = t * (3 + i % 3 * .7) + i * TAU / bees, r = w + .14 + i % 2 * .07; bug(Z, x + Math.cos(a) * r, y + h * .6 + Math.sin(a * 1.6 + i) * .2 * h, z + Math.sin(a) * r, i, e.bees[i].moth, t * 4 + i); }
     if (e.slow > 0) for (let i = 0; i < 4; i++) R.ground(x, z, feet, feet + .07, C(0x8fa9b5), .85, .85, 4, i * PI / 2 + .25 + t * .15, 1.05);
@@ -298,7 +306,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     hon.length = 0; for (const e of list) if (e.honey && e.alive !== false && hon.length < 80) hon.push(e); if (!hon.length) return; fresh();
     const c = C(P.honey), R = Z.rib;
     for (let i = 0; i < hon.length; i++) {
-      const e = hon[i], a = seen.get(e), ex = a ? a.x : e.x, ez = a ? a.z : e.z, ey = a ? a.y + a.h * .5 : gy(ex, ez) + .5, r = G.squadSize && G.squadSize(e) > 1 ? .55 : a ? clamp(a.h * .36, .3, 1) : .34; let n = null, nd = 36;
+      const e = hon[i], a = seen.get(e), ex = a ? a.x : e.x, ez = a ? a.z : e.z, ey = a ? a.y + a.h * .5 : gy(ex, ez) + .5, r = G.squadSize && G.squadSize(e) > 1 ? .85 : a ? clamp(a.h * .36, .3, 1) : .34; let n = null, nd = 36;
       R.ground(ex, ez, 0, r, c, .75, .45, 9, i, TAU, .04);
       for (let j = 0; j < i; j++) { const o = hon[j]; if (o.honey !== e.honey) continue; const d = (o.x - e.x) ** 2 + (o.z - e.z) ** 2; if (d < nd) { nd = d; n = o; } } if (!n) continue;
       const b = seen.get(n), bx = b ? b.x : n.x, bz = b ? b.z : n.z, by = b ? b.y + b.h * .5 : gy(bx, bz) + .5, sag = .08 + Math.sqrt(nd) * .09; let x = ex, y = ey, z = ez, w = .1;

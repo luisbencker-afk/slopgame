@@ -140,7 +140,7 @@ G.createGame = function (opts = {}) {
 
   // ---------- Laden ----------
   const classPool = () => G.CLASS_KEYS.filter(k => k !== S.banned);
-  // Ein Angebot ist 'klasse' (Stufe 1) oder 'schlüssel:stufe'. Bessere Ware ist etwas günstiger als die einzelnen Trupps, aber nie billiger als ihr Verkaufswert
+  // Ein Angebot ist 'klasse' (Stufe 1) oder 'schlüssel:stufe'. Bessere Ware kostet mindestens so viel wie selbst kombiniert, sonst wird man durch Kaufen zu schnell stark
   S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1] }; };
   const odds = k => { const m = C.MARKET[k]; return S.wave < m.FROM ? 0 : Math.min(m.MAX, m.START + m.STEP * (S.wave - m.FROM)); };
   const fusionWare = lvl => { const ok = Object.keys(G.FUSIONS).filter(k => !G.parts(k).includes(S.banned)), mine = [...S.units, ...S.bench].filter(u => u && ok.includes(u.key) && u.lvl < C.MAX_LVL).map(u => u.key); return (mine.length && rng() < .4 ? pick(mine) : pick(ok)) + ':' + lvl; };

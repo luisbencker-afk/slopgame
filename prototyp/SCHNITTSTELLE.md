@@ -216,7 +216,7 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 ## Laden
 - `S.shop[i]` ist `null`, `'klasse'` (Stufe 1) oder `'schlüssel:stufe'`. `S.offer(ware)` liefert `{ key, lvl, cost }`.
 - `CFG.MARKET` steuert, ab welcher Welle Stufe 2, Fusionen und Fusionen auf Stufe 2 ausliegen und wie oft. In der ersten Welle liegt die neue Ware sicher einmal aus.
-- Preise in `CFG.CLASS_COST` und `CFG.FUSION_COST`, nie unter dem Verkaufswert (`S.value`).
+- Preise in `CFG.CLASS_COST` und `CFG.FUSION_COST`, nie unter dem Verkaufswert (`S.value`) und nie billiger als selbst kombiniert (Wunsch der Nutzer: Kaufen soll nicht zu schnell stark machen). Beim Nachstellen prüfen, dass ein Bot, der starke Ware bevorzugt, nicht öfter gewinnt als einer ohne sie.
 
 ## Tag und Nacht, Zauber (Wunsch der Nutzer)
 - `js/view.js`, `DAY`/`daylight`: sechs Wellen sind ein Tag (heller Tag, goldener Abend, blaue Stunde, tiefe Nacht, Morgengrauen, Vormittag; Namen in `G.DAYTIME`, data.js). In der Schlacht rückt die Zeit sichtbar vor. Nur Stimmung, keine Werte. Zum Testen: `G.CFG_VIEW.hour = 0..5`, mit `delete` wieder frei.

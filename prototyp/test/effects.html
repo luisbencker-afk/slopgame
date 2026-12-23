@@ -1,0 +1,43 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Effekttest</title>
+<style>html,body{margin:0;height:100%;background:#171a16;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#f,#l{position:absolute;inset:0;overflow:hidden;pointer-events:none}.proc{font:700 17px/1 'Alegreya Sans',sans-serif;color:#e8dfc6;white-space:nowrap;text-shadow:0 0 4px #000,0 1px 2px #000}#l div{position:absolute;font:12px sans-serif;color:#ddd;transform:translate(-50%,0);text-shadow:0 1px 2px #000}#i{position:absolute;left:8px;bottom:8px;font:12px monospace;color:#ccc}</style>
+<canvas id="c"></canvas><div id="f"></div><div id="l"></div><div id="i"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/data.js"></script><script src="../js/sim.js"></script><script src="../js/kit.js"></script><script src="../js/effects.js"></script>
+<script>
+// Testseite nur für js/effects.js. Läuft in Schleife; ?halt=0.2 friert alle Effekte 0,2 s nach dem Start ein.
+// Konsole: zeig(0.2) · last(400) · FX.clear()
+if (new URLSearchParams(location.search).has('ruhig')) window.matchMedia = () => ({ matches: true }); // reduzierte Bewegung erzwingen
+const K = G.K, P = K.PAL, q = new URLSearchParams(location.search), $ = id => document.getElementById(id);
+const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true }); R.outputEncoding = THREE.sRGBEncoding; if (q.has('aces')) R.toneMapping = THREE.ACESFilmicToneMapping; R.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x2a2f2b); scene.fog = new THREE.Fog(0x2a2f2b, 45, 140);
+scene.add(new THREE.HemisphereLight(0xaab4b8, 0x3a3428, .55)); const sun = new THREE.DirectionalLight(0xffe2b8, .75); sun.position.set(-8, 12, 6); scene.add(sun);
+const g = new THREE.PlaneGeometry(34, 18, 136, 72); g.rotateX(-Math.PI / 2); g.translate(11, 0, 4.5); { const a = g.attributes.position; for (let i = 0; i < a.count; i++) a.setY(i, G.height(a.getX(i), a.getZ(i))); } scene.add(new THREE.Mesh(g, K.mat(0x3f4630)));
+const cam = new THREE.PerspectiveCamera(32, 1, .1, 200), v = new THREE.Vector3(); let W, H;
+const project = (x, y, z) => { v.set(x, y, z).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H, visible: v.z < 1 }; };
+const FX = G.createEffects({ scene, floatLayer: $('f'), project });
+const figs = [], fig = (x, z, foe, st = {}) => { const m = K.make(foe ? 'foe' : 'unit', () => K.human({ coat: foe ? P.rust : P.linen })), e = { x, z, alive: true, scale: 1, m, ...st }; m.position.set(x, G.height(x, z), z); m.rotation.y = foe ? -Math.PI / 2 : Math.PI / 2; if (foe) m.rotation.y *= -1; else m.rotation.y *= -1; scene.add(m); figs.push(e); return e; };
+const label = (x, z, t) => { const d = document.createElement('div'); d.textContent = t; d.p = [x, z]; $('l').append(d); };
+const list = [], ev = (x, z, name, o) => { label(x, z + .5, name); list.push(o); };
+// Reihe 1 (hinten): Wege; Einheit rechts, Gegner links
+const paar = (x, z, L, name, o) => { fig(x + L, z); const t = fig(x, z, 1); ev(x + L / 2, z, name, { x: x + L, z, x2: x, z2: z, ...(o.t === 'shot' ? { tgt: t, dur: .08 + L * .045 } : {}), ...o }); };
+paar(1, .2, 3.4, 'Pfeil', { t: 'shot', color: 0xd9cfae, arc: .4 }); paar(6, .2, 3.4, 'Feuer', { t: 'shot', color: 0xe2642a, arc: 1.6 }); paar(12.5, .2, 3.4, 'Honigpfeil', { t: 'shot', color: 0xe0b040, arc: .4 }); paar(17.5, .2, 3, 'Wahn', { t: 'shot', color: 0xa07ac0, arc: 1.6 });
+paar(1, 2.4, 1, 'slash', { t: 'slash' }); paar(3.6, 2.4, 1, 'slash Gegner', { t: 'slash', foe: 1 }); paar(6.3, 2.4, 1.6, 'thrust', { t: 'thrust', len: 1.8 }); paar(9.6, 2.4, 3, 'dash', { t: 'dash' }); paar(14, 2.4, 2.4, 'zap', { t: 'zap' }); paar(18, 2.4, 2.8, 'swarm', { t: 'swarm' });
+ev(1.5, 4.6, 'ring Glocke', { t: 'ring', x: 1.5, z: 4.6, r: 1.6, color: 0xd9c98a }); ev(5.4, 4.6, 'ring Feuer', { t: 'ring', x: 5.4, z: 4.6, r: 1.3, color: 0xe2642a }); ev(8.4, 4.6, 'puff', { t: 'puff', x: 8.4, z: 4.6, color: 0x8f8a78 }); ev(10, 4.6, 'death', { t: 'death', x: 10, z: 4.6, scale: 1 }); ev(12.2, 4.6, 'death groß', { t: 'death', x: 12.2, z: 4.6, scale: 2.7 }); fig(14, 4.6); ev(14, 4.6, 'heal', { t: 'heal', x: 14, z: 4.6 }); fig(15.5, 4.6); ev(15.5, 4.6, 'miss', { t: 'miss', x: 15.5, z: 4.6 }); paar(17, 4.6, 2.4, 'Motten', { t: 'swarm', moth: 1 });
+list.push({ t: 'castle', z: 4.5, n: 5 }, { t: 'castle', z: 4.8, n: 7 }); label(21.2, 5.2, 'castle 5+7');
+ev(14, 6.4, 'row', { t: 'row', x: 14, z: 6.4 }); ev(3, 6.4, 'bolt', { t: 'bolt', x: 6.5, z: 6.4, x2: -4, z2: 6.4 });
+list.push({ t: 'proc', x: 8, z: 4.6, text: 'Aufgespießt' }, { t: 'proc', x: 8.3, z: 4.7, text: 'Aufgespießt' }, { t: 'proc', x: 8.4, z: 4.6, text: 'DONG' }, { t: 'proc', x: 8.2, z: 4.8, text: 'Kettenblitz' });
+// Zustände vorn
+const bee = (n, moth) => Array.from({ length: n }, () => ({ moth })), Zs = { burn: { burn: {} }, poison: { poison: {} }, 'bees 2': { bees: bee(2) }, 'bees 8': { bees: bee(8) }, moth: { bees: bee(4, 1) }, stun: { stun: 1 }, slow: { slow: 1 }, mark: { mark: 1 }, conf: { conf: 1 }, inv: { inv: 1 }, haste: { haste: 1 }, alles: { burn: {}, poison: {}, bees: bee(5), stun: 1, slow: 1, mark: 1, conf: 1 } };
+Object.entries(Zs).forEach(([n, s], i) => { const x = 1 + i * 1.65; fig(x, 8.6, n !== 'inv' && n !== 'haste', s); label(x, 9.1, n); });
+[[1, 11], [2.4, 11.4], [3.6, 10.7], [4.6, 11.5]].forEach(a => fig(...a, 1, { honey: 7 })); [[7, 11], [8.6, 11.3]].forEach(a => fig(...a, 1, { honey: 8 })); label(3, 12, 'links 7'); label(8, 12, 'links 8');
+function size() { W = innerWidth; H = innerHeight; R.setSize(W, H, false); cam.aspect = W / H; const d = Math.max(1, 1.75 / cam.aspect); cam.position.set(11, 17 * d, 5 + 19 * d); cam.lookAt(11, 0, 5.4); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); if (q.get('nah')) { const [x, z] = q.get('nah').split(',').map(Number); cam.position.set(x, 9, z + 10); cam.lookAt(x, 0, z); cam.updateMatrixWorld(); } for (const d of $('l').children) { const p = project(d.p[0], G.height(...d.p), d.p[1]); d.style.left = p.x + 'px'; d.style.top = p.y + 'px'; } }
+let ms = 0, worst = 0;
+function bild(dt) { const a = performance.now(); FX.update(dt); for (const e of figs) FX.status(e, e.x, G.height(e.x, e.z), e.z, dt, 1.05); FX.links(figs); const b = performance.now() - a; ms = ms * .95 + b * .05; worst = Math.max(worst, b); R.render(scene, cam); }
+const los = () => FX.play(list.map(o => ({ ...o })));
+function zeig(t) { halt = true; FX.clear(); bild(1 / 60); los(); for (let i = 0; i < t * 60; i++) bild(1 / 60); bild(0); return FX.stats; }
+// Dauerlast: n Ereignisse in jedem Frame, über s Sekunden; liefert Millisekunden für play+update+status
+function last(n, s = 2) { halt = true; FX.clear(); const T = [], ty = ['shot', 'slash', 'ring', 'thrust', 'death', 'puff', 'zap', 'swarm', 'dash', 'heal', 'proc', 'bolt', 'castle', 'row']; for (let k = 0; k < s * 60; k++) { const l = Array.from({ length: n }, (_, i) => ({ t: ty[(i + k) % ty.length], x: Math.random() * 20, z: Math.random() * 9, x2: Math.random() * 20, z2: Math.random() * 9, r: 1.6, dur: .4, arc: .4, color: 0xe2642a, scale: 1, n: 1, text: 'T' + i % 30 })); const a = performance.now(); FX.play(l); if (l.length) throw Error('Liste nicht geleert'); FX.update(1 / 60); for (const e of figs) FX.status(e, e.x, 0, e.z, 1 / 60, 1); T.push(performance.now() - a); R.render(scene, cam); } T.sort((a, b) => a - b); return { median: T[T.length >> 1], p95: T[T.length * .95 | 0], max: T[T.length - 1], ...FX.stats, texte: [...$('f').children].filter(e => e.className === 'proc' && e.style.visibility === 'visible').length, calls: R.info.render.calls }; }
+let halt = false, prev = 0, wait = 0; onresize = size; size();
+function loop(t) { const dt = Math.min(.1, (t - prev) / 1000 || 0); prev = t; if (!halt) { if ((wait -= dt) <= 0) { wait = 2.2; los(); } bild(dt); $('i').textContent = `${ms.toFixed(2)} ms · ${JSON.stringify(FX.stats)}`; } requestAnimationFrame(loop); }
+if (q.has('halt')) zeig(+q.get('halt')); requestAnimationFrame(loop);
+</script></html>

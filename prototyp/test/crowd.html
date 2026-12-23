@@ -1,0 +1,44 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><title>Trupptest</title>
+<style>html,body{margin:0;height:100%;background:#171a16;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#f{position:absolute;inset:0;overflow:hidden;pointer-events:none}.proc{font:700 15px/1 sans-serif;color:#e8dfc6;white-space:nowrap;text-shadow:0 0 4px #000}#i{position:absolute;left:8px;bottom:8px;font:12px monospace;color:#fff;text-shadow:0 1px 2px #000}</style>
+<canvas id="c"></canvas><div id="f"></div><div id="i"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/data.js"></script><script src="../js/sim.js"></script><script src="../js/kit.js"></script><script src="../js/models-units.js"></script><script src="../js/models-foes.js"></script><script src="../js/models-world.js"></script><script src="../js/effects.js"></script><script src="../js/crowd.js"></script>
+<script>
+// Testseite nur für js/crowd.js mit Effekten, ohne view.js. ?s=klassen|fusionen|gegner|welle  &nah=x,z,abstand  &halt  &schatten=0
+// Konsole: lauf(sekunden) · messen(sekunden)
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search);
+const R = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' }); R.setPixelRatio(Math.min(1.75, devicePixelRatio)); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(), W = G.M.world(); scene.add(W.group); scene.background = new THREE.Color(0x7d8284);
+const cam = new THREE.PerspectiveCamera(30, 1, 1, 260), v = new THREE.Vector3(); let w, h;
+const FX = G.createEffects({ scene, floatLayer: $('f'), project: (x, y, z) => { v.set(x, y, z).project(cam); return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, visible: v.z < 1 }; } });
+const CR = G.createCrowd({ scene }); if (q.get('schatten') === '0') CR.shadows = false;
+let S, T = 0, manual = q.has('halt'), prev = 0; const last = new Map(), solo = new Map();
+const szene = {
+  klassen() { G.CLASS_KEYS.forEach((k, i) => { for (let l = 1; l <= 3; l++) S.place(k, l, 8 + i % 4 * 3 + (i > 3 ? 1 : 0), (i < 4 ? 0 : 4) + l); }); },
+  fusionen() { Object.keys(G.FUSIONS).forEach((k, i) => { for (let c = 7 + i % 7 * 2; c < 20; c++) if (S.place(k, 1 + i % 3, c, 1 + (i / 7 | 0) * 2)) break; }); },
+  gegner() { S.phase = 'fight'; ['pluen', 'wolf', 'schuetz', 'schild', 'wieder'].forEach((k, i) => S.spawn(k, 8 + i * 2, 5)); ['skel', 'shadow'].forEach((k, i) => S.allies.push({ id: 900 + i, kind: k, x: 9 + i * 2, z: 7, hp: 100, maxHp: 100, scale: 1, alive: true, spd: 0, ttl: 99, cd: 9 })); frei = 1; },
+  welle() { S.wave = 8; const K = ['wache', 'speer', 'wache+speer', 'wache+bogen', 'bogen', 'bogen', 'bogen+alch', 'alch', 'glocke', 'imker', 'toten', 'assa', 'speer+imker', 'bogen+imker', 'assa+glocke', 'alch+toten']; K.forEach((k, i) => { const c = 9 + (i / 6 | 0) * 1, r = 1 + i % 6; for (let d = 0; d < 6; d++) if (S.place(k, 2 + i % 2, c + d, r)) break; }); S.startWave({ pluen: 18, wolf: 8, schuetz: 6, schild: 6, wieder: 8, koloss: 1 }); },
+}; let frei = 0;
+function modell(e, key) { let m = solo.get(e); if (!m) { m = e.kind && !e.key ? G.M.ally(e.kind) : G.M.enemy(key); scene.add(m); solo.set(e, m); } return m; }
+function bild(dt) {
+  T += dt; CR.begin(dt); for (const m of solo.values()) m.visible = false;
+  for (const e of [...S.units, ...S.enemies, ...S.allies]) {
+    if (e.grave > 0 || e.c < 0) continue; const y = G.height(e.x, e.z), p = last.get(e) || { x: e.x, z: e.z }, sp = dt ? Math.hypot(e.x - p.x, e.z - p.z) / dt : 0; last.set(e, { x: e.x, z: e.z }); const face = S.phase === 'prep' ? -Math.PI / 2 : e.face ?? -Math.PI / 2;
+    if (CR.isSquad(e)) CR.squad(e, { x: e.x, y, z: e.z, face, walk: Math.min(1, sp), t: T, attack: (e.anim || 0) / .3, lvl: e.lvl, dead: !e.alive, tint: [1.7, 1.7, 1.7] });
+    else { const m = modell(e, e.key); m.visible = true; m.position.set(e.x, y, e.z); m.rotation.y = face; m.scale.setScalar(e.big ? e.scale : 1.38); if (m.userData.animate) m.userData.animate(m, { walk: Math.min(1, sp), t: T, attack: (e.anim || 0) / .3 }); }
+    FX.status(e, e.x, y, e.z, dt, CR.isSquad(e) ? CR.height(e) : 1.3);
+  }
+  CR.end(); FX.play(S.fx); FX.links(S.enemies); FX.update(dt); W.update(T, {}); R.render(scene, cam);
+}
+const schritt = () => { if (!frei && S.phase === 'fight') S.step(1 / 60); };
+function lauf(s) { manual = true; for (let i = 0; i < s * 60; i++) { schritt(); bild(1 / 60); } return { ...CR.stats, phase: S.phase, calls: R.info.render.calls }; }
+// Dauerlast: 60 Trupps marschieren und kämpfen; gl.finish erzwingt, dass die Grafikkarte fertig ist
+function messen(s = 5, fertig = true) {
+  manual = true; frei = 1; S = G.createGame({ seed: 5, sandbox: true }); S.phase = 'fight'; CR.clear(); FX.clear(); last.clear(); const ks = [...G.CLASS_KEYS, ...Object.keys(G.FUSIONS)]; let n = 0; for (let c = 9; c < 19 && n < 24; c++) for (let r = 0; r < 9 && n < 24; r++) if (S.place(ks[n % 36], 1 + n % 3, c, r)) n++; const fs = ['pluen', 'pluen', 'schild', 'wieder', 'schuetz', 'wolf']; for (let i = 0; i < 36; i++) S.spawn(fs[i % 6], 1 + (i / 9 | 0) * 1.7, i % 9 + .5);
+  const cpu = [], all = []; const gl = R.getContext(), px = new Uint8Array(4); for (let k = 0; k < s * 60 + 30; k++) { S.enemies.forEach((e, i) => { e.x += .008; if ((k + i * 7) % 70 === 0) e.anim = .3; else e.anim = Math.max(0, e.anim - 1 / 60); if (k % 90 === 0 && i % 3 === 0) e.hp -= e.maxHp / 6; }); S.units.forEach((e, i) => { if ((k + i * 5) % 60 === 0) { e.anim = .3; const t = S.enemies[i % 36]; S.fx.push(i % 2 ? { t: 'shot', x: e.x, z: e.z, tgt: t, x2: t.x, z2: t.z, dur: .5, arc: .4, color: 0xd9cfae } : { t: 'slash', x: e.x, z: e.z, x2: e.x - 1, z2: e.z }); } else e.anim = Math.max(0, (e.anim || 0) - 1 / 60); }); const a = performance.now(); bild(1 / 60); const b = performance.now(); if (fertig) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (k >= 30) { cpu.push(b - a); all.push(performance.now() - a); } }
+  const m = l => { const o = [...l].sort((x, y) => x - y); return { median: +o[o.length >> 1].toFixed(2), p95: +o[o.length * .95 | 0].toFixed(2), max: +o[o.length - 1].toFixed(2) }; }; return { ...CR.stats, calls: R.info.render.calls, dreiecke: R.info.render.triangles, cpu: m(cpu), mitGrafik: m(all), schatten: CR.shadows };
+}
+function size() { w = innerWidth; h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; const n = (q.get('nah') || '11.6,4.4,' + 40 * Math.max(1, 1.55 / cam.aspect)).split(',').map(Number); cam.position.set(n[0], .8 + Math.sin(.68) * n[2], n[1] + Math.cos(.68) * n[2]); cam.lookAt(n[0], .8, n[1]); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
+onresize = size; size(); S = G.createGame({ seed: 5, sandbox: true }); (szene[q.get('s')] || szene.welle)(); if (q.get('halt')) lauf(+q.get('halt'));
+function loop(t) { const dt = Math.min(.05, (t - prev) / 1000 || 0); prev = t; if (!manual) { schritt(); bild(dt); } else R.render(scene, cam); requestAnimationFrame(loop); } requestAnimationFrame(loop);
+</script></html>

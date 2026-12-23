@@ -1,0 +1,161 @@
+// Alle Inhalte und Balancing-Werte. Hier drehen, wenn sich etwas zu stark oder zu schwach anfühlt.
+globalThis.G = globalThis.G || {};
+
+G.CFG = {
+  W: 22, H: 9,               // Spielfeld in Feldern
+  BUILD_MIN: 7, BUILD_MAX: 19, // bebaubare Spalten
+  CASTLE_X: 21.2,
+  CASTLE_HP: 100,
+  START_GOLD: 14, UNIT_COST: 3, REROLL: 1,
+  BENCH: 7, SHOP: 5,
+  MAX_LVL: 3,
+  FUSION_LVL: 2,             // ab diesem Level lassen sich zwei Klassen verschmelzen
+  LVL_MULT: 1.8,
+  PRESSED: 0.4,              // Schützen im Nahkampf greifen langsamer an, darum lohnt eine Frontlinie
+  TERRAIN: {                 // Geländeboni, Anzeige siehe G.terrain
+    FLAT: 0.3, RANGE_PER_M: 0.15, // +15 % Reichweite je Meter über der Wiese
+    HILL: 0.7, HILL_ARMOR: 1,
+    COVER_ARMOR: 3,
+    CASTLE_COL: 18, CASTLE_HEAL: 0.015,
+    WALL: 0.7, PASS_ARMOR: 2, PASS_DMG: 1.1,
+  },
+  WAVES: 10,
+  GHOST_WAVES: [3, 5, 8],    // danach kommen sicher die Geister
+  STRAY_GHOST: 0.1,          // Chance, dass sonst eine der drei Karten von einem Geist stammt
+  SILVER: w => 0.2 + 0.07 * w, // Anteil Silber nach Welle w
+  RAGE_AT: 42,               // Sekunden, danach drehen Gegner durch (verhindert Patt)
+  cap: w => Math.min(12, 5 + Math.floor(w / 2) + 1),
+  income: w => 7 + Math.floor(w / 2),
+};
+
+// kind: melee | ranged | leap | support
+G.CLASSES = {
+  wache:   { name: 'Schildwache',  color: 0x5b6f86, kind: 'melee',   hp: 350, dmg: 16, int: 1.2, range: 1.3, armor: 4, block: 3, desc: 'Hält bis zu 3 Gegner gleichzeitig auf.' },
+  bogen:   { name: 'Bogenschütze', color: 0x5f7a45, kind: 'ranged',  hp: 80,  dmg: 16, int: 1.1, range: 9, armor: 0, block: 1, desc: 'Schießt sehr weit, von Anhöhen bis zu 30 % weiter. Trifft auch Fliegendes.' },
+  assa:    { name: 'Assassine',    color: 0x4a4352, kind: 'leap',    hp: 110, dmg: 22, int: 0.75, range: 8.5,  armor: 0, block: 1, desc: 'Springt in die Hinterreihe, zuerst auf Schützen. Der erste Hieb nach dem Sprung trifft doppelt. Weicht der Hälfte der Angriffe aus.' },
+  speer:   { name: 'Speerträger',  color: 0x8c5a3a, kind: 'melee',   hp: 175, dmg: 26, int: 1.3, range: 2.3, armor: 1, block: 2, desc: 'Trifft alle in einer Linie über zwei Felder. Fast doppelter Schaden gegen Große.' },
+  alch:    { name: 'Alchemist',    color: 0x9a7b2f, kind: 'ranged',  hp: 75,  dmg: 15, int: 2.2, range: 6.5, armor: 0, block: 1, desc: 'Wirft Brandflaschen: Flächenschaden, der nachbrennt.' },
+  glocke:  { name: 'Glöckner',     color: 0xa08a5c, kind: 'support', hp: 100, dmg: 10, int: 3.0, range: 3, armor: 1, block: 1, desc: 'Jeder Glockenschlag heilt die Trupps ringsum und lässt sie schneller angreifen.' },
+  imker:   { name: 'Imker',        color: 0xb8923a, kind: 'ranged',  hp: 80,  dmg: 9,  int: 2.4, range: 7.5,   armor: 0, block: 1, desc: 'Hetzt Bienen auf Gegner. Stirbt das Opfer, sucht sich der Schwarm ein neues.' },
+  toten:   { name: 'Totengräber',  color: 0x59625a, kind: 'melee',   hp: 150, dmg: 17, int: 1.3, range: 1.5, armor: 1, block: 1, desc: 'Erweckt Gegner, die in seiner Nähe fallen, als Wiedergänger. Bis zu 3 zugleich.' },
+};
+G.CLASS_KEYS = Object.keys(G.CLASSES);
+G.fuseKey = (a, b) => G.CLASS_KEYS.indexOf(a) < G.CLASS_KEYS.indexOf(b) ? a + '+' + b : b + '+' + a;
+
+const F = (name, kind, hp, dmg, int, range, armor, block, desc) => ({ name, kind, hp, dmg, int, range, armor, block, desc });
+G.FUSIONS = {
+  'wache+bogen':   F('Pavesenmeister', 'ranged', 490, 46, 0.95, 9, 4, 2, 'Stellt vor sich einen Setzschild auf. Wer dahinter steht, erleidet nur halben Schaden.'),
+  'wache+assa':    F('Spiegelritter', 'melee', 530, 36, 1.0, 1.4, 5, 3, 'Pariert jeden dritten Treffer, steht plötzlich hinter dem Angreifer und schlägt zu.'),
+  'wache+speer':   F('Igelphalanx', 'melee', 690, 43, 1.3, 2.3, 6, 4, 'Wer in die Phalanx läuft, spießt sich selbst auf. Je schneller, desto schlimmer.'),
+  'wache+alch':    F('Pechträger', 'melee', 470, 17, 1.3, 1.4, 4, 3, 'Sammelt erlittenen Schaden und verschüttet ihn als brennendes Pech.'),
+  'wache+glocke':  F('Glockenpanzer', 'melee', 760, 30, 1.2, 1.3, 6, 3, 'Trägt eine Glocke als Rüstung. Treffer lassen sie dröhnen und betäuben alle ringsum.'),
+  'wache+imker':   F('Schwarmträger', 'melee', 790, 30, 1.2, 1.3, 4, 3, 'Unter der Rüstung nisten Hornissen. Jeder Treffer lässt sie frei.'),
+  'wache+toten':   F('Grabsteinwächter', 'melee', 950, 56, 1.2, 1.4, 5, 3, 'Fällt er, bleibt ein Grabstein. Nach 3 Sekunden steigt er wieder heraus, einmal pro Welle.'),
+  'bogen+assa':    F('Schattenjäger', 'ranged', 230, 57, 1.0, 10, 0, 1, 'Tötet sein Pfeil, erscheint er beim Opfer, schlägt um sich und kehrt zurück.'),
+  'bogen+speer':   F('Ballistenmeister', 'ranged', 200, 69, 2.4, 12, 0, 1, 'Sein Bolzen durchbohrt alles, was in einer Linie steht.'),
+  'bogen+alch':    F('Brandschütze', 'ranged', 190, 33, 1.6, 9.5, 0, 1, 'Pfeile mit Pulverladung: Explosion und Feuer am Einschlag.'),
+  'bogen+glocke':  F('Klangschütze', 'ranged', 130, 17, 1.2, 9.5, 0, 1, 'Pfeile springen auf bis zu 4 weitere Gegner und werden mit jedem Sprung stärker.'),
+  'bogen+imker':   F('Königinnenschütze', 'ranged', 140, 19, 1.3, 10, 0, 1, 'Markiert Ziele mit Königinnenduft. Markierte erleiden 35 % mehr Schaden und ziehen Bienen an.'),
+  'bogen+toten':   F('Seelenjäger', 'ranged', 350, 52, 1.1, 9.5, 0, 1, 'Fängt die Seelen Gefallener ein und verschießt sie als Geisterpfeile.'),
+  'assa+speer':    F('Drachenspringer', 'leap', 210, 37, 1.3, 8.5, 2, 1, 'Schlägt mit Wucht ein. Je tiefer er vom Hügel springt, desto mehr Schaden.'),
+  'assa+alch':     F('Pestdoktor', 'leap', 240, 26, 0.7, 8.5, 0, 1, 'Vergiftet. Stirbt ein Vergifteter, springt die Pest auf alle Nachbarn über.'),
+  'assa+glocke':   F('Mitternacht', 'leap', 310, 34, 0.55, 8.5, 0, 1, 'Jeder 12. Schlag ist Mitternacht: Gegner unter 35 % Leben sterben, außer Große. Die übrigen erstarren kurz.'),
+  'assa+imker':    F('Hornisse', 'leap', 340, 19, 0.28, 8.5, 0, 1, 'Sucht zähe Beute und sticht rasend schnell. Der zehnte Stich in dasselbe Opfer ist verheerend.'),
+  'assa+toten':    F('Schattendieb', 'leap', 260, 41, 0.75, 8.5, 0, 1, 'Stiehlt den Schatten seiner Opfer. Die Schatten kämpfen für euch.'),
+  'speer+alch':    F('Blitzfänger', 'ranged', 290, 37, 1.7, 6.5, 1, 2, 'Reckt die Lanze in den Himmel: Kettenblitze durch bis zu 6 Gegner.'),
+  'speer+glocke':  F('Bannerherr', 'support', 390, 32, 1.8, 2.4, 3, 2, 'Auf sein Zeichen greifen alle Kämpfer seiner Reihe gleichzeitig zusätzlich an.'),
+  'speer+imker':   F('Honigpikenier', 'melee', 340, 34, 1.5, 2.6, 2, 3, 'Verklebt Gegner miteinander. Verklebte sind langsam, und jeder Treffer schmerzt die anderen zu 35 % mit.'),
+  'speer+toten':   F('Knochenpfähler', 'melee', 540, 59, 1.3, 2.4, 2, 2, 'Wer in seiner Nähe fällt, wird zu einem Knochenwall, der den Weg versperrt.'),
+  'alch+glocke':   F('Zeitbrauer', 'support', 150, 13, 2.0, 4, 0, 1, 'Verlangsamt Gegner ringsum. Fällt ein Verbündeter in der Nähe, spult er dessen Tod zurück, je Stufe einmal pro Welle.'),
+  'alch+imker':    F('Mutterkornbrauer', 'ranged', 190, 20, 2.6, 7, 0, 1, 'Seine Dämpfe lassen Gegner halluzinieren. Sie fallen übereinander her, nur Große bleiben klar.'),
+  'alch+toten':    F('Flickenmeister', 'melee', 550, 43, 1.4, 1.6, 1, 1, 'Näht Gefallene zu einem Koloss zusammen, der mit jeder Leiche wächst.'),
+  'glocke+imker':  F('Schwarmdirigent', 'support', 200, 10, 2.2, 8.5, 0, 1, 'Schickt drei Schwärme zugleich. Alle Bienen und Beschworenen kämpfen stärker.'),
+  'glocke+toten':  F('Totengeläut', 'support', 360, 23, 2.6, 3.5, 1, 1, 'Heilt im Takt. Alle 12 Sekunden ruft das Geläut die Gefallenen für 8 Sekunden zurück.'),
+  'imker+toten':   F('Mottenkönigin', 'ranged', 250, 11, 1.7, 8, 0, 1, 'Ihre Motten fressen Seelen. Jeder Tod in der Nähe vergrößert den Schwarm.'),
+};
+G.def = key => G.CLASSES[key] || G.FUSIONS[key];
+G.parts = key => key.split('+');
+
+G.ENEMIES = {
+  pluen:  { name: 'Plünderer',      hp: 62,   dmg: 9,  int: 1.1, spd: 0.95, siege: 7,  color: 0x6b4a3a, scale: 1 },
+  wolf:   { name: 'Wolf',           hp: 42,   dmg: 8,  int: 0.7, spd: 1.9,  siege: 6,  color: 0x56524e, scale: 1, beast: 1 },
+  schuetz:{ name: 'Wegelagerer',    hp: 48,   dmg: 10, int: 1.6, spd: 0.85, siege: 6,  color: 0x6f6442, scale: 1, range: 4.5 },
+  schild: { name: 'Söldner',        hp: 110,  dmg: 12, int: 1.3, spd: 0.7,  siege: 10,  color: 0x4c4f58, scale: 1.1, armor: 6 },
+  wieder: { name: 'Wiedergänger',   hp: 75,   dmg: 11, int: 1.2, spd: 0.75, siege: 8,  color: 0x6d7a68, scale: 1, revive: 1 },
+  kraehe: { name: 'Aaskrähen',      hp: 30,   dmg: 0,  int: 1,   spd: 1.25, siege: 4,  color: 0x1f1f24, scale: 0.8, fly: 1 },
+  koloss: { name: 'Wurzelkoloss',   hp: 620,  dmg: 34, int: 2.0, spd: 0.55, siege: 35, color: 0x4d4030, scale: 2, big: 1, armor: 2 },
+  koenig: { name: 'Der Hirschkönig',hp: 1200, dmg: 40, int: 1.9, spd: 0.6, siege: 100, color: 0x3a3b33, scale: 2.7, big: 1, boss: 1, armor: 3 },
+};
+G.WAVES = [
+  { pluen: 6 },
+  { pluen: 7, wolf: 3 },
+  { pluen: 8, schuetz: 3 },
+  { wolf: 8, pluen: 7, kraehe: 4 },
+  { koloss: 1, pluen: 10, schuetz: 3 },
+  { schild: 8, pluen: 9, schuetz: 5 },
+  { wieder: 14, wolf: 10 },
+  { kraehe: 10, schild: 9, wieder: 9 },
+  { koloss: 2, pluen: 10, schuetz: 7, wieder: 6 },
+  { koenig: 1, wolf: 6, wieder: 7, schuetz: 4 },
+];
+G.waveScale = w => 1 + 0.9 * (w - 1);  // Leben der Gegner
+G.waveDmg = w => 1 + 0.4 * (w - 1);   // Schaden der Gegner
+
+// tier: a = alle Trupps, k = eine Klassenlinie, u = ultimativ (braucht 1 früheren Segen desselben Geists), d = Duo
+G.GHOSTS = {
+  balduin:  { name: 'Balduin der Unverrückbare', death: 'Ließ sich lebend ins Burgtor einmauern.' },
+  isolde:   { name: 'Isolde Falkenaug', death: 'Wachte auf dem Turm, bis der Frost sie holte.' },
+  knut:     { name: 'Knut der Geizige', death: 'Ließ sein Dorf verhungern und hütet noch immer die Kornkammer.' },
+  mechthild:{ name: 'Mechthild die Feurige', death: 'Verbrannte ihre Burg samt Belagerern und sich selbst.' },
+  kunibert: { name: 'Kunibert der Kopflose', death: 'Ritt allein hinaus. Sein Pferd kam zurück.' },
+  zwilling: { name: 'Till und Tilda', death: 'Erstachen einander. Keiner weiß, wer zuerst zustach.' },
+  walburga: { name: 'Walburga die Wache', death: 'Schlief vierzig Jahre nicht. Dann für immer.' },
+  namenlos: { name: 'Der Namenlose', death: 'Aus allen Chroniken gekratzt.' },
+};
+// Weltliche Belohnungen, stapelbar. Wirkung in sim.js (count, ONCE); line = gilt für eine Klassenlinie
+G.BOONS = {
+  b_gold:      { rank: 'bronze', name: 'Beutel der Toten', desc: '+4 Gold.' },
+  b_leben:     { rank: 'bronze', name: 'Dörrfleisch', desc: 'Alle Trupps: +3 % Leben.' },
+  b_schaden:   { rank: 'bronze', name: 'Wetzsteine', desc: 'Alle Trupps: +3 % Schaden.' },
+  b_ruestung:  { rank: 'bronze', name: 'Genietetes Leder', desc: 'Nahkämpfer: +1 Rüstung.' },
+  b_burg:      { rank: 'bronze', name: 'Bruchsteine', desc: 'Die Burg erhält 8 Leben zurück.' },
+  b_wurf:      { rank: 'bronze', name: 'Gerüchte am Feuer', desc: 'Zweimal kostenlos neu würfeln.' },
+  b_trupp:     { rank: 'bronze', name: 'Versprengte', desc: 'Ein einfacher Trupp schließt sich an. Ist die Reserve voll, bleiben 3 Gold.' },
+  s_gold:      { rank: 'silber', name: 'Kriegskasse', desc: '+8 Gold.' },
+  s_schaden:   { rank: 'silber', line: 1, name: 'Waffenmeister', desc: 'LINIE: +8 % Schaden.' },
+  s_leben:     { rank: 'silber', line: 1, name: 'Feldscher', desc: 'LINIE: +10 % Leben.' },
+  s_reichweite:{ rank: 'silber', name: 'Späher', desc: 'Fernkämpfer: +0,5 Reichweite.' },
+  s_burg:      { rank: 'silber', name: 'Steinmetze', desc: 'Die Burg erhält 18 Leben zurück.' },
+  s_drill:     { rank: 'silber', name: 'Alter Haudegen', desc: 'Ein zufälliger Trupp der Stufe 1 steigt auf Stufe 2.' },
+  s_sold:      { rank: 'silber', name: 'Zehnteintreiber', desc: '+1 Gold nach jeder Welle.' },
+  s_tempo:     { rank: 'silber', name: 'Trommler', desc: 'Alle Trupps greifen 4 % schneller an.' },
+};
+G.BLESSINGS = {
+  balduin_a:  { g: 'balduin', tier: 'a', name: 'Wurzeln im Stein', desc: 'Trupps, die ihren Platz halten, gewinnen alle 4 s +1 Rüstung (bis +5).' },
+  balduin_k:  { g: 'balduin', tier: 'k', cls: 'wache', name: 'Kein Schritt zurück', desc: 'Schildwachen und ihre Fusionen halten 2 Gegner mehr auf und haben 25 % mehr Leben.' },
+  balduin_u:  { g: 'balduin', tier: 'u', name: 'Das Tor hält', desc: 'Der erste Durchbruch jeder Welle macht die Burg 5 s unverwundbar.' },
+  isolde_a:   { g: 'isolde', tier: 'a', name: 'Falkenblick', desc: 'Zusätzlich +25 % Schaden je Höhenmeter über dem Ziel.' },
+  isolde_k:   { g: 'isolde', tier: 'k', cls: 'bogen', name: 'Durchschuss', desc: 'Bogenschützen und ihre Fusionen treffen ein zweites Ziel mit 60 % Schaden.' },
+  isolde_u:   { g: 'isolde', tier: 'u', name: 'Überall Turm', desc: 'Alle Trupps kämpfen, als stünden sie 2 Meter höher: +30 % Reichweite und mehr Schaden.' },
+  knut_a:     { g: 'knut', tier: 'a', name: 'Zins und Zinseszins', desc: 'Nach jeder Welle +1 Gold je 4 gespartes Gold (bis +5).' },
+  knut_k:     { g: 'knut', tier: 'k', cls: 'assa', name: 'Leichenfledderei', desc: 'Tötungen durch Assassinen und ihre Fusionen bringen zu 35 % Gold.' },
+  knut_u:     { g: 'knut', tier: 'u', name: 'Gold ist Macht', desc: '+2 % Schaden je Gold im Beutel (bis +60 %).' },
+  mechthild_a:{ g: 'mechthild', tier: 'a', name: 'Funkenflug', desc: 'Treffer entzünden zu 20 %.' },
+  mechthild_k:{ g: 'mechthild', tier: 'k', cls: 'alch', name: 'Beide Hände voll', desc: 'Alchemisten und ihre Fusionen handeln doppelt.' },
+  mechthild_u:{ g: 'mechthild', tier: 'u', name: 'Scheiterhaufen', desc: 'Brennende Gegner explodieren beim Tod.' },
+  kunibert_a: { g: 'kunibert', tier: 'a', name: 'Allein schaff ich das', desc: '−20 % Leben, +35 % Schaden.' },
+  kunibert_k: { g: 'kunibert', tier: 'k', cls: 'speer', name: 'Sturmangriff', desc: 'Jeder 4. Angriff von Speerträgern und ihren Fusionen stößt 4 Felder weit und wirft zurück.' },
+  kunibert_u: { g: 'kunibert', tier: 'u', name: 'Kopflos weiter', desc: 'Gefallene Trupps kämpfen noch 4 s unverwundbar weiter.' },
+  zwilling_a: { g: 'zwilling', tier: 'a', name: 'Doppeltes Erbe', desc: '20 % Chance, beim Anheuern eine Kopie geschenkt zu bekommen.' },
+  zwilling_k: { g: 'zwilling', tier: 'k', cls: 'glocke', name: 'Zwillingsglocken', desc: 'Glöckner und ihre Fusionen handeln doppelt.' },
+  zwilling_u: { g: 'zwilling', tier: 'u', name: 'Geteiltes Blut', desc: 'Beim Verschmelzen kehrt einer der beiden Trupps auf Stufe 1 in die Reserve zurück.' },
+  walburga_a: { g: 'walburga', tier: 'a', name: 'Letzter Atem', desc: 'Fällt ein Trupp, heilt er alle Trupps ringsum um 35 %.' },
+  walburga_k: { g: 'walburga', tier: 'k', cls: 'toten', name: 'Unruhige Erde', desc: 'Beschworene haben 60 % mehr Leben und Schaden.' },
+  walburga_u: { g: 'walburga', tier: 'u', name: 'Noch nicht', desc: 'Der erste gefallene Trupp jeder Welle steht mit halbem Leben wieder auf.' },
+  namenlos_a: { g: 'namenlos', tier: 'a', name: 'Blutpakt', curse: 1, desc: '+40 % Schaden. Fluch: Die Burg verliert 20 Leben.' },
+  namenlos_k: { g: 'namenlos', tier: 'k', name: 'Der Auserwählte', curse: 1, desc: 'Eure häufigste Klasse wird riesig: doppeltes Leben, +50 % Schaden. Fluch: Eine andere Klasse ist nicht mehr anzuheuern.' },
+  namenlos_u: { g: 'namenlos', tier: 'u', name: 'Geteilter Fluch', desc: 'Gegner haben 25 % weniger Leben und Schaden.' },
+  duo_gold:   { g: 'mechthild', duo: ['mechthild', 'knut'], tier: 'd', name: 'Geschmolzenes Gold', desc: 'Brennende Gegner hinterlassen beim Tod zu 30 % Gold.' },
+  duo_gefecht:{ g: 'balduin', duo: ['balduin', 'kunibert'], tier: 'd', name: 'Letztes Gefecht', desc: 'Fällt ein Trupp unter 30 % Leben, ist er einmal pro Welle 3 s unverwundbar.' },
+  duo_grab:   { g: 'walburga', duo: ['walburga', 'zwilling'], tier: 'd', name: 'Doppeltes Begräbnis', desc: 'Jeder gefallene Trupp lässt zwei Wiedergänger zurück.' },
+};

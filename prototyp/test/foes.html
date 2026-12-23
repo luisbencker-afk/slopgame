@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Gegner und Verbündete</title>
+<style>body{margin:0;overflow:hidden;background:#3a3d38}canvas{display:block}</style><canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>window.G=window.G||{}</script><script src="../js/data.js"></script><script src="../js/kit.js"></script><script src="../js/models-units.js"></script><script src="../js/models-foes.js"></script>
+<script>
+// ?m=foes|allies|game  &only=key  &yaw=0.6  &pitch=.6 &d=6 &walk=0|1 &att=0..1
+{
+const q=new URLSearchParams(location.search),K=G.K,R=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const sc=new THREE.Scene();sc.background=new THREE.Color(0x3a3d38);sc.add(new THREE.HemisphereLight(0xaab4c0,0x4a4030,.65));
+const sun=new THREE.DirectionalLight(0xffd9a0,1.15);sun.position.set(-6,9,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-9,right:9,top:9,bottom:-9});sun.shadow.bias=-.0008;sun.shadow.normalBias=.02;sc.add(sun);
+const gr=new THREE.Mesh(new THREE.PlaneGeometry(60,60),K.mat(K.PAL.grass));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);
+const F=['pluen','pluen','wolf','schuetz','schild','wieder','kraehe','koloss','koenig'],L=['skel','shadow','patch','wall','pavese'],m=q.get('m')||'game',figs=[];
+const put=(o,x,z,s,ry)=>{o.position.set(x,0,z);o.scale.setScalar(s);o.rotation.y=ry;sc.add(o);figs.push(o)};
+const only=q.get('only'),ry=+(q.get('ry')||0);
+if(only)only.split(',').forEach((k,i,a)=>put(L.includes(k)?G.M.ally(k):G.M.enemy(k),(i-(a.length-1)/2)*1.25,0,1,ry));
+else{F.forEach((k,i)=>put(G.M.enemy(k),[-6,-5,-3.9,-2.8,-1.7,-.6,.6,2.4,5][i],-1,m==='game'?G.ENEMIES[k].scale:1,Math.PI/2*(m==='game')));
+L.forEach((k,i)=>put(G.M.ally(k),-5+i*1.6,1.4,1,-Math.PI/2*(m==='game'&&i<3)));
+if(G.M.unit)Object.keys(G.CLASSES||{}).slice(0,8).forEach((k,i)=>{try{put(G.M.unit(k,1),-5+i*1.3,3,1,-Math.PI/2)}catch(e){console.error(k,e.message)}});}
+const cam=new THREE.PerspectiveCamera(32,1,.1,100),d=+(q.get('d')||(only?4:15)),p=+(q.get('pitch')||(only?.35:.75)),y=+(q.get('yaw')||0);
+cam.position.set(Math.sin(y)*Math.cos(p)*d,Math.sin(p)*d+.5,Math.cos(y)*Math.cos(p)*d);cam.lookAt(0,.5,only?0:.6);
+function draw(t){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+const walk=q.has('walk')?+q.get('walk'):(t%8<4?1:0),at=q.has('att')?+q.get('att'):Math.max(0,1-(t%1.6)/.3);
+for(const o of figs){const u=o.userData,a={walk,t,attack:at,style:u.style};u.animate?u.animate(o,a):K.pose(o,a)}R.render(sc,cam)}
+window.draw=draw;window.figs=figs;const loop=n=>{draw(q.has('t')?+q.get('t'):n/1000);requestAnimationFrame(loop)};draw(+(q.get('t')||.3));requestAnimationFrame(loop);
+}
+</script>

@@ -1,0 +1,656 @@
+// Bedienung: Schleife, Eingaben, alle Tafeln und Dialoge. Spielregeln stehen in sim.js.
+{
+const $ = s => document.querySelector(s);
+const STORE = 'ahnenwacht.v1';
+const ACCENT = 0x9fe0cf;
+const DEMO_MIX = { pluen: 9, wolf: 4, schuetz: 3, koloss: 1 };
+const FUSION_KEYS = Object.keys(G.FUSIONS);
+
+// ---------- Kleine Helfer ----------
+// Texte laufen immer über textContent, nie über innerHTML
+const h = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat(9).filter(x => x !== null && x !== undefined && x !== false));
+  return e;
+};
+const ICONS = {
+  pause: 'M8 5v14M16 5v14', play: 'M7 4l13 8-13 8z', close: 'M6 6l12 12M18 6L6 18', menu: 'M4 7h16M4 12h16M4 17h16',
+  castle: 'M4 21V7h3v3h3V7h4v3h3V7h3v14zM10 21v-5h4v5', coin: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M9 9.5h4.5a2 2 0 010 5H9',
+  men: 'M8 11a3 3 0 100-6 3 3 0 000 6zM2.500 20c0-4 2.500-6 5.500-6s5.500 2 5.500 6M16 5.500a3 3 0 010 5.500M17 14c2.700.5 4.500 2.500 4.500 6',
+  book: 'M12 6c-2-2-5-2-9-2v14c4 0 7 0 9 2 2-2 5-2 9-2V4c-4 0-7 0-9 2zM12 6v14', dice: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01',
+  spirit: 'M5 21V10a7 7 0 0114 0v11l-3-2-2 2-2-2-2 2-2-2zM9.500 10.500h.01M14.500 10.500h.01', skull: 'M7 17a8 8 0 1110 0v3H7zM9 12h.01M15 12h.01M11 20v-2M14 20v-2',
+  balduin: 'M4 21V9a8 8 0 0116 0v12zM4 13h16M4 17h16M9 9v4M15 9v4M12 13v4M8 17v4M16 17v4',
+  isolde: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z',
+  knut: 'M9 4h6l-2 4h-2zM11 8c-5 2-7 5-7 9 0 3 2 4 8 4s8-1 8-4c0-4-2-7-7-9M9 15h6',
+  mechthild: 'M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z',
+  kunibert: 'M6 20v-9a6 6 0 0112 0v9l-6 1.500zM6 12h12M12 12v9M8.500 15.500h.01M15.500 15.500h.01', zwilling: 'M4 3l13 14M20 3L7 17M14 18l4-4M10 18l-4-4M17 17l3 4M7 17l-3 4',
+  walburga: 'M9 21V11h6v10zM12 11V9M12 2c2 3 2 5 0 6-2-1-2-3 0-6zM6 21h12', namenlos: 'M12 3a9 9 0 100 18 9 9 0 000-18zM5 5l14 14M8 12h2M14 12h2',
+  medal: 'M8 3l4 7 4-7M12 10a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 13.500v4',
+  ahne: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',
+};
+const icon = n => {
+  const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', ICONS[n] || ICONS.spirit); s.append(p); return s;
+};
+const btn = (label, fn, cls = '', extra = {}) => h('button', { type: 'button', class: 'btn ' + cls, onclick: fn, ...extra }, label);
+// Zweimal tippen statt confirm()
+const sureBtn = (label, ask, fn, cls = '') => {
+  let armed = false;
+  const b = btn(label, () => { if (armed) return fn(); armed = true; b.textContent = ask; b.classList.add('warn'); setTimeout(() => { armed = false; b.textContent = label; b.classList.remove('warn'); }, 3500); }, cls);
+  return b;
+};
+const num = n => Math.round(n).toLocaleString('de-DE');
+const dec = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+const nameOf = k => G.def(k).name;
+const SHY = { wache: 'Schild\u00adwache', bogen: 'Bogen\u00adschütze', assa: 'Assas\u00adsine', speer: 'Speer\u00adträger', alch: 'Alche\u00admist', glocke: 'Glöck\u00adner', imker: 'Imker', toten: 'Toten\u00adgräber' };
+const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const face = (key, px, cls) => { let src = EMPTY; try { src = V.portrait(key, px) || EMPTY; } catch (e) { console.warn('Porträt', key, e); } return h('img', { src, alt: '', class: cls, draggable: 'false' }); };
+const partsText = key => G.parts(key).map(nameOf).join(' + ');
+const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }, set() { try { localStorage.setItem(STORE, JSON.stringify(mem)); } catch { /* gesperrt: Spiel läuft ohne Speichern weiter */ } } };
+
+// ---------- Zustand ----------
+let V, S, mem = { run: null, ancestor: null, hints: 0 };
+let screen = 'title', speed = 1, paused = false, sel = null, drag = null, prevPhase = 'prep', prevCastle = 100;
+let parked = null;            // laufender Run, solange der Übungsplatz offen ist
+let demo = null, pal = null;  // Vorführung; gewählte Figur auf dem Übungsplatz
+const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...DEMO_MIX } };
+let hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
+const ui = {};
+
+const inRun = () => screen === 'run', inSand = () => screen === 'sand';
+const modal = () => !!document.querySelector('dialog[open]');
+const owned = () => [...S.units, ...S.bench].filter(Boolean);
+const alive = u => u && (S.units.includes(u) || S.bench.includes(u));
+
+function persist() {
+  const r = inRun() ? S : parked;
+  if (r && (r.phase === 'prep' || r.phase === 'bless')) mem.run = r.save();
+  store.set();
+}
+const snapshot = () => ({ ...mem, screen, sand: inSand() && S ? { save: S.save(), wave: S.wave, demo: demo && demo.key } : null });
+
+// ---------- Meldungen ----------
+function say(text, cls = '') { const t = h('div', { class: 'toast ' + cls }, text); $('#toasts').append(t); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 2800); }
+let momentT;
+function fusionMoment(a, b, key) {
+  const m = $('#moment'); m.hidden = true; m.replaceChildren(
+    h('div', { class: 'pair' }, h('div', {}, wrapImg(a, 'a'), wrapImg(b, 'b'), wrapImg(key, 'c'))),
+    h('h2', {}, nameOf(key)), h('p', {}, G.def(key).desc));
+  document.body.classList.remove('slam'); void m.offsetWidth; m.hidden = false; document.body.classList.add('slam');
+  clearTimeout(momentT); momentT = setTimeout(() => { m.hidden = true; document.body.classList.remove('slam'); }, 2600);
+}
+const wrapImg = (k, c) => face(k, 160, c);
+function joined(res, aKey, bKey) {
+  if (res.type === 'fuse') fusionMoment(aKey, bKey, res.key); else say(`${nameOf(res.key)} ist jetzt Stufe ${res.lvl}.`);
+}
+
+// ---------- Kopfzeile ----------
+function buildHud() {
+  const hud = $('#hud'); hud.replaceChildren(); report = null; cardOpen = false;
+  const speeds = [['pause', 0], ['1×', 1], ['2×', 2], ['4×', 4]];
+  ui.speed = speeds.map(([l, v]) => btn(v ? l : icon('pause'), () => setSpeed(v), '', { 'aria-label': v ? `Tempo ${l}` : 'Pause' }));
+  ui.wave = h('span'); ui.castle = h('b'); ui.life = h('i'); ui.gold = h('b'); ui.men = h('b'); ui.rest = h('b');
+  ui.castleBox = h('span', { class: 'stat', title: 'Burgleben' }, icon('castle'), ui.castle, h('span', { class: 'life' }, ui.life));
+  ui.goldBox = h('span', { class: 'stat', title: 'Gold' }, icon('coin'), ui.gold, h('small', { class: 'word' }, 'Gold'));
+  ui.menBox = h('span', { class: 'stat', title: 'Trupps auf dem Feld' }, icon('men'), ui.men, h('small', { class: 'word' }, 'Trupps'));
+  ui.restBox = h('span', { class: 'stat', title: 'Verbleibende Gegner' }, icon('skull'), ui.rest, h('small', { class: 'word' }, 'übrig'));
+  ui.bless = btn('', () => inSand() ? openToggles() : openBlessings());
+  const back = inSand() && btn(parked ? h('span', {}, 'Zurück', h('span', { class: 'label' }, ' zum Run')) : 'Verlassen', leaveSand, 'back');
+  ui.abort = inSand() && btn('Abbrechen', () => S.abort(), 'warn', { 'aria-label': 'Welle abbrechen' });
+  ui.top = h('header', { id: 'top' }, h('span', { class: 'stat wave' }, ui.wave), inRun() && ui.castleBox, inRun() && ui.goldBox, ui.menBox, ui.restBox,
+    h('div', { class: 'tools' }, ui.bless, h('div', { class: 'seg', role: 'group', 'aria-label': 'Tempo' }, ui.speed),
+      btn([icon('book'), h('span', { class: 'label' }, 'Fusionsbuch')], () => openBook(), '', { 'aria-label': 'Fusionsbuch' }),
+      ui.abort, !back && btn(icon('menu'), openMenu, '', { 'aria-label': 'Menü' })), back);
+  ui.omen = h('section', { id: 'omen', 'aria-label': 'Nächste Welle' });
+  ui.hint = h('div', { id: 'hint', role: 'status', hidden: true });
+  ui.card = h('aside', { id: 'card', hidden: true });
+  ui.dock = h('section', { id: 'dock', 'aria-label': inSand() ? 'Übungsplatz' : 'Laden und Reserve' });
+  ui.demo = h('section', { id: 'demo', hidden: true });
+  hud.append(ui.top, ui.omen, ui.card, ui.hint, ui.dock, ui.demo); hud.hidden = false;
+  [ui.top, ui.dock, ui.demo].forEach(e => sizes.observe(e));
+  ui.last = {};
+}
+const put = (el, key, val) => { if (ui.last[key] !== val) { ui.last[key] = val; el.textContent = val; } };
+function tickHud() {
+  if (screen === 'title') return;
+  const fight = S.phase === 'fight';
+  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : `Welle ${S.wave}/${G.CFG.WAVES}`);
+  put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.units.length}/${S.cap()}`);
+  put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
+  ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle <= S.castleMax * .35);
+  if (S.castle < prevCastle && inRun()) { ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); }
+  prevCastle = S.castle;
+}
+function setSpeed(v) { if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
+function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? paused : !paused && [0, 1, 2, 4][i] === speed))); }
+
+// Meldet der Darstellung, was die Bedienung verdeckt
+function layout() {
+  if (!V) return;
+  let top = 0, bottom = 0;
+  if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
+  else {
+    top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
+    ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px'; $('#toasts').style.top = top + 64 + 'px';
+    const narrow = innerWidth < 760;
+    ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
+    ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
+  }
+  V.setInsets({ top, right: 0, bottom, left: 0 });
+}
+const sizes = new ResizeObserver(() => layout());
+
+function render() {
+  if (screen === 'title') return;
+  const fight = S.phase === 'fight';
+  document.body.classList.toggle('fighting', fight);
+  const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), inSand() && h('span', { class: 'label' }, 'Boni'), String(n)].filter(Boolean)); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n : fight;
+  if (ui.abort) ui.abort.hidden = !fight;
+  renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
+  V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
+  V.showGrid(!fight && S.phase === 'prep');
+}
+// Wann die Geister sicher wiederkommen; fehlt S.nextGhost, entfällt die Zeile
+function ghostLine() {
+  let n = NaN; try { n = S.nextGhost ? S.nextGhost() : NaN; } catch { /* noch nicht da */ }
+  if (typeof n !== 'number' || !isFinite(n) || n < GHOST_NOW) return null;
+  return h('p', { class: 'visit' }, icon('spirit'), n === GHOST_NOW ? 'Nach dieser Welle kommen die Geister.' : `Die Geister kommen nach Welle ${S.wave + n - GHOST_NOW}.`);
+}
+function renderOmen() {
+  ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
+  ui.omen.replaceChildren(h('h2', {}, 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [].concat(S.signs()).join('. ') + '.'), ...[ghostLine()].filter(Boolean));
+}
+
+// ---------- Fußleiste ----------
+const pips = n => h('span', { class: 'pips' }, Array.from({ length: n }, () => h('i')));
+function renderDock() {
+  if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
+  if (inSand()) return renderSandDock();
+  const mine = owned(), free = S.freeRolls || 0;
+  const shop = h('div', { class: 'row shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((k, i) => k
+    ? h('button', { type: 'button', class: 'offer' + (mine.some(u => u.key === k && u.lvl < 3) ? ' fits' : ''), title: G.def(k).desc, 'aria-disabled': S.gold < G.CFG.UNIT_COST ? 'true' : null, 'aria-label': `${nameOf(k)} anheuern, ${G.CFG.UNIT_COST} Gold`, onclick: () => buy(i) },
+      h('span', { class: 'cost' }, icon('coin'), String(G.CFG.UNIT_COST)), face(k, 128), h('span', {}, SHY[k] || nameOf(k)))
+    : h('div', { class: 'offer gone' }, 'fort')));
+  ui.slots = S.bench.map((u, i) => {
+    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 128), pips(u.lvl)]);
+    b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
+    return b;
+  });
+  ui.dock.className = ''; ui.dock.replaceChildren(h('div', { class: 'run-dock' }, shop,
+    btn([icon('dice'), 'Neu würfeln', free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'dim' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
+    h('div', { class: 'reserve' }, h('p', { class: 'cap' }, 'Reserve: aufs Feld ziehen'), h('div', { class: 'row' }, ui.slots)),
+    btn('Welle beginnen', startWave, 'main go')));
+}
+function changed() { persist(); render(); }
+function buy(i) {
+  if (!inRun() || S.phase !== 'prep') return;
+  const k = S.shop[i], r = S.buy(i); if (r.err) return say(r.err, 'bad');
+  if (r.copy) say(`Till und Tilda schenken euch eine Kopie: ${nameOf(k)}.`, 'boo');
+  hint(1); changed();
+}
+function reroll() { if (!inRun() || S.phase !== 'prep') return; if (!S.reroll()) return say('Nicht genug Gold.', 'bad'); changed(); }
+function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; const v = S.value(u); S.sell(u); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${v} Gold.`); changed(); }
+function startWave() {
+  if (S.phase !== 'prep') return;
+  if (!S.units.length) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
+  persist(); report = null; pal = null; sel = null; cardOpen = false; endDrag();
+  if (inSand()) { S.wave = sand.wave; if (sand.own && !Object.values(sand.mix).some(Boolean)) return say('Eure Mischung ist leer.', 'bad'); S.startWave(demo ? DEMO_MIX : sand.own ? Object.fromEntries(Object.entries(sand.mix).filter(e => e[1])) : undefined); }
+  else S.startWave();
+  paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render();
+}
+
+// ---------- Kontexthinweise der ersten Welle ----------
+const HINTS = ['Heuert unten im Laden Krieger an.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
+function hint(step) {
+  if (mem.hints || !inRun() || step <= hintStep && step !== 0) return;
+  hintStep = step; ui.hint.replaceChildren(h('span', {}, HINTS[step]), btn(icon('close'), hideHint, '', { 'aria-label': 'Hinweis schließen' })); ui.hint.hidden = false;
+}
+function hideHint() { ui.hint.hidden = true; }
+
+// ---------- Karte rechts ----------
+function select(u) { sel = u; report = null; cardOpen = false; pal = null; render(); }
+function renderCard() {
+  if (sel && !alive(sel)) sel = null;
+  ui.dmg = null; ui.card.hidden = !(sel || report); if (ui.card.hidden) return;
+  ui.card.className = report || cardOpen ? '' : 'small';
+  const keep = ui.card.scrollTop;
+  ui.card.replaceChildren(...(report ? reportCard() : unitCard(sel))); ui.card.scrollTop = keep;
+}
+// Gelände: Werte kommen nur aus G.terrain und S.rangeAt. Fehlen sie, entfällt die Anzeige.
+const ground = (c, r) => { try { return (c >= 0 && G.terrain && G.terrain(c, r)) || null; } catch { return null; } };
+const rangeAt = (key, lvl, c, r) => { try { return (c >= 0 && S.rangeAt && S.rangeAt(key, lvl, c, r)) || 0; } catch { return 0; } };
+const boni = g => (g.lines && g.lines.length ? g.lines.join(', ') : 'kein Bonus');
+// Truppstärke ist reine Darstellung und folgt dem Lebenswert
+const men = u => {
+  let n = 0; try { n = (G.squadSize && G.squadSize(u)) || 0; } catch { /* noch nicht da */ }
+  if (n < 2) return '';
+  return S.phase === 'fight' && u.c >= 0 ? `${u.alive ? Math.min(n, Math.ceil(u.hp / u.maxHp * n)) : 0} von ${n} stehen` : `${n} Mann`;
+};
+const statList = (s, lvl) => h('dl', { class: 'stats' }, [['Leben', num(s.hp)], ['Schaden', num(s.dmg)], ['Angriff alle', dec(s.int) + ' s'], ['Reichweite', dec(s.range)], ['Rüstung', num(s.armor)], ['Hält auf', num(s.block)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
+const levels = n => h('p', { class: 'lvl' }, `Stufe ${n}`, [1, 2, 3].map(i => h('i', { class: i > n ? 'off' : '' })));
+function unitCard(u) {
+  const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();
+  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key, r = S.combine(o, u); if (r) { joined(r, a, b); changed(); } } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
+  const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
+  const list = base && G.CLASS_KEYS.filter(k => k !== u.key).map(k => {
+    const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
+    if (o) return [0, join(o, nameOf(key), `Jetzt mit ${nameOf(k)} verschmelzen`)];
+    return [1, h('button', { type: 'button', class: 'fus', onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, 'mit ' + nameOf(k))))];
+  }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  ui.dmg = h('b', {}, num(u.done || 0));
+  ui.squad = h('p', { class: 'dim' }, men(u));
+  const g = ground(u.c, u.r), st = { ...S.stats(u) }; st.range = rangeAt(u.key, u.lvl, u.c, u.r) || st.range;
+  return [
+    h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, nameOf(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
+    h('div', { class: 'more' }, statList(st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
+      h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
+    g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
+    h('div', { class: 'acts' }, prep && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
+    same && h('div', { style: 'margin-top:10px' }, join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, `Mit dem zweiten Trupp dieser Art`)),
+    base && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), list),
+  ].filter(Boolean);
+}
+function reportCard() {
+  const max = Math.max(1, ...report.rows.map(r => r.done));
+  const close = () => { report = null; render(); };
+  return [h('div', { class: 'dhead', style: 'margin:0' }, h('h2', { style: 'font-size:28px' }, report.title), btn(icon('close'), close, 'x', { 'aria-label': 'Bericht schließen' })),
+    report.gold && h('p', {}, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
+    h('ul', { class: 'bars' }, report.rows.map(r => h('li', {}, face(r.key, 96), h('span', {}, `${nameOf(r.key)} ${r.lvl}`, r.fell && h('span', { class: 'fell' }, ' gefallen')), h('b', {}, num(r.done)), h('span', { class: 'bar' }, h('i', { style: `width:${r.done / max * 100}%` }))))),
+    btn('Weiter', close, '', { style: 'width:100%' })].filter(Boolean);
+}
+
+// ---------- Ziehen und Antippen ----------
+const inBox = (el, x, y) => { const r = el.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; };
+const overField = (x, y) => document.elementFromPoint(x, y) === V.canvasEl;
+function grab(e, item, tap) {
+  if (e.button || drag || !S) return;
+  drag = { ...item, tap, x0: e.clientX, y0: e.clientY, pid: e.pointerId, on: false, lift: e.pointerType === 'touch' ? 36 : 0 };
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const x = e.clientX, y = e.clientY;
+  if (!drag.on) {
+    if (Math.hypot(x - drag.x0, y - drag.y0) < 7) return;
+    if (!drag.key) { drag = null; return; }
+    if (S.phase !== 'prep') { drag = null; if (S.phase === 'fight') say('Während der Welle kann nicht umgestellt werden.', 'bad'); return; }
+    drag.on = true; drag.pulse = 0; sel = null; report = null; pal = null; ui.card.hidden = true; V.setSelected(null); V.showGrid(true);
+    $('#ghost').replaceChildren(face(drag.key, 128)); $('#ghost').hidden = false;
+    (ui.slots || []).forEach((s, i) => s.classList.toggle('partner', !!(drag.u && inRun() && S.canCombine(drag.u, S.bench[i]))));
+  }
+  drag.x = x; drag.y = y; aim();
+}
+function aim() {
+  const { x, y, u } = drag; let cell = null, slot = -1, other = null, valid = false, tip = null, cls = '';
+  if (inRun()) slot = ui.slots.findIndex(s => inBox(s, x, y));
+  if (slot < 0 && overField(x, y)) cell = V.pickCell(x, y - drag.lift); // bei Touch liegt das Ziel über dem Finger
+  if (slot >= 0) { other = S.bench[slot]; valid = true; }
+  else if (cell) {
+    other = S.unitAt(cell.c, cell.r); valid = G.canBuild(cell.c, cell.r);
+    if (!valid) { tip = ['Hier kann niemand stehen.']; cls = 'no'; }
+    else if (!other && !(u && u.c >= 0) && S.units.length >= S.cap()) { valid = false; tip = [`Höchstens ${S.cap()} Trupps auf dem Feld.`]; cls = 'no'; }
+    else if (!u && other) { valid = false; tip = ['Dieses Feld ist besetzt.']; cls = 'no'; }
+  }
+  if (other === u) other = null;
+  const res = u && other ? S.canCombine(u, other) : null;
+  if (res && res.type === 'fuse') { tip = [`${nameOf(u.key)} + ${nameOf(other.key)} = ${nameOf(res.key)}`, G.def(res.key).desc]; cls = 'join'; }
+  else if (res) { tip = [`${nameOf(res.key)} wird Stufe ${res.lvl}`, `Leben und Schaden × ${dec(G.CFG.LVL_MULT)}`]; cls = 'join'; }
+  else if (u && other) {
+    const both = G.CLASSES[u.key] && G.CLASSES[other.key];
+    tip = ['Plätze tauschen', both && u.key !== other.key ? `Auf Stufe 2 ergäben beide: ${nameOf(G.fuseKey(u.key, other.key))}` : ''];
+  }
+  const g = valid && cell && ground(cell.c, cell.r); let land = '';
+  if (g) {
+    const rg = rangeAt(res ? res.key : drag.key, res ? res.lvl : drag.lvl, cell.c, cell.r), info = boni(g) + (rg ? `. Reichweite ${dec(rg)}` : '');
+    if (tip) land = `${g.name}: ${info}`; else tip = [g.name, info[0].toUpperCase() + info.slice(1)];
+  }
+  Object.assign(drag, { cell, slot, valid });
+  V.setDrag({ key: drag.key, lvl: drag.lvl, cell, valid, combine: res });
+  (ui.slots || []).forEach((s, i) => s.classList.toggle('over', i === slot));
+  const fig = $('#ghost'); fig.style.transform = `translate(${x}px,${y}px)`; fig.classList.toggle('infield', !!cell);
+  const t = $('#tip'); t.hidden = !tip; t.className = cls;
+  if (tip) { t.replaceChildren(...[h('b', {}, tip[0]), tip[1], land && h('span', { class: 'land' }, land)].filter(Boolean)); const w = t.offsetWidth, hh = t.offsetHeight; const up = y - hh - 76 >= 8, side = !up && innerWidth >= 760; // oben kein Platz: neben die Figur statt aufs Feld darunter
+    const tx = side ? (x + w + 70 < innerWidth ? x + 62 : x - w - 62) : x - w / 2, ty = up ? y - hh - 76 : side ? y - hh / 2 - 20 : y + 40;
+    t.style.transform = `translate(${Math.max(8, Math.min(innerWidth - w - 8, tx))}px,${Math.max(8, Math.min(innerHeight - hh - 8, ty))}px)`;
+  }
+}
+function dragPulse(dt) { // Partner auf dem Feld: pulsierende Ringe über die Ereignisliste der Darstellung
+  if (!drag || !drag.on || !drag.u || (drag.pulse -= dt) > 0) return; drag.pulse = .7;
+  for (const o of S.units) if (S.canCombine(drag.u, o)) S.fx.push({ t: 'ring', x: o.x, z: o.z, r: .9, color: ACCENT });
+}
+function endDrag() {
+  drag = null; $('#ghost').hidden = true; $('#tip').hidden = true; V.setDrag(null);
+  (ui.slots || []).forEach(s => s.classList.remove('partner', 'over'));
+}
+function dragUp(e) {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const d = drag; endDrag();
+  if (!d.on) { d.tap && d.tap(e); return; }
+  if (!d.u) { if (d.cell && d.valid) placeNew(d.key, d.lvl, d.cell); render(); return; }
+  if (d.slot >= 0) moveTo(d.u, { bench: d.slot });
+  else if (d.cell) moveTo(d.u, d.cell);
+  else if (d.u.c >= 0 && inBox(ui.dock, e.clientX, e.clientY)) {
+    if (inSand()) return sell(d.u);
+    const i = S.bench.indexOf(null); i < 0 ? (say('Die Reserve ist voll.', 'bad'), render()) : moveTo(d.u, { bench: i });
+  } else render();
+}
+function moveTo(u, to) {
+  const other = to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r), a = u.key, b = other && other.key, r = S.move(u, to);
+  if (r.err) { say(r.err.replace('Einheiten', 'Trupps'), 'bad'); return render(); }
+  sel = null; if (r.res) joined(r.res, a, b); else if (to.bench === undefined) hint(hintStep < 2 ? 2 : 3);
+  changed();
+}
+function placeNew(key, lvl, cell) { if (S.phase !== 'prep') return; if (!S.place(key, lvl, cell.c, cell.r)) say('Hier kann niemand stehen.', 'bad'); }
+function tapSlot(i) {
+  const u = S.bench[i];
+  if (u) return select(sel === u ? null : u);
+  if (sel && S.units.includes(sel) && S.phase === 'prep') moveTo(sel, { bench: i });
+}
+function tapField(e) {
+  const u = V.pickUnit(e.clientX, e.clientY), cell = V.pickCell(e.clientX, e.clientY);
+  if (pal && S.phase === 'prep') { if (cell && !S.unitAt(cell.c, cell.r)) { placeNew(pal, sand.lvl, cell); return render(); } }
+  const at = u || (cell && S.unitAt(cell.c, cell.r));
+  if (at && S.units.includes(at)) return select(sel === at ? null : at);
+  if (sel && cell && S.phase === 'prep') return moveTo(sel, cell);
+  if (sel) select(null);
+}
+const touches = new Map(); let orbit = null, pinch = 0;
+function bindInput(canvas) {
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    if (screen === 'title') return;
+    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { if (drag) { endDrag(); render(); } pinch = 0; return; } }
+    if (e.button === 2 || e.button === 1) { orbit = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ } return; }
+    const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
+    grab(e, u ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
+  });
+  addEventListener('pointermove', e => {
+    if (touches.has(e.pointerId)) {
+      const p = touches.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+      if (touches.size === 2) { V.orbit(dx / 2, dy / 2); const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && d) V.zoom(pinch / d); pinch = d; return; }
+    }
+    if (orbit && orbit.id === e.pointerId) { V.orbit(e.clientX - orbit.x, e.clientY - orbit.y); orbit.x = e.clientX; orbit.y = e.clientY; return; }
+    dragMove(e);
+  });
+  const up = e => { touches.delete(e.pointerId); if (orbit && orbit.id === e.pointerId) orbit = null; };
+  addEventListener('pointerup', e => { up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
+  addEventListener('pointercancel', e => { up(e); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
+  addEventListener('keydown', key);
+}
+function key(e) {
+  if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  const onBtn = e.target.tagName === 'BUTTON';
+  if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
+  else if (/^[1-5]$/.test(e.key)) buy(+e.key - 1);
+  else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
+  else if (e.key === 'Delete' && sel) sell(sel);
+  else if (e.key === 'Escape') { if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
+}
+
+// ---------- Dialoge ----------
+function dialog(id, content, { lock, onclose, label } = {}) {
+  const old = $('#' + id); if (old) old.remove();
+  const d = h('dialog', { id, tabindex: -1, autofocus: true, 'aria-label': label }, content);
+  d.addEventListener('cancel', e => { if (lock) e.preventDefault(); });
+  if (lock) d.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); });
+  else d.addEventListener('pointerdown', e => { if (e.target === d && !inBox(d, e.clientX, e.clientY)) d.close(); });
+  d.addEventListener('close', () => { d.remove(); onclose && onclose(); });
+  if (drag) endDrag(); document.body.append(d); d.showModal(); d.scrollTop = 0; return d;
+}
+const dhead = (t, d) => h('div', { class: 'dhead' }, h('h2', {}, t), btn(icon('close'), () => $('#' + d).close(), 'x', { 'aria-label': 'Schließen' }));
+const shut = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
+
+function openMenu() {
+  const canSave = S.phase !== 'fight';
+  dialog('dMenu', [dhead('Menü', 'dMenu'), h('div', { class: 'stack' },
+    btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
+    !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
+    sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
+    h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))]);
+}
+const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
+const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze']];
+const rankOf = b => RANKS.some(r => r[0] === b.rank) ? b.rank : 'gold';
+const rankName = b => RANKS.find(r => r[0] === rankOf(b))[1];
+const rankTag = b => h('span', { class: 'rank ' + rankOf(b) }, rankName(b));
+const TIER = { a: 'Für alle Trupps', u: 'Ultimativer Segen' };
+function tierText(b) {
+  if (b.tier === 'd') return 'Duo-Segen: ' + b.duo.map(g => G.GHOSTS[g].name).join(' und ');
+  if (b.tier !== 'k') return TIER[b.tier];
+  const c = b.cls || (b.g === 'ahne' && S.ancestor && S.ancestor.cls); return c ? `Nur für: ${nameOf(c)} samt Fusionen` : 'Für eine Klasse';
+}
+const splitCurse = b => { const [a, c] = b.desc.split(/\s*Fluch:\s*/); return [a, c]; };
+const curseEl = c => c && h('span', { class: 'curse' }, 'Fluch: ' + c);
+function spiritCard(id, b, pick, i) {
+  const [good, curse] = splitCurse(b);
+  return h('button', { type: 'button', class: 'spirit' + (id === 'ahne' ? ' kin' : ''), style: `--i:${i}`, onclick: pick }, h('span', { class: 'sig' }, icon(b.g)), h('h3', {}, b.ghost.name), h('span', { class: 'death' }, b.ghost.death),
+    h('span', { class: 'gift' }, b.name), h('span', {}, good), curseEl(curse), h('span', { class: 'tier' }, rankTag(b), tierText(b)));
+}
+const lootCard = (b, pick) => h('button', { type: 'button', class: 'loot ' + rankOf(b), onclick: pick }, h('span', { class: 'from' }, rankTag(b), b.source), h('b', {}, b.name), h('span', {}, b.desc));
+function openBless() {
+  if ($('#dBless')) return;
+  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister';
+  const done = id => {
+    const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); $('#dBless').close();
+    if (id) say(id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
+    if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
+    hideHint(); mem.hints = 1; changed();
+  };
+  const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : 'Nehmt eines davon mit.'),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => b.ghost ? spiritCard(id, b, () => done(id), i) : lootCard(b, () => done(id)))),
+    btn(ghosts ? 'Ohne Segen weiter' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, label: ghosts ? 'Segen wählen' : 'Beute wählen' });
+  d.classList.add(ghosts ? 'visit' : 'spoils');
+}
+// Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
+function byRank(ids) {
+  const n = new Map(); ids.forEach(id => n.set(id, (n.get(id) || 0) + 1));
+  const all = [...n].map(([id, k]) => [id, S.blessing(id), k]);
+  return RANKS.map(([key, name]) => [key, name, all.filter(x => rankOf(x[1]) === key)]).filter(g => g[2].length);
+}
+const rankHead = (key, name, note) => h('h3', { class: 'rhead ' + key }, name, h('small', {}, note));
+const ORIGIN = { gold: 'Segen der Geister', silber: 'aus dem Gefolge', bronze: 'aus der Beute' };
+function openBlessings() {
+  dialog('dList', [dhead('Eure Boni', 'dList'), byRank(S.blessings).map(([key, name, list]) => [rankHead(key, name, ORIGIN[key]), h('ul', { class: 'blist' }, list.map(([, b, n]) => {
+    const [good, curse] = splitCurse(b);
+    return h('li', {}, b.ghost && h('span', { class: 'sig' }, icon(b.g)), h('div', {}, h('b', {}, b.name, n > 1 && h('span', { class: 'times' }, ` ${n}×`)), h('p', {}, good), curseEl(curse), b.ghost && h('p', { class: 'dim' }, `${b.ghost.name}. ${tierText(b)}`)));
+  }))]),
+    S.chosen && h('p', {}, `Auserwählt: ${nameOf(S.chosen)}. Nicht mehr anzuheuern: ${nameOf(S.banned)}.`)]);
+}
+function openToggles() {
+  if (S.phase !== 'prep') return say('Boni lassen sich nur zwischen den Wellen ändern.', 'bad');
+  const count = id => S.blessings.filter(b => b === id).length;
+  const gold = (id, b) => {
+    const t = h('button', { type: 'button', class: 'toggle', 'aria-pressed': String(count(id) > 0), onclick: () => { count(id) ? S.dropBlessing(id) : S.addBlessing(id); t.setAttribute('aria-pressed', String(count(id) > 0)); } }, h('span', {}, h('b', {}, b.name), h('small', {}, b.desc), h('small', {}, b.ghost.name)));
+    return t;
+  };
+  const stack = (id, b) => {
+    const out = h('output', {}, String(count(id))), box = h('div', { class: 'stackable' }, h('span', {}, h('b', {}, b.name), h('small', {}, b.desc)), h('div', {},
+      btn('−', () => { const n = count(id); if (!n) return; S.dropBlessing(id); while (count(id) < n - 1) { const was = count(id); S.addBlessing(id); if (count(id) === was) break; } show(); }, '', { 'aria-label': `${b.name} verringern` }), out,
+      btn('+', () => { const n = count(id); S.addBlessing(id); if (count(id) === n) out.textContent = 'sofort'; else show(); }, '', { 'aria-label': `${b.name} erhöhen` })));
+    const show = () => { out.textContent = String(count(id)); box.classList.toggle('on', count(id) > 0); }; show(); return box;
+  };
+  const ids = [...(S.ancestor ? ['ahne'] : []), ...Object.keys(G.BLESSINGS), ...Object.keys(G.BOONS || {})];
+  dialog('dToggle', [dhead('Boni an und aus', 'dToggle'), byRank(ids).map(([key, name, list]) => [rankHead(key, name, ORIGIN[key]), h('div', { class: 'toggles' }, list.map(([id, b]) => b.ghost ? gold(id, b) : stack(id, b)))])], { onclose: render });
+}
+
+// ---------- Fusionsbuch ----------
+let bookKey = 'bogen+assa', bookCls = null;
+function bookDetail(k) {
+  const d = G.def(k), fus = !!G.FUSIONS[k];
+  return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), h('p', {}, d.desc), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
+}
+function openBook(k) {
+  if (k) bookKey = k; if (k && G.FUSIONS[k]) bookCls = null;
+  const body = h('div', { class: 'book' }), K = G.CLASS_KEYS;
+  const pick = key => { bookKey = key; draw(); const f = body.querySelector(innerWidth < 1000 ? '.fus[aria-expanded=true]' : `.matrix [aria-pressed=true]`); if (f) f.focus({ preventScroll: innerWidth >= 1000 }); };
+  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), title: nameOf(key), 'aria-pressed': String(key === bookKey), onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, nameOf(key)));
+  const draw = () => {
+    if (innerWidth >= 1000) {
+      const lit = G.parts(bookKey);
+      body.replaceChildren(h('table', { class: 'matrix', 'aria-label': 'Alle Verschmelzungen' }, h('tr', {}, h('td'), K.map(c => h('th', { scope: 'col' }, cell(c)))),
+        K.map(r => h('tr', {}, h('th', { scope: 'row' }, cell(r)), K.map(c => r === c ? h('td', {}) : h('td', { class: lit.length < 2 && (lit[0] === r || lit[0] === c) ? 'lit' : '' }, cell(G.fuseKey(r, c))))))), bookDetail(bookKey));
+    } else {
+      const keys = bookCls ? [bookCls, ...FUSION_KEYS.filter(f => G.parts(f).includes(bookCls))] : FUSION_KEYS;
+      body.replaceChildren(h('div', { class: 'flist' }, h('div', { class: 'chips' }, btn('Alle', () => { bookCls = null; draw(); }, '', { 'aria-pressed': String(!bookCls) }), K.map(c => btn(nameOf(c), () => { bookCls = c; bookKey = c; draw(); }, '', { 'aria-pressed': String(bookCls === c) }))),
+        keys.flatMap(f => [h('button', { type: 'button', class: 'fus', 'aria-expanded': String(f === bookKey), onclick: () => f === bookKey ? (bookKey = '', draw()) : pick(f) }, face(f, 96), h('span', {}, nameOf(f), h('small', {}, G.FUSIONS[f] ? partsText(f) : 'Grundklasse'))), f === bookKey && bookDetail(f)])));
+    }
+  };
+  if (!G.def(bookKey)) bookKey = 'bogen+assa';
+  draw(); const onSize = () => { if (!G.def(bookKey) && innerWidth >= 1000) bookKey = 'bogen+assa'; draw(); }; let was = innerWidth >= 1000;
+  const rs = () => { if (was !== innerWidth >= 1000) { was = !was; onSize(); } }; addEventListener('resize', rs);
+  dialog('dBook', [dhead('Fusionsbuch', 'dBook'), body], { onclose: () => removeEventListener('resize', rs) });
+}
+
+// ---------- Übungsplatz ----------
+function openSand(save) {
+  if (inRun()) { persist(); parked = S; }
+  demo = null; pal = null; const g = G.createGame({ sandbox: true, ancestor: mem.ancestor });
+  if (save) try { g.load(save.save); sand.wave = save.wave || 5; } catch { /* leerer Platz */ }
+  g.wave = sand.wave; enter('sand', g);
+  if (!g.units.length) say('Figur wählen, dann aufs Feld tippen oder ziehen.');
+}
+function leaveSand() { demo = null; pal = null; const p = parked; parked = null; if (p) { enter('run', p); if (p.phase === 'bless') openBless(); } else showTitle(); }
+function runDemo(k) {
+  if (inRun()) { persist(); parked = S; }
+  const g = G.createGame({ sandbox: true, ancestor: mem.ancestor }); g.wave = sand.wave = 5; sand.mix = { ...DEMO_MIX };
+  g.place(k, 1, 12, 4); g.place('wache', 2, 10, 4); g.place('bogen', 2, 12, 3); g.place('speer', 1, 11, 5);
+  demo = { key: k, unit: g.units[0], done: false }; enter('sand', g); g.startWave(DEMO_MIX); prevPhase = 'fight'; paused = false; render();
+}
+const nextFusion = k => FUSION_KEYS[(FUSION_KEYS.indexOf(k) + 1) % FUSION_KEYS.length];
+function renderDemo() {
+  ui.demo.hidden = !demo; if (!demo) return;
+  const k = demo.key; ui.nums = h('p', { class: 'nums' });
+  ui.demo.replaceChildren(face(k, 192), h('div', {}, h('h2', {}, nameOf(k)), h('p', {}, G.def(k).desc), ui.nums),
+    h('div', { class: 'btns' }, btn('Nochmal', () => runDemo(k)), btn('Nächste Fusion', () => runDemo(nextFusion(k)), 'main'), btn('Frei bauen', () => { if (S.phase === 'fight') S.abort(); demo = null; sand.own = true; prevPhase = S.phase; render(); })));
+  demoNums();
+}
+function demoNums() {
+  if (!demo || !ui.nums) return; const all = S.units.reduce((a, u) => a + (u.done || 0), 0), n = S.procs[demo.key] || 0;
+  const t = `Schaden ${num(demo.unit.done || 0)} (${Math.round((demo.unit.done || 0) / Math.max(1, all) * 100)} %)${n ? `, Besonderheit ${n}× ausgelöst` : ''}${demo.done ? '. Welle vorbei.' : ''}`;
+  if (ui.nums.textContent !== t) ui.nums.textContent = t;
+}
+const segment = (label, opts, cur, fn) => h('div', { class: 'seg', role: 'group', 'aria-label': label }, opts.map(([v, t]) => btn(t, () => fn(v), '', { 'aria-pressed': String(v === cur) })));
+function renderSandDock() {
+  ui.slots = [];
+  const old = ui.dock.querySelector('.scroll'), left = old && old.dataset.k === sand.tab + sand.group ? old.scrollLeft : 0; let content, tools;
+  if (sand.tab === 'units') {
+    tools = [segment('Art', [['k', 'Klassen'], ['f', 'Fusionen']], sand.group, v => { sand.group = v; pal = null; render(); }), segment('Stufe', [[1, 'Stufe 1'], [2, '2'], [3, '3']], sand.lvl, v => { sand.lvl = v; render(); })];
+    content = (sand.group === 'k' ? G.CLASS_KEYS : FUSION_KEYS).map(k => {
+      const pickPal = () => { pal = pal === k ? null : k; sel = null; report = null; render(); };
+      const b = h('button', { type: 'button', class: 'offer' + (pal === k ? ' sel' : ''), title: G.def(k).desc, 'aria-pressed': String(pal === k), onclick: e => { if (!e.detail) pickPal(); } }, face(k, 128), h('span', { style: 'overflow-wrap:anywhere;hyphens:auto' }, SHY[k] || nameOf(k)));
+      b.addEventListener('pointerdown', e => grab(e, { key: k, lvl: sand.lvl }, pickPal)); return b;
+    });
+  } else {
+    tools = [segment('Gegner', [[false, 'Feste Welle'], [true, 'Eigene Mischung']], sand.own, v => { sand.own = v; render(); })];
+    const waves = Array.from({ length: G.CFG.WAVES }, (_, i) => btn(String(i + 1), () => { sand.wave = S.wave = i + 1; render(); }, '', { 'aria-pressed': String(sand.wave === i + 1), 'aria-label': `Welle ${i + 1}` }));
+    const step = (k, d) => () => { sand.mix[k] = Math.max(0, Math.min(40, (sand.mix[k] || 0) + d)); render(); };
+    content = sand.own ? [h('div', { class: 'mix' }, h('span', {}, 'Stärke wie Welle'), h('div', {}, btn('−', () => { sand.wave = S.wave = Math.max(1, sand.wave - 1); render(); }, '', { 'aria-label': 'schwächer' }), h('output', {}, String(sand.wave)), btn('+', () => { sand.wave = S.wave = Math.min(10, sand.wave + 1); render(); }, '', { 'aria-label': 'stärker' }))),
+      ...Object.keys(G.ENEMIES).map(k => h('div', { class: 'mix' }, h('span', {}, G.ENEMIES[k].name), h('div', {}, btn('−', step(k, -1), '', { 'aria-label': 'weniger ' + G.ENEMIES[k].name }), h('output', {}, String(sand.mix[k] || 0)), btn('+', step(k, 1), '', { 'aria-label': 'mehr ' + G.ENEMIES[k].name }))))]
+      : [...waves, h('p', { class: 'dim', style: 'align-self:center;padding-left:8px' }, Object.entries(S.composition ? S.composition(sand.wave) : G.WAVES[sand.wave - 1]).map(([k, n]) => `${n} ${G.ENEMIES[k].name}`).join(', '))];
+  }
+  const row = h('div', { class: 'scroll', 'data-k': sand.tab + sand.group, onwheel: e => { if (!e.deltaX) row.scrollLeft += e.deltaY; } }, content);
+  ui.dock.replaceChildren(h('div', { class: 'sand-dock' }, h('div', { class: 'sand-bar' }, segment('Bereich', [['units', 'Trupps'], ['wave', 'Gegner']], sand.tab, v => { sand.tab = v; pal = null; render(); }), tools,
+    h('div', { class: 'end' }, btn('Feld leeren', () => { S.units = []; sel = null; report = null; render(); }, '', { disabled: !S.units.length }), btn(sand.own ? 'Mischung starten' : `Welle ${sand.wave} starten`, startWave, 'main'))), h('div', { style: 'grid-column:1/-1;min-width:0' }, row)));
+  row.scrollLeft = left;
+}
+
+// ---------- Ende ----------
+const FIRST = ['Konrad', 'Adelheid', 'Wulfram', 'Irmgard', 'Ottokar', 'Hedwig', 'Gerold', 'Kunigunde', 'Ruprecht', 'Sieglinde'], LAST = ['von Moorfeld', 'aus dem Nebel', 'von Rabenstein', 'mit der Narbe', 'vom letzten Tor', 'ohne Erben', 'von der Aschenwacht', 'im Eisenhemd'];
+const any = a => a[Math.random() * a.length | 0];
+function openEnd(won) {
+  mem.run = null; const g = S;
+  if (won) {
+    store.set();
+    return dialog('dEnd', [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `Der Hirschkönig liegt vor euren Mauern. Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g)),
+      h('div', { class: 'stack' }, btn('Neuer Run', () => { shut(); newRun(); }, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' });
+  }
+  const fallen = { name: `${any(FIRST)} ${any(LAST)}`, cls: g.topClass(), wave: g.wave };
+  mem.ancestor = fallen; store.set(); // sofort sichern, falls das Fenster zugeht
+  const line = nameOf(fallen.cls), input = h('input', { id: 'lord', maxlength: 40, autocomplete: 'off', value: fallen.name });
+  const form = h('form', { onsubmit: e => { e.preventDefault(); fallen.name = input.value.trim().slice(0, 40) || fallen.name; store.set(); risen(); } },
+    h('label', { for: 'lord' }, 'Wer hat diese Burg gehalten?'), input,
+    h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main go', style: 'width:100%' }, 'Zu den Ahnen geleiten'));
+  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), form], { lock: true, label: 'Niederlage' });
+  input.focus(); input.select();
+  const risen = () => { d.replaceChildren(h('div', { class: 'risen' }, face(fallen.cls, 256), h('h2', {}, fallen.name), h('p', {}, `spukt nun in diesen Mauern. Ab Welle 3 kann euch dieser Geist erscheinen: ${line} samt Fusionen, +40 % Schaden, +20 % Leben.`)),
+    h('div', { class: 'stack' }, btn('Neuer Run', () => { shut(); newRun(); }, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))); d.querySelector('button').focus(); };
+}
+const bestOf = g => { const l = [...g.units].sort((a, b) => b.total - a.total).slice(0, 5), m = Math.max(1, ...l.map(u => u.total)); return l.map(u => h('li', {}, face(u.key, 96), h('span', {}, `${nameOf(u.key)} ${u.lvl}`), h('b', {}, num(u.total)), h('span', { class: 'bar' }, h('i', { style: `width:${u.total / m * 100}%` })))); };
+
+// ---------- Ansichten ----------
+function enter(to, game) {
+  screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
+  document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
+}
+function newRun() {
+  parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor }); enter('run', g); persist();
+  if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); hint(0);
+}
+function resume() {
+  const g = G.createGame({ ancestor: mem.ancestor });
+  try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
+  parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'bless') openBless(); else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
+}
+function showTitle() {
+  screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
+  document.body.classList.remove('fighting'); document.body.classList.add('on-title'); $('#hud').hidden = true; $('#title').hidden = false; sizes.observe($('#title'));
+  S = G.createGame({ sandbox: true, seed: 7 }); // Kulisse
+  [['wache', 11, 4], ['speer', 11, 5], ['bogen', 12, 1], ['toten', 12, 6], ['glocke', 13, 3]].forEach(([k, c, r]) => S.place(k, 1, c, r));
+  V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
+  const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.`;
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', newRun) : btn('Run beginnen', newRun, 'main'), btn('Übungsplatz', () => openSand())].filter(Boolean));
+  layout();
+}
+
+// ---------- Schleife ----------
+let last = 0, acc = 0, slowT = 0;
+function phaseChange() {
+  const p = S.phase; if (p === prevPhase) return; prevPhase = p; acc = 0;
+  if (inSand()) {
+    if (p === 'prep') { if (demo) demo.done = true; else if (S.result !== 'stopped') report = { title: 'Welle vorbei', rows: S.lastReport, leak: S.leaked }; }
+    render(); return;
+  }
+  persist(); render(); const g = S;
+  if (p === 'bless') wait = setTimeout(() => S === g && g.phase === 'bless' && openBless(), 900);
+  if (p === 'won' || p === 'lost') { mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), 1400); }
+}
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
+  const run = S.phase === 'fight' && !paused && !modal() && screen !== 'title';
+  if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
+  dragPulse(dt);
+  V.frame(dt); // Effekttempo leitet die Darstellung aus S.time ab
+  if (screen === 'title') return;
+  phaseChange(); tickHud();
+  if ((slowT += dt) > .2) { slowT = 0; if (S.phase === 'fight') { demoNums(); if (ui.dmg && sel) { ui.dmg.textContent = num(sel.done || 0); ui.squad.textContent = men(sel); } } }
+}
+
+function fail(text) { $('#titleBtns').replaceChildren(h('p', { class: 'fail', role: 'alert' }, text)); }
+function start(data) {
+  const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
+  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0 };
+  if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
+  if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');
+  const canvas = $('#field');
+  try { V = G.createView(canvas, $('#float')); } catch (e) { console.error(e); return fail('Die 3D-Darstellung startet nicht. Vermutlich ist WebGL im Browser ausgeschaltet oder wird nicht unterstützt.'); }
+  V.canvasEl = canvas; bindInput(canvas);
+  addEventListener('resize', () => { V.resize(); if (screen !== 'title') render(); else layout(); });
+  addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
+  V.resize(); showTitle();
+  if (saved.screen === 'run' && mem.run) resume();
+  else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);
+  requestAnimationFrame(loop);
+  G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, render }; // nur zum Prüfen in der Konsole
+}
+const hot = window.claude && window.claude.hot;
+try { hot && hot.snapshot && hot.snapshot(snapshot); } catch (e) { console.warn(e); }
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}

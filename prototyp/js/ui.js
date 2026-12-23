@@ -50,6 +50,8 @@ const sureBtn = (label, ask, fn, cls = '') => {
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dec = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const nameOf = k => G.def(k).name;
+// lange Fusionsnamen für die schmalen Ladenkarten
+const CUT = 'Pavesen-meister Spiegel-ritter Igel-phalanx Pech-träger Glocken-panzer Schwarm-träger Grabstein-wächter Schatten-jäger Ballisten-meister Brand-schütze Klang-schütze Königinnen-schütze Seelen-jäger Drachen-springer Pest-doktor Mitter-nacht Hornisse Schatten-dieb Blitz-fänger Banner-herr Honig-pikenier Knochen-pfähler Zeit-brauer Mutterkorn-brauer Flicken-meister Schwarm-dirigent Toten-geläut Motten-königin'.split(' ').reduce((o, w) => (o[w.replace('-', '')] = w.replace('-', '\u00ad'), o), {});
 const SHY = { wache: 'Schild\u00adwache', bogen: 'Bogen\u00adschütze', assa: 'Assas\u00adsine', speer: 'Speer\u00adträger', alch: 'Alche\u00admist', glocke: 'Glöck\u00adner', imker: 'Imker', toten: 'Toten\u00adgräber' };
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const face = (key, px, cls) => { let src = EMPTY; try { src = V.portrait(key, px) || EMPTY; } catch (e) { console.warn('Porträt', key, e); } return h('img', { src, alt: '', class: cls, draggable: 'false' }); };
@@ -167,7 +169,13 @@ function ghostLine() {
 }
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [].concat(S.signs()).join('. ') + '.'), ...[ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [].concat(S.signs()).join('. ') + '.'), ...[marketLine(), ghostLine()].filter(Boolean));
+}
+
+// In der Welle, in der es losgeht: neue Ware im Laden
+function marketLine() {
+  const M = G.CFG.MARKET, t = S.wave === M.lvl2.FROM ? 'Trupps auf Stufe 2' : S.wave === M.fuse.FROM ? 'fertige Fusionen' : S.wave === M.fuse2.FROM ? 'Fusionen auf Stufe 2' : '';
+  return t && h('p', { class: 'visit market' }, icon('coin'), `Neu im Laden: ${t}.`);
 }
 
 // ---------- Fußleiste ----------
@@ -176,10 +184,8 @@ function renderDock() {
   if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
   if (inSand()) return renderSandDock();
   const mine = owned(), free = S.freeRolls || 0;
-  const shop = h('div', { class: 'row shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((k, i) => k
-    ? h('button', { type: 'button', class: 'offer' + (mine.some(u => u.key === k && u.lvl < 3) ? ' fits' : ''), 'data-tip': k, 'aria-disabled': S.gold < G.CFG.UNIT_COST ? 'true' : null, 'aria-label': `${nameOf(k)} anheuern, ${G.CFG.UNIT_COST} Gold`, onclick: () => buy(i) },
-      h('span', { class: 'cost' }, icon('coin'), String(G.CFG.UNIT_COST)), face(k, 128), h('span', {}, SHY[k] || nameOf(k)))
-    : h('div', { class: 'offer gone' }, 'fort')));
+  const shop = h('div', { class: 'row shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((ware, i) => { if (!ware) return h('div', { class: 'offer gone' }, 'fort'); const { key: k, lvl, cost } = S.offer(ware), f = !G.CLASSES[k]; return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (mine.some(u => u.key === k && u.lvl === lvl && lvl < 3) ? ' fits' : ''), 'data-tip': k + ':' + lvl, 'aria-disabled': S.gold < cost ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold`, onclick: () => buy(i) },
+      h('span', { class: 'cost' }, icon('coin'), String(cost)), face(k, 128), (f || lvl > 1) && pips(lvl), h('span', { class: 'who' }, SHY[k] || CUT[nameOf(k)] || nameOf(k))); }));
   ui.slots = S.bench.map((u, i) => {
     const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 128), pips(u.lvl)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
@@ -193,7 +199,7 @@ function renderDock() {
 function changed() { persist(); render(); }
 function buy(i) {
   if (!inRun() || S.phase !== 'prep') return;
-  const k = S.shop[i], r = S.buy(i); if (r.err) return say(r.err, 'bad');
+  const k = S.shop[i] && S.offer(S.shop[i]).key, r = S.buy(i); if (r.err) return say(r.err, 'bad');
   if (r.copy) say(`Till und Tilda schenken euch eine Kopie: ${nameOf(k)}.`, 'boo');
   hint(1); changed();
 }

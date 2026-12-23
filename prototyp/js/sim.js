@@ -140,21 +140,32 @@ G.createGame = function (opts = {}) {
 
   // ---------- Laden ----------
   const classPool = () => G.CLASS_KEYS.filter(k => k !== S.banned);
-  S.rollShop = () => {
+  // Ein Angebot ist 'klasse' (Stufe 1) oder 'schlüssel:stufe'. Bessere Ware ist etwas günstiger als die einzelnen Trupps, aber nie billiger als ihr Verkaufswert
+  S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1] }; };
+  const odds = k => { const m = C.MARKET[k]; return S.wave < m.FROM ? 0 : Math.min(m.MAX, m.START + m.STEP * (S.wave - m.FROM)); };
+  const fusionWare = lvl => { const ok = Object.keys(G.FUSIONS).filter(k => !G.parts(k).includes(S.banned)), mine = [...S.units, ...S.bench].filter(u => u && ok.includes(u.key) && u.lvl < C.MAX_LVL).map(u => u.key); return (mine.length && rng() < .4 ? pick(mine) : pick(ok)) + ':' + lvl; };
+  // fresh: neue Welle; was in ihr zum ersten Mal ausliegt, ist sicher einmal dabei
+  S.rollShop = fresh => {
     // leichte Hilfe: ein Angebot passt immer zu etwas, das ihr schon habt
     const own = [...S.units, ...S.bench].filter(u => u && G.CLASSES[u.key] && u.key !== S.banned).map(u => u.key);
-    S.shop = Array.from({ length: C.SHOP }, (_, i) => i === 0 && own.length ? pick(own) : pick(classPool()));
+    S.shop = Array.from({ length: C.SHOP }, (_, i) => {
+      const last = fresh && i === C.SHOP - 1, neu = k => last && S.wave === C.MARKET[k].FROM, q = S.wave < C.MARKET.lvl2.FROM ? 1 : rng(), f2 = odds('fuse2'), f = f2 + odds('fuse'), l2 = f + odds('lvl2');
+      if (neu('fuse2') || (i && q < f2)) return fusionWare(2);
+      if (neu('fuse') || (i && q < f)) return fusionWare(1);
+      return (i === 0 && own.length ? pick(own) : pick(classPool())) + (neu('lvl2') || q < l2 ? ':2' : '');
+    });
   };
   S.reroll = () => { if (S.freeRolls > 0) S.freeRolls--; else if (S.gold < C.REROLL) return false; else S.gold -= C.REROLL; S.rollShop(); return true; };
   S.buy = i => {
-    const key = S.shop[i], slot = S.bench.indexOf(null);
-    if (!key) return { err: 'Schon angeheuert.' };
-    if (S.gold < C.UNIT_COST) return { err: 'Nicht genug Gold.' };
+    const slot = S.bench.indexOf(null);
+    if (!S.shop[i]) return { err: 'Schon angeheuert.' };
+    const { key, lvl, cost } = S.offer(S.shop[i]);
+    if (S.gold < cost) return { err: 'Nicht genug Gold.' };
     if (slot < 0) return { err: 'Die Reserve ist voll.' };
-    S.gold -= C.UNIT_COST; S.shop[i] = null; S.bench[slot] = S.makeUnit(key);
+    S.gold -= cost; S.shop[i] = null; S.bench[slot] = S.makeUnit(key, lvl);
     S.picks[key] = (S.picks[key] || 0) + 1;
     let copy = false;
-    if (has('zwilling_a') && rng() < 0.2) { const j = S.bench.indexOf(null); if (j >= 0) { S.bench[j] = S.makeUnit(key); copy = true; } }
+    if (lvl === 1 && G.CLASSES[key] && has('zwilling_a') && rng() < 0.2) { const j = S.bench.indexOf(null); if (j >= 0) { S.bench[j] = S.makeUnit(key, lvl); copy = true; } }
     return { ok: 1, copy };
   };
 
@@ -559,7 +570,7 @@ G.createGame = function (opts = {}) {
   }
   function advance() {
     S.earned = C.income(S.wave) + 4 * count('f_eile') + (has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0) + count('s_sold'); S.gold += S.earned;
-    S.wave++; S.phase = 'bless'; S.offers = S.rollBlessings(); S.rollShop();
+    S.wave++; S.phase = 'bless'; S.offers = S.rollBlessings(); S.rollShop(true);
   }
   // Nach dem Sieg weiterkämpfen: der erste Handel eröffnet den Endlos-Modus
   S.goOn = () => { if (S.phase !== 'won') return false; S.endless = true; advance(); return true; };

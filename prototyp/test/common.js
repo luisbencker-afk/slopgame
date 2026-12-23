@@ -24,7 +24,7 @@ function bot(seed, log, far) {
       let did = false; const all = () => [...S.units, ...S.bench].filter(Boolean);
       for (const a of all()) for (const b of all()) if (!did && S.canCombine(a, b)) { const f = S.canCombine(a, b); if (f.type === 'fuse' && S.units.length < 4) continue; S.combine(a, b); did = true; }
       if (did) continue;
-      const want = S.shop.findIndex(x => x && all().some(u => u.key === x && u.lvl === 1)); const any = S.shop.findIndex(x => x);
+      const want = S.shop.findIndex(x => x && S.offer(x).cost <= S.gold && all().some(u => u.key === S.offer(x).key && u.lvl === S.offer(x).lvl)); const any = S.shop.reduce((b, x, j) => x && S.offer(x).cost <= S.gold && (b < 0 || S.offer(x).cost > S.offer(S.shop[b]).cost) ? j : b, -1);
       const i = want >= 0 ? want : all().length < S.cap() + 1 ? any : -1;
       if (i >= 0 && S.buy(i).ok) continue;
       if (S.gold > C.UNIT_COST && S.bench.includes(null) && S.reroll()) continue;

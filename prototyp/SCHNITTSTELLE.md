@@ -212,3 +212,8 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 - `S.goOn()` geht nur aus Phase `won` und setzt `S.endless`. Werte in `CFG.ENDLESS`: alle `BOSS` Wellen ein Anführer, `HP`/`DMG` je Welle, `MAX` Trupps.
 - `S.composition(w)` würfelt aus `S.trail` und der Welle, bleibt also nach dem Laden gleich.
 - Nach Anführern `offerKind 'fluch'` mit drei Einträgen aus `G.CURSES` (Gabe und Nachteil, beides bis zum Ende). Rekord: `mem.best`.
+
+## Laden
+- `S.shop[i]` ist `null`, `'klasse'` (Stufe 1) oder `'schlüssel:stufe'`. `S.offer(ware)` liefert `{ key, lvl, cost }`.
+- `CFG.MARKET` steuert, ab welcher Welle Stufe 2, Fusionen und Fusionen auf Stufe 2 ausliegen und wie oft. In der ersten Welle liegt die neue Ware sicher einmal aus.
+- Preise in `CFG.CLASS_COST` und `CFG.FUSION_COST`, nie unter dem Verkaufswert (`S.value`).

@@ -6,11 +6,13 @@ G.CFG = {
   BUILD_MIN: 3, BUILD_MAX: 21, // bebaubare Spalten
   CASTLE_X: 23.2,
   CASTLE_HP: 100,
-  START_GOLD: 14, UNIT_COST: 3, REROLL: 1,
+  START_GOLD: 14, UNIT_COST: 3, REROLL: 1, CLASS_COST: [3, 5], FUSION_COST: [10, 20], // Preis je Stufe
   BENCH: 7, SHOP: 5,
   MAX_LVL: 3,
   FUSION_LVL: 2,             // ab diesem Level lassen sich zwei Klassen verschmelzen
   LVL_MULT: 1.8,
+  // Laden wächst mit: ab Welle FROM liegt die Ware aus, Anteil je Karte START und STEP mehr je Welle bis MAX
+  MARKET: { lvl2: { FROM: 4, START: .14, STEP: .05, MAX: .45 }, fuse: { FROM: 7, START: .1, STEP: .03, MAX: .25 }, fuse2: { FROM: 14, START: .05, STEP: .02, MAX: .15 } },
   FOOT: 2,                   // ein Trupp steht auf 2×2 Feldern
   TOUCH: 1.7,                // Abstand der Mittelpunkte, wenn zwei Trupps aneinanderstoßen
   AGGRO: 2.6,                // so nah zieht ein Trupp vorbeilaufende Gegner auf sich
@@ -163,7 +165,7 @@ G.BLESSINGS = {
   kunibert_a: { g: 'kunibert', tier: 'a', name: 'Allein schaff ich das', desc: '−20 % Leben, +30 % Schaden.' },
   kunibert_k: { g: 'kunibert', tier: 'k', cls: 'speer', name: 'Sturmangriff', desc: 'Jeder 3. Angriff von Speerträgern und ihren Fusionen stößt 5 Felder weit und wirft zurück.' },
   kunibert_u: { g: 'kunibert', tier: 'u', name: 'Kopflos weiter', desc: 'Gefallene Trupps kämpfen noch 4 s unverwundbar weiter.' },
-  zwilling_a: { g: 'zwilling', tier: 'a', name: 'Doppeltes Erbe', desc: '20 % Chance, beim Anheuern eine Kopie geschenkt zu bekommen.' },
+  zwilling_a: { g: 'zwilling', tier: 'a', name: 'Doppeltes Erbe', desc: '20 % Chance, beim Anheuern eines Trupps auf Stufe 1 eine Kopie geschenkt zu bekommen.' },
   zwilling_k: { g: 'zwilling', tier: 'k', cls: 'glocke', name: 'Zwillingsglocken', desc: 'Glöckner und ihre Fusionen handeln doppelt.' },
   zwilling_u: { g: 'zwilling', tier: 'u', name: 'Geteiltes Blut', desc: 'Beim Verschmelzen kehrt einer der beiden Trupps auf Stufe 1 in die Reserve zurück.' },
   walburga_a: { g: 'walburga', tier: 'a', name: 'Letzter Atem', desc: 'Fällt ein Trupp, heilt er alle Trupps ringsum um 50 %.' },

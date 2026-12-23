@@ -1,271 +1,150 @@
-// Gegner und Verbündete. Nur Bausteine aus K. Blick nach +z, Füße bei y = 0.
-// Freund/Feind: Gegner erdig, rostrot, zerlumpt; Verbündete kühl (Knochen, Eisen, Schiefer) mit Geisterlicht.
+// Gegner und Verbündete, gebaut aus figures.js (G.F). Blick nach +z, Füße bei y = 0.
+// Freund/Feind: Gegner Kupfer, Rost, geschwärztes Eisen, zerlumpt; Verbündete kühl (Knochen, Silber, Schiefer) mit Geisterlicht.
 G.M = G.M || {};
 {
-const K = G.K, P = K.PAL, UP = new THREE.Vector3(0, 1, 0);
-
-// ---------- Bauhilfen (nur beim Bauen der Vorlage) ----------
-// Glied von a (dick) nach b (dünn)
-const seg = (p, col, a, b, w, w2 = w, geo = 'taper') => {
-  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length();
-  const m = K.add(p, geo, col, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], [w, len, w2]);
-  m.quaternion.setFromUnitVectors(UP, d.normalize()); return m;
-};
-const chain = (p, col, pts, w0, w1, geo) => pts.slice(1).forEach((b, i) => { const k = i / Math.max(1, pts.length - 2); seg(p, col, pts[i], b, w0 + (w1 - w0) * k, undefined, geo); });
-// Fetzen: [x, z, Länge, Farbe, Breite, Drehung y]
-const rags = (p, y, list) => { for (const [x, z, l, col, w = .08, ry = Math.atan2(x, z)] of list) K.add(p, 'box', col, [x, y - l / 2, z], [w, l, .022], [0, ry, 0]); };
-const eyes = (head, col, y = .09, z = .072, dx = .032, s = .026) => { for (const x of [-dx, dx]) K.add(head, 'box', K.glow(col), [x, y, z], [s, s * .8, .02]); };
-const skull = (head, col) => {
-  K.add(head, 'ball', col, [0, .1, -.005], [.155, .15, .165]);
-  K.add(head, 'box', col, [0, .025, .045], [.085, .06, .07]);
-  for (const x of [-.034, .034]) K.add(head, 'box', P.black, [x, .088, .068], [.042, .042, .03]);
-};
-const sword = (hand, col, len = .5) => {
-  K.add(hand, 'cyl', P.leatherDark, [0, 0, 0], [.035, .13, .035], [Math.PI / 2, 0, 0]);
-  K.add(hand, 'box', P.rust, [0, 0, .07], [.16, .035, .03]);
-  K.add(hand, 'box', col, [0, 0, .07 + len / 2], [.052, .022, len]);
-};
+const K = G.F, Z = K.gear, P = K.PAL, A0 = K.add, T3 = K.tube, sin = Math.sin, cos = Math.cos, PI = Math.PI;
+const inHand = (hand, build, r = [PI / 2, 0, 0], p = [0, 0, 0]) => Z.at(hand, p, r, 1, build); // Waffe zeigt entlang +z der Hand
+const eyes = (head, col, y = .087, z = .07, dx = .024, s = .02) => { for (const x of [-dx, dx]) A0(head, 'ball', K.glow(col), [x, y, z], [s, s * .7, s * .7]); };
+const bark = (n = 5, a = .1) => (w, t) => 1 + a * Math.pow(Math.abs(sin(w * n / 2 + t * 5)), .5) + .05 * K.wob(cos(w) * 3, t * 16, sin(w) * 3);
+const limb = (p, c, pts, r, o = {}) => A0(p, T3(pts, r, { seg: 12, sub: 4, ...o }), c);
+const spikes = (p, c, l, s) => Z.spine(p, l, c, s);
 
 const B = {};
-
 // ---------- Gegner ----------
 const pluen = club => () => {
-  const o = K.human({ coat: P.rust, coat2: null, sleeves: club ? P.skin : P.leatherDark, trousers: P.leatherDark, belt: P.black, bulk: 1.12, hunch: .24 }), r = K.rig(o);
-  r.head.rotation.x = -.16;
-  rags(r.torso, .0, [[-.12, .12, .2, P.blood], [.02, .15, .27, P.leather], [.13, .1, .16, P.rust], [-.13, -.09, .24, P.leather], [.03, -.14, .29, P.blood, .11], [.15, -.04, .2, P.leatherDark]]);
-  K.add(r.torso, 'box', P.leatherDark, [0, .19, .0], [.06, .42, .25], [0, 0, .75]);           // Riemen
-  for (const [x, y, z, s] of [[-.17, .36, -.02, .17], [-.08, .39, -.07, .16], [.06, .39, -.07, .15], [.16, .36, -.02, .14]]) K.add(r.torso, 'rock', P.leatherDark, [x, y, z], [s, s * .75, s], [x * 9, x * 5, z * 8]); // Fellkragen
-  if (club) {
-    K.add(r.head, 'ball', P.blood, [0, .115, -.02], [.165, .13, .175]); K.add(r.head, 'box', P.blood, [.03, .05, -.11], [.05, .15, .03], [.4, 0, .2]); // Kopftuch
-    K.add(r.head, 'rock', P.leatherDark, [0, .015, .05], [.11, .12, .09]);                      // Bart
-    seg(r.handR, P.woodDark, [0, 0, -.1], [0, 0, .3], .05, .05, 'cyl'); seg(r.handR, P.wood, [0, 0, .52], [0, 0, .2], .16);
-    for (const [x, y, z] of [[.09, 0, .46], [-.09, 0, .4], [0, .09, .43], [0, -.09, .48]]) seg(r.handR, P.ironDark, [x * .6, y * .6, z], [x * 1.4, y * 1.4, z], .035, .035, 'cone');
-  } else {
-    K.add(r.head, 'ball', P.leatherDark, [0, .11, -.015], [.175, .155, .18]); K.add(r.head, 'cone', P.leatherDark, [0, .2, -.045], [.15, .16, .15], [-.4, 0, 0]); K.add(r.head, 'cyl', P.leather, [0, .1, -.005], [.19, .035, .195]);       // spitze Fellkappe
-    K.add(r.head, 'rock', P.blood, [0, .02, .03], [.15, .09, .13]);                             // Gesichtstuch
-    seg(r.handR, P.wood, [0, 0, -.14], [0, 0, .46], .042, .042, 'cyl');
-    K.add(r.handR, 'box', P.ironDark, [0, -.07, .4], [.03, .12, .1]); K.add(r.handR, 'box', P.iron, [0, -.15, .4], [.026, .07, .22]);
-  }
+  const o = K.human({ coat: K.tint(P.rust, .1), sleeves: club ? P.skin : P.leatherDark, trousers: P.leatherDark, belt: P.black, bulk: 1.14, hunch: .22, wrap: P.leather, beard: club ? 0x4a2f22 : null }), r = K.rig(o), T = r.torso, b = 1.14; r.head.rotation.x = -.16;
+  Z.mail(T, b, .14); Z.strips(T, b, .27, { n: 11, c: P.leatherDark, c2: P.rust }); Z.strap(T, 1, b); Z.fur(T, 0x4b372a, b, 1.05); Z.buckle(T, P.rust, .8);
+  Z.tiers(T, 1, b, { c: P.ironDark, rim: P.rust, top: 'spike', s: .95 }); Z.chain(T, [[-.15, .32, .08], [-.04, .2, .15], [.1, .12, .15], [.16, .04, .09]], .013, P.ironDark); Z.vambrace(r.armL, P.ironDark); Z.vambrace(r.armR, P.leather);
+  if (club) { Z.coif(r.head, P.blood, 0); Z.horns(r.head, P.boneDark, .9); inHand(r.handR, Z.flail); Z.tiers(T, -1, b, { c: P.rust, rim: P.ironDark, top: null, s: .85 }); }
+  else { Z.hats.nasal(r.head, P.ironDark); Z.moon(r.head, P.rust, .72); inHand(r.handR, g => { Z.axe(g, .46); Z.chain(g, [[0, -.14, 0], [.02, -.22, .02], [0, -.3, 0]], .011); }); }
   return o;
 };
 B.pluen = pluen(false); B.pluen2 = pluen(true);
 
 B.schuetz = () => {
-  const o = K.human({ coat: P.leather, sleeves: P.rust, trousers: P.leatherDark, belt: P.black, bulk: .95, hunch: .16 }), r = K.rig(o);
-  r.head.rotation.x = -.05;
-  // Kapuze mit Zipfel, Gesicht im Schatten
-  K.add(r.head, 'box', P.black, [0, .075, .062], [.105, .125, .05]); K.add(r.head, 'box', P.skin, [0, .035, .075], [.075, .04, .04]);
-  K.add(r.head, 'ball', P.rust, [0, .09, -.02], [.21, .23, .2]); K.add(r.head, 'box', P.rust, [0, .15, .075], [.15, .035, .07], [.25, 0, 0]); for (const x of [-.07, .07]) K.add(r.head, 'box', P.rust, [x, .075, .065], [.035, .16, .07]);
-  seg(r.head, P.rust, [0, .13, -.04], [.02, .0, -.29], .16, .16, 'cone');
-  K.add(r.torso, 'taper', P.rust, [0, .34, -.01], [.4, .16, .3]);                               // Schulterkragen
-  rags(r.torso, .3, [[-.15, .08, .12, P.rust], [.0, .13, .1, P.rust, .1], [.15, .06, .14, P.rust]]);
-  rags(r.torso, .3, [[-.07, -.15, .55, P.leatherDark, .12, 0], [.07, -.16, .46, P.rust, .13, 0]]);
-  const q = K.node(r.torso, 'quiver', [-.08, .28, -.2]); q.rotation.z = -.5;
-  K.add(q, 'cyl', P.leatherDark, [0, 0, 0], [.1, .32, .1]);
-  for (const [x, z] of [[-.025, 0], [.025, .02], [0, -.03]]) { K.add(q, 'cyl', P.wood, [x, .2, z], [.02, .14, .02]); K.add(q, 'box', P.linen, [x, .27, z], [.045, .07, .02]); }
-  chain(r.handL, P.wood, [[0, -.03, 0], [0, -.01, .17], [0, .09, .33]], .05, .035); chain(r.handL, P.wood, [[0, -.03, 0], [0, -.01, -.17], [0, .09, -.33]], .05, .035);
-  seg(r.handL, P.linen, [0, .09, -.33], [0, .09, .33], .02, .02, 'box');
-  return o;
+  const o = K.human({ coat: P.leather, sleeves: P.rust, trousers: P.leatherDark, belt: P.black, hunch: .16, body: 'gambeson', wrap: P.cloth }), r = K.rig(o), T = r.torso; r.head.rotation.x = -.05;
+  Z.hats.hood(r.head, K.tint(P.rust, -.1), false); eyes(r.head, P.ember, .09, .066); Z.cape(T, P.blood, .5, .44, 1); Z.strap(T, 1); Z.strips(T, 1, .24, { n: 9, c: P.leather, c2: P.ironDark });
+  Z.at(T, [-.08, .22, -.2], [.12, 0, .38], 1, g => Z.quiver(g, P.rust, 6)); Z.tiers(T, 1, 1, { c: P.ironDark, rim: P.rust, top: 'spike', s: .85 }); Z.vambrace(r.armL, P.ironDark); Z.pouch(T, [-.1, -.02, .13], 1);
+  inHand(r.handL, g => { Z.bow(g, { wood: P.woodDark, fletch: P.blood }); spikes(g, P.ironDark, [[0, .4, -.02, 0, .3, 1], [0, -.4, -.02, 0, -.3, 1]], .09); }, [PI / 2, 0, 0], [0, -.03, 0]); return o;
 };
 
 B.schild = () => {
-  const o = K.human({ coat: P.ironDark, sleeves: P.blood, trousers: P.cloth, belt: P.leather, bulk: 1.2 }), r = K.rig(o);
-  K.add(r.torso, 'box', P.blood, [0, .13, .085], [.17, .42, .09]); K.add(r.torso, 'box', P.blood, [0, .02, -.1], [.19, .4, .05]);
-  for (const x of [-.2, .2]) K.add(r.torso, 'dome', P.ironDark, [x, .32, 0], [.19, .15, .21], [0, 0, x > 0 ? -.35 : .35]);
-  // Eisenhut
-  K.add(r.head, 'cyl', P.ironDark, [0, .115, 0], [.31, .025, .31]); K.add(r.head, 'dome', P.ironDark, [0, .12, 0], [.21, .24, .21]);
-  K.add(r.head, 'taper', P.cloth, [0, .0, -.005], [.2, .11, .19]);
-  sword(r.handR, P.iron, .5);
-  const s = K.node(r.handL, 'shield', [.0, .02, .05]); s.rotation.set(.95, 0, -.1);
-  K.add(s, 'cyl', P.woodDark, [0, 0, 0], [.56, .035, .56], [Math.PI / 2, 0, 0]);
-  K.add(s, 'cyl', P.blood, [0, 0, .015], [.49, .035, .49], [Math.PI / 2, 0, 0]);
-  K.add(s, 'box', P.boneDark, [0, 0, .033], [.07, .46, .02]); K.add(s, 'box', P.boneDark, [0, 0, .033], [.46, .07, .02]);
-  K.add(s, 'dome', P.iron, [0, 0, .03], [.15, .14, .15], [Math.PI / 2, 0, 0]);
-  return o;
+  const b = 1.22, o = K.human({ coat: P.ironDark, sleeves: null, body: 'mail', trousers: P.cloth, belt: P.leather, bulk: b }), r = K.rig(o), T = r.torso;
+  Z.plate(T, P.ironDark, b); Z.scroll(T, b, P.rust, .135); Z.lames(T, b, { rows: 3, len: .24, c: P.ironDark, rim: P.rust }); Z.tabard(T, P.blood, b, .26, .13); Z.buckle(T, P.rust); for (const s of [-1, 1]) { Z.tiers(T, s, b, { c: P.ironDark, rim: P.rust, top: 'beast', topC: P.rust }); Z.vambrace(r[s > 0 ? 'armL' : 'armR'], P.ironDark); Z.greave(r[s > 0 ? 'legL' : 'legR'], P.ironDark); }
+  Z.hats.helm(r.head, P.ironDark); Z.moon(r.head, P.iron, .85); inHand(r.handR, g => Z.blade(g, .5, .07));
+  Z.at(r.handL, [0, .02, .06], [.95, 0, -.1], 1, g => { Z.round(g, P.blood, P.leatherDark, .3); Z.beast(g, [0, 0, .035], [0, 0, 0], .95, P.rust, P.ember); spikes(g, P.ironDark, [0, 1, 2, 3, 4, 5, 6, 7].map(i => [cos(i * PI / 4) * .29, sin(i * PI / 4) * .29, -.02, cos(i * PI / 4), sin(i * PI / 4), .2]), .075); }); return o;
 };
 
 B.wieder = () => {
-  const o = K.human({ skin: P.skinDead, coat: P.mud, sleeves: P.skinDead, trousers: P.leatherDark, boots: P.skinDead, belt: P.skinDead, bulk: .92, hunch: .62 }), r = K.rig(o);
-  r.head.rotation.set(-.12, .15, .28);
-  K.add(r.torso, 'box', P.skinDead, [-.03, .22, -.075], [.19, .24, .07]);                       // blanker Rücken mit Wirbeln
-  for (let i = 0; i < 5; i++) K.add(r.torso, 'rock', P.boneDark, [-.01, .08 + i * .065, -.12], [.05, .045, .05]);
-  for (const y of [.16, .23, .3]) for (const x of [-1, 1]) seg(r.torso, P.boneDark, [0, y + .02, -.115], [x * .115, y - .03, -.09], .026, .026, 'box');
-  K.add(r.torso, 'dome', P.rust, [.16, .32, 0], [.2, .16, .22], [0, 0, -.4]);                  // eine Schulterplatte ist geblieben
-  K.add(r.torso, 'box', P.rust, [.05, .2, .1], [.17, .2, .03], [0, .1, .15]);
-  rags(r.torso, .02, [[-.12, .1, .24, P.mud], [.0, .13, .32, P.leatherDark], [.12, .1, .2, P.mud], [-.08, -.12, .3, P.leatherDark, .1], [.07, -.12, .22, P.mud, .1]]);
-  // eingefallene Augen, offener Kiefer, Haarsträhnen
-  for (const x of [-.032, .032]) K.add(r.head, 'box', P.black, [x, .09, .066], [.04, .036, .03]);
-  K.add(r.head, 'box', P.black, [0, .02, .06], [.055, .05, .04]); K.add(r.head, 'box', P.skinDead, [0, -.02, .05], [.07, .025, .06]);
-  for (const [x, l] of [[-.07, .16], [-.03, .22], [.03, .19], [.07, .13]]) K.add(r.head, 'box', P.boneDark, [x, .075 - l / 2, -.075], [.032, l, .025], [.2, 0, 0]);
-  seg(r.torso, P.wood, [-.06, .26, -.08], [-.14, .42, -.34], .024, .024, 'cyl'); K.add(r.torso, 'box', P.linen, [-.13, .4, -.31], [.06, .025, .08], [1, .3, 0]); // alter Pfeil
-  for (const h of [r.handL, r.handR]) for (const x of [-.025, 0, .025]) seg(h, P.boneDark, [x, -.01, .01], [x * 1.6, -.11, .035], .026);
-  return o;
+  const o = K.human({ skin: P.skinDead, coat: P.mud, sleeves: P.skinDead, trousers: P.leatherDark, boots: P.skinDead, belt: P.leatherDark, bulk: .96, hunch: .62, hair: P.boneDark }), r = K.rig(o), T = r.torso; r.head.rotation.set(-.12, .15, .28);
+  Z.ribs(T, .98, P.boneDark, P.rust); Z.strips(T, 1, .3, { n: 11, c: P.leatherDark, c2: P.rust }); Z.tiers(T, 1, 1, { c: P.rust, rim: P.ironDark, top: 'spike', s: 1 }); Z.rags(T, .3, [[-.14, -.09, .4, P.mud, .13, 0], [0, -.13, .5, P.leatherDark, .14, 0], [.12, -.1, .36, P.mud, .12, 0]]);
+  for (const x of [-1, 1]) A0(r.head, 'ball', P.black, [x * .024, .087, .058], [.034, .028, .03]); eyes(r.head, P.poison, .087, .072, .024, .012); A0(r.head, 'ball', P.black, [0, .024, .058], [.042, .034, .03]); for (let i = -2; i <= 2; i++) for (const y of [.038, .011]) A0(r.head, 'box', P.bone, [i * .0085, y, .069 - i * i * .001], [.006, .012, .006]);
+  for (const [x, l] of [[-.06, .17], [-.025, .23], [.02, .2], [.06, .14]]) limb(r.head, P.boneDark, [[x, .15, -.03], [x * 1.3, .08, -.09], [x * 1.4, .1 - l, -.085]], [.014, .013, .002], { seg: 6 });
+  Z.chain(r.armR, [[-.03, -.27, .03], [.03, -.29, .035], [.02, -.42, .05]], .015, P.rust); Z.vambrace(r.armR, P.rust); Z.arrow(T, [-.16, .46, -.36], [-.06, .24, -.06]); for (const h of [r.handL, r.handR]) for (const x of [-.026, -.009, .009, .026]) limb(h, P.boneDark, [[x, -.01, .01], [x * 1.4, -.07, .035], [x * 1.6, -.125, .02]], [.0095, .008, .001], { seg: 6, sub: 3 }); return o;
 };
 
 B.wolf = () => {
-  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .5, 0]), F = P.cloth, D = P.black;
-  K.add(b, 'ball', F, [0, .0, .2], [.27, .37, .4]);                                             // tiefer Brustkorb
-  seg(b, F, [0, .02, .16], [0, .05, -.26], .29, .27);                                           // schmale Flanke
-  K.add(b, 'ball', F, [0, .03, -.27], [.21, .25, .26]);
-  for (const z of [.06, -.02, -.1]) for (const x of [-1, 1]) seg(b, P.wool, [x * .07, .12, z], [x * .125, -.07, z + .03], .026, .026, 'box'); // Rippen
-  for (let i = 0; i < 6; i++) { const z = .3 - i * .115; K.add(b, 'cone', D, [0, .19 - i * .013, z], [.13 - i * .012, .19 - i * .02, .17], [-.75, 0, 0]); } // gesträubter Kamm
-  const h = K.node(b, 'head', [0, .13, .4]);
-  seg(h, F, [0, -.13, -.18], [0, .03, .02], .27, .24);
-  K.add(h, 'ball', F, [0, .04, .05], [.18, .16, .2]); seg(h, P.wool, [0, .025, .1], [0, -.01, .3], .125, .1); K.add(h, 'box', D, [0, .005, .3], [.045, .04, .035]);
-  for (const x of [-.06, .06]) K.add(h, 'cone', D, [x, .145, -.0], [.07, .14, .05], [-.3, 0, x > 0 ? -.2 : .2]);
-  eyes(h, P.lantern, .07, .128, .048, .022);
-  for (const x of [-.03, .03]) K.add(h, 'cone', P.bone, [x, -.035, .25], [.024, .05, .024], [Math.PI, 0, 0]);
-  const j = K.node(h, 'jaw', [0, -.03, .08]); K.add(j, 'box', P.wool, [0, -.02, .09], [.07, .03, .18]); K.add(j, 'box', P.blood, [0, -.003, .09], [.045, .02, .15]);
-  const t = K.node(b, 'tail', [0, .06, -.37]); seg(t, F, [0, 0, 0], [0, -.13, -.16], .07); seg(t, D, [0, -.3, -.24], [0, -.1, -.13], .13);
-  for (const [n, x, z, hind] of [['FL', .09, .24, 0], ['FR', -.09, .24, 0], ['HL', .085, -.27, 1], ['HR', -.085, -.27, 1]]) {
-    const u = K.node(b, 'up' + n, [x, -.04, z]), k = hind ? .07 : -.03;
-    seg(u, F, [0, .06, 0], [0, -.23, k], hind ? .15 : .11, hind ? .2 : .13);
-    const l = K.node(u, 'lo' + n, [0, -.22, k]); seg(l, F, [0, .02, 0], [0, -.21, -k * .8], .07); K.add(l, 'box', D, [0, -.22, -k * .8 + .03], [.065, .04, .11]);
-  }
+  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .5, 0]), F = [0x5a5350, -2], D = [0x2c2a2b, -2], fur = (w, t) => 1 + .05 * sin(w * 9 + t * 30) + .04 * sin(w * 5 - t * 17);
+  A0(b, T3([[0, .04, -.42], [0, .045, -.32], [0, .02, -.18], [0, .015, -.02], [0, -.015, .16], [0, .02, .3], [0, .08, .38]], [.05, .115, .11, .125, .175, .16, .1], { seg: 24, sub: 5, flach: 1.12, up: [1, 0, 0], disp: fur }), F);
+  for (const z of [.04, -.03, -.1, -.17]) for (const x of [-1, 1]) limb(b, P.boneDark, [[x * .06, .115, z], [x * .125, .03, z + .02], [x * .1, -.08, z + .05]], [.007, .011, .004], { seg: 6 });
+  Z.tufts(b, D, [0, 1, 2, 3, 4, 5, 6].map(i => [i % 2 ? .035 : -.035, .17 - i * .012, .3 - i * .1, 1.2 - i * .07]), .15); Z.tufts(b, F, [[-.13, 0, .2], [.13, 0, .2], [0, -.14, .22], [-.09, -.02, -.3], [.09, -.02, -.3]], .15); spikes(b, P.rust, [0, 1, 2, 3, 4].map(i => [0, .16 - i * .012, .22 - i * .13, 0, 1, -.55]), .17);
+  Z.at(b, [0, .06, .33], [1.15, 0, 0], 1, g => { A0(g, K.lathe([[.145, -.03], [.16, -.025], [.16, .025], [.145, .03]], { seg: 22 }), P.leatherDark); spikes(g, P.iron, Array.from({ length: 10 }, (_, i) => [cos(i * .628) * .155, 0, sin(i * .628) * .155, cos(i * .628), 0, sin(i * .628)]), .075); }); Z.chain(b, [[.05, -.1, .38], [.07, -.2, .36], [.05, -.29, .3]], .015, P.ironDark);
+  const h = K.node(b, 'head', [0, .13, .4]); limb(h, F, [[0, -.1, -.16], [0, -.02, -.07], [0, .035, .02]], [.13, .125, .09], { disp: fur, seg: 18 });
+  A0(h, T3([[0, .06, -.05], [0, .065, .03], [0, .045, .1], [0, .022, .18], [0, .012, .27], [0, .008, .305]], [.07, .098, .078, .05, .04, .022], { seg: 18, sub: 4, disp: (w, t) => 1 + .03 * sin(w * 7 + t * 20) }), F); A0(h, 'ball', P.black, [0, .024, .305], [.042, .034, .03]);
+  A0(h, K.sheet(8, 8, (u, v) => { const x = u * 2 - 1; return [x * .062 * (1 - v * .5), .145 - x * x * .035 - v * .082, .0 + v * .23]; }, .012), P.ironDark); limb(h, P.rust, [[0, .16, -.02], [0, .14, .09], [0, .072, .24]], [.009, .012, .004]);
+  for (const x of [-1, 1]) { limb(h, F, [[x * .055, .12, -.01], [x * .075, .19, -.03], [x * .085, .24, -.06]], [.034, .022, .001], { seg: 8, flach: .5 }); limb(h, D, [[x * .025, .095, .12], [x * .055, .112, .08], [x * .085, .105, .03]], [.008, .015, .005], { seg: 7 }); limb(h, P.bone, [[x * .028, -.008, .27], [x * .031, -.05, .278], [x * .026, -.07, .262]], [.009, .007, .001], { seg: 6 }); for (let i = 0; i < 4; i++) A0(h, 'cone', P.bone, [x * (.033 + i * .004), -.018, .235 - i * .033], [.013, .03, .013], [PI, 0, 0]); Z.tufts(h, F, [[x * .08, .03, -.02, 1]], .12); }
+  eyes(h, P.lantern, .083, .108, .046, .024);
+  const j = K.node(h, 'jaw', [0, -.03, .08]); limb(j, F, [[0, .0, -.05], [0, -.022, .05], [0, -.014, .15], [0, -.006, .185]], [.045, .036, .025, .008], { flach: .7 }); limb(j, P.blood, [[0, .012, 0], [0, .012, .09], [0, .004, .16]], [.018, .018, .006], { flach: .4 }); for (const x of [-1, 1]) for (let i = 0; i < 4; i++) A0(j, 'cone', P.bone, [x * (.02 + i * .003), .02, .155 - i * .032], [.011, i ? .024 : .045, .011]);
+  const t = K.node(b, 'tail', [0, .06, -.37]); limb(t, D, [[0, .01, .02], [0, -.09, -.1], [0, -.22, -.19], [0, -.35, -.25]], [.04, .065, .06, .003], { disp: fur, seg: 14 }); Z.tufts(t, D, [[0, -.12, -.13], [0, -.2, -.18]], .14);
+  for (const [n, x, z, hind] of [['FL', .09, .24, 0], ['FR', -.09, .24, 0], ['HL', .085, -.27, 1], ['HR', -.085, -.27, 1]]) { const u = K.node(b, 'up' + n, [x, -.04, z]), k = hind ? .07 : -.03; limb(u, F, [[0, .07, 0], [0, -.05, hind ? -.01 : .01], [0, -.15, k * .5], [0, -.235, k]], hind ? [.075, .088, .058, .034] : [.07, .072, .048, .036], { disp: fur, seg: 14 }); const l = K.node(u, 'lo' + n, [0, -.22, k]); limb(l, F, [[0, .03, 0], [0, -.09, -k * .7], [0, -.19, -k * .8]], [.036, .027, .03]); A0(l, 'ball', D, [0, -.205, -k * .8 + .025], [.075, .055, .11]); for (const q of [-.022, 0, .022]) limb(l, P.boneDark, [[q, -.2, -k * .8 + .06], [q * 1.2, -.208, -k * .8 + .09], [q * 1.2, -.235, -k * .8 + .1]], [.009, .008, .001], { seg: 5, sub: 2 }); if (!hind) Z.tufts(u, F, [[0, -.1, -.04, .8]], .1); }
   return o;
+};
+
+// Anführer des Endlos-Modus: dieselben Körper, aber gerüstet und gezeichnet
+B.leitwolf = () => {
+  const o = B.wolf(), r = K.rig(o), b = r.body, h = r.head; for (let i = 0; i < 5; i++) Z.at(b, [0, .15 - i * .012, .2 - i * .11], [-.25, 0, 0], 1, g => { A0(g, K.sheet(14, 5, (u, v) => { const a = (u - .5) * 2.5; return [sin(a) * (.17 - i * .008), cos(a) * .1 - .06 + v * .012, v * .13 - .04]; }, .01), i % 2 ? P.ironDark : P.iron); A0(g, T3(Array.from({ length: 9 }, (_, k) => { const a = (k / 8 - .5) * 2.5; return [sin(a) * (.172 - i * .008), cos(a) * .1 - .046, .09]; }), .009, { seg: 6, sub: 2 }), P.bronze); });
+  Z.tufts(b, [0x8d8a86, -2], [[-.1, .1, .3, 1.3], [.1, .1, .3, 1.3], [0, .16, .3, 1.4], [-.12, 0, .3, 1.2], [.12, 0, .3, 1.2]], .2); Z.horns(h, P.boneDark, .95); Z.beast(b, [0, -.02, .4], [.5, 0, 0], .8, P.bronze, P.ember); eyes(h, P.ember, .085, .116, .046, .03); return o;
+};
+B.hauptmann = () => {
+  const o = B.schild(), r = K.rig(o), T = r.torso, b = 1.22; Z.cape(T, P.blood, .68, .56, b); Z.fur(T, 0x3a2f2a, b, 1.25); for (const s of [-1, 1]) Z.tasset(T, s > 0 ? .1 : PI - .1, b, { w: .2, len: .26, c: P.ironDark, rim: P.rust }); Z.sash(T, P.blood, b, .3); Z.moon(r.head, P.bronze, 1.2); Z.plume(r.head, P.blood, { y: .19, s: 1.3 }); eyes(r.head, P.ember, .088, .098, .034, .02); return o;
 };
 
 const BIRDS = 6, BP = [[0, 1.62, .22], [-.36, 1.42, .1], [.34, 1.5, .02], [-.14, 1.76, -.2], [.22, 1.34, -.32], [-.34, 1.58, -.38]];
 B.kraehe = () => {
-  const o = K.node(null, 'root'), D = P.black, E = P.cloth;
+  const o = K.node(null, 'root'), D = [0x23242a, -1], E = [0x4a4c56, -1];
   for (let i = 0; i < BIRDS; i++) {
-    const b = K.node(o, 'bird' + i, BP[i]); const s = i % 3 === 0 ? 1.12 : .95; b.scale.set(s, s, s);
-    seg(b, D, [0, 0, .08], [0, .01, -.16], .13, .11); K.add(b, 'ball', D, [0, .035, .11], [.1, .1, .11]);
-    seg(b, P.boneDark, [0, .03, .14], [0, .01, .25], .042, .042, 'cone'); K.add(b, 'box', D, [0, .01, -.21], [.12, .02, .14]);
-    for (const [n, x] of [['L', 1], ['R', -1]]) {
-      const w = K.node(b, 'w' + n + i, [x * .035, .03, .02]); K.add(w, 'box', D, [x * .09, 0, .0], [.19, .022, .16], [0, x * .12, 0]);
-      K.add(w, 'box', D, [x * .245, -.022, -.015], [.16, .022, .12], [0, x * .4, x * -.3]);
-      for (const [fx, fz] of [[.17, -.05], [.12, -.1], [.05, -.12]]) K.add(w, 'box', E, [x * (.18 + fx), -.3 * fx, fz], [.04, .02, .13], [0, x * -.5, 0]);
-    }
-  }
-  return o;
+    const b = K.node(o, 'bird' + i, BP[i]), s = i % 3 === 0 ? 1.12 : .95; b.scale.set(s, s, s); limb(b, D, [[0, .01, -.2], [0, 0, -.1], [0, 0, .02], [0, .025, .1], [0, .045, .15], [0, .04, .175]], [.02, .055, .07, .055, .046, .02], { disp: (w, t) => 1 + .05 * sin(w * 6 + t * 25) });
+    limb(b, P.boneDark, [[0, .045, .16], [0, .042, .21], [0, .018, .262]], [.021, .016, .001], { seg: 7 }); for (const x of [-1, 1]) A0(b, 'ball', K.glow(P.ember), [x * .035, .056, .148], [.014, .014, .014]); for (let k = -2; k <= 2; k++) Z.feather(b, [k * .012, .01, -.15], [k * .045, 0, -.34 + Math.abs(k) * .015], .045, k % 2 ? E : D); Z.tufts(b, D, [[0, -.015, .11, .6]], .08);
+    if (i % 3 === 0) limb(b, P.rust, [[-.03, .085, .12], [0, .1, .14], [.03, .085, .12]], .008); 
+    for (const [n, x] of [['L', 1], ['R', -1]]) { const w = K.node(b, 'w' + n + i, [x * .035, .03, .02]); limb(w, D, [[0, 0, .03], [x * .13, .015, .06], [x * .25, -.01, .035], [x * .32, -.03, 0]], [.022, .024, .016, .003]); for (let k = 0; k < 9; k++) { const t = (k + .3) / 9, px = x * (.03 + t * .27), L = .15 + .09 * t, a = t * t * 1.25; Z.feather(w, [px, .005 - t * .02, .04 - t * .02], [px + x * sin(a) * L, -.01 - t * .05, .04 - cos(a) * L], .052, k % 3 ? D : E); } }
+  } return o;
 };
 
 B.koloss = () => {
-  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .36, 0]), W = P.bark, D = P.woodDark;
-  // verdrehte Stämme bilden den Rumpf
-  seg(b, W, [0, -.06, 0], [0, .42, .02], .36, .3);
-  for (const [x, z, X, Z, c, w] of [[-.13, .08, .1, .15, D, .15], [.14, .06, -.02, .14, W, .14], [-.16, -.06, -.2, .02, W, .17], [.16, -.07, .2, .0, D, .17], [.02, -.14, -.1, -.13, D, .16]]) seg(b, c, [x, -.1, z], [X, .4, Z], w);
-  K.add(b, 'rock', W, [0, .38, -.02], [.62, .26, .36], [.1, .3, 0]);                            // Schulterstock
-  for (const [x, y, z, s, c] of [[-.24, .47, -.03, .27, P.moss], [.24, .46, -.05, .24, P.moss], [.02, .5, -.13, .27, P.pine], [-.1, .1, .17, .12, P.moss], [.17, .2, -.12, .16, P.moss]]) K.add(b, 'rock', c, [x, y, z], [s * 1.15, s * .55, s], [x * 4, x * 7, 0]);
-  // abgebrochene Äste auf dem Rücken
-  for (const [a, m, e] of [[[-.17, .42, -.08], [-.26, .62, -.14], [-.2, .8, -.18]], [[.1, .42, -.12], [.13, .66, -.2], [.25, .8, -.2]], [[.24, .42, -.06], [.36, .56, -.08], [.4, .7, -.06]]]) { chain(b, D, [a, m, e], .1, .05); seg(b, D, m, [m[0] * 1.5, m[1] + .09, m[2] - .06], .04); }
-  // im Holz verwachsener Schädel
-  K.add(b, 'ball', P.boneDark, [.08, .2, .19], [.1, .11, .08]); for (const x of [.06, .1]) K.add(b, 'box', P.black, [x, .205, .222], [.024, .03, .02]);
-  const h = K.node(b, 'head', [0, .4, .17]);
-  K.add(h, 'rock', D, [0, .02, .02], [.24, .24, .2], [.3, .5, 0]); K.add(h, 'box', W, [0, .085, .1], [.22, .05, .07], [.2, 0, .06]);
-  for (const x of [-.05, .055]) { K.add(h, 'box', P.black, [x, .035, .1], [.06, .045, .05]); K.add(h, 'box', K.glow(P.ember), [x, .035, .125], [.03, .024, .02]); }
-  for (const [x, l] of [[-.07, .14], [-.03, .2], [.02, .16], [.065, .19]]) seg(h, P.moss, [x, -.04, .08], [x * 1.2, -.04 - l, .1], .04);
+  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .36, 0]), W = [0x6a5540, -3], D = [0x3f3226, -3];
+  limb(b, W, [[0, -.1, 0], [0, .08, .02], [0, .28, .02], [0, .44, .0]], [.17, .19, .2, .13], { seg: 36, sub: 7, disp: bark(18, .12) });
+  for (const [x, z, X, Q, c, w] of [[-.14, .08, .12, .16, D, .07], [.15, .06, -.04, .17, W, .065], [-.17, -.06, -.22, .03, W, .085], [.17, -.07, .22, .0, D, .085], [.02, -.14, -.12, -.15, D, .08], [-.05, .15, .19, .09, W, .045]]) limb(b, c, [[x, -.12, z], [x * .8 + X * .3, .1, (z + Q) * .62], [X, .42, Q * .8]], [w, w * .95, w * .7], { disp: bark(9, .16), seg: 14, sub: 7 });
+  limb(b, W, [[-.34, .36, -.02], [-.16, .44, -.04], [.16, .44, -.04], [.34, .36, -.02]], [.09, .15, .15, .09], { seg: 22, sub: 6, disp: bark(12, .13) });
+  for (const y of [.03, .2]) { A0(b, K.lathe([[.225, y - .03], [.24, y - .026], [.24, y + .026], [.225, y + .03]], { seg: 30 }), P.ironDark, [0, 0, .01]); spikes(b, P.rust, Array.from({ length: 9 }, (_, i) => [cos(i * .698) * .235, y, sin(i * .698) * .235 + .01, cos(i * .698), 0, sin(i * .698)]), .07); } Z.chain(b, [[-.24, .4, .08], [-.12, .2, .24], [.08, .1, .25], [.23, .02, .14]], .022, P.ironDark);
+  Z.tufts(b, P.moss, [[-.26, .5, -.02, 1.2], [.26, .49, -.04, 1.1], [.02, .56, -.12, 1.3], [-.12, .54, .02, 1], [.13, .55, -.02, 1], [-.33, .42, .03, 1], [.33, .41, .02, 1]], .2);
+  for (const [a, m, e] of [[[-.17, .46, -.08], [-.26, .64, -.14], [-.2, .84, -.18]], [[.1, .48, -.12], [.13, .68, -.2], [.25, .84, -.2]], [[.24, .44, -.06], [.36, .58, -.08], [.4, .74, -.06]]]) { limb(b, D, [a, m, e], [.05, .035, .004], { disp: bark(5, .12), sub: 6 }); limb(b, D, [m, [m[0] * 1.35, m[1] + .04, m[2] - .02], [m[0] * 1.6, m[1] + .14, m[2] - .06]], [.024, .017, .001], { seg: 7 }); }
+  Z.skull(b, [.09, .3, .215], 1.05); Z.skull(b, [-.12, .06, .22], .85);
+  const h = K.node(b, 'head', [0, .4, .17]); limb(h, D, [[0, -.1, -.03], [0, -.02, .05], [0, .07, .05], [0, .15, -.01]], [.06, .11, .125, .05], { seg: 24, sub: 6, disp: bark(12, .14) }); for (const x of [-1, 1]) { limb(h, W, [[x * .01, .07, .165], [x * .06, .1, .16], [x * .13, .12, .08]], [.018, .028, .01], { disp: bark(4, .1) }); A0(h, 'ball', P.black, [x * .055, .045, .145], [.07, .05, .05]); A0(h, 'ball', K.glow(P.ember), [x * .055, .045, .165], [.034, .026, .022]); limb(h, P.boneDark, [[x * .04, -.05, .13], [x * .06, -.06, .19], [x * .05, .0, .21]], [.016, .013, .001], { seg: 7 }); limb(h, D, [[x * .09, .12, .02], [x * .19, .2, 0], [x * .22, .33, .04]], [.03, .021, .001], { disp: bark(4, .12) }); }
+  A0(h, 'ball', P.black, [0, -.045, .125], [.09, .05, .05]); Z.tufts(h, P.moss, [[-.05, -.07, .11, 1.1], [.0, -.08, .12, 1.4], [.05, -.07, .11, 1.1]], .15);
   for (const [n, x] of [['L', 1], ['R', -1]]) {
-    const a = K.node(b, 'arm' + n, [x * .29, .36, 0]);
-    chain(a, W, [[0, .04, 0], [x * .1, -.2, .03], [x * .06, -.42, .1]], .2, .19); seg(a, D, [x * .05, 0, .06], [x * .03, -.4, .12], .08); seg(a, D, [x * .06, -.46, .1], [x * .09, -.2, .02], .24);
-    K.add(a, 'rock', P.moss, [x * .11, -.17, -.02], [.16, .12, .16]);
-    for (const [fx, fz] of [[-.07, .06], [0, .1], [.07, .06], [.02, -.05]]) chain(a, D, [[x * .06 + fx * .6, -.44, .1 + fz * .5], [x * .06 + fx * 1.4, -.54, .1 + fz * 1.1], [x * .06 + fx, -.62, .12 + fz * 1.5]], .06, .035);
-    const l = K.node(o, 'leg' + n, [x * .15, .34, 0]);
-    seg(l, W, [x * .02, -.32, 0], [0, .06, 0], .25); seg(l, D, [x * .05, -.3, .05], [-.02 * x, .02, .07], .1);
-    for (let i = 0; i < 5; i++) { const w = i * 1.257 + .3; seg(l, i % 2 ? W : D, [x * .02 + Math.sin(w) * .05, -.27, Math.cos(w) * .05], [x * .02 + Math.sin(w) * .19, -.335, Math.cos(w) * .19], .09); }
-  }
-  return o;
+    const a = K.node(b, 'arm' + n, [x * .29, .36, 0]); limb(a, W, [[0, .05, 0], [x * .09, -.14, .02], [x * .08, -.3, .06], [x * .06, -.47, .1]], [.095, .1, .085, .125], { seg: 22, sub: 7, disp: bark(12, .14) }); limb(a, D, [[x * .1, .02, .05], [x * .0, -.16, .13], [x * .13, -.34, .13]], [.035, .034, .02], { disp: bark(5, .14), sub: 6 });
+    A0(a, K.lathe([[.1, -.03], [.118, -.026], [.118, .026], [.1, .03]], { seg: 22 }), P.ironDark, [x * .07, -.34, .075], [1, 1, 1], [.2, 0, 0]); Z.chain(a, [[x * .15, -.34, .1], [x * .19, -.46, .12], [x * .16, -.58, .12]], .019, P.ironDark); Z.tufts(a, P.moss, [[x * .06, .06, 0, 1.2], [x * .1, -.04, -.03, 1]], .18);
+    for (const [fx, fz] of [[-.07, .06], [0, .1], [.07, .06], [.03, -.05]]) limb(a, D, [[x * .06 + fx * .6, -.47, .1 + fz * .5], [x * .06 + fx * 1.4, -.56, .1 + fz * 1.2], [x * .06 + fx, -.67, .12 + fz * 1.5]], [.038, .032, .004], { disp: bark(4, .1) });
+    const l = K.node(o, 'leg' + n, [x * .15, .34, 0]); limb(l, W, [[-.02 * x, .06, 0], [0, -.1, .02], [x * .02, -.24, 0], [x * .02, -.325, 0]], [.115, .125, .1, .15], { seg: 22, sub: 6, disp: bark(12, .14) }); for (let i = 0; i < 7; i++) { const w = i * .898 + .3; limb(l, i % 2 ? W : D, [[x * .02 + sin(w) * .07, -.2, cos(w) * .07], [x * .02 + sin(w) * .14, -.3, cos(w) * .14], [x * .02 + sin(w) * .23, -.33, cos(w) * .23]], [.03, .035, .004], { disp: bark(4, .1) }); }
+  } return o;
 };
 
 B.koenig = () => {
-  const o = K.node(null, 'root'), b = K.node(o, 'body');
-  // Mantel: Schichten aus Moos und Nadeln, vorn offen
-  seg(b, P.pineDark, [0, .02, -.03], [0, .8, -.01], .52, .44);
-  seg(b, P.moss, [0, .3, -.05], [0, .84, -.03], .47, .4); seg(b, P.pine, [0, .5, -.05], [0, .87, -.03], .47, .4);
-  K.add(b, 'box', P.black, [0, .42, .13], [.13, .66, .1], [-.14, 0, 0]);
-  seg(b, P.boneDark, [0, .46, .165], [0, .78, .13], .035, .035, 'box');
-  for (const [y, w] of [[.74, .1], [.68, .11], [.62, .1], [.56, .08]]) for (const x of [-1, 1]) seg(b, P.boneDark, [0, y, .165], [x * w, y + .03, .12], .028, .028, 'box');
-  for (const [x, y, z, s, c] of [[-.21, .82, -.02, .24, P.moss], [.21, .82, -.02, .24, P.moss], [-.1, .86, -.12, .22, P.pine], [.1, .86, -.12, .22, P.moss], [-.27, .75, .02, .15, P.pine], [.27, .74, .0, .16, P.pine], [0, .82, -.18, .2, P.pineDark]]) K.add(b, 'rock', c, [x, y, z], [s, s * .62, s], [x * 5, y * 9, x * 3]);
-  // Saum: lose Bahnen
-  for (let i = 0; i < 9; i++) { const w = .55 + i * (Math.PI * 2 - 1.1) / 8, n = K.node(b, 'hem' + i, [Math.sin(w) * .2, .4, Math.cos(w) * .17 - .03]); n.rotation.order = 'YXZ'; n.rotation.y = w; K.add(n, 'box', [P.moss, P.pineDark, P.leatherDark][i % 3], [0, -.18, .05], [.13, .38 + (i % 2) * .04, .024], [-.24, 0, (i % 3 - 1) * .1]); }
-  const h = K.node(b, 'head', [0, .9, .1]);
-  seg(h, P.leatherDark, [0, -.12, -.12], [0, .03, -.01], .2, .17);
-  K.add(h, 'ball', P.bone, [0, .05, .02], [.14, .13, .16]); seg(h, P.bone, [0, .045, .05], [0, -.09, .22], .125, .11);
-  K.add(h, 'box', P.black, [0, -.07, .215], [.04, .04, .03], [.6, 0, 0]); seg(h, P.boneDark, [0, -.03, .04], [0, -.13, .17], .07, .04, 'box');
+  const o = K.node(null, 'root'), b = K.node(o, 'body'), G1 = K.tint(P.moss, .1);
+  A0(b, K.loft([[.02, .29, .25, 0, -.03], [.2, .25, .21, 0, -.03], [.5, .2, .16, 0, -.03], [.72, .22, .15, 0, -.01], [.84, .17, .12], [.9, .08, .08, 0, .02]], { seg: 56, sub: 6, disp: K.fold(10, .13), dy: a => .025 * sin(a * 7) }), P.pineDark); Z.at(b, [0, .5, -.01], [0, 0, 0], 1.12, g => { Z.ribs(g, 1.12, P.boneDark, P.rust); Z.strips(g, 1.15, .4, { gap: .32, n: 13, c: P.ironDark, c2: P.bronze }); Z.lames(g, 1.1, { rows: 2, len: .15, c: P.bronze, rim: P.rust, y: .05 }); Z.beast(g, [0, .05, .15], [0, 0, 0], .95, P.bronze, P.ember); for (const s of [-1, 1]) Z.tiers(g, s, 1.25, { c: P.ironDark, rim: P.bronze, top: 'spike', s: 1.15 }); Z.chain(g, [[-.18, .3, .1], [-.08, .12, .19], [.08, .12, .19], [.18, .3, .1]], .015); });
+  Z.tufts(b, G1, Array.from({ length: 18 }, (_, i) => { const a = 2.1 + i * .27; return [cos(a) * .2, .9 - (i % 2) * .05, sin(a) * .14 - .02, 1 + (i % 3) * .2]; }), .2);
+  for (let i = 0; i < 9; i++) { const w = .55 + i * (PI * 2 - 1.1) / 8, n = K.node(b, 'hem' + i, [sin(w) * .2, .4, cos(w) * .17 - .03]); n.rotation.order = 'YXZ'; n.rotation.y = w; A0(n, K.sheet(8, 14, (u, v) => { const x = u * 2 - 1; return [x * .075 * (1 + v * .3), -v * (.36 + i % 2 * .03) + (v > .85 ? .04 * sin(x * 7 + i) : 0), .03 + v * .1 + .014 * sin(x * 5 + v * 5)]; }, .012), [G1, P.pineDark, P.leatherDark][i % 3]); if (i % 3 === 1) Z.chain(n, [[0, 0, .05], [.02, -.15, .1], [0, -.3, .13]], .013, P.rust); }
+  const h = K.node(b, 'head', [0, .9, .1]); limb(h, P.leatherDark, [[0, -.13, -.12], [0, -.04, -.06], [0, .04, -.01]], [.1, .09, .07]);
+  const face = K.shade(T3([[0, .06, -.07], [0, .075, .0], [0, .055, .07], [0, .0, .14], [0, -.06, .2], [0, -.1, .235]], [.045, .083, .075, .05, .042, .02], { seg: 24, sub: 6, disp: (w, t) => 1 + .05 * sin(w * 4) * (t > .4 ? 1 : 0) }), P.bone, (x, y, z) => z > .19 && Math.abs(x) < .018 ? .25 : 1); A0(h, face, P.bone); limb(h, P.boneDark, [[0, -.03, .02], [0, -.09, .1], [0, -.145, .18]], [.045, .03, .012], { flach: .6 }); for (let i = 0; i < 5; i++) for (const x of [-1, 1]) A0(h, 'cone', P.bone, [x * .026, -.075 - i * .012, .09 + i * .022], [.013, .032, .013], [PI - .5, 0, 0]);
+  A0(h, K.lathe([[.08, 0], [.09, .005], [.088, .04], [.078, .045]], { seg: 24 }), P.bronze, [0, .095, -.01], [1, 1, 1.05], [.15, 0, 0]); spikes(h, P.bronze, Array.from({ length: 7 }, (_, i) => { const a = i * .449 + .22; return [cos(a) * .085, .125, sin(a) * .088 - .01, cos(a) * .3, 1, sin(a) * .3]; }), .08);
   for (const x of [-1, 1]) {
-    K.add(h, 'box', P.black, [x * .056, .055, .085], [.044, .046, .05]); K.add(h, 'box', K.glow(P.bone), [x * .066, .053, .1], [.028, .02, .026]);
-    const p = [[x * .035, .09, 0], [x * .15, .19, -.06], [x * .3, .28, -.06], [x * .4, .42, -.01], [x * .38, .57, .05]];
-    chain(h, P.boneDark, p, .055, .034);
-    for (const [i, e, w] of [[1, [x * .13, .32, .06], .038], [2, [x * .26, .47, .03], .04], [3, [x * .52, .52, -.03], .036], [2, [x * .4, .24, .06], .034], [1, [x * .2, .14, .07], .03], [3, [x * .47, .4, .09], .03]]) seg(h, P.bone, p[i], e, w);
-    // Fetzen und Moos hängen im Geweih
-    K.add(h, 'box', P.moss, [x * .27, .19, -.06], [.05, .16, .022]); K.add(h, 'box', P.blood, [x * .37, .28, -.03], [.035, .2, .022]);
-    const a = K.node(b, 'arm' + (x > 0 ? 'L' : 'R'), [x * .25, .76, .03]);
-    chain(a, P.bark, [[0, 0, 0], [x * .07, -.22, .0], [x * .04, -.42, .09]], .11, .075); seg(a, P.pine, [x * .06, -.2, -.01], [0, .05, 0], .2);
-    rags(a, -.12, [[x * .07, -.04, .26, P.moss, .1, .3], [x * .04, .04, .2, P.pineDark, .08, .2]]);
-    for (const [fx, fz] of [[-.035, .02], [0, .04], [.035, .02], [x * -.05, -.02]]) chain(a, P.boneDark, [[x * .04 + fx * .6, -.41, .09], [x * .04 + fx * 1.5, -.49, .11 + fz], [x * .04 + fx * 1.3, -.57, .14 + fz]], .036, .026);
-  }
-  return o;
+    A0(h, 'ball', P.black, [x * .056, .055, .07], [.05, .05, .055]); A0(h, 'ball', K.glow(P.bone), [x * .066, .053, .088], [.026, .02, .024]); const p = [[x * .035, .11, 0], [x * .15, .2, -.06], [x * .3, .28, -.06], [x * .4, .42, -.01], [x * .38, .6, .05]]; limb(h, P.boneDark, p, [.034, .03, .026, .02, .001], { sub: 7, seg: 12, disp: bark(6, .12) }); for (const [i, e, w] of [[1, [x * .13, .36, .06], .02], [2, [x * .26, .5, .03], .021], [3, [x * .54, .54, -.03], .018], [2, [x * .42, .23, .07], .017], [1, [x * .2, .13, .09], .015], [3, [x * .48, .4, .11], .015]]) limb(h, P.bone, [p[i], [(p[i][0] + e[0]) / 2, (p[i][1] + e[1]) / 2 - .015, (p[i][2] + e[2]) / 2], e], [w, w * .8, .001], { seg: 8 });
+    Z.tufts(h, G1, [[x * .27, .27, -.06, 1], [x * .16, .2, -.06, .8]], .15); Z.chain(h, [[x * .38, .38, -.02], [x * .37, .28, -.02], [x * .38, .18, -.02]], .012, P.bronze); Z.bell(h, [x * .38, .17, -.02], .05);
+    const a = K.node(b, 'arm' + (x > 0 ? 'L' : 'R'), [x * .25, .76, .03]); limb(a, [0x5a4a3a, -3], [[0, .03, 0], [x * .07, -.13, .0], [x * .07, -.24, .01], [x * .04, -.42, .09]], [.055, .056, .043, .04], { disp: bark(8, .12), sub: 6, seg: 14 }); Z.tufts(a, G1, [[0, .05, 0, 1.2], [x * .04, -.03, -.02, 1]], .18); Z.rags(a, -.12, [[x * .07, -.04, .26, G1, .1, .3], [x * .04, .04, .2, P.pineDark, .08, .2]]); A0(a, K.lathe([[.042, -.05], [.056, -.045], [.062, .045], [.05, .05]], { seg: 16 }), P.bronze, [x * .055, -.33, .05], [1, 1, 1], [.4, 0, 0]);
+    for (const [fx, fz] of [[-.035, .02], [0, .04], [.035, .02], [x * -.05, -.02]]) limb(a, P.boneDark, [[x * .04 + fx * .6, -.41, .09], [x * .04 + fx * 1.6, -.5, .11 + fz], [x * .04 + fx * 1.3, -.61, .15 + fz]], [.017, .015, .001], { seg: 7 });
+  } return o;
 };
 
 // ---------- Verbündete ----------
 B.skel = () => {
-  const o = K.human({ skin: P.bone, coat: P.iron, sleeves: P.bone, trousers: P.bone, boots: P.boneDark, belt: P.boneDark, bulk: .86, skirt: false }), r = K.rig(o);
-  skull(r.head, P.bone); eyes(r.head, P.ghost, .088, .082, .034, .024);
-  K.add(r.head, 'dome', P.iron, [0, .115, -.005], [.2, .2, .21]); K.add(r.head, 'cone', P.iron, [0, .235, -.005], [.05, .07, .05]); K.add(r.head, 'box', P.iron, [0, .09, .095], [.022, .08, .02]);
-  K.add(r.torso, 'box', P.slate, [0, .14, .085], [.15, .4, .03]); K.add(r.torso, 'box', P.slate, [0, .12, -.09], [.17, .42, .03]);
-  K.add(r.torso, 'box', P.linen, [0, .2, .098], [.04, .16, .02]); K.add(r.torso, 'box', P.linen, [0, .22, .098], [.1, .04, .02]);
-  for (const x of [-.15, .15]) K.add(r.torso, 'dome', P.iron, [x, .33, 0], [.16, .13, .17], [0, 0, x > 0 ? -.3 : .3]);
-  sword(r.handR, P.iron, .46);
-  const s = K.node(r.handL, 'shield', [.02, .04, .05]); s.rotation.set(.7, 0, 0);
-  K.add(s, 'box', P.slate, [0, .06, 0], [.27, .22, .035]); K.add(s, 'cone', P.slate, [0, -.16, 0], [.31, .24, .035], [Math.PI, 0, 0]);
-  K.add(s, 'box', P.linen, [0, -.01, .02], [.05, .34, .02]); K.add(s, 'box', P.linen, [0, .07, .02], [.25, .045, .02]);
-  return o;
+  const o = K.human({ skin: P.bone, coat: P.slate, sleeves: P.bone, trousers: P.bone, boots: P.boneDark, belt: P.leatherDark, bulk: .9, hair: null, face: false }), r = K.rig(o), T = r.torso; for (const m of [...r.head.children]) r.head.remove(m); limb(r.head, P.boneDark, [[0, -.04, -.008], [0, .04, 0]], .02);
+  Z.skull(r.head, [0, .085, 0], 1.12, P.ghost); Z.at(r.head, [0, .02, -.008], [0, 0, 0], .98, g => { A0(g, K.lathe([[.08, .088], [.09, .092], [.087, .125], [.066, .19], [.03, .23], [0, .24]], { seg: 24, sub: 2 }), P.iron, [0, 0, 0], [1, 1, 1.08]); spikes(g, P.bronze, [[0, .23, 0, 0, 1, 0]], .08); }); Z.flares(r.head, P.iron);
+  Z.ribs(T, .95, P.bone, P.iron); Z.tabard(T, P.slate, .95, .28, .15); Z.lames(T, .95, { rows: 2, len: .17, c: P.iron, rim: P.slate }); for (const s of [-1, 1]) Z.tiers(T, s, .95, { c: P.iron, rim: P.slate, top: 'spike', s: .85 }); Z.vambrace(r.armR); inHand(r.handR, g => Z.blade(g, .46, .055)); Z.at(r.handL, [.02, .06, .05], [.7, 0, 0], .72, g => Z.shield(g, P.slate, P.linen)); return o;
 };
-
 B.shadow = () => {
-  const k = P.black, o = K.human({ skin: k, coat: k, trousers: k, boots: k, belt: k, bulk: .88, hunch: .3 }), r = K.rig(o);
-  r.head.rotation.x = -.2;
-  K.add(r.head, 'ball', k, [0, .09, -.02], [.2, .23, .2]); seg(r.head, k, [0, .14, -.02], [0, .1, -.32], .19, .17, 'cone'); K.add(r.head, 'box', k, [0, .15, .075], [.15, .04, .08], [.35, 0, 0]);
-  eyes(r.head, P.ghost, .088, .078, .034, .026);
-  seg(r.torso, k, [0, -.12, -.03], [0, .38, 0], .36, .3);
-  for (let i = 0; i < 9; i++) { const w = i * .698, l = .26 + (i * 5 % 4) * .035; seg(r.hip, k, [Math.sin(w) * .1, .04, Math.cos(w) * .09], [Math.sin(w) * .2, -l, Math.cos(w) * .18 - .04], .15, .07, 'cone'); } // Rock löst sich in Zipfel auf
-  // ausfransender Umhang
-  for (const [n, x, l] of [[0, -.12, .52], [1, 0, .68], [2, .12, .46]]) { const c = K.node(r.torso, 'cape' + n, [x, .33, -.07]); seg(c, k, [0, .04, 0], [x * .9, -l, -.04], .2, .06, 'cone'); seg(c, k, [x * .3, .02, 0], [x * 1.9, -l * .7, .0], .14, .05, 'cone'); }
-  for (const h of [r.handL, r.handR]) seg(h, P.cloth, [0, 0, -.04], [0, -.03, .34], .06, .035, 'cone');
-  return o;
+  const k = 0x24262d, o = K.human({ skin: k, coat: k, trousers: k, boots: k, belt: k, bulk: .92, hunch: .3, hair: null, face: false }), r = K.rig(o), T = r.torso; r.head.rotation.x = -.2; Z.hats.hood(r.head, k, false); eyes(r.head, P.ghost, .088, .07, .026, .024); Z.ribs(T, .95, P.ironDark, P.slate); for (const s of [-1, 1]) Z.tiers(T, s, .95, { c: P.ironDark, rim: P.slate, top: 'spike', s: .95 }); Z.strips(T, 1, .42, { n: 13, c: 0x33363f, c2: P.ironDark });
+  for (const [n, x, l] of [[0, -.12, .58], [1, 0, .74], [2, .12, .52]]) { const c = K.node(T, 'cape' + n, [x, .33, -.07]); A0(c, K.sheet(9, 14, (u, v) => { const q = u * 2 - 1; return [x * v * .8 + q * .1 * (1 + v * .2), .03 - v * l + (v > .8 ? .1 * (v - .8) * 5 * sin(q * 7 + n) : 0), -v * .05 + .018 * sin(q * 5 + v * 6 + n)]; }, .01), k); }
+  for (const h of [r.handL, r.handR]) for (const q of [-.02, 0, .02]) limb(h, P.iron, [[q, 0, .0], [q * 1.4, .01, .14], [q * 1.6, -.05, .31]], [.013, .012, .001], { seg: 7 }); return o;
 };
-
 B.patch = () => {
-  const o = K.human({ skin: P.skinDead, coat: P.wool, sleeves: P.skinDead, trousers: P.cloth, boots: P.leatherDark, belt: P.leather, bulk: 1.5, hunch: .2 }), r = K.rig(o);
-  r.head.position.set(.03, .37, .05); r.head.rotation.set(-.12, 0, -.14);
-  K.add(r.torso, 'box', P.skinDead, [-.1, .27, 0], [.21, .2, .28], [0, 0, .12]); K.add(r.torso, 'box', P.skin, [.11, .16, .01], [.18, .2, .28], [0, 0, -.1]); rags(r.torso, .0, [[-.12, .15, .2, P.leather, .12], [.05, .17, .26, P.linen, .13], [.15, -.1, .22, P.leather, .12], [-.08, -.17, .25, P.linen, .14]]);
-  K.add(r.torso, 'ball', P.skinDead, [.0, .33, -.09], [.42, .22, .26]);                            // Buckel
-  K.add(r.head, 'dome', P.boneDark, [-.015, .115, -.005], [.13, .12, .145], [0, 0, .25]); K.add(r.head, 'box', P.skin, [0, .02, .045], [.1, .05, .08]); K.add(r.head, 'box', P.black, [0, .035, .087], [.075, .022, .02]);                         // Schädelplatte
-  eyes(r.head, P.ghost, .092, .066, .03, .024);
-  // linker Arm riesig und fremd, rechter mit Beil
-  seg(r.armL, P.skinDead, [.03, -.3, 0], [0, .05, 0], .24); K.add(r.armL, 'cyl', P.leather, [.01, -.12, 0], [.2, .05, .2]); K.add(r.handL, 'rock', P.skin, [.03, -.04, .02], [.21, .2, .2]);
-  K.add(r.armR, 'cyl', P.slate, [0, -.07, 0], [.17, .2, .17]); K.add(r.armR, 'cyl', P.bone, [0, -.24, 0], [.08, .16, .08]);
-  seg(r.handR, P.woodDark, [0, 0, -.1], [0, 0, .36], .05, .05, 'cyl'); K.add(r.handR, 'box', P.iron, [0, -.08, .3], [.035, .2, .2]);
-  K.add(r.legL, 'cyl', P.slate, [0, -.13, 0], [.2, .24, .2]); K.add(r.legR, 'cyl', P.skinDead, [0, -.26, 0], [.17, .16, .17]);
-  // grobe Nähte
-  for (const [x, y, z, rz] of [[0, .32, .15, 0], [-.005, .26, .152, .2], [.01, .2, .152, -.1], [.02, .14, .152, .15], [.09, .235, .152, 1.4], [.16, .235, .152, 1.5]]) K.add(r.torso, 'box', P.black, [x, y, z], [.085, .022, .022], [0, 0, rz]);
-  for (const [x, z] of [[-.12, -.21], [-.04, -.22], [.04, -.22], [.12, -.21]]) K.add(r.torso, 'box', P.black, [x, .34, z], [.024, .11, .03], [.1, 0, .1]);
-  return o;
+  const b = 1.5, o = K.human({ skin: P.skinDead, coat: P.wool, sleeves: P.skinDead, trousers: P.cloth, bulk: b, hunch: .2, hair: null }), r = K.rig(o), T = r.torso; r.head.position.set(.03, .37, .05); r.head.rotation.set(-.12, 0, -.14);
+  A0(T, 'rock', P.skinDead, [0, .31, -.09], [.46, .28, .28]); Z.plate(T, P.ironDark, b * .98); Z.strips(T, b, .26, { n: 13, c: P.leather, c2: P.iron }); Z.buckle(T, P.iron, 1.1); Z.tiers(T, -1, b, { c: P.iron, rim: P.slate, top: 'spike', s: 1.1 }); Z.chain(T, [[-.2, .36, .08], [-.05, .2, .17], [.12, .14, .17], [.22, .04, .1]], .018, P.iron);
+  A0(r.head, K.lathe([[.068, .1], [.076, .104], [.066, .15], [.036, .182], [0, .19]], { seg: 20 }), P.iron); eyes(r.head, P.ghost, .088, .07, .026, .02); for (const x of [-1, 1]) A0(r.head, 'cyl', P.ironDark, [x * .068, .03, 0], [.022, .04, .022], [0, 0, PI / 2]);
+  limb(r.armL, P.skinDead, [[.02, .06, 0], [.045, -.06, 0], [.03, -.17, 0]], [.09, .115, .085], { seg: 18 }); limb(r.foreL, P.skinDead, [[.03, .02, 0], [.035, -.06, 0], [.02, -.15, 0]], [.08, .1, .07], { seg: 18 }); A0(r.foreL, K.lathe([[.09, -.03], [.106, -.025], [.106, .025], [.09, .03]], { seg: 20 }), P.ironDark, [.03, -.08, 0]); spikes(r.foreL, P.iron, [0, 1, 2, 3, 4].map(i => [.03 + cos(i * 1.257) * .1, -.08, sin(i * 1.257) * .1, cos(i * 1.257), 0, sin(i * 1.257)]), .07); A0(r.handL, 'rock', P.skinDead, [.03, -.03, .02], [.18, .17, .17]);
+  inHand(r.handR, g => Z.axe(g, .42)); Z.vambrace(r.armR, P.iron); Z.greave(r.legL, P.iron); for (const [x, y, z] of [[0, .345, .125], [-.06, .35, .12], [.06, .35, .12]]) A0(T, 'box', P.black, [x, y, z], [.008, .05, .012], [0, 0, x * 3]); return o;
 };
-
 B.wall = () => {
-  const o = K.node(null, 'root'), A = P.bone, D = P.boneDark;
-  for (const [x, z, s] of [[0, -.3, .3], [.03, 0, .36], [-.02, .3, .3], [.12, -.15, .22], [-.12, .15, .22]]) K.add(o, 'rock', D, [x, .06, z], [s * 1.05, s * .75, s * 1.2], [z * 5, z * 3, x]);
-  // gespreizte Langknochen, nach -x geneigt
-  [[-.4, .5, .1], [-.29, .68, -.05], [-.17, .6, .1], [-.06, .78, -.06], [.06, .64, .08], [.17, .74, -.04], [.29, .58, .06], [.4, .52, -.1]].forEach(([z, h, t], i) => {
-    const x = i % 2 ? .04 : -.04, e = [x - .13, h, z + t]; seg(o, i % 3 ? A : D, [x, 0, z], e, .085); for (const d of [-.022, .022]) K.add(o, 'rock', i % 3 ? A : D, [e[0], h, e[2] + d], [.06, .06, .06]);
-  });
-  for (const [z1, y1, z2, y2, x] of [[-.44, .2, .1, .34, -.12], [-.08, .36, .44, .2, -.13], [-.42, .4, .4, .46, .02]]) seg(o, A, [x, y1, z1], [x, y2, z2], .065, .065, 'cyl');
-  for (const [x, y, z, ry, s] of [[-.17, .16, -.24, -1.7, 1.15], [-.18, .13, .16, -1.4, 1.2], [-.1, .5, -.02, -1.6, 1.1], [.14, .22, .28, 1.4, 1.1]]) { const n = K.node(o, '', [x, y, z]); n.rotation.set(0, ry, .1); n.scale.set(s, s, s); skull(n, A); }
-  return o;
+  const o = K.node(null, 'root'), W = P.bone, D = P.boneDark; for (const [x, z, s] of [[0, -.3, .3], [.03, 0, .36], [-.02, .3, .3], [.12, -.15, .22], [-.12, .15, .22]]) A0(o, 'rock', D, [x, .06, z], [s * 1.05, s * .75, s * 1.2], [z * 5, z * 3, x]);
+  const bone = (a, b, c, w) => { const m = a.map((v, k) => (v + b[k]) / 2), at = t => a.map((v, k) => v + (b[k] - v) * t); limb(o, c, [a, at(.1), m, at(.9), b], [w * .9, w * .6, w * .45, w * .6, w * .8], { seg: 9 }); for (const d of [-1, 1]) A0(o, 'ball', c, [b[0], b[1], b[2] + d * w * .5], [w * 1.2, w * 1.2, w * 1.2]); };
+  [[-.4, .5, .1], [-.29, .68, -.05], [-.17, .6, .1], [-.06, .78, -.06], [.06, .64, .08], [.17, .74, -.04], [.29, .58, .06], [.4, .52, -.1]].forEach(([z, h, t], i) => { const x = i % 2 ? .04 : -.04; bone([x, 0, z], [x - .13, h, z + t], i % 3 ? W : D, .045); if (i % 2) spikes(o, P.iron, [[x - .13, h, z + t, -.3, 1, 0]], .16); });
+  for (const [z1, y1, z2, y2, x] of [[-.44, .2, .1, .34, -.12], [-.08, .36, .44, .2, -.13], [-.42, .4, .4, .46, .02]]) bone([x, y1, z1], [x, y2, z2], W, .038); Z.chain(o, [[-.17, .5, -.4], [-.2, .3, -.15], [-.2, .34, .15], [-.17, .5, .4]], .02, P.ironDark);
+  for (const [x, y, z, ry, s] of [[-.2, .24, -.24, -1.7, 1.35], [-.21, .2, .16, -1.4, 1.4], [-.16, .56, -.02, -1.6, 1.3], [.16, .3, .28, 1.4, 1.2]]) Z.at(o, [x, y, z], [0, ry, .1], s, g => Z.skull(g, [0, 0, 0], 1)); return o;
 };
-
 B.pavese = () => {
-  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .02, 0]); b.rotation.z = -.16;      // lehnt nach hinten (+x)
-  K.add(b, 'box', P.wood, [0, .47, 0], [.045, .9, .56]); K.add(b, 'cyl', P.wood, [0, .92, 0], [.56, .045, .2], [0, 0, Math.PI / 2]).rotation.set(Math.PI / 2, 0, Math.PI / 2);
-  K.add(b, 'box', P.slate, [-.028, .48, -.13], [.03, .82, .24]); K.add(b, 'box', P.linen, [-.028, .48, .13], [.03, .82, .24]);
-  K.add(b, 'box', P.wood, [-.05, .49, 0], [.06, .92, .1]);                                      // Mittelgrat
-  for (const y of [.08, .88]) K.add(b, 'box', P.ironDark, [-.03, y, 0], [.05, .05, .58]);
-  for (const z of [-.27, .27]) K.add(b, 'box', P.ironDark, [-.02, .48, z], [.055, .84, .035]);
-  for (const z of [-.2, 0, .2]) K.add(b, 'cone', P.ironDark, [0, .01, z], [.05, .1, .05], [Math.PI, 0, 0]);
-  seg(o, P.woodDark, [.42, 0, 0], [.1, .68, 0], .055, .055, 'cyl'); seg(o, P.woodDark, [.03, .22, 0], [.33, .2, 0], .04, .04, 'cyl');
-  return o;
+  const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .02, 0]); b.rotation.z = -.16; const pt = (u, v, k = 0) => { const q = u * 2 - 1, w = .29 * (v > .8 ? Math.sqrt(1 - ((v - .8) / .2) ** 2 * .75) : 1); return [-.03 - (1 - q * q) * .035 - k, .03 + v * .92, q * w]; };
+  A0(b, K.paint(K.sheet(20, 22, (u, v) => pt(u, v), .02), (x, y, z) => Math.abs(z) < .045 ? P.bronze : (z < 0) !== (y > .5) ? P.slate : P.linen), [P.slate, -1]); A0(b, K.sheet(20, 22, (u, v) => { const p = pt(1 - u, v); return [p[0] + .024, p[1], p[2]]; }, .012), P.wood);
+  const l = []; for (let i = 0; i <= 10; i++) l.push(pt(0, i / 10)); for (let i = 1; i < 6; i++) l.push(pt(i / 6, 1)); for (let i = 10; i >= 0; i--) l.push(pt(1, i / 10)); l.push(pt(0, 0)); A0(b, T3(l, .018, { seg: 8, sub: 1 }), P.iron); Z.at(b, [-.085, .55, 0], [0, -PI / 2, 0], 1.5, g => Z.beast(g, [0, 0, 0], [0, 0, 0], 1, P.iron)); for (const y of [.15, .3, .8]) Z.rivets(b, P.iron, [-.24, -.14, .14, .24].map(z => [-.06, y, z]), .026);
+  spikes(b, P.ironDark, [[0, .05, -.2, 0, -1, 0], [0, .05, 0, 0, -1, 0], [0, .05, .2, 0, -1, 0]], .1); Z.at(o, [.1, .68, 0], [0, 0, -2.7], 1, g => Z.shaft(g, 0, .74, .026)); return o;
 };
 
 // ---------- Bewegung (ohne Speicherverbrauch) ----------
@@ -328,6 +207,8 @@ const I = {
   wieder:  { rest: { armL: [-.75, 0, .12], armR: [-.95, 0, -.16] }, style: 'swing', height: 1.05 },
   wolf:    { style: 'swing', height: .9 },
   kraehe:  { style: 'swing', height: 2 },
+  leitwolf: { style: 'swing', height: 1 },
+  hauptmann: { rest: { armL: [-.95, 0, .1], armR: [-.7, 0, -.25] }, style: 'swing', height: 1.2 },
   koloss:  { style: 'swing', height: 1.18 },
   koenig:  { style: 'swing', height: 1.5 },
   skel:    { rest: { armL: [-.7, 0, .16], armR: [-.6, 0, -.2] }, style: 'swing', height: 1.16 },
@@ -336,15 +217,16 @@ const I = {
   wall:    { style: 'swing', height: .8 },
   pavese:  { style: 'swing', height: 1.05 },
 };
+A.leitwolf = A.wolf;
 let n = 0;
 const make = (key, id = key) => {
-  const o = K.make('foe_' + id, B[id]), u = Object.assign(o.userData, I[key]), r = u.rig; if (A[key]) u.animate = A[key];
+  const o = K.make('foe_' + id, () => { const q = B[id](); q.userData.rest = I[key].rest; return q; }), u = Object.assign(o.userData, I[key]), r = u.rig; if (A[key]) u.animate = A[key];
   if (key === 'kraehe') { u.phase = Math.random() * 20; u.birds = BP.map((_, i) => ({ n: r['bird' + i], wl: r['wL' + i], wr: r['wR' + i] })); }
   if (key === 'koenig') u.hem = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => r['hem' + i]);
   if (u.animate) u.animate(o, { walk: 0, t: 0, attack: 0 }); else K.pose(o, { style: u.style });
   return o;
 };
-const FOES = ['pluen', 'wolf', 'schuetz', 'schild', 'wieder', 'kraehe', 'koloss', 'koenig'], ALLIES = ['skel', 'shadow', 'patch', 'wall', 'pavese'];
-G.M.enemy = key => { if (!FOES.includes(key)) key = 'pluen'; return make(key, key === 'pluen' && n++ % 2 ? 'pluen2' : key); }; // Plünderer abwechselnd mit Axt und Keule
+const FOES = ['pluen', 'wolf', 'schuetz', 'schild', 'wieder', 'kraehe', 'koloss', 'koenig', 'leitwolf', 'hauptmann'], ALLIES = ['skel', 'shadow', 'patch', 'wall', 'pavese'];
+G.M.enemy = (key, v) => { if (!FOES.includes(key)) key = 'pluen'; return make(key, key === 'pluen' && (v ?? n++) % 2 ? 'pluen2' : key); }; // Plünderer abwechselnd mit Axt und Keule
 G.M.ally = kind => make(ALLIES.includes(kind) ? kind : 'skel');
 }

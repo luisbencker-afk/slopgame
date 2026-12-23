@@ -26,8 +26,10 @@ G.CFG = {
   GHOST_WAVES: [3, 5, 8],    // danach kommen sicher die Geister
   STRAY_GHOST: 0.1,          // Chance, dass sonst eine der drei Karten von einem Geist stammt
   SILVER: w => 0.2 + 0.07 * w, // Anteil Silber nach Welle w
+  // Endlos nach dem Sieg: alle BOSS Wellen ein Anführer, danach ein Handel mit Fluch; HP und DMG sind der Zuwachs je Welle
+  ENDLESS: { BOSS: 3, HP: 1.13, DMG: 1.08, MAX: 18 },
   RAGE_AT: 36,               // Sekunden, danach drehen Gegner durch (verhindert Patt)
-  cap: w => Math.min(12, 5 + Math.floor(w / 2) + 1),
+  cap: w => w > 10 ? Math.min(16, 11 + Math.floor((w - 8) / 3)) : Math.min(12, 5 + Math.floor(w / 2) + 1),
   income: w => 7 + Math.floor(w / 2),
 };
 
@@ -88,6 +90,8 @@ G.ENEMIES = {
   kraehe: { name: 'Aaskrähen',      hp: 60,   dmg: 0,  int: 1,   spd: 1.81, siege: 8,  color: 0x1f1f24, scale: 0.8, fly: 1 },
   koloss: { name: 'Wurzelkoloss',   hp: 620,  dmg: 34, int: 2.0, spd: 0.8, siege: 35, color: 0x4d4030, scale: 2, big: 1, armor: 2 },
   koenig: { name: 'Der Hirschkönig',hp: 1200, dmg: 40, int: 1.9, spd: 0.87, siege: 100, color: 0x3a3b33, scale: 2.7, big: 1, boss: 1, armor: 3 },
+  leitwolf:{ name: 'Die Graue Mutter',hp: 900, dmg: 38, int: 1.0, spd: 1.35, siege: 100, color: 0x4a4644, scale: 2.5, big: 1, boss: 1, beast: 1, calls: 'wolf' },
+  hauptmann:{ name: 'Der Eiserne Hauptmann',hp: 1150, dmg: 46, int: 1.6, spd: 0.92, siege: 100, color: 0x54433c, scale: 1.9, big: 1, boss: 1, armor: 8, calls: 'schild' },
 };
 G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { pluen: 3 },
@@ -101,8 +105,8 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koloss: 2, pluen: 5, schuetz: 3, wieder: 3 },
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
-G.waveScale = w => 1 + 0.7 * (w - 1);  // Leben der Gegner
-G.waveDmg = w => 1 + 0.32 * (w - 1);   // Schaden der Gegner
+G.waveScale = w => (1 + 0.7 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
+G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
 
 // tier: a = alle Trupps, k = eine Klassenlinie, u = ultimativ (braucht 1 früheren Segen desselben Geists), d = Duo
 G.GHOSTS = {
@@ -132,6 +136,16 @@ G.BOONS = {
   s_drill:     { rank: 'silber', name: 'Alter Haudegen', desc: 'Ein zufälliger Trupp der Stufe 1 steigt auf Stufe 2.' },
   s_sold:      { rank: 'silber', name: 'Zehnteintreiber', desc: '+1 Gold nach jeder Welle.' },
   s_tempo:     { rank: 'silber', name: 'Trommler', desc: 'Alle Trupps greifen 4 % schneller an.' },
+};
+// Händel im Endlos-Modus, stapelbar: Gewinn für euch, Fluch zugunsten der Gegner. Wirkung in sim.js
+G.CURSES = {
+  f_eile:   { rank: 'fluch', name: 'Gehetzte Beute', desc: '+4 Gold nach jeder Welle. Fluch: Gegner laufen 12 % schneller.' },
+  f_blut:   { rank: 'fluch', name: 'Dickes Blut', desc: 'Alle Trupps: +16 % Schaden. Fluch: Gegner haben 15 % mehr Leben.' },
+  f_klauen: { rank: 'fluch', name: 'Rote Klauen', desc: 'Alle Trupps: +18 % Leben. Fluch: Gegner richten 15 % mehr Schaden an.' },
+  f_schar:  { rank: 'fluch', name: 'Ruf der Horde', desc: 'Ein Trupp mehr darf aufs Feld. Fluch: Jede Welle bringt 2 Haufen mehr.' },
+  f_rinde:  { rank: 'fluch', name: 'Rindenhaut', desc: 'Alle Trupps greifen 12 % schneller an. Fluch: Gegner haben 3 Rüstung mehr.' },
+  f_tor:    { rank: 'fluch', name: 'Morsches Tor', desc: 'Sofort 18 Gold. Fluch: Die Burg hat dauerhaft 15 Leben weniger.' },
+  f_ahnen:  { rank: 'fluch', name: 'Offenes Grab', desc: 'Sofort ein zufälliger Segen der Geister. Fluch: Jeder Anführer hat 25 % mehr Leben.' },
 };
 G.BLESSINGS = {
   balduin_a:  { g: 'balduin', tier: 'a', name: 'Wurzeln im Stein', desc: 'Trupps, die ihren Platz halten, gewinnen alle 4 s +1 Rüstung (bis +5).' },

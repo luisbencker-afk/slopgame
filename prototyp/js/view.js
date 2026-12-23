@@ -46,7 +46,7 @@ const look = (st, side = 'a') => looks[st + side] || (looks[st + side] = (() => 
   return Object.assign(new THREE.Color(...mul.map((v, i) => v * (1 + add[i] * 3))), { mul, add, opacity: t[6] || 1, state: st }); })()); // als Farbe direkt für Trupps nutzbar
 const mats = {};
 const FILL = { a: [.02, .027, .034], f: [.034, .027, .021] }; // schwaches Fülllicht: eigene Leute kühl, Gegner kaum merklich warm, damit ihre Modelle unterscheidbar bleiben
-const mat = (st, side = 'a') => mats[st + side] || (mats[st + side] = (() => { const l = look(st, side), m = K.shine(K.bodyMat.clone()); m.color.setRGB(...l.mul); m.emissive.setRGB(...l.add.map(v => v * v * 1.6)); if (l.opacity < 1) { m.transparent = true; m.opacity = l.opacity; } return m; })());
+const mat = (st, side = 'a', fein = false) => mats[st + side + fein] || (mats[st + side + fein] = (() => { const l = look(st, side), m = fein ? G.F.shine(G.F.bodyMat.clone()) : K.shine(K.bodyMat.clone()); m.color.setRGB(...l.mul); m.emissive.setRGB(...l.add.map(v => v * v * 1.6)); if (l.opacity < 1) { m.transparent = true; m.opacity = l.opacity; } return m; })());
 
 // ---------- Rechteck-Stapel für Balken und Bodenmarken: ein Zeichenaufruf je Stapel ----------
 const SP = { solid: 0, dot: 1, ring: 2, dia: 3 };
@@ -264,7 +264,7 @@ G.createView = function (canvas, floatLayer) {
   function setLevel(k) {
     level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const n = k === 'ultra' ? Math.max(sun0, Lv.shadow) : Lv.shadow ? Math.min(sun0, Lv.shadow) : sun0, sc = sun.shadow.camera, type = k === 'niedrig' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; sun.shadow.radius = k === 'niedrig' ? 1 : (sc.far - sc.near) * .045 / (sc.right - sc.left);
       if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); } if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
-    if (CW) CW.shadows = Lv.soft; if (autoDense) dense(Lv.dense); for (const o of [world, life]) if (o && o.setQuality) o.setQuality(k); resize();
+    if (CW) { CW.shadows = Lv.soft; CW.fine = k === 'ultra' || k === 'hoch'; } if (autoDense) dense(Lv.dense); for (const o of [world, life]) if (o && o.setQuality) o.setQuality(k); resize();
   }
   function resize() { const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || innerWidth)); h = Math.max(1, Math.round(r.height || innerHeight)); ratio = Math.min(Lv.ratio, window.devicePixelRatio || 1, Math.max(1, Math.sqrt((Lv.mp || 3.3e6) / (w * h)))) * share; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), Lv.aa, Lv.full); camDirty = true; }
   let autoDense = true, denseNow = 'voll'; const DENSE = { voll: 1, mittel: .7, niedrig: .45 };
@@ -286,7 +286,7 @@ G.createView = function (canvas, floatLayer) {
     r.root.visible = true; r.m.position.set(0, 0, 0); r.m.rotation.set(0, 0, 0); scene.add(r.root); return r;
   }
   const give = r => { if (!r) return; scene.remove(r.root); const p = pool[r.id] || (pool[r.id] = []); if (p.length < 12) p.push(r); };
-  const paint = (r, st) => { if (r.st === st) return; r.st = st; for (let i = 0; i < r.ms.length; i++) if (r.own[i] === K.bodyMat) r.ms[i].material = mat(st, r.id.startsWith('enemy') ? 'f' : 'a'); };
+  const paint = (r, st) => { if (r.st === st) return; r.st = st; for (let i = 0; i < r.ms.length; i++) { const fein = !!G.F && r.own[i] === G.F.bodyMat; if (fein || r.own[i] === K.bodyMat) r.ms[i].material = mat(st, r.id.startsWith('enemy') ? 'f' : 'a', fein); } };
   const tombs = [];
   const newTomb = () => { const t = tombs.pop() || K.make('grabstein', () => { const r = K.node(null, 'root'); K.add(r, 'box', K.PAL.stone, [0, .32, 0], [.46, .62, .13]); K.add(r, 'cyl', K.PAL.stone, [0, .63, 0], [.46, .13, .46], [PI / 2, 0, 0]); K.add(r, 'box', K.PAL.stoneDark, [0, .52, .07], [.05, .32, .02]); K.add(r, 'box', K.PAL.stoneDark, [0, .58, .07], [.2, .05, .02]); K.add(r, 'rock', K.PAL.mud, [0, 0, .25], [.6, .18, .7]); return r; }); t.scale.setScalar(1.2); scene.add(t); return t; };
   const dropTomb = v => { if (v.tomb) { scene.remove(v.tomb); tombs.push(v.tomb); v.tomb = null; } };
@@ -294,7 +294,7 @@ G.createView = function (canvas, floatLayer) {
   function drawSquad(o, x, y, z, face, walk, t, attack, dead, tint, ghost = false) { SQ.x = x; SQ.y = y; SQ.z = z; SQ.face = face; SQ.walk = walk; SQ.t = t; SQ.attack = attack; SQ.lvl = o.lvl || 1; SQ.ghost = ghost; SQ.dead = dead; SQ.tint = tint; CW.squad(o, SQ); }
   const PO = { walk: 0, t: 0, attack: 0, style: 'swing' };
   function pose(r, walk, t, attack, lie, wobble) {
-    PO.walk = walk; PO.t = t; PO.attack = attack; PO.style = r.style; const u = r.m.userData; if (u.animate) u.animate(r.m, PO); else K.pose(r.m, PO);
+    PO.walk = walk; PO.t = t; PO.attack = attack; PO.style = r.style; const u = r.m.userData; if (u.animate) u.animate(r.m, PO); else (G.F || K).pose(r.m, PO);
     r.m.rotation.x = -lie * PI / 2 * .96; r.m.rotation.z = wobble; r.m.position.y = lie * .1; r.m.position.z = lie * r.bar * .4;
   }
   function viewOf(o, kind, key, lvl) {
@@ -415,8 +415,8 @@ G.createView = function (canvas, floatLayer) {
   const cache = {}; let ps = null;
   function portrait(key, px = 96) {
     px = clamp(Math.round(px), 16, 512); const id = key + px; if (cache[id]) return cache[id];
-    if (!ps) { const sc = new THREE.Scene(), l = new THREE.DirectionalLight(0xf0dec4, 1.7), l2 = new THREE.DirectionalLight(0x9db8d2, 1.5); l.position.set(-3, 3, 2); l2.position.set(3, 2, -2); sc.add(l, l2, new THREE.HemisphereLight(0xa9b4c0, 0x5a5044, .95)); ps = { sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 60), m: K.shine(K.bodyMat.clone()), b: new THREE.Box3() }; }
-    ps.sc.environment = scene.environment; const n = px * 2, rt = post.target(n, n, { depthBuffer: true }), out = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false }), r = take(G.ENEMIES[key] ? 'enemy' : G.def(key) ? 'unit' : 'ally', key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = ps.m; }); pose(r, 0, .3, 0, 0, 0);
+    if (!ps) { const sc = new THREE.Scene(), l = new THREE.DirectionalLight(0xf0dec4, 1.7), l2 = new THREE.DirectionalLight(0x9db8d2, 1.5); l.position.set(-3, 3, 2); l2.position.set(3, 2, -2); sc.add(l, l2, new THREE.HemisphereLight(0xa9b4c0, 0x5a5044, .95)); ps = { sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 60), m: K.shine(K.bodyMat.clone()), f: G.F && G.F.shine(G.F.bodyMat.clone()), b: new THREE.Box3() }; }
+    ps.sc.environment = scene.environment; const n = px * 2, rt = post.target(n, n, { depthBuffer: true }), out = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false }), r = take(G.ENEMIES[key] ? 'enemy' : G.def(key) ? 'unit' : 'ally', key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = m.geometry.attributes.aSurf ? ps.f : ps.m; }); pose(r, 0, .3, 0, 0, 0);
     r.root.position.set(0, 0, 0); r.root.scale.setScalar(1); r.root.rotation.y = r.fixed ? .9 : -.7; ps.sc.add(r.root); r.root.updateMatrixWorld(true);
     let cx = 0, cy = .85, cz = 0, half = .57, depth = 0; // Menschen: Knie bis über die Kopfbedeckung, lange Waffen dürfen anschneiden
     if (r.man && !G.def(key)) { cy = .68; half = .5; } if (!r.man) { ps.b.makeEmpty(); r.root.traverse(m => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) ps.b.expandByPoint(_v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); }); const b = ps.b; cx = (b.min.x + b.max.x) / 2; cy = (b.min.y + b.max.y) / 2; cz = (b.min.z + b.max.z) / 2; half = Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2; depth = (b.max.z - b.min.z) / 2; }

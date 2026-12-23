@@ -349,6 +349,6 @@ G.M.life = () => {
   let leafed = false;
   const clear = () => { L = null; phase = ''; bellAt = -99; bless = threatNow = 0; };
   layout();
-  return { group, update, clear };
+  return { group, update, clear, camp: () => L && L.camp };
 };
 }

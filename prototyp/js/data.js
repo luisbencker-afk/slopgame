@@ -35,6 +35,9 @@ G.CFG = {
   income: w => 7 + Math.floor(w / 2),
 };
 
+// Tageszeit je Welle, nur Stimmung (Licht dazu in view.js: DAY)
+G.DAYTIME = ['Heller Tag', 'Goldener Abend', 'Blaue Stunde', 'Tiefe Nacht', 'Morgengrauen', 'Vormittag'];
+
 // kind: melee | ranged | leap | support
 G.CLASSES = {
   wache:   { name: 'Schildwache',  color: 0x5b6f86, kind: 'melee',   hp: 390, dmg: 18, int: 1.2, range: 2.1, armor: 4, block: 2, desc: 'Dichter Schildwall: zieht bis zu 2 Haufen auf sich und lässt niemanden durch.' },

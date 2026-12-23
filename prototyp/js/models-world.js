@@ -19,7 +19,7 @@ const LOOK = {
   sunColor: 0xffd3a0, sun: 2.55, sunFrom: [-13, 10, -5.5], // Richtung, aus der die Sonne scheint (links hinter dem Wald, tief)
   env: 1, shadowSoft: 2.6,              // Stärke des Himmels, Halbschatten in Schattenpunkten
   forestHaze: .5, hollowHaze: .2, streamHaze: .12, // Bodendunst: Waldrand, Hohlweg, Bach
-  shafts: .11,                          // Lichtbahnen am Waldrand
+  shafts: .17,                          // Lichtbahnen am Waldrand
   mistSheets: .2, smoke: .2,            // Deckkraft der ziehenden Nebelschwaden und der Rauchsäulen
   ghostLight: 1.4,                      // fahles Licht vor dem Kapellenfenster
   grid: .6, gridStrong: .9,           // Raster: Ruhezustand, beim Ziehen
@@ -56,7 +56,7 @@ const fl = v => (+v).toFixed(4), v3 = c => `vec3(${fl(c.r)}, ${fl(c.g)}, ${fl(c.
     vec2 hw = (fw.xz - vec2(11.5, 5.8)) / vec2(4.5, 1.6); gm += ${fl(LOOK.hollowHaze)} * exp(-dot(hw, hw)) * smoothstep(.75, -.05, fw.y);
     float bw = (fw.x - 5.) / 2.6; gm += ${fl(LOOK.streamHaze)} * exp(-bw * bw) * smoothstep(.5, -.3, fw.y);
     gm *= (.55 + .8 * fgN(fw.xz * .22)) * mix(1., .28, smoothstep(.8, 5.5, fw.y - max(0., -15. - fw.z) * .25));
-    float sv = pow(max(dot(fd, ${SUNV}) * .5 + .5, 0.), 3.); vec3 fc = mix(fogColor, ${v3(lin(LOOK.hazeSun))}, clamp(sv * 1.1, 0., .75));
+    float sv = pow(max(dot(fd, ${SUNV}) * .5 + .5, 0.), 3.); vec3 fc = mix(fogColor, fogColor * vec3(2.05, 1.42, .86), clamp(sv * 1.1, 0., .75));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(1. - (1. - ff) * (1. - clamp(gm, 0., .8)), 0., .96)); }
   #endif`;
   // Weicher Halbschatten: gedrehte Scheibe aus 11 Proben, breiter mit dem Abstand zum Schattenwerfer
@@ -452,7 +452,7 @@ G.M.world = ({ renderer } = {}) => {
   if (G.buildBuildings) { const n = take(G.buildBuildings), s = { ...n, ...n.spots };
     const xz = ([x, z]) => ({ x, z }), f2 = LANES[1].findIndex(q => Math.hypot(q[0] - LANES[0][0][0], q[1] - LANES[0][0][1]) < .05);
     G.WORLD_SPOTS = { lane: [...LANES[1].slice(0, f2), ...LANES[0]].map(xz), village: [HOUSES[10], HOUSES[1], HOUSES[0], ...HOUSES.slice(2, 10)].map(xz), fields: [FIELDS[1], FIELDS[4], FIELDS[0], FIELDS[2], FIELDS[3]].map(xz) };
-    for (const k of ['lane', 'village', 'fields', 'chapel', 'wall', 'gateTop', 'kitchen', 'camp', 'meadow', 'banners', 'bell']) if (s[k]) G.WORLD_SPOTS[k] = s[k];
+    for (const k of ['lane', 'village', 'fields', 'chapel', 'wall', 'gateTop', 'kitchen', 'camp', 'meadow', 'banners', 'bell', 'lamps']) if (s[k]) G.WORLD_SPOTS[k] = s[k];
   } else oldBuildings(); lap('bauten');
   const flames = old.flames || [], fire = old.fire, chimneys = old.chimneys || [];
   if (old.pale) { const pale = new THREE.PointLight(lin(P.ghost), LOOK.ghostLight, 4.5, 1.5); pale.position.set(...old.pale); group.add(pale); }
@@ -471,8 +471,8 @@ G.M.world = ({ renderer } = {}) => {
     const S = [[-1.2, 1.2, 1.1], [.2, 3.4, .7], [-.6, 5.6, 1.4], [1, 7.6, .8], [-.2, 9.6, 1.2], [1.2, 12, .9], [4.4, -1.6, 1], [8.2, -1.4, 1.3], [12.6, -1.2, .9], [16, -1, 1.2]], pos = [], uv = [], w = [];
     S.forEach(([x, z, k], i) => { const y = ground(x, z) - .1, L = 7 + i % 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { pos.push(x + TOSUN.x * L * v, y + TOSUN.y * L * v, z + TOSUN.z * L * v); uv.push(u, v); w.push(k * (1 - v * .35), i); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(w, 2));
-    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: TIME }, vertexShader: `attribute vec2 aS; varying vec2 vU; varying float vI; void main() { vU = uv; vI = aS.y; vec4 p = viewMatrix * vec4(position, 1.); vec3 d = mat3(viewMatrix) * ${SUNV}; p.xyz += normalize(cross(d, normalize(p.xyz))) * uv.x * aS.x; gl_Position = projectionMatrix * p; }`,
-      fragmentShader: `varying vec2 vU; varying float vI; uniform float uT;\n${SURF.GLSL} void main() { float e = 1. - vU.x * vU.x; float a = e * e * smoothstep(0., .25, vU.y) * smoothstep(1., .45, vU.y) * (.35 + .65 * sN(vec2(vU.x * 2.3 + vI * 7., vI + uT * .05))) * (.5 + .7 * sN(vec2(vI * 3.7, uT * .07))); gl_FragColor = vec4(${v3(lin(0xffd9a0))} * a * ${fl(LOOK.shafts)}, 1.); }` });
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: TIME, uK: { value: 1 } }, vertexShader: `attribute vec2 aS; varying vec2 vU; varying float vI; void main() { vU = uv; vI = aS.y; vec4 p = viewMatrix * vec4(position, 1.); vec3 d = mat3(viewMatrix) * ${SUNV}; p.xyz += normalize(cross(d, normalize(p.xyz))) * uv.x * aS.x; gl_Position = projectionMatrix * p; }`,
+      fragmentShader: `varying vec2 vU; varying float vI; uniform float uT, uK;\n${SURF.GLSL} void main() { float e = 1. - vU.x * vU.x; float a = e * e * smoothstep(0., .25, vU.y) * smoothstep(1., .45, vU.y) * (.35 + .65 * sN(vec2(vU.x * 2.3 + vI * 7., vI + uT * .05))) * (.5 + .7 * sN(vec2(vI * 3.7, uT * .07))); gl_FragColor = vec4(${v3(lin(0xffd9a0))} * a * uK * ${fl(LOOK.shafts)}, 1.); }` });
     shafts = new THREE.Mesh(g, m); shafts.frustumCulled = false; shafts.renderOrder = 4; shafts.name = 'lichtbahnen'; group.add(shafts);
   }
   const CROWS = 28, body = geoOf(g => { K.add(g, 'cone', P.black, [0, 0, -.02], [.09, .34, .09], [-PI / 2, 0, 0]); K.add(g, 'rock', P.black, [0, .02, .16], [.1, .09, .12]); K.add(g, 'cone', P.ironDark, [0, .01, .25], [.035, .1, .035], [PI / 2, 0, 0]); });
@@ -511,6 +511,6 @@ G.M.world = ({ renderer } = {}) => {
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst
   const setQuality = k => { const n = { ultra: 4096, hoch: 4096, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k !== 'niedrig'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
-  return Object.assign(out, { fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
+  return Object.assign(out, { mood: night => { for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
 };
 }

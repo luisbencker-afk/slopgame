@@ -169,7 +169,7 @@ function ghostLine() {
 }
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [].concat(S.signs()).join('. ') + '.'), ...[marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), ...[marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden

@@ -217,3 +217,9 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 - `S.shop[i]` ist `null`, `'klasse'` (Stufe 1) oder `'schlüssel:stufe'`. `S.offer(ware)` liefert `{ key, lvl, cost }`.
 - `CFG.MARKET` steuert, ab welcher Welle Stufe 2, Fusionen und Fusionen auf Stufe 2 ausliegen und wie oft. In der ersten Welle liegt die neue Ware sicher einmal aus.
 - Preise in `CFG.CLASS_COST` und `CFG.FUSION_COST`, nie unter dem Verkaufswert (`S.value`).
+
+## Tag und Nacht, Zauber (Wunsch der Nutzer)
+- `js/view.js`, `DAY`/`daylight`: sechs Wellen sind ein Tag (heller Tag, goldener Abend, blaue Stunde, tiefe Nacht, Morgengrauen, Vormittag; Namen in `G.DAYTIME`, data.js). In der Schlacht rückt die Zeit sichtbar vor. Nur Stimmung, keine Werte. Zum Testen: `G.CFG_VIEW.hour = 0..5`, mit `delete` wieder frei.
+- Laternen stehen am Wegrand (Wunsch der Nutzer, nicht an den Trupps): gebaut in `js/world-buildings.js` (`lantern`), Plätze in `G.WORLD_SPOTS.lamps`, höchstens 32 Lichter samt Lagerfeuer und Tor. Die Nachbearbeitung (`end`) hellt damit nachts den Boden auf. `G.LOOK3D.exposure` bleibt fest.
+- Fundstücke (Karren, Räder, Kisten, Vogelscheuche) stehen ebenfalls in `js/world-buildings.js`, reine Zierde ohne Einfluss auf Wege und Stellflächen.
+- `js/magic.js` (`G.M.magic()`): Glühwürmchen, Blütenstaub, leuchtende Pilze, Laternenschein. Glühwürmchen **dezent** halten (Wunsch der Nutzer), im Kampf keine über dem Feld.

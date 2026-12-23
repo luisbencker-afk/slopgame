@@ -134,11 +134,11 @@ B.patch = () => {
   inHand(r.handR, g => Z.axe(g, .42)); Z.vambrace(r.armR, P.iron); Z.greave(r.legL, P.iron); for (const [x, y, z] of [[0, .345, .125], [-.06, .35, .12], [.06, .35, .12]]) A0(T, 'box', P.black, [x, y, z], [.008, .05, .012], [0, 0, x * 3]); return o;
 };
 B.wall = () => {
-  const o = K.node(null, 'root'), W = P.bone, D = P.boneDark; for (const [x, z, s] of [[0, -.3, .3], [.03, 0, .36], [-.02, .3, .3], [.12, -.15, .22], [-.12, .15, .22]]) A0(o, 'rock', D, [x, .06, z], [s * 1.05, s * .75, s * 1.2], [z * 5, z * 3, x]);
+  const o = K.node(null, 'root'), W = P.bone, D = P.boneDark; for (const [x, z, s] of [[0, -.3, .3], [.03, 0, .36], [-.02, .3, .3], [.12, -.15, .22], [-.12, .15, .22]]) A0(o, 'rock', K.tint(P.woodDark, .12), [x, .04, z], [s * 1.05, s * .6, s * 1.2], [z * 5, z * 3, x]);
   const bone = (a, b, c, w) => { const m = a.map((v, k) => (v + b[k]) / 2), at = t => a.map((v, k) => v + (b[k] - v) * t); limb(o, c, [a, at(.1), m, at(.9), b], [w * .9, w * .6, w * .45, w * .6, w * .8], { seg: 9 }); for (const d of [-1, 1]) A0(o, 'ball', c, [b[0], b[1], b[2] + d * w * .5], [w * 1.2, w * 1.2, w * 1.2]); };
   [[-.4, .5, .1], [-.29, .68, -.05], [-.17, .6, .1], [-.06, .78, -.06], [.06, .64, .08], [.17, .74, -.04], [.29, .58, .06], [.4, .52, -.1]].forEach(([z, h, t], i) => { const x = i % 2 ? .04 : -.04; bone([x, 0, z], [x - .13, h, z + t], i % 3 ? W : D, .045); if (i % 2) spikes(o, P.iron, [[x - .13, h, z + t, -.3, 1, 0]], .16); });
   for (const [z1, y1, z2, y2, x] of [[-.44, .2, .1, .34, -.12], [-.08, .36, .44, .2, -.13], [-.42, .4, .4, .46, .02]]) bone([x, y1, z1], [x, y2, z2], W, .038); Z.chain(o, [[-.17, .5, -.4], [-.2, .3, -.15], [-.2, .34, .15], [-.17, .5, .4]], .02, P.ironDark);
-  for (const [x, y, z, ry, s] of [[-.2, .24, -.24, -1.7, 1.35], [-.21, .2, .16, -1.4, 1.4], [-.16, .56, -.02, -1.6, 1.3], [.16, .3, .28, 1.4, 1.2]]) Z.at(o, [x, y, z], [0, ry, .1], s, g => Z.skull(g, [0, 0, 0], 1)); return o;
+  for (const [x, y, z, ry, s] of [[-.2, .24, -.24, -1.7, 1.35], [-.21, .2, .16, -1.4, 1.4], [-.16, .56, -.02, -1.6, 1.3], [.16, .3, .28, 1.4, 1.2]]) Z.at(o, [x, y, z], [0, ry, .1], s, g => Z.skull(g, [0, 0, 0], 1, null, D)); return o;
 };
 B.pavese = () => {
   const o = K.node(null, 'root'), b = K.node(o, 'body', [0, .02, 0]); b.rotation.z = -.16; const pt = (u, v, k = 0) => { const q = u * 2 - 1, w = .29 * (v > .8 ? Math.sqrt(1 - ((v - .8) / .2) ** 2 * .75) : 1); return [-.03 - (1 - q * q) * .035 - k, .03 + v * .92, q * w]; };

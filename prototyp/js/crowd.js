@@ -113,7 +113,7 @@ function template(id, o) {
 }
 const temps = {}; // Vorlagen gelten für alle Spiele; gebaut wird erst bei Bedarf
 // Jede Vorlage gibt es fein (Bild) und sparsam (Schatten, schwache Rechner)
-const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build)); hi.lo = template(name, K.low(build)); return temps[id] = hi; };
+const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build)); hi.lo = template(name, K.low(build)); hi.lo.lo = hi.lo; return temps[id] = hi; };
 const mid = f => K.mid(f, .34);
 const pick = {
   captain: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, .7)),
@@ -204,7 +204,7 @@ G.createCrowd = function ({ scene }) {
     if (e && !m.lie && !(e.hp <= 0)) { m.tr = tint.r; m.tg = tint.g; m.tb = tint.b; }
     d.position.set(m.x, m.y + l * .07 * s / MAN - m.sink, m.z); d.scale.setScalar(s); if (t.beast) d.rotation.set(0, m.yaw, l * m.back * 1.45); else d.rotation.set(-l * m.back * PI / 2 * .97, m.yaw + l * m.roll, 0);
     if (e && e.stun > 0 && !calm && !lying) d.rotation.z += Math.sin(m.idle * 7) * .12; d.updateMatrix();
-    put(t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, ghost ? 1 : 0); men++;
+    put(m.lie >= 1 && !e ? t.lo : t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, ghost ? 1 : 0); men++;
     if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if (!ghost && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
   }
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };

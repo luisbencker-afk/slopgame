@@ -201,3 +201,14 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 - `G.CFG_VIEW.scene` und `G.CFG_VIEW.levels` sind zum Messen offen; `dauer(bilder)` in test/messung.js misst ohne Bildtakt.
 - `G.SURF.lightShadow(fragmentShader, sucher, weich)` (in `onBeforeCompile`) liest den Sonnenschatten mit weniger Proben; Boden 6/12, Pflanzen 4/6, Standard aus view.js 8/20. Der Boden wird nach allem anderen gezeichnet (`renderOrder` 5), damit Verdecktes nicht gerechnet wird.
 - Die Netznamen `natur-gras`, `natur-segge` usw. nicht ändern: view.js duckt diese Pflanzen unter Trupps.
+
+## Figuren (`js/figures.js`, `G.F`)
+- `G.F` erbt von `G.K` und baut alle Figuren (Klassen, Fusionen, Gegner, Mannschaft). `kit.js` bleibt für Welt, Dorf und Ersatzfiguren.
+- `aSurf` (vec3): Art (0 Stoff, 1 Metall, 2 Kette, 3 Haut/Knochen, −1 Leder, −2 Fell, −3 Holz), Verdeckung, Kante. Nach `clone()` eines Materials `F.shine(mat)` erneut aufrufen.
+- Auflösung: voll, `F.mid(build, q)` für Trupps, `F.low(build)` für Schatten, Gefallene und schwache Rechner.
+- Gelenke: `foreL/R`, `shinL/R`, `footL/R`. `F.pose` bewegt, `F.limp` legt hin, Angriffsstile: swing, thrust, shoot, bolt, throw, ring.
+
+## Endlos-Modus
+- `S.goOn()` geht nur aus Phase `won` und setzt `S.endless`. Werte in `CFG.ENDLESS`: alle `BOSS` Wellen ein Anführer, `HP`/`DMG` je Welle, `MAX` Trupps.
+- `S.composition(w)` würfelt aus `S.trail` und der Welle, bleibt also nach dem Laden gleich.
+- Nach Anführern `offerKind 'fluch'` mit drei Einträgen aus `G.CURSES` (Gabe und Nachteil, beides bis zum Ende). Rekord: `mem.best`.

@@ -4,6 +4,7 @@
 //   zusätzlich: warm(keys?) Vorlagen über mehrere Bilder verteilt vorab bauen (ohne Angabe alles Übliche) · clearFallen() Gefallene versinken lassen (Wellenende) · shadows = true|false (false: nur Bodenflecken) · stats
 // Verfahren: Je Vorlage EIN InstancedMesh über alle Gelenke. Die Haltungen (Stehen, Gehen, Angriff, Liegen) sind je Vorlage einmal
 // in eine kleine Textur gerechnet, der Vertexshader blendet zwischen zwei Phasen. Pro Mann bleibt auf der CPU nur Ort, Drehung und Phase.
+// Köpfe: aKopf mischt je Mann drei Schädelformen und färbt Haut und Haar, ohne eigenes Netz und ohne eigenen Zeichenaufruf.
 G.M = G.M || {};
 {
 const K = G.F, Z = K.gear, P = K.PAL, PI = Math.PI, TAU = PI * 2;
@@ -34,7 +35,7 @@ const hold = (hand, rest, r, build) => {
 const flat = (T, c, b, n = 2) => { for (const s of [-1, 1]) Z.tiers(T, s, b, { c, rim: P.ironDark, top: null, s: .78, flare: .7 }); if (n) Z.lames(T, b, { rows: n, len: .17, c, rim: P.bronze, n: 11, r1: .185 }); };
 const arms = {
   spear: g => Z.spear(g, { top: 1.12, bottom: -.42 }), sword: g => Z.blade(g, .46, .055), shield: (g, c) => Z.at(g, [0, .02, .04], [0, 0, 0], .74, h => Z.shield(h, c, P.ironDark)), round: (g, c) => Z.at(g, [0, .02, .04], [0, 0, 0], .82, h => Z.round(h, c, P.leatherDark)),
-  bow: g => Z.at(g, [0, 0, 0], [0, 0, 0], .84, h => Z.bow(h)), dagger: g => Z.dagger(g, .28), flask: g => Z.flask(g, [0, .05, .02], .85, P.ember, false), bell: g => Z.bell(g, [0, .02, .02], .16),
+  bow: g => Z.at(g, [0, .032, -.03], [0, 0, 0], .84, h => Z.bow(h)), dagger: g => Z.dagger(g, .28), flask: g => Z.flask(g, [0, .05, .02], .85, P.ember, false), bell: g => Z.bell(g, [0, .02, .02], .16),
   smoker: g => { A(g, K.lathe([[0, -.03], [.05, -.03], [.052, .08], [.03, .13], [.012, .17], [0, .17]], { seg: 14 }), P.bronze, [0, .02, .05]); }, shovel: g => Z.shovel(g, .5), lantern: g => Z.lantern(g, [0, 0, 0], .85),
   staff: g => { Z.shaft(g, -.45, .56, .018); Z.bell(g, [0, .72, 0], .13); }, axe: g => Z.axe(g, .4), flail: g => Z.flail(g),
   haken: g => Z.hakenstab(g, .56), eisen: g => { Z.chain(g, [[0, .02, 0], [0, -.1, .01]], .011, P.ironDark); Z.at(g, [0, -.32, .02], [PI / 2, 0, PI / 2], .85, h => Z.eisen(h, 0)); }, lampe: g => Z.lampe(g, { up: .62, s: 1.5, licht: P.warm }),
@@ -70,27 +71,40 @@ const WEAR = {
   licht:  { coat: 0x5d6680, acc: 0x40609c, sleeves: 0x737a8c, legs: 0x3c4150 },
 };
 for (const c in WEAR) for (const k in WEAR[c]) WEAR[c][k] = K.tint(WEAR[c][k], k === 'acc' ? .22 : k === 'legs' ? .2 : .25); // view.js hellt Figuren auf, deshalb hier dunkler
+// Gesichter der einfachen Männer: je Fassung drei Köpfe aus denselben Netzen (kantig, hager, rund), daraus mischt der Vertexshader für jeden Mann einen eigenen; Haut, Haarfarbe und Bartlänge kommen je Mann dazu
+const KOPF = [
+  { alter: .5, breite: .45, lang: 0, kiefer: .9, kinn: .5, wangen: -.2, jochbein: .5, stirn: .8, ohren: .1, nase: { lang: .1, breit: .6, hoecker: .6, spitz: -.3, krumm: .5 }, augen: { gross: -.1, abstand: 0, schraeg: .1, offen: .65 }, mund: { breit: .2, voll: -.2, winkel: -.5, offen: 0 }, brauen: { dick: .6, hoehe: -.3, zorn: .5 }, asym: .5 },
+  { breite: -.7, lang: .9, kiefer: -.4, kinn: .7, wangen: -1, jochbein: 1, stirn: .2, ohren: .5, nase: { lang: .9, breit: -.5, hoecker: 1, spitz: .7, krumm: -.5 }, augen: { gross: 0, abstand: -.4, schraeg: -.4 }, mund: { breit: -.3, voll: -.7, winkel: -.7 }, brauen: { zorn: .1 } },
+  { breite: .8, lang: -.7, kiefer: .2, kinn: -.8, wangen: 1, jochbein: -.2, stirn: -.3, ohren: .7, nase: { lang: -.6, breit: .9, hoecker: -.4, spitz: -.9, krumm: .2 }, augen: { gross: .4, abstand: .4, schraeg: .1 }, mund: { breit: .6, voll: .5, winkel: .2 }, brauen: { zorn: -.2 } },
+], HAAR = 0x6b5138; // Haarfarbe der Vorlage, der Mann bekommt seine eigene
+// Haupthaar nur, wo der Hut es zeigt; Bart je Fassung [sonst, selten]
+const TRACHT = { wache: ['glatze', 'voll', 'gabel'], bogen: ['kurz', 'schnauz', 'voll'], assa: ['glatze', 'stoppel', 'ziegen'], speer: ['glatze', 'voll', 'geflochten'], alch: ['glatze', 'ziegen', 'voll'], glocke: ['kranz', 'voll', 'backen'], imker: ['zottel', 'lang', 'voll'], toten: ['lang', 'backen', 'voll'], falle: ['zottel', 'voll', 'gabel'], floete: ['zottel', 'schnauz', 'ziegen'], licht: ['kurz', 'voll', 'lang'] };
 const soldier = (cls, rare) => {
-  const d = rare ? { ...SOLDIER[cls], ...SOLDIER[cls].rare } : SOLDIER[cls], w = WEAR[cls], b = d.bulk || Bu, o = K.human({ coat: w.coat, sleeves: d.body === 'mail' ? null : w.sleeves, trousers: w.legs, belt: P.leatherDark, bulk: b, hunch: d.hunch || 0, headSize: 1.1, body: d.body || 'coat', beard: d.beard ?? null, wrap: cls === 'bogen' || cls === 'speer' ? w.sleeves : false }), r = K.rig(o);
+  const d = rare ? { ...SOLDIER[cls], ...SOLDIER[cls].rare } : SOLDIER[cls], w = WEAR[cls], b = d.bulk || Bu, tr = TRACHT[cls], look = [0, 1, 2].map(i => K.mischen(K.mischen(K.mischen(K.LOOK, KOPF[0]), i ? KOPF[i] : {}), { haar: { form: tr[0], farbe: HAAR }, bart: { form: tr[rare ? 2 : 1], farbe: HAAR }, schmutz: .35, roete: .35 })), griff = {}; for (const s of ['R', 'L']) if (d[s]) griff[s] = d[s][0] ? K.griff(s, d[s][1], d[s][2]) : 'offen'; else if (!d.rest) griff[s] = 'offen'; const sz = d.style === 'shoot' && K.schuetze(b, .84); if (sz) Object.assign(griff, sz.griff);
+  const c = { skin: P.skin, face: true, griff, hair: HAAR, look: look[0], coat: w.coat, sleeves: d.body === 'mail' ? null : w.sleeves, trousers: w.legs, belt: P.leatherDark, bulk: b, hunch: d.hunch || 0, headSize: 1.1, body: d.body || 'coat', beard: HAAR, wrap: cls === 'bogen' || cls === 'speer' ? w.sleeves : false }, o = K.antlitz(K.human(c), c, [look[1], look[2]]), r = K.rig(o);
   d.hat(r.head, w.acc); if (d.robe) Z.robe(r.torso, w.coat, .26, .38, b); d.wear(r.torso, w.acc, b); if (d.back) d.back(r.torso);
   const rest = {}; for (const s of ['R', 'L']) { const g = d[s]; if (!g) { rest['arm' + s] = [-.3, 0, s === 'L' ? .15 : -.12]; continue; } rest['arm' + s] = g[1]; if (g[0]) hold(r['hand' + s], g[1], g[2], h => arms[g[0]](h, w.acc)); }
-  if (d.rest) Object.assign(rest, d.rest); if (d.kopf) d.kopf(r.head);
-  o.userData.rest = rest; K.bake(K.fine ? o : K.thin(o)); o.userData = { rig: K.rig(o), rest, style: d.style, height: 1.1 }; return o;
+  if (d.rest) Object.assign(rest, d.rest); if (sz) Object.assign(rest, sz.rest); if (d.kopf) d.kopf(r.head);
+  o.userData.rest = rest; K.bake(K.fine ? o : K.thin(o)); o.userData = { rig: K.rig(o), rest, style: d.style, height: 1.1 }; if (sz) o.userData.animate = K.sehne(sz.reach); return o;
 };
 
 // ---------- Vorlage: ein Netz, Gelenknummer je Ecke, Haltungstextur ----------
 const IDLE = 0, NI = 4, WALK = 4, NW = 8, HIT = 12, NH = 8, LIE = 20, ROWS = 21, GAIT = { wolf: TAU / 11 };
-const VERT = `attribute vec3 aSurf; attribute vec2 aBone; attribute vec4 aPose; attribute vec2 aMix; uniform sampler2D boneTex; uniform vec2 boneSize; varying vec2 vMan; varying float vRim; varying vec3 vSurf; varying vec3 vObj; varying float vUp;
+// aKopf je Mann: Anteil hager, Anteil rund, Haut (−1 hell .. 1 dunkel, 0 wie gebaut), Haarton 0..1 + Bartlänge 0..3 (−1 wie gebaut). aBone.y: 1 Glut, −1 Bart, −2 Haar
+const VERT = `attribute vec3 aHager; attribute vec3 aRund; attribute vec4 aKopf; uniform vec3 uHaar; attribute vec3 aSurf; attribute vec2 aBone; attribute vec4 aPose; attribute vec2 aMix; uniform sampler2D boneTex; uniform vec2 boneSize; varying vec2 vMan; varying float vRim; varying vec3 vSurf; varying vec3 vObj; varying float vUp;
+  vec3 kopfForm() { vec3 p = position; if (aBone.y > -.5 || aBone.y < -2.5) return p; p += aHager * aKopf.x + aRund * aKopf.y; if (aBone.y > -1.5 && aKopf.w >= 0.) p = vec3(0., .055, .012) + (p - vec3(0., .055, .012)) * (aKopf.w < 1. ? .3 : .7 + .1 * floor(aKopf.w)); return p; }
+  vec3 kopfTon(vec3 c) { if (aSurf.x > 2.5 && aKopf.z != 0.) c *= aKopf.z < 0. ? mix(vec3(1.), vec3(1.24, 1.2, 1.2), -aKopf.z) : mix(vec3(1.), vec3(.24, .18, .15), aKopf.z);
+    if (aBone.y < -.5 && aBone.y > -2.2 && aKopf.w >= 0.) { float t = fract(aKopf.w) * 5.; vec3 h = t < 1. ? mix(vec3(.018, .013, .011), vec3(.055, .03, .017), t) : t < 2. ? mix(vec3(.055, .03, .017), vec3(.17, .07, .03), t - 1.) : t < 3. ? mix(vec3(.24, .085, .03), vec3(.36, .25, .13), t - 2.) : mix(vec3(.17, .16, .15), vec3(.48, .46, .42), (t - 3.) * .5); vec3 lw = vec3(.3, .55, .15); c = h * dot(c, lw) / dot(uHaar, lw); } return c; }
   mat4 boneRow(float row) { float y = (row + .5) / boneSize.y, x = aBone.x * 3.; vec4 a = texture2D(boneTex, vec2((x + .5) / boneSize.x, y)), b = texture2D(boneTex, vec2((x + 1.5) / boneSize.x, y)), c = texture2D(boneTex, vec2((x + 2.5) / boneSize.x, y));
     return mat4(a.x, b.x, c.x, 0., a.y, b.y, c.y, 0., a.z, b.z, c.z, 0., a.w, b.w, c.w, 1.); }
   mat4 boneNow() { mat4 m = boneRow(aPose.x) * (1. - aPose.z) + boneRow(aPose.y) * aPose.z; return aMix.x > 0. ? m * (1. - aMix.x) + boneRow(aPose.w) * aMix.x : m; }
 `;
 const patch = (mat, U, depth) => {
   mat.onBeforeCompile = s => {
-    s.uniforms.boneTex = U.boneTex; s.uniforms.boneSize = U.boneSize; s.uniforms.uFoe = { value: U.foe };
-    s.vertexShader = VERT + s.vertexShader.replace('void main() {', 'void main() { mat4 bone = boneNow(); vMan = vec2(aBone.y, aMix.y); vSurf = aSurf; vObj = position + aBone.x;');
-    if (!depth) s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mat3(bone) * normal);').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n vec3 rn = normalize(transformedNormal); vRim = smoothstep(.3, .95, 1. - abs(rn.z)) * (.4 + .6 * max(rn.y, 0.));'); // helle Kante, hebt die Männer vom dunklen Grund ab
-    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = (bone * vec4(position, 1.)).xyz; vUp = transformed.y;');
+    s.uniforms.boneTex = U.boneTex; s.uniforms.boneSize = U.boneSize; s.uniforms.uFoe = { value: U.foe }; s.uniforms.uHaar = { value: U.haar };
+    s.vertexShader = VERT + s.vertexShader.replace('void main() {', 'void main() { mat4 bone = boneNow(); vec3 ort = kopfForm(); vMan = vec2(max(aBone.y, 0.), aMix.y); vSurf = aSurf; vObj = position + aBone.x;');
+    if (!depth) s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\n vColor = kopfTon(vColor);').replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mat3(bone) * normal);').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n vec3 rn = normalize(transformedNormal); vRim = smoothstep(.3, .95, 1. - abs(rn.z)) * (.4 + .6 * max(rn.y, 0.));'); // helle Kante, hebt die Männer vom dunklen Grund ab
+    s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = (bone * vec4(ort, 1.)).xyz; vUp = transformed.y;');
     s.fragmentShader = 'varying vec2 vMan; varying float vRim; varying vec3 vSurf; varying vec3 vObj; varying float vUp; uniform float uFoe;\n' + s.fragmentShader.replace('#include <fog_fragment>', 'vec3 klar = gl_FragColor.rgb;\n#include <fog_fragment>\n gl_FragColor.rgb = mix(klar, gl_FragColor.rgb, .4);'); // im Dunst bleiben die Männer deutlicher als die Landschaft
     // Geisterfigur beim Ziehen: Raster statt Durchsichtigkeit, braucht keine Sortierung. Glut und Augen bleiben unbeleuchtet.
     if (!depth) s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vMan.y > .5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.) discard;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4(mix(outgoingLight + diffuseColor.rgb * (uFoe > .5 ? .10 : uFoe > .2 ? .10 : .12) + (diffuseColor.rgb * .8 + (uFoe > .5 ? vec3(.34, .055, .03) : vec3(.30, .28, .23))) * vRim * offen, diffuseColor.rgb * 2.2, vMan.x), diffuseColor.a);'), s.fragmentShader = K.frag(s.fragmentShader).replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb *= mix(vec3(.62, .57, .5), vec3(1.), smoothstep(.0, .42, vUp)); diffuseColor.rgb = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, 1.35)) * (uFoe > .5 ? vec3(.92, .70, .62) : vec3(uFoe > .2 ? .8 : .72));\n#include <roughnessmap_fragment>');
@@ -100,14 +114,21 @@ const patch = (mat, U, depth) => {
 };
 const sc = { walk: 0, t: 0, attack: 0, style: 'swing' };
 function template(id, o, ziel) {
-  const u = o.userData, bones = [], pos = [], nor = [], col = [], bi = [], sf = [], ix = [];
+  const u = o.userData, bones = [], teile = [], kopf = u.rig && u.rig.head, az = kopf && kopf.userData.antlitz, mischt = !!az && az.mix.length > 0; let nv = 0, ni = 0;
   o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1);
-  if (u.glb) u.glb.netz({ bones, pos, nor, col, bi, sf, ix }, ziel); else o.traverse(m => { // fertiges Modell: figures-glb.js
-    if (!m.isMesh) return; let b = bones.indexOf(m.parent); if (b < 0) b = bones.push(m.parent) - 1; m.updateMatrix();
-    const g = m.geometry.clone().applyMatrix4(m.matrix), p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color, S = g.attributes.aSurf, glow = m.material.userData.glow ? 1 : 0, mc = m.material.color, gf = glow ? 1 / 2.2 : 1, at = pos.length / 3;
-    for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); col.push(m.material.vertexColors && c ? c.array[i] : (i % 3 === 0 ? mc.r : i % 3 === 1 ? mc.g : mc.b) * gf); sf.push(S ? S.array[i] : 0); } for (let i = 0; i < p.length / 3; i++) bi.push(b, glow);
-    if (g.index) for (let i = 0; i < g.index.count; i++) ix.push(at + g.index.array[i]); else for (let i = 0; i < p.length / 3; i++) ix.push(at + i);
-  });
+  const roh = u.glb && { bones, pos: [], nor: [], col: [], bi: [], sf: [], ix: [] }; if (roh) { u.glb.netz(roh, ziel); nv = roh.pos.length / 3; ni = roh.ix.length; } // fertiges Modell: figures-glb.js
+  else o.traverse(m => { if (!m.isMesh) return; let b = bones.indexOf(m.parent); if (b < 0) b = bones.push(m.parent) - 1; m.updateMatrix(); const g = m.geometry, n = g.attributes.position.count; teile.push([m, b, nv]); nv += n; ni += g.index ? g.index.count : n; });
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), sf = new Float32Array(nv * 3), bi = new Float32Array(nv * 2), ix = new Uint32Array(ni), mixe = mischt ? [new Float32Array(nv * 3), new Float32Array(nv * 3)] : null; let ii = 0; if (roh) { pos.set(roh.pos); nor.set(roh.nor); col.set(roh.col); sf.set(roh.sf); bi.set(roh.bi); ix.set(roh.ix); }
+  for (const [m, b, at] of teile) {
+    const g = m.geometry.clone().applyMatrix4(m.matrix), n = g.attributes.position.count, c = m.material.vertexColors && g.attributes.color, S = g.attributes.aSurf, glow = m.material.userData.glow ? 1 : 0, mc = m.material.color, gf = glow ? 1 / 2.2 : 1, art = m.parent === kopf && az && !glow ? az.art : null;
+    pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 3); if (S) sf.set(S.array, at * 3);
+    for (let i = 0; i < n; i++) {
+      const t = (at + i) * 3, q = i * 3; if (c) { col[t] = c.array[q] * gf; col[t + 1] = c.array[q + 1] * gf; col[t + 2] = c.array[q + 2] * gf; } else { col[t] = mc.r * gf; col[t + 1] = mc.g * gf; col[t + 2] = mc.b * gf; }
+      const teil = art && i < art.length ? art[i] || -3 : 0; bi[(at + i) * 2] = b; bi[(at + i) * 2 + 1] = glow || (teil === -3 ? mischt ? -2.4 : 0 : teil);
+      if (teil && mischt) for (const k of [0, 1]) if (az.mix[k]) for (let e = 0; e < 3; e++) mixe[k][t + e] = az.mix[k][q + e];
+    }
+    if (g.index) { const I = g.index.array; for (let i = 0; i < I.length; i++) ix[ii++] = at + I[i]; } else for (let i = 0; i < n; i++) ix[ii++] = at + i;
+  }
   const W = bones.length * 3, data = new Float32Array(W * ROWS * 4), r = u.rig || {}, key = id.split(':')[1], gait = GAIT[key] || TAU / 9;
   const bake = (row, walk, t, attack, extra) => {
     sc.walk = walk; sc.t = t; sc.attack = attack; sc.style = u.style || 'swing'; if (u.animate) u.animate(o, sc); else K.pose(o, sc); if (r.orbit) r.orbit.rotation.y = walk ? Math.sin(t / gait * TAU) * .5 : t * .6; if (extra) extra(); o.updateMatrixWorld(true);
@@ -117,16 +138,15 @@ function template(id, o, ziel) {
   bake(LIE, 0, 0, 0, () => { if (!u.glb) K.limp(o); }); // schlaff
   const tex = new THREE.DataTexture(data, W, ROWS, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const U = { foe: /^(foe|mob):/.test(id) ? 1 : /^unit:/.test(id) ? .3 : 0, // 1 Gegner, .3 eigener Hauptmann, 0 eigene Mannschaft
-    boneTex: { value: tex }, boneSize: { value: new THREE.Vector2(W, ROWS) } }, F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
-  return { id, pos: F(pos, 3), nor: F(nor, 3), col: F(col, 3), bone: F(bi, 2), surf: F(sf, 3), idx: new THREE.BufferAttribute(new Uint32Array(ix), 1), mat: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), U, false), depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, true), beast: !r.legL, tris: ix.length / 3 };
+    haar: (h => new THREE.Vector3(h.r, h.g, h.b))(az ? az.haar : { r: 1, g: 1, b: 1 }), boneTex: { value: tex }, boneSize: { value: new THREE.Vector2(W, ROWS) } }, F = (a, n) => new THREE.BufferAttribute(a, n);
+  return { id, pos: F(pos, 3), nor: F(nor, 3), col: F(col, 3), bone: F(bi, 2), surf: F(sf, 3), mix: mixe && mixe.map(l => F(l, 3)), idx: new THREE.BufferAttribute(ix, 1), mat: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .86, metalness: 0 }), U, false), depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, true), beast: !r.legL, tris: ix.length / 3 };
 }
 const temps = {}; // Vorlagen gelten für alle Spiele; gebaut wird erst bei Bedarf
 // Jede Vorlage gibt es fein (Bild) und sparsam (Schatten, schwache Rechner)
-const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build), /^(unit|foe):/.test(id) ? 6000 : 3000); hi.lo = template(name, K.low(build), 800); // Zahl: höchstens so viele Dreiecke bei fertigen Modellen
-  hi.lo.lo = hi.lo; return temps[id] = hi; };
-const mid = f => K.mid(f, .34);
+const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build), /^(unit|foe):/.test(id) ? 6000 : 3000); hi.lo = template(name, K.low(build), 800); /* Zahl: höchstens so viele Dreiecke bei fertigen Modellen */ hi.lo.lo = hi.lo; return temps[id] = hi; };
+const GUTE = .7, mid = f => K.mid(f, .34); // Güte der Hauptleute und der Mannschaft
 const pick = {
-  captain: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, .7)),
+  captain: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, GUTE)),
   man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => G.GLB && (G.GLB.figur('man:' + cls) || G.GLB.figur('unit:' + cls)) || soldier(cls, rare), mid),
   ally: kind => pair('ally:' + kind, 'ally:' + kind, () => G.M.ally(kind), mid),
   mob: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('mob:' + key + ':' + v, 'mob:' + key, () => G.M.enemy(key, v), mid); },
@@ -182,14 +202,15 @@ G.createCrowd = function ({ scene }) {
   // ----- Zeichenpakete -----
   const NONE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   function grow(b, max) {
-    const t = b.t, geo = q => { const g = new THREE.BufferGeometry(); g.setAttribute('position', q.pos); g.setAttribute('normal', q.nor); g.setAttribute('color', q.col); g.setAttribute('aBone', q.bone); g.setAttribute('aSurf', q.surf); g.setIndex(q.idx); return g; }, g = geo(t), g2 = geo(t.lo);
+    const t = b.t, geo = q => { const g = new THREE.BufferGeometry(); g.setAttribute('position', q.pos); g.setAttribute('normal', q.nor); g.setAttribute('color', q.col); g.setAttribute('aBone', q.bone); g.setAttribute('aSurf', q.surf); if (q.mix) { g.setAttribute('aHager', q.mix[0]); g.setAttribute('aRund', q.mix[1]); } g.setIndex(q.idx); return g; }, g = geo(t), g2 = geo(t.lo);
     const I = (k, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(max * n), n).setUsage(THREE.DynamicDrawUsage); if (b.m) a.array.set((k ? b.m.geometry.attributes[k] : b.m.instanceColor).array); if (k) { g.setAttribute(k, a); g2.setAttribute(k, a); } return a; };
-    const pose = I('aPose', 4), mix = I('aMix', 2), m = new THREE.InstancedMesh(g, t.mat, max), s = new THREE.InstancedMesh(g2, NONE, max), color = I('', 3); if (b.m) m.instanceMatrix.array.set(b.m.instanceMatrix.array); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = color; s.instanceMatrix = m.instanceMatrix; s.instanceColor = color;
-    s.customDepthMaterial = t.lo.depth; m.frustumCulled = s.frustumCulled = false; m.receiveShadow = s.receiveShadow = true; m.castShadow = false; for (const o of [b.m, b.s]) if (o) { root.remove(o); o.geometry.dispose(); o.dispose(); } root.add(m, s); b.m = m; b.s = s; b.max = max; b.pose = pose; b.mix = mix;
+    const pose = I('aPose', 4), mix = I('aMix', 2), kopf = I('aKopf', 4), m = new THREE.InstancedMesh(g, t.mat, max), s = new THREE.InstancedMesh(g2, NONE, max), color = I('', 3); if (b.m) m.instanceMatrix.array.set(b.m.instanceMatrix.array); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.instanceColor = color; s.instanceMatrix = m.instanceMatrix; s.instanceColor = color;
+    s.customDepthMaterial = t.lo.depth; m.frustumCulled = s.frustumCulled = false; m.receiveShadow = s.receiveShadow = true; m.castShadow = false; for (const o of [b.m, b.s]) if (o) { root.remove(o); o.geometry.dispose(); o.dispose(); } root.add(m, s); b.m = m; b.s = s; b.max = max; b.pose = pose; b.mix = mix; b.kopf = kopf;
   }
-  function put(t, matrix, r, g, bl, a, b, f, c, w, ghost) {
+  const BAU = [0, 0, 0, -1]; // Hauptleute sehen aus wie gebaut
+  function put(t, matrix, r, g, bl, a, b, f, c, w, ghost, kopf) {
     let q = batches.get(t); if (!q) { q = { t, n: 0, max: 0, m: null }; grow(q, 16); batches.set(t, q); } if (q.n >= q.max) grow(q, q.max * 2);
-    const i = q.n++; matrix.toArray(q.m.instanceMatrix.array, i * 16); let k = i * 3; const C = q.m.instanceColor.array; C[k] = r; C[k + 1] = g; C[k + 2] = bl; k = i * 4; const A = q.pose.array; A[k] = a; A[k + 1] = b; A[k + 2] = f; A[k + 3] = c; q.mix.array[i * 2] = w; q.mix.array[i * 2 + 1] = ghost;
+    const i = q.n++; matrix.toArray(q.m.instanceMatrix.array, i * 16); let k = i * 3; const C = q.m.instanceColor.array; C[k] = r; C[k + 1] = g; C[k + 2] = bl; k = i * 4; const A = q.pose.array; A[k] = a; A[k + 1] = b; A[k + 2] = f; A[k + 3] = c; q.mix.array[i * 2] = w; q.mix.array[i * 2 + 1] = ghost; q.kopf.array.set(kopf || BAU, i * 4);
   }
   const still = (color, geo, max, opacity) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: K.lin(color), roughness: .85, metalness: 0, transparent: opacity < 1, opacity, depthWrite: opacity === 1, side: THREE.DoubleSide, polygonOffset: opacity < 1, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), max); m.frustumCulled = false; m.count = 0; m.castShadow = opacity === 1; root.add(m); return m; };
   const blob = still(0x000000, new THREE.PlaneGeometry(.62, .62).rotateX(-PI / 2), 1400, .5), pole = still(P.woodDark, new THREE.BoxGeometry(.034, 1.15, .034).translate(0, 1.27, -.13), 64, 1), tuch = (y0, y1, rag) => K.sheet(18, 8, (u, v) => { const l = .64 * (1 - (rag ? .16 * Math.pow(Math.sin(v * PI * 1.5 + .4), 2) : .05 * Math.sin(v * 9))); return [.045 * Math.sin(u * 8 + v * .8) * u, y0 + (y1 - y0) * v - .05 * u * u, -.14 - u * l]; }, .008), clothA = still(0xffffff, tuch(1.845, 1.575, 0), 64, 1), clothB = still(0xffffff, tuch(1.575, 1.29, 1), 64, 1);
@@ -204,6 +225,12 @@ G.createCrowd = function ({ scene }) {
   const tintC = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   const tintOf = v => v === undefined || v === null || v === false ? WHITE : v.isColor ? v : Array.isArray(v) ? tintC.setRGB(v[0], v[1], v[2]) : tintC.set(v);
   const newMan = (i, x, z, face) => { const l = rnd(.84, 1.08); return { i, x, z, y: 0, yaw: face, hx: 1e9, hz: 0, hy: 0, bx: 1e9, bz: 0, rx: 0, rz: 0, v: 0, ph: Math.random(), idle: Math.random() * 6, atk: 0, wait: -1, lie: 0, back: Math.random() < .5 ? 1 : -1, roll: rnd(-.5, .5), size: rnd(.94, 1.06), dy: rnd(-.16, .16), jf: rnd(-1, 1), js: rnd(-1, 1), pace: rnd(.85, 1.2), r: l * rnd(.97, 1.04), g: l, b: l * rnd(.94, 1.03), pop: 0, clip: 0, last: 0, fade: 0, flash: 0, sink: 0, flag: false, t: null, tr: 1, tg: 1, tb: 1 }; };
+  // Eigenes Gesicht je Mann: eine der drei Kopfformen mit Streuung, Hautton, Haarfarbe, Bartlänge (0 glatt rasiert)
+  const antlitz = (S, i) => {
+    if (i === 0 || S.type === 'ally') return null; const w = Math.random(), k = Math.random() * 3 | 0, a = rnd(-.25, .35), b = rnd(-.25, .35), foe = S.type === 'enemy';
+    const haut = S.e.key === 'wieder' ? rnd(-.5, .3) : foe ? rnd(-.35, .4) : w < .72 ? rnd(-.9, .3) : w < .88 ? rnd(.25, .5) : rnd(.5, .8), dunkel = haut > .45, haar = foe ? rnd(0, .62) : dunkel ? rnd(0, .16) : Math.random() < .22 ? rnd(.62, .98) : rnd(.02, .6);
+    return [k === 1 ? 1 + a : a, k === 2 ? 1 + b : b, haut, Math.min(.99, haar) + (S.type === 'enemy' ? 1 + Math.random() * 3 | 0 : [0, 0, 1, 2, 3, 3][Math.random() * 6 | 0])];
+  };
   function drawMan(m, t, scale, tint, ghost, e) {
     let a, b, f; const lying = m.lie > .3;
     if (lying) { a = b = LIE; f = 0; } else if (m.atk > 0) { const q = (1 - m.atk) * (NH - 1), i = Math.min(NH - 2, q | 0); a = HIT + i; b = a + 1; f = q - i; }
@@ -214,7 +241,7 @@ G.createCrowd = function ({ scene }) {
     if (e && !m.lie && !(e.hp <= 0)) { m.tr = tint.r; m.tg = tint.g; m.tb = tint.b; }
     d.position.set(m.x, m.y + l * .07 * s / MAN - m.sink, m.z); d.scale.setScalar(s); if (t.beast) d.rotation.set(0, m.yaw, l * m.back * 1.45); else d.rotation.set(-l * m.back * PI / 2 * .97, m.yaw + l * m.roll, 0);
     if (e && e.stun > 0 && !calm && !lying) d.rotation.z += Math.sin(m.idle * 7) * .12; d.updateMatrix();
-    put(m.lie >= 1 && !e ? t.lo : t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, ghost ? 1 : 0); men++;
+    put(m.lie >= 1 && !e ? t.lo : t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, ghost ? 1 : 0, m.kopf); men++;
     if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if (!ghost && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
   }
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };
@@ -222,11 +249,19 @@ G.createCrowd = function ({ scene }) {
   const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' ? 1.12 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : 1);
 
   // ----- Vorlagen vorab bauen: je Bild etwa 4 ms, damit beim ersten Auftritt nichts stockt -----
-  const todo = []; let primed = false;
+  // todo: muss vor der ersten Schlacht stehen, entsteht hinter dem Ladebild. spaeter: höhere Stufen und Fusionen, entstehen danach in Pausen (idle), Gewünschtes (want) zuerst
+  const todo = [], spaeter = new Set(); let primed = false, frisch = null;
   function warm(keys) {
-    todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]);
+    todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]), dann = (k, l) => { if (!temps['unit:' + k + ':' + l]) spaeter.add(k + ':' + l); };
     if (keys) for (const k of keys) { if (G.def(k)) { G.parts(k).forEach(c => add(pick.man, c)); add(pick.captain, k, 1); } else if (FOE[k]) { add(pick.foe, k, 0); add(pick.mob, k, 0); if (k === 'pluen') add(pick.mob, k, 1); } else if (ALLY[k]) add(pick.ally, k); }
-    else { G.CLASS_KEYS.forEach(c => add(pick.man, c)); G.CLASS_KEYS.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) { add(pick.foe, k, 0); add(pick.mob, k, 0); } add(pick.mob, 'pluen', 1); G.CLASS_KEYS.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) G.CLASS_KEYS.forEach(c => add(pick.captain, c, l)); for (const k in G.FUSIONS) add(pick.captain, k, 1); }
+    else { G.CLASS_KEYS.forEach(c => add(pick.man, c)); G.CLASS_KEYS.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) { add(pick.foe, k, 0); add(pick.mob, k, 0); } add(pick.mob, 'pluen', 1); G.CLASS_KEYS.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) G.CLASS_KEYS.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
+  }
+  let dran = null; const wunsch = [];
+  function want(key, lvl) { const id = key + ':' + lvl; if (!temps['unit:' + id] && !wunsch.includes(id) && id !== dran) wunsch.push(id); }
+  // Ein Schritt im Hintergrund: erst die rohe Figur, beim nächsten Mal die fertige Vorlage. false = nichts zu tun
+  function idle() {
+    if (!dran) { do { dran = wunsch.shift(); if (!dran) { for (dran of spaeter) break; } if (!dran) return false; spaeter.delete(dran); if (temps['unit:' + dran]) dran = null; } while (!dran); const [k, l] = dran.split(':'); if (!K.halb(() => K.mid(() => G.M.unit(k, +l), GUTE))) return true; }
+    const [k, l] = dran.split(':'); dran = null; frisch = pick.captain(k, +l); return true;
   }
   let ready = false; // hinter dem Ladebild darf der Aufbau das Bild anhalten, danach nicht mehr
   function warmStep() {
@@ -251,7 +286,7 @@ G.createCrowd = function ({ scene }) {
     while (M.length > want) { let k = M.length - 1; if (want > 0 && M.length > 1) { k = 1 + Math.random() * (M.length - 1) | 0; if (M[k].flag && M.length > 2) k = k > 1 ? k - 1 : k + 1; } const m = M[k], last = M.pop(); if (last !== m) M[k] = last; if (!m.t) m.t = tplOf(S, m, lvl); drop(m, scaleOf(S, m)); }
     while (M.length < want) {
       const used = M.map(m => m.i); let i = 0; while (used.includes(i)) i++; const s = form0[M.length] || [0, 0], b = S.first ? 0 : .55, m = newMan(i, x + fx * (s[0] - b) - fz * -s[1], z + fz * (s[0] - b) - fx * s[1], S.face);
-      m.flag = S.type === 'unit' && i === 1 && !M.some(q => q.flag); if (S.first && (S.type === 'enemy' || o.ghost)) m.pop = 1; if (i === 0) M.unshift(m); else M.push(m);
+      m.kopf = antlitz(S, i); m.flag = S.type === 'unit' && i === 1 && !M.some(q => q.flag); if (S.first && (S.type === 'enemy' || o.ghost)) m.pop = 1; if (i === 0) M.unshift(m); else M.push(m);
     }
     // Hieb oder Salve: jeder Mann etwas versetzt
     const atk = o.attack || 0; if (atk > S.was + .05) { S.hot = 1.4; M.forEach((m, k) => { if (!S.melee || k < n * .55) m.wait = k === 0 ? 0 : Math.random() * (S.melee ? .45 : .16); }); } S.was = atk; S.hot = Math.max(0, S.hot - dt);
@@ -281,15 +316,17 @@ G.createCrowd = function ({ scene }) {
   }
 
   const begin = t => { dt = clamp(t || 0, 0, .25); frame++; men = 0; for (const b of batches.values()) b.n = 0; for (const m of stills) m.count = 0; if (todo.length) warmStep(); else ready = true; };
+  const NIX = new THREE.Matrix4().makeScale(0, 0, 0);
   function end() {
+    if (frisch) { put(frisch, NIX, 1, 1, 1, 0, 0, 0, 0, 0, 0); frisch = null; } // unsichtbar klein: Netz und Shader sind auf der Karte, bevor man sie braucht
     // Trupps, die nicht mehr gezeichnet werden: Getötete fallen, alles andere (verkauft, Burg erreicht) verschwindet
     for (const [e, S] of squads) if (S.seen !== frame) { squads.delete(e); if (e.hp <= 0 && !e.gone) for (const m of S.men) if (m.t) drop(m, scaleOf(S, m)); }
     for (let i = fallen.length - 1; i >= 0; i--) { const m = fallen[i]; m.fly = Math.min(1, m.fly + dt * 3); m.lie = m.fly; m.v = 0; m.y = m.hy; if (m.gone) { m.sink += dt * .16 * m.pace; if (m.sink > .5) { fallen.splice(i, 1); continue; } } drawMan(m, m.t, m.scale, WHITE, false, null); }
-    for (const b of batches.values()) { const m = b.m, s = b.s; m.count = s.count = b.n; m.visible = b.n > 0 && fine; s.visible = b.n > 0 && (shadows || !fine); s.castShadow = shadows; s.material = fine ? NONE : b.t.lo.mat; if (!b.n) continue; for (const a of [m.instanceMatrix, m.instanceColor, b.pose, b.mix]) { a.updateRange.count = b.n * a.itemSize; a.needsUpdate = true; } }
+    for (const b of batches.values()) { const m = b.m, s = b.s; m.count = s.count = b.n; m.visible = b.n > 0 && fine; s.visible = b.n > 0 && (shadows || !fine); s.castShadow = shadows; s.material = fine ? NONE : b.t.lo.mat; if (!b.n) continue; for (const a of [m.instanceMatrix, m.instanceColor, b.pose, b.mix, b.kopf]) { a.updateRange.count = b.n * a.itemSize; a.needsUpdate = true; } }
     for (const m of stills) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   return {
-    group: root, begin, squad, end, warm, prime() { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (const k in temps) put(temps[k], z, 1, 1, 1, 0, 0, 0, 0, 0, 0); }, /* jede Vorlage einmal unsichtbar klein: lädt Netze und Shader auf die Karte */ get warming() { return todo.length; }, isSquad: e => G.squadSize(e) > 1,
+    group: root, begin, squad, end, warm, want, idle, get wanted() { return wunsch.length + (dran ? 1 : 0); }, get waiting() { return spaeter.size + wunsch.length + (dran ? 1 : 0); }, prime() { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (const k in temps) put(temps[k], z, 1, 1, 1, 0, 0, 0, 0, 0, 0); }, /* jede Vorlage einmal unsichtbar klein: lädt Netze und Shader auf die Karte */ get warming() { return todo.length; }, isSquad: e => G.squadSize(e) > 1,
     height: e => CV.man * CV.captain * CAPTAIN * (e.key === 'wolf' ? .9 : 1.25) * (G.ENEMIES[e.key] ? Math.min(1.15, e.scale || 1) : 1),
     get density() { return density; }, set density(v) { v = clamp(+v || 1, .25, 1); if (v === density) return; density = v; for (const S of squads.values()) { S.men.length = 0; S.first = true; } }, // Trupps stellen sich sofort neu auf, ohne Gefallene
     clearFallen() { for (const m of fallen) m.gone = true; },

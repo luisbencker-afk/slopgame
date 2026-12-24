@@ -296,9 +296,12 @@ G.createView = function (canvas, floatLayer) {
   // Halter (Ort, Blickrichtung, Größe) > Modell (Pose, Liegen). Modelle werden nach Gebrauch wiederverwendet.
   function take(kind, key, lvl = 1) {
     const id = kind + key + lvl, p = pool[id]; let r = p && p.pop();
-    if (!r) { const m = getModel(kind, key, lvl), root = new THREE.Group(), ms = []; root.add(m); m.traverse(o => { if (o.isMesh && !o.material.userData.glow) ms.push(o); }); r = { id, root, m, ms, own: ms.map(o => o.material), st: '', style: m.userData.style || 'swing', h: m.userData.height || 1.1, bar: m.userData.height || 1.1, fixed: key === 'wall' || key === 'pavese' };
-      const j = m.userData.rig; r.man = !!(j && j.legL && j.head && !(G.ENEMIES[key] && G.ENEMIES[key].big)); if (r.man) r.bar = Math.min(r.bar, 1.25); } // Menschen: Balken über dem Kopf, nicht über der Waffenspitze
+    if (!r) r = fassen(id, getModel(kind, key, lvl), key);
     r.root.visible = true; r.m.position.set(0, 0, 0); r.m.rotation.set(0, 0, 0); scene.add(r.root); return r;
+  }
+  function fassen(id, m, key) {
+    const root = new THREE.Group(), ms = []; root.add(m); m.traverse(o => { if (o.isMesh && !o.material.userData.glow) ms.push(o); }); const r = { id, root, m, ms, own: ms.map(o => o.material), st: '', style: m.userData.style || 'swing', h: m.userData.height || 1.1, bar: m.userData.height || 1.1, fixed: key === 'wall' || key === 'pavese' };
+    const j = m.userData.rig; r.man = !!(j && j.legL && j.head && !(G.ENEMIES[key] && G.ENEMIES[key].big)); if (r.man) r.bar = Math.min(r.bar, 1.25); return r; // Menschen: Balken über dem Kopf, nicht über der Waffenspitze
   }
   const give = r => { if (!r) return; scene.remove(r.root); const p = pool[r.id] || (pool[r.id] = []); if (p.length < 12) p.push(r); };
   const paint = (r, st) => { if (r.st === st) return; r.st = st; for (let i = 0; i < r.ms.length; i++) { const fein = !!G.F && r.own[i] === G.F.bodyMat; if (fein || r.own[i] === K.bodyMat) r.ms[i].material = mat(st, r.id.startsWith('enemy') ? 'f' : 'a', fein); } };
@@ -451,7 +454,7 @@ G.createView = function (canvas, floatLayer) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
       sweep(fdt); FX.fight = S.phase === 'fight'; FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
-    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
+    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; nebenher(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
   }
 
   // ----- Auswahl mit der Maus: Strahl gegen G.height, kein Netz-Raycasting -----
@@ -469,28 +472,69 @@ G.createView = function (canvas, floatLayer) {
     if (best) return best; const c = pickCell(cx, cy); return c ? S.unitAt(c.c, c.r) : null;
   }
 
-  // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert -----
+  // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert. Ab 400 Pixeln näher heran: Brustbild bis zur Hüfte. Auch Ahnen ('ahne:isolde') -----
   const cache = {}; let ps = null;
-  function portrait(key, px = 96) {
-    px = clamp(Math.round(px), 16, 512); const id = key + px; if (cache[id]) return cache[id];
-    if (!ps) { const sc = new THREE.Scene(), l = new THREE.DirectionalLight(0xf0dec4, 1.7), l2 = new THREE.DirectionalLight(0x9db8d2, 1.5); l.position.set(-3, 3, 2); l2.position.set(3, 2, -2); sc.add(l, l2, new THREE.HemisphereLight(0xa9b4c0, 0x5a5044, .95)); ps = { sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 60), m: K.shine(K.bodyMat.clone()), f: G.F && G.F.shine(G.F.bodyMat.clone()), b: new THREE.Box3() }; }
-    ps.sc.environment = scene.environment; const n = px * 2, rt = post.target(n, n, { depthBuffer: true }), out = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false }), r = take(G.ENEMIES[key] ? 'enemy' : G.def(key) ? 'unit' : 'ally', key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = m.geometry.attributes.aSurf ? ps.f : ps.m; }); pose(r, 0, .3, 0, 0, 0);
-    r.root.position.set(0, 0, 0); r.root.scale.setScalar(1); r.root.rotation.y = r.fixed ? .9 : -.7; ps.sc.add(r.root); r.root.updateMatrixWorld(true);
+  const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) || key.startsWith('ahne:') ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
+  // Kleine Bilder von Einheiten kommen aus einer leichteren Fassung, die danach wieder verschwindet: halbe Bauzeit, kein Speicher
+  const KLEIN = 160, leicht = (key, px) => px <= KLEIN && artOf(key) === 'unit' && !!(G.F && G.F.mid && G.M && G.M.unit) && !(pool['unit' + key + 1] || []).length, bauLeicht = key => G.F.mid(() => getModel('unit', key, 1), .7);
+  function portrait(key, px = 96) { px = groesse(px); const id = key + px; return cache[id] || (cache[id] = malen(key, px).toDataURL()); }
+  function malen(key, px) {
+    if (!ps) {
+      const sc = new THREE.Scene(), lamp = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); return l; };
+      lamp(0xf3e2ca, 1.75, -1.7, 2.1, 3.4); lamp(0x9db8d2, 2.1, 3, 1.8, -2.2); lamp(0xc9b18f, .8, -3, 1.2, -1.6); sc.add(new THREE.HemisphereLight(0xa9b4c0, 0x5a5044, .85)); // Führung von vorn oben, zwei Kantenlichter
+      ps = { sc, cam: new THREE.PerspectiveCamera(20, 1, .1, 60), m: K.shine(K.bodyMat.clone()), f: G.F && G.F.shine(G.F.bodyMat.clone()), b: new THREE.Box3() };
+    }
+    // Vierfach überabgetastet, kleine Bilder sechzehnfach; verkleinert wird auf der Grafikkarte
+    const n = px > 256 ? px : px * 2, max = renderer.capabilities.maxTextureSize, big = Math.min(n * 2, max), rt = post.target(big, big, { depthBuffer: true }), out = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false });
+    ps.sc.environment = scene.environment; const unit = G.def(key) || key.startsWith('ahne:'), weg = leicht(key, px), r = weg ? fassen('', bauLeicht(key), key) : take(artOf(key), key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = m.geometry.attributes.aSurf ? ps.f : ps.m; }); pose(r, 0, .3, 0, 0, 0);
+    const head = r.man && r.m.userData.rig.head, near = head && unit && px >= 400;
+    r.root.position.set(0, 0, 0); r.root.scale.setScalar(1); const yaw = near ? .5 : .6, turn = r.fixed ? .9 : unit && r.style === 'shoot' ? .3 : -yaw; // Schützen drehen sich andersherum, sonst steht der Bogen vor dem Gesicht
+    r.root.rotation.y = turn; if (head) { head.rotation.y -= turn * .44; head.rotation.x -= .06; } ps.sc.add(r.root); r.root.updateMatrixWorld(true); // Kopf zur Kamera
     let cx = 0, cy = .85, cz = 0, half = .57, depth = 0; // Menschen: Knie bis über die Kopfbedeckung, lange Waffen dürfen anschneiden
-    if (r.man && !G.def(key)) { cy = .68; half = .5; } if (!r.man) { ps.b.makeEmpty(); r.root.traverse(m => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) ps.b.expandByPoint(_v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); }); const b = ps.b; cx = (b.min.x + b.max.x) / 2; cy = (b.min.y + b.max.y) / 2; cz = (b.min.z + b.max.z) / 2; half = Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2; depth = (b.max.z - b.min.z) / 2; }
+    if (r.man && !unit) { cy = .68; half = .5; } if (near) { head.getWorldPosition(_v); half = .45; cy = _v.y - .13; cx = _v.x * .6; } if (!r.man) { ps.b.makeEmpty(); r.root.traverse(m => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) ps.b.expandByPoint(_v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld)); }); const b = ps.b; cx = (b.min.x + b.max.x) / 2; cy = (b.min.y + b.max.y) / 2; cz = (b.min.z + b.max.z) / 2; half = Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2; depth = (b.max.z - b.min.z) / 2; }
     const dist = half * 1.04 / Math.tan(10 * PI / 180) + depth;
-    ps.cam.position.set(cx, cy + dist * .13, cz + dist); ps.cam.lookAt(cx, cy, cz);
-    const oc = renderer.getClearColor(new THREE.Color()), oa = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(ps.sc, ps.cam); post.develop(rt, out); const buf = new Uint8Array(n * n * 4); renderer.readRenderTargetPixels(out, 0, 0, n, n, buf); renderer.setRenderTarget(null); renderer.setClearColor(oc, oa); rt.dispose(); out.dispose(); r.ms.forEach((m, i) => m.material = old[i]); r.st = ''; ps.sc.remove(r.root); give(r);
-    const a = document.createElement('canvas'), o = document.createElement('canvas'); a.width = a.height = n; o.width = o.height = px; const g = a.getContext('2d'), im = g.createImageData(n, n); for (let y = 0; y < n; y++) im.data.set(buf.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); g.putImageData(im, 0, 0);
-    const q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, px, px); return cache[id] = o.toDataURL();
+    ps.cam.position.set(cx, cy + dist * (near ? .05 : .13), cz + dist); ps.cam.lookAt(cx, cy, cz);
+    const oc = renderer.getClearColor(new THREE.Color()), oa = renderer.getClearAlpha(); renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(ps.sc, ps.cam); post.develop(rt, out); const buf = new Uint8Array(n * n * 4); renderer.readRenderTargetPixels(out, 0, 0, n, n, buf); renderer.setRenderTarget(null); renderer.setClearColor(oc, oa); rt.dispose(); out.dispose(); r.ms.forEach((m, i) => m.material = old[i]); if (head) { head.rotation.y += turn * .44; head.rotation.x += .06; } r.st = ''; ps.sc.remove(r.root); if (weg) r.ms.forEach(m => { if (m.geometry.attributes.aSurf) m.geometry.dispose(); }); else give(r);
+    const a = document.createElement('canvas'); a.width = a.height = n; const g = a.getContext('2d'), im = g.createImageData(n, n); for (let y = 0; y < n; y++) im.data.set(buf.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); g.putImageData(im, 0, 0); if (n === px) return a;
+    const o = document.createElement('canvas'), q = o.getContext('2d'); o.width = o.height = px; q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, px, px); return o;
   }
+
+  // Arbeit nach und nach: je Bild höchstens ein Schritt (rohe Figur, fertige Figur, malen), danach eine Atempause nach Aufwand.
+  // Reihenfolge: Bilder, die die Oberfläche gerade zeigt (wait); dahinter, nur außerhalb der Schlacht, gewünschte Hauptleute, Vorrat an Bildern (still) und übrige Vorlagen
+  const wait = [], still = []; let rest = 0, wunschZeit = 0;
+  const neuesBild = (id, key, px, done) => ({ id, key, px, done, stufe: 0 });
+  function portraitLater(key, px, done) {
+    px = groesse(px); const id = key + px; if (cache[id]) return done(cache[id]);
+    let w = wait.find(x => x.id === id); if (!w) { const i = still.findIndex(x => x.id === id); w = i < 0 ? neuesBild(id, key, px, []) : still.splice(i, 1)[0]; wait.push(w); } w.done.push(done);
+  }
+  function bildSchritt(l) {
+    const w = l[0];
+    try {
+      const F = G.F, bau = () => leicht(w.key, w.px) ? bauLeicht(w.key) : give(take(artOf(w.key), w.key));
+      if (cache[w.id]) { l.shift(); w.done.forEach(f => f(cache[w.id])); return; }
+      if (w.stufe === 0) { w.stufe = 1; if (F && F.halb && !(pool[artOf(w.key) + w.key + 1] || []).length && !F.halb(() => leicht(w.key, w.px) ? F.mid(() => G.M.unit(w.key, 1), .7) : G.M[artOf(w.key)](w.key))) return; }
+      if (w.stufe === 1 && !leicht(w.key, w.px)) { w.stufe = 2; bau(); return; }
+      l.shift(); const src = cache[w.id] = malen(w.key, w.px).toDataURL(); w.done.forEach(f => f(src));
+    } catch (e) { if (l[0] === w) l.shift(); console.warn('Porträt', w.key, e); w.done.forEach(f => f('')); }
+  }
+  // Hauptleute, die als Nächstes auftreten können: höhere Stufe eigener Trupps und Verschmelzungen, die schon möglich sind
+  function wuensche() { const l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) CW.want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) CW.want(f.key, f.lvl || 1); } }
+  function nebenher() {
+    if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
+    if (wait.length) bildSchritt(wait);
+    else if (!ruhig) return;
+    else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
+    const ms = performance.now() - t0; rest = drawn < 6 ? 0 : wait.length ? Math.min(3, ms / 25 | 0) : Math.min(14, 2 + ms / 4 | 0);
+  }
+  // Vorrat: die Klassen des Ladens, dann die Ahnen, sonst stockt der erste Segen
+  if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
 
   if (KO) setSide(0, true);
   if (CW && CW.warm) CW.warm(); setLevel(start); const todo0 = Math.max(1, CW ? CW.warming : 1);
   return {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
-    get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); },
-    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe', k) : localStorage.removeItem('ahnenwacht.stufe'); } catch { /* kein Speicher */ } share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
+    get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return wait.length + still.length + (CW && CW.waiting || 0); },
+    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe', k) : localStorage.removeItem('ahnenwacht.stufe'); } catch { /* kein Speicher */ } share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait, portraitLater,
     setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },

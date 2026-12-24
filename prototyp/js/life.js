@@ -25,12 +25,19 @@ const geoOf = build => { // alles in ein Netz mit Eckpunktfarben
   if (!all.length) return EMPTY; const flat = new THREE.Group(); for (const m of all) flat.attach(m);
   K.bake(flat); return flat.children[0].geometry;
 };
+// Kopf und Hand aus dem Figurenbaukasten (js/figures.js) in der leichten Fassung der Mannschaft. Fehlt er, bleiben die einfachen Formen aus kit.js
+const gesicht = (look, bau) => {
+  const B = G.F; if (!B || !B.gesicht || !B.haar || !B.hand) return null;
+  return B.mid(() => { const n = K.node(null, 'root'), L = { ...B.LOOK, ...look }, c = { skin: P.skin, face: true, hair: L.haar.farbe, beard: L.bart.farbe, look: L }; n.userData.look = L; bau(B, n, c); const g = B.bake(n).children.find(o => o.isMesh).geometry.toNonIndexed(), a = g.attributes.aSurf.array, k = g.attributes.color.array; for (let i = 0; i < k.length; i++) k[i] *= 1 - .55 * a[(i / 3 | 0) * 3 + 1]; return g; }, .2); // Verdeckung gleich in die Farbe, hier gibt es kein eigenes Material
+};
+const BAUER = { alter: .5, breite: .2, kiefer: .4, wangen: -.2, stirn: .3, nase: { lang: .2, breit: .6, hoecker: .4, spitz: -.3, krumm: .3 }, haar: { form: 'zottel', farbe: 0x4b3423 }, bart: { form: 'voll', farbe: 0x55391f }, schmutz: .5, roete: .5 }, MAGD = { frau: 1, alter: .3, breite: -.1, wangen: .3, haar: { form: 'dutt', farbe: 0x8a5a34 }, bart: { form: 'keiner', farbe: 0x8a5a34 }, roete: .5 };
 let shapes = null;
 const getShapes = () => {
   if (shapes) return shapes; const F = shapes = {}, W = 0xffffff;
   const r = K.rig(K.bake(K.human({ coat: W, sleeves: 0xe6e6e6, trousers: P.cloth }))), part = n => r[n].children.find(o => o.isMesh).geometry;
-  F.torso = part('torso'); F.head = join([[part('head')], [geoOf(g => K.add(g, 'dome', P.leatherDark, [0, .1, -.012], [.145, .15, .155]))]]); F.arm = join([[part('armR')], [part('handR'), 0, -.34, 0]]); F.leg = part('legR');
-  F.hood = geoOf(g => { K.add(g, 'dome', W, [0, .07, -.015], [.2, .27, .21], [-.12, 0, 0]); K.add(g, 'taper', W, [0, .04, -.05], [.2, .14, .13]); K.add(g, 'taper', W, [0, -.02, -.01], [.25, .1, .22]); });
+  const kopf = (B, n, c) => { B.gesicht(n, c); B.haar(n, c); };
+  F.torso = part('torso'); F.head = gesicht(BAUER, kopf) || join([[part('head')], [geoOf(g => K.add(g, 'dome', P.leatherDark, [0, .1, -.012], [.145, .15, .155]))]]); F.head2 = gesicht(MAGD, kopf) || F.head; F.arm = join([[part('armR')], [gesicht(BAUER, (B, n, c) => B.hand(n, 'R', c)) || part('handR'), 0, -.34, 0]]); F.leg = part('legR');
+  F.hood = geoOf(g => { K.add(g, 'dome', W, [0, .085, -.018], [.2, .24, .22], [-.42, 0, 0]); K.add(g, 'taper', W, [0, .04, -.05], [.2, .14, .13]); K.add(g, 'taper', W, [0, -.02, -.01], [.25, .1, .22]); });
   F.helmet = geoOf(g => { K.add(g, 'dome', P.iron, [0, .09, 0], [.17, .22, .18]); K.add(g, 'cyl', P.ironDark, [0, .1, 0], [.23, .025, .24]); });
   // Handgerät, Griff im Ursprung; der Arm hängt nach −y, "vorn" ist +z
   F.axe = geoOf(g => { K.add(g, 'cyl', P.wood, [0, 0, .14], [.03, .5, .03], [PI / 2, 0, 0]); K.add(g, 'box', P.iron, [0, -.06, .36], [.03, .17, .1]); });
@@ -84,7 +91,7 @@ G.M.life = () => {
   const put = (m, mx) => { const i = m.count++; mx.toArray(m.instanceMatrix.array, i * 16); return i; };
   const tint = (m, i, c) => { const a = m.instanceColor.array; if (a[i * 3] !== c.r || a[i * 3 + 1] !== c.g || a[i * 3 + 2] !== c.b) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; m.instanceColor.needsUpdate = true; } };
   const I = {
-    torso: pool(F.torso, 26, { shadow: true, tinted: true }), head: pool(F.head, 26), arm: pool(F.arm, 52, { tinted: true }), leg: pool(F.leg, 52, { shadow: true }), hood: pool(F.hood, 20, { tinted: true }), helmet: pool(F.helmet, 10),
+    torso: pool(F.torso, 26, { shadow: true, tinted: true }), head: pool(F.head, 26), head2: pool(F.head2, 26), arm: pool(F.arm, 52, { tinted: true }), leg: pool(F.leg, 52, { shadow: true }), hood: pool(F.hood, 20, { tinted: true }), helmet: pool(F.helmet, 10),
     axe: pool(F.axe, 3), hoe: pool(F.hoe, 4), spear: pool(F.spear, 8), basket: pool(F.basket, 5),
     hen: pool(F.hen, 9, { tinted: true }), sheep: pool(F.sheep, 8, { shadow: true, tinted: true }), sheepHead: pool(F.sheepHead, 8), dog: pool(F.dog, 1), deer: pool(F.deer, 2, { shadow: true }), paw: pool(F.paw, 48, { tinted: true }),
     raven: pool(F.raven, 3), wing: pool(F.wing, 6, { mat: thin }), cart: pool(F.cart, 1, { shadow: true }), wheel: pool(F.wheel, 2), bell: pool(F.bell, 1), leaf: pool(F.leaf, 36, { tinted: true }),
@@ -159,7 +166,7 @@ G.M.life = () => {
 
     // ---- Bewohner ----
     const folk = [], coats = [P.wool, P.leather, mix(P.linen, P.wool, .5), mix(P.moss, P.wool, .5), mix(P.slate, P.wool, .4), mix(P.rust, P.wool, .5)];
-    const person = (job, o) => { const i = folk.length; folk.push({ job, i, coat: K.lin(mix(coats[i % coats.length], P.linen, .22)), cap: K.lin(mix(coats[(i * 5 + 2) % coats.length], P.linen, .1)), hood: i % 3 !== 1, seed: hash(i + 3), wait: 0, dir: i % 2 ? 1 : -1, side: (i % 2 ? .16 : -.16), speed: .42 + hash(i) * .16, x: 0, y: 0, z: 0, face: 0, v: 0, ph: i, seg: 0, f: 0, spur: null, ...o }); };
+    const person = (job, o) => { const i = folk.length; folk.push({ job, i, coat: K.lin(mix(coats[i % coats.length], P.linen, .22)), cap: K.lin(mix(coats[(i * 5 + 2) % coats.length], P.linen, .1)), frau: i % 2 === 1, hood: i % 3 !== 1, seed: hash(i + 3), wait: 0, dir: i % 2 ? 1 : -1, side: (i % 2 ? .16 : -.16), speed: .42 + hash(i) * .16, x: 0, y: 0, z: 0, face: 0, v: 0, ph: i, seg: 0, f: 0, spur: null, ...o }); };
     for (let i = 0; i < 6; i++) { const k = i < 3, a = k ? lane.step : lane.len * .62, b = k ? lane.len * .42 : lane.len, s = a + (b - a) * (i % 3 + .5) / 3; person('walk', { s, ws: s, load: i % 2 === 0, lo: a, hi: b, home: i < 2 ? keep : shelter(s) }); }
     const cartHi = Math.max(3, gateS - 3.2), cartS = cartHi * .45; person('cart', { s: cartS, ws: cartS, lo: .8, hi: cartHi, speed: .3, side: 0, dir: 1, home: shelter(cartS) });
     const chop = [roadside(houses[0]), roadside(houses[1])]; for (const p of chop) person('chop', { s: p.s, ws: p.s, spur: { x: p.x, y: H(p.x, p.z), z: p.z, a: .6 }, home: shelter(p.s) });
@@ -222,7 +229,7 @@ G.M.life = () => {
     const st = Math.sin(m.ph) * .62 * walk; set(R, m.x, m.y + Math.abs(Math.cos(m.ph)) * .02 * walk, m.z, 0, m.face, 0, s);
     for (const k of [-1, 1]) put(I.leg, B.multiplyMatrices(R, set(A, k * .07, .48, 0, st * k, 0, 0, 1)));
     T.multiplyMatrices(R, set(A, 0, .48, 0, J.hunch, 0, 0, 1)); tint(I.torso, put(I.torso, T), m.coat);
-    B.multiplyMatrices(T, set(A, 0, .4, 0, J.nod, 0, 0, 1)); put(I.head, B); if (hat) { const i = put(hat, B); if (hat === I.hood) tint(hat, i, m.cap || ONE); }
+    B.multiplyMatrices(T, set(A, 0, .4, 0, J.nod, 0, 0, 1)); put(m.frau ? I.head2 : I.head, B); if (hat) { const i = put(hat, B); if (hat === I.hood) tint(hat, i, m.cap || ONE); }
     B.multiplyMatrices(T, set(A, .165, .33, 0, J.lx - st * .5, 0, J.lz, 1)); tint(I.arm, put(I.arm, B), m.coat);
     B.multiplyMatrices(T, set(A, -.165, .33, 0, J.rx + st * .5, 0, J.rz, 1)); tint(I.arm, put(I.arm, B), m.coat);
     if (prop === I.basket) put(prop, B.multiplyMatrices(T, set(A, 0, .12, .24, -J.hunch, 0, 0, 1)));

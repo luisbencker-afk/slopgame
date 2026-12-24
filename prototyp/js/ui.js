@@ -59,7 +59,7 @@ const soft = k => SHY[k] || CUT[nameOf(k)] || nameOf(k); // Name mit Trennstelle
 const absent = () => { const g = inRun() ? S : parked; return g && g.pool ? G.CLASS_KEYS.filter(k => !g.pool.includes(k)) : []; };
 const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-const face = (key, px, cls) => { let src = EMPTY; try { src = V.portrait(key, px) || EMPTY; } catch (e) { console.warn('Porträt', key, e); } return h('img', { src, alt: '', class: cls, draggable: 'false' }); };
+const face = (key, px, cls) => { const i = h('img', { src: EMPTY, alt: '', class: cls, draggable: 'false' }); V.portraitLater(key, px, src => i.src = src || EMPTY); return i; }; // fehlende Bilder kommen in den nächsten Bildern nach, damit nichts stockt
 const partsText = key => G.parts(key).map(nameOf).join(' + ');
 const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }, set() { try { localStorage.setItem(STORE, JSON.stringify(mem)); } catch { /* gesperrt: Spiel läuft ohne Speichern weiter */ } } };
 
@@ -556,13 +556,13 @@ function tierText(b) {
 }
 const splitCurse = b => { const [a, c] = b.desc.split(/\s*Fluch:\s*/); return [a, c]; };
 const curseEl = c => c && h('span', { class: 'curse' }, 'Fluch: ' + c);
-// Die Ahnen erscheinen als durchscheinende Gestalten über dem Schlachtfeld; jede leiht sich den Körper eines Trupps
-const BODY = { balduin: 'wache+toten', isolde: 'bogen+assa', knut: 'toten+falle', mechthild: 'licht', kunibert: 'wache', zwilling: 'assa', walburga: 'glocke+licht', namenlos: 'toten+floete' };
+// Die Ahnen erscheinen als durchscheinende Gestalten über dem Schlachtfeld; jede hat ihr eigenes Gesicht (figures-looks.js) und leiht sich die Ausrüstung eines Trupps (AH in models-units.js)
+const BODY = { zwilling: ['ahne:till', 'ahne:tilda'] }; // sonst 'ahne:' + Geist; der zweite Schlüssel steht im Nachhall
 const calmly = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function ghostCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), body = BODY[b.g] || (S.ancestor && S.ancestor.cls) || 'wache', shape = cls => face(body, 512, cls);
+  const [good, curse] = splitCurse(b), own = 'ahne:' + b.g, [body, twin = body] = BODY[b.g] || [G.M.ahne(own) ? own : S.ancestor && S.ancestor.cls || 'wache'], shape = (key, cls) => face(key, 1024, cls);
   return h('button', { type: 'button', class: `ghost g-${b.g} t-${b.tier}`, style: `--i:${i}`, onclick: pick },
-    h('span', { class: 'shade', 'aria-hidden': 'true' }, h('span', { class: 'ray' }), h('span', { class: 'halo' }, icon(b.g)), h('span', { class: 'body' }, shape('echo'), shape('self'))),
+    h('span', { class: 'shade', 'aria-hidden': 'true' }, h('span', { class: 'ray' }), h('span', { class: 'halo' }, icon(b.g)), h('span', { class: 'body' }, shape(twin, 'echo'), shape(body, 'self'))),
     h('span', { class: 'words' }, h('h3', {}, b.ghost.name), h('span', { class: 'death' }, b.ghost.death), h('span', { class: 'gift' }, b.name), h('span', { class: 'does' }, good), curseEl(curse), h('span', { class: 'tier' }, tierText(b))));
 }
 // Wer den Segen bringt: die Ahnen erscheinen als Geister der Klasse, der sie zu Lebzeiten angehörten
@@ -571,9 +571,9 @@ const SHAPE = { balduin: 'wache', isolde: 'bogen', knut: 'assa', mechthild: 'alc
 const BRINGS = { b_gold: 'assa', b_leben: 'imker', b_schaden: 'speer', b_ruestung: 'wache', b_burg: 'toten', b_wurf: 'glocke', b_trupp: 'bogen', s_gold: 'wache+assa', s_reichweite: 'bogen+speer', s_burg: 'wache+toten', s_drill: 'wache+speer', s_sold: 'alch', s_tempo: 'glocke',
   f_eile: 'wolf', f_blut: 'schild', f_klauen: 'leitwolf', f_schar: 'pluen', f_rinde: 'koloss', f_tor: 'hauptmann', f_ahnen: 'koenig' };
 function boonCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), cls = id.split(':')[1], key = b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  const [good, curse] = splitCurse(b), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
   return h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}`, style: `--i:${i}`, onclick: pick },
-    h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (G.def(key) || G.ENEMIES[key]) ? face(key, 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
+    h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
 }
 // Lichtpunkte, die beim Segen und beim Handel aufsteigen

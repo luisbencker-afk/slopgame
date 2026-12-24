@@ -19,7 +19,7 @@ if (!n) {
   { const S = G.createGame({ seed: 5 }); S.castle = 1e6; S.startWave(); const t = fight(S); ok(S.phase !== 'fight', 'Gegner bleiben stecken: ' + S.enemies.map(e => e.key + ' ' + e.x.toFixed(1) + ',' + e.z.toFixed(1))); ok(Object.keys(seen).length === n, 'Nicht jedes Tor wird angegriffen'); if (verbose) console.log('freier Durchmarsch', t.toFixed(0), 's'); }
 
   // Kommandant: nah stark, am fremden Tor fast nichts; Besitz
-  { const S = G.createGame({ seed: 1 }), spot = (i, x, z) => { const [a, b] = G.toWorld(i, x, z), p = S.snap({ id: -1 }, Math.round(a - 1), Math.round(b - 1)); return p; };
+  { const S = G.createGame({ seed: 1 }), spot = (i, x, z) => { for (const d of [0, 1, -1, 2, -2, 3, -3]) { const [a, b] = G.toWorld(i, x, z + d), p = S.snap({ id: -1 }, Math.round(a - 1), Math.round(b - 1)); if (p) return p; } }; // dort kann auf mancher Karte ein Fels liegen
     const a = spot(0, 20.5, 6.5), b = spot(1, 20.5, 6.5), far = spot(0, 8, 6), ua = S.place('bogen', 1, a.c, a.r, 0), ub = S.place('bogen', 1, b.c, b.r, 0), uf = S.place('bogen', 1, far.c, far.r, 0);
     ok(ua.command > .8 && uf.command < .15 && ub.command < .5 && ub.command < ua.command / 2, `Kommandantenbonus ${ua.command} ${ub.command} ${uf.command}`); ok(ua.hp > uf.hp, 'Leben mit Bonus');
     S.cur = 1; ok(S.move(ua, { bench: 0 }).err, 'fremder Trupp lässt sich bewegen'); const g = S.gold; S.sell(ua); ok(S.gold === g && S.units.includes(ua), 'fremder Trupp lässt sich verkaufen');

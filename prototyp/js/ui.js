@@ -96,7 +96,7 @@ function joined(res, aKey, bKey) {
 
 // ---------- Koop: Seiten der Burg ----------
 const pName = i => G.CFG.PLAYERS[i][0], pCol = i => '#' + G.CFG.PLAYERS[i][1].toString(16).padStart(6, '0');
-const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!window.claude) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => 1 + Math.floor(Math.random() * 999999);
+const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!G.FRAMED) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => 1 + Math.floor(Math.random() * 999999);
 // Vorerst sitzen alle an einem Rechner: Seite wählen heißt, für diesen Spieler zu handeln
 function play(i) { if (!KO || i === S.cur && V.side === i) return; endDrag(); S.cur = i; sel = null; cardOpen = false; V.setSide(i); render(); }
 function look(d) { V.setSide((V.side + d + 6) % 6); renderSides(); }
@@ -768,7 +768,7 @@ function start(data) {
   addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
   V.resize(); showTitle();
   const q = G.WISH, auto = KO && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
-  if (auto) { q.delete(auto); try { if (window.claude) sessionStorage.setItem('ahnenwacht.wahl', String(q)); else history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } }
+  if (auto) { q.delete(auto); try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', String(q)); else history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } }
   if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
   else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);

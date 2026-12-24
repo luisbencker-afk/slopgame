@@ -6,13 +6,13 @@
 // G.toLocal(i,x,z) → [lx,lz], G.toWorld(i,lx,lz) → [x,z]; darin liegt die Solo-Karte (24 × 13). Seite 0 schaut nach −x, Seite 1 folgt im Uhrzeigersinn von oben gesehen nach +z.
 {
 // Wahl aus der Adresse; auf claude.ai kommen Adressparameter nicht an, dort liegt sie in sessionStorage (siehe goto in js/ui.js)
-const C = G.CFG, web = typeof location !== 'undefined'; let wish = web ? new URLSearchParams(location.search) : null;
-if (web && !wish.has('koop') && window.claude) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
+const C = G.CFG, web = typeof location !== 'undefined'; G.FRAMED = web && (!!window.claude || window.self !== window.top); let wish = web ? new URLSearchParams(location.search) : null;
+if (web && !wish.has('koop') && G.FRAMED) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
 const ask = web && wish.get('koop'); G.WISH = wish;
 if (ask) {
   G.KOOP = Math.max(2, Math.min(6, ask | 0 || 2)); const q = wish, k = parseInt(q.get('karte'), 10);
   G.MAPSEED = k > 0 ? k % 1e6 : 1 + Math.floor(Math.random() * 999999);
-  if (!(k > 0) && !window.claude) { q.set('karte', G.MAPSEED); try { history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } } // Neuladen behält die Karte
+  if (!(k > 0) && !G.FRAMED) { q.set('karte', G.MAPSEED); try { history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } } // Neuladen behält die Karte
 }
 // Solo: Tiefe ist x, nach außen ist −x
 G.prog = (x, z) => x; G.outward = () => [-1, 0]; G.sideOf = () => 0; G.SIDES = 1;

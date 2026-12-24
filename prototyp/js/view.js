@@ -505,7 +505,7 @@ G.createView = function (canvas, floatLayer) {
   const neuesBild = (id, key, px, done) => ({ id, key, px, done, stufe: 0 });
   function portraitLater(key, px, done) {
     px = groesse(px); const id = key + px; if (cache[id]) return done(cache[id]);
-    let w = wait.find(x => x.id === id); if (!w) { const i = still.findIndex(x => x.id === id); w = i < 0 ? neuesBild(id, key, px, []) : still.splice(i, 1)[0]; wait.push(w); } w.done.push(done);
+    let w = wait.find(x => x.id === id); if (!w) { const i = still.findIndex(x => x.id === id); w = i < 0 ? neuesBild(id, key, px, []) : still.splice(i, 1)[0]; if (px >= 512) wait.splice(wait.findIndex(x => x.px < 512) < 0 ? wait.length : wait.findIndex(x => x.px < 512), 0, w); else wait.push(w); } w.done.push(done); // große Karten vor den kleinen Bildern des Ladens
   }
   function bildSchritt(l) {
     const w = l[0];

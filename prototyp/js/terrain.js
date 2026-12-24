@@ -6,6 +6,7 @@
 // G.canPlace(c,r) / G.terrainAt(c,r) Stellfläche eines Trupps: 2×2 Felder mit (c,r) als Ecke oben links
 // G.GATE {x,z} Burgtor · G.BRIDGE {x,z,len,wide} · G.FORD {x,z} · G.ROUTES zwei Wege vom Wald zum Tor als Punktlisten
 {
+G.mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; // Zufall mit Samen, auch für js/terrain-koop.js und js/sim.js
 const C = G.CFG, T = { FLAT: .3, RANGE_PER_M: .15, HILL: .7, HILL_ARMOR: 1, COVER_ARMOR: 3, CASTLE_COL: 19, CASTLE_HEAL: .015, WALL: .7, PASS_ARMOR: 2, PASS_DMG: 1.1, ...C.TERRAIN };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -74,7 +75,7 @@ G.height = (x, z) => {
 
 // ---------- Felder ----------
 G.ROCKS = [[8, 4], [14, 4], [17, 4], [8, 7], [13, 10], [19, 3]];
-const memo = f => { const m = {}; return (c, r) => { const k = c * 64 + r; return k in m ? m[k] : (m[k] = f(c, r)); }; };
+const memo = f => { const m = {}; return (c, r) => { const k = c * 128 + r; return k in m ? m[k] : (m[k] = f(c, r)); }; };
 const inside = (c, r) => c >= 0 && r >= 0 && c < C.W && r < C.H;
 G.isRock = memo((c, r) => G.ROCKS.some(k => k[0] === c && k[1] === r));
 G.slope = (x, z) => Math.hypot(G.land(x + .3, z) - G.land(x - .3, z), G.land(x, z + .3) - G.land(x, z - .3)) / .6;

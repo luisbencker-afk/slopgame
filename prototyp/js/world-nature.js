@@ -261,17 +261,25 @@ G.buildNature = ctx => {
 
   // ---------- Sperrflächen ----------
   const inYard = (x, z) => { x -= OX; z -= OZ; let c = false; for (let i = 0, j = 5; i < 6; j = i++) { const a = WALL[i], b = WALL[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-  const nearCastle = (x, z) => x > W - .4 && x < 32.4 && z > -2.4 && z < 14 && (inYard(x, z) || inYard(x + .8, z) || inYard(x - .8, z) || inYard(x, z + .8) || inYard(x, z - .8) || x < W + .8 && Math.abs(z - G.GATE.z) < 2);
-  const fieldAt = (x, z) => FIELDS.some(f => { const c = Math.cos(f[4]), s = Math.sin(f[4]), dx = x - f[0], dz = z - f[1]; return Math.abs(dx * c - dz * s) < f[2] / 2 + .2 && Math.abs(dx * s + dz * c) < f[3] / 2 + .2; });
-  const built = (x, z, m) => HOUSES.some((h, i) => { const dx = x - h[0], dz = z - h[1], r = m + (i === 11 ? 1 : 0); return dx * dx + dz * dz < r * r; });
-  const stream = (x, z) => Math.abs(x - G.streamX(z)), more = ctx.blocked || (() => false);
-  const GX = -8, GZ = -9, GS = .25, NX = 201, NZ = 129, way = new Float32Array(NX * NZ); for (let j = 0, n = 0; j < NZ; j++) for (let i = 0; i < NX; i++, n++) { const x = GX + i * GS, z = GZ + j * GS; way[n] = Math.min(pathDist(x, z), laneDist(x, z)); }
-  const wayDist = (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = u | 0, j = v | 0; if (u < 0 || v < 0 || i >= NX - 1 || j >= NZ - 1) return Math.min(pathDist(x, z), laneDist(x, z)); const f = u - i, g = v - j, n = j * NX + i; return (way[n] * (1 - f) + way[n + 1] * f) * (1 - g) + (way[n + NX] * (1 - f) + way[n + NX + 1] * f) * g; };
+  const KO = ctx.KO, BOX = ctx.BOX;
+  const nearCastle = KO ? ctx.nearCastle : (x, z) => x > W - .4 && x < 32.4 && z > -2.4 && z < 14 && (inYard(x, z) || inYard(x + .8, z) || inYard(x - .8, z) || inYard(x, z + .8) || inYard(x, z - .8) || x < W + .8 && Math.abs(z - G.GATE.z) < 2);
+  const fieldAt = KO ? () => false : (x, z) => FIELDS.some(f => { const c = Math.cos(f[4]), s = Math.sin(f[4]), dx = x - f[0], dz = z - f[1]; return Math.abs(dx * c - dz * s) < f[2] / 2 + .2 && Math.abs(dx * s + dz * c) < f[3] / 2 + .2; });
+  const built = KO ? () => false : (x, z, m) => HOUSES.some((h, i) => { const dx = x - h[0], dz = z - h[1], r = m + (i === 11 ? 1 : 0); return dx * dx + dz * dz < r * r; });
+  const stream = ctx.stream || ((x, z) => Math.abs(x - G.streamX(z))), more = ctx.blocked || (() => false);
+  const GX = -8, GZ = -9, GS = .25, NX = 201, NZ = 129, way = new Float32Array(NX * NZ); if (!KO) for (let j = 0, n = 0; j < NZ; j++) for (let i = 0; i < NX; i++, n++) { const x = GX + i * GS, z = GZ + j * GS; way[n] = Math.min(pathDist(x, z), laneDist(x, z)); }
+  const wayDist = KO ? pathDist : (x, z) => { const u = (x - GX) / GS, v = (z - GZ) / GS, i = u | 0, j = v | 0; if (u < 0 || v < 0 || i >= NX - 1 || j >= NZ - 1) return Math.min(pathDist(x, z), laneDist(x, z)); const f = u - i, g = v - j, n = j * NX + i; return (way[n] * (1 - f) + way[n + 1] * f) * (1 - g) + (way[n + NX] * (1 - f) + way[n + NX + 1] * f) * g; };
   const free = (x, z, m) => wayDist(x, z) > m && stream(x, z) > .8 && !nearCastle(x, z) && !built(x, z, 1.45) && !fieldAt(x, z) && !G.ROCKS.some(k => (x - k[0] - .5) ** 2 + (z - k[1] - .5) ** 2 < .42) && !more(x, z);
 
   // ---------- Instanzen ----------
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), p3 = new V3(), s3 = new V3(), c3 = new THREE.Color(), meshes = [];
+  // Koop: je Kartenkachel ein eigenes Netz, damit nur gezeichnet wird, was im Bild (oder im Schattenausschnitt) liegt
   const inst = (name, forms, list, o = {}) => {
+    if (!KO) return inst1(name, forms, list, o); const L = 19, tiles = new Map(); for (const a of list) { const k = Math.floor(a.x / L) * 100 + Math.floor(a.z / L); (tiles.get(k) || tiles.set(k, []).get(k)).push(a); }
+    for (const l of tiles.values()) { const m = inst1(name, forms, l, o), b = new THREE.Box3(); for (const a of l) b.expandByPoint(p3.set(a.x, ground(a.x, a.z), a.z)); b.min.y -= 1; b.expandByScalar(2); b.max.y += 7; const s = b.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true; tileBounds(m, s); }
+  };
+  const tileBounds = (m, s) => { m.userData.ball = s; for (const g of meshes[meshes.length - 1].forms) if (!g.boundingSphere) g.computeBoundingSphere(); // three r128 nimmt die Kugel der Form: je Netz eine flache Kopie mit eigener Kugel
+    const e = meshes[meshes.length - 1]; e.forms = e.forms.map(g => { const c = new THREE.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); c.setIndex(g.index); c.boundingSphere = s; return c; }); m.geometry = e.forms[0]; };
+  const inst1 = (name, forms, list, o = {}) => {
     if (!list.length) return; const m = new THREE.InstancedMesh(forms[0], mat, list.length); m.name = 'natur-' + name; m.frustumCulled = false; m.castShadow = !!o.shadow; m.receiveShadow = true; m.customDepthMaterial = depth;
     list.forEach((a, i) => { E.set(a.rx || 0, a.ry || 0, a.rz || 0); Q.setFromEuler(E);
       if (o.lay) { const e = .25, nx = ground(a.x - e, a.z) - ground(a.x + e, a.z), nz = ground(a.x, a.z - e) - ground(a.x, a.z + e); Q.premultiply(Q2.setFromUnitVectors(UP, p3.set(nx, 2 * e, nz).normalize())); }
@@ -300,11 +308,17 @@ G.buildNature = ctx => {
   const trees = Object.fromEntries(Object.keys(KIND).map(k => [k, [[], [], []]])), stand = []; // stand: Stämme am sichtbaren Rand, für Laub und Unterholz
   const NEEDLE = { spruce: 1, slim: 1, pine: 1 };
   const plant = (kind, x, z, s, o = {}) => {
-    const hero = x > -3.4 && x < 27 && z > -5 && z < 20, mid = x > -9 && x < 34 && z > -10 && z < 22, L = KIND[kind].length, lod = Math.min(L - 1, hero ? 0 : mid ? 1 : 2), sh = rr(.78, 1.16), w = rr(-.1, .14), a = rng();
+    const pr = KO ? G.prog(x, z) : 0, far = KO ? G.reach(x, z) : 0, hero = KO ? false : x > -3.4 && x < 27 && z > -5 && z < 20, mid = KO ? pr > -4 && far > -4 : x > -9 && x < 34 && z > -10 && z < 22, L = KIND[kind].length, lod = Math.min(L - 1, hero ? 0 : mid ? 1 : 2), sh = rr(.78, 1.16), w = rr(-.1, .14), a = rng();
     trees[kind][lod].push({ x, z, s, w: rr(.86, 1.16), h: rr(.88, 1.14), ry: rng() * TAU, rx: rr(-.045, .045), rz: rr(-.045, .045), c: NEEDLE[kind] ? [sh * (1 + w), sh, sh * (.92 - w)] : [sh * (1.04 + a * .1), sh * (.86 + a * .2), sh * .9], ...o });
-    if (hero || x > -7 && z > -9 && x < 40) stand.push([x, z, s, kind]);
+    if (KO ? mid : hero || x > -7 && z > -9 && x < 40) stand.push([x, z, s, kind]);
   };
-  for (let gz = -40; gz < 28; gz += 1.02) for (let gx = -36; gx < 60; gx += 1.02) {
+  const wood1 = (x, z, edge, out) => { const a = rng(), s0 = rng(), patch = noise(x * .22 + 70, z * .22), s = (edge ? .66 + s0 * .46 : .84 + s0 * .56) * (out > 8 ? 1.3 : 1), gold = (edge ? .3 : .13) + (patch > .62 ? .3 : 0);
+    if (a < .035) return plant('dead', x, z, s * 1.05); if (a < gold) return plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22)); const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); };
+  if (KO) { // Wald rundum und auf den unbenutzten Seiten; der Rand franst aus, Wege und Wasser bleiben frei
+    for (let gz = -26; gz < H + 26; gz += 1.12) for (let gx = -26; gx < W + 26; gx += 1.12) { const x = gx + rr(-.48, .48), z = gz + rr(-.48, .48), p = G.prog(x, z), e = noise(x * .5 + 11, z * .5) * 1.4 - .7, q = Math.min(p + .9 - e, 99), side = G.reach(x, z) + .3 - e; if (p > 22.3 || q > 0 && side > 0 || stream(x, z) < 1.05 || pathDist(x, z) < .85) continue;
+      const deep = Math.max(-q, -side), out = Math.max(0, -p - 14); if (rng() < .1 + Math.min(.6, out * .05)) continue; wood1(x, z, deep < 1.6, out); }
+    for (let i = 0; i < 26 * G.KOOP; i++) { const x = rr(BOX[0], BOX[2]), z = rr(BOX[1], BOX[3]), p = G.prog(x, z); if (p > .5 && p < 2.4 && G.reach(x, z) > 1 && pathDist(x, z) > 1.2 && stream(x, z) > 1.1 && noise(x * .4 + 5, z * .4) > .55) wood1(x, z, true, 0); } // einzelne Bäume vor dem Waldrand
+  } else for (let gz = -40; gz < 28; gz += 1.02) for (let gx = -36; gx < 60; gx += 1.02) {
     const x = gx + rr(-.44, .44), z = gz + rr(-.44, .44), e = Math.sin(z * 1.3) * .3 + Math.sin(z * .47 + 1) * .3, e2 = Math.sin(x * .9) * .35 + Math.sin(x * .37 + 2) * .4, roll = rng(), a = rng(), s0 = rng();
     const left = x < -.75 + e && x < -.75 - Math.max(0, z - H) * .8, back = z < -2.2 + e2 && x < 18.2 - Math.max(0, -3 - z) * .15, far = z < -15 + e2, right = x > 46 + e && z < 14 || z > 25 + e2 * 2;
     if (!(left || back || far || right) || stream(x, z) < .95 || (x > -7 && pathDist(x, z) < .85) || laneDist(x, z) < .9 || built(x, z, 2) || fieldAt(x, z) || more(x, z)) continue;
@@ -314,7 +328,7 @@ G.buildNature = ctx => {
     else if (a < gold) plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22));
     else { const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); }
   }
-  LONE.forEach(([x, z, s], i) => { if (!more(x, z)) plant(['oak', 'beech', 'oak', 'birch'][i % 4], x, z, s * 1.12); });
+  if (!KO) LONE.forEach(([x, z, s], i) => { if (!more(x, z)) plant(['oak', 'beech', 'oak', 'birch'][i % 4], x, z, s * 1.12); });
   // Jungwuchs am Waldrand aus derselben Fichtenform
   for (let i = 0; i < 260; i++) { const L = i % 2, x = L ? rr(-4.5, .3) : rr(-1, 18), z = L ? rr(-2, H + 3) : rr(-5, -1.2); if (!free(x, z, .7)) continue; trees.spruce[1].push({ x, z, s: rr(.14, .36), ry: rng() * TAU, h: rr(.75, 1), c: [1.1, 1.12, .9] }); }
   for (const k in KIND) for (let l = 0; l < 3; l++) inst(k + l, KIND[k].slice(l), trees[k][l].sort((a, b) => b.z - a.z), // von vorn nach hinten: Verdecktes wird früh verworfen
@@ -322,7 +336,19 @@ G.buildNature = ctx => {
 
   // ---------- Unterholz, Totholz ----------
   const bush = [], fern = [], logs = [], stumps = [], shrooms = [], litter = [], grass = [], tall = [], sedge = [], straw = [], herbs = [], floor = [], moss = [], reeds = [], flowers = [];
-  const rim = (x, z) => Math.max(smooth(1.4, -1.2, x), smooth(-.4, -2.4, z) * smooth(20, 17.5, x)); // 1 = im Wald
+  const rim = KO ? ctx.wild : (x, z) => Math.max(smooth(1.4, -1.2, x), smooth(-.4, -2.4, z) * smooth(20, 17.5, x)); // 1 = im Wald
+  if (KO) { // Bewuchs im Koop: überall dieselben Mischungen wie solo, nach Wald, Ufer und Feld verteilt
+    const A = G.KOOP, any = () => [rr(BOX[0] - 5, BOX[2] + 5), rr(BOX[1] - 5, BOX[3] + 5)], fill = (n, f) => { let k = 0; for (let i = 0; i < n * 30 && k < n; i++) { const [x, z] = any(), w = rim(x, z); if (G.prog(x, z) > 23.6 || G.prog(x, z) < -7 || G.reach(x, z) < -6) continue; if (f(x, z, w)) k++; } }, o = (x, z, s, c, h = 1) => ({ x, z, ry: rng() * TAU, s, h, c: [c, c, c * .94] });
+    fill(150 * A, (x, z, w) => (w > .3 && w < .98 || w <= .3 && rng() < .015) && free(x, z, .75) && bush.push(o(x, z, rr(.38, .86), rr(.8, 1.15), rr(.7, 1.05)))); fill(230 * A, (x, z, w) => w > .4 && noise(x * .8 + 9, z * .8) > .42 && free(x, z, .62) && fern.push(o(x, z, rr(.5, .95), rr(.75, 1.15), rr(.7, 1.1))));
+    fill(8 * A, (x, z, w) => w > .2 && w < .9 && free(x, z, 1.3) && logs.push({ ...o(x, z, rr(.55, 1.1), 1), y: ground(x, z) + .01 })); fill(6 * A, (x, z, w) => w > .1 && w < .9 && free(x, z, 1) && stumps.push(o(x, z, rr(.7, 1.15), 1)));
+    for (const q of [...logs, ...stumps]) if (rng() < .75) shrooms.push({ x: q.x + rr(-.35, .35), z: q.z + rr(.15, .4), ry: rng() * 6, s: rr(.6, 1.05) });
+    fill(1500 * A, (x, z, w) => (w > .3 || rng() < .12) && free(x, z, .2) && litter.push(o(x, z, rr(.3, .8), rr(.65, 1.05)))); fill(900 * A, (x, z, w) => { if (w < .5 || stream(x, z) < .9 || wayDist(x, z) < .4) return 0; const q = o(x, z, rr(.5, 1.05), rr(.6, 1.05)); return rng() < .75 ? floor.push(q) : (q.s *= .7, moss.push(q)); });
+    fill(9000 * A, (x, z, w) => { const inF = 1 - w, patch = noise(x * .9 + 3, z * .9 + 40) * .6 + noise(x * 2.3, z * 2.3 + 9) * .4, f = rng(); if (patch < lerp(.2, .16, inF) + f * lerp(.3, .46, inF) || rng() < w * .72 || !free(x, z, .34 + rng() * .25) || slope(x, z) > 1.05) return 0;
+      const dry = clamp(noise(x * .5 + 20, z * .6) * .9 + (rng() - .5) * .5 + ground(x, z) * .12, 0, 1), l = rr(.82, 1.14) * lerp(1, 1.36, inF), c = [l * lerp(.92, 1.22, dry), l * lerp(1.22, 1.24, dry), l * lerp(.95, 1, dry)], kind = noise(x * .6 + 80, z * .6 + 12) + (rng() - .5) * .35, wet = stream(x, z) < 2.2;
+      if (w < .8 && (wet ? kind > .4 : kind > .74) && f > .6) return sedge.push(o(x, z, rr(.5, .85), l)); if (kind < .3 && f > .35) return straw.push(o(x, z, rr(.45, .8), l)); if (w > .3 && w < .95 && f > .5) return tall.push({ x, z, ry: rng() * TAU, s: rr(.75, 1.2) * (.7 + patch * .6), c });
+      return grass.push({ x, z, ry: rng() * TAU, s: lerp(rr(.85, 1.45), rr(.45, .7), inF) * (.75 + patch * .5), h: lerp(1.05, .66, inF), c }); });
+    fill(260 * A, (x, z, w) => noise(x * .8 + 15, z * .8 + 44) > .5 && free(x, z, .45) && herbs.push(o(x, z, rr(.4, .8), rr(.8, 1.12)))); fill(170 * A, (x, z) => { const s = stream(x, z); return s > .62 && s < 1.05 && noise(x * .9, z * .9) > .43 && pathDist(x, z) > .7 && reeds.push(o(x, z, rr(.5, .95), rr(.8, 1.12))); }); fill(110 * A, (x, z, w) => w < .6 && noise(x * .7 + 60, z * .7 + 11) > .6 && free(x, z, .5) && flowers.push({ x, z, ry: rng() * TAU, s: rr(.45, .8) }));
+  } else {
   for (let i = 0; i < 620; i++) { const q = i % 5, x = q < 2 ? rr(-5, .1) : q === 2 ? rr(-1, 18.4) : rr(-4, 40), z = q < 2 ? rr(-3, H + 4) : q === 2 ? rr(-4.6, -1) : H + 1.1 + rng() ** 1.3 * 8; if (!free(x, z, .75)) continue; const w = rr(-.12, .16), l = rr(.8, 1.15); bush.push({ x, z, ry: rng() * TAU, s: rr(.38, .86) * (q > 2 ? .8 : 1), h: rr(.7, 1.05), c: [l * (1 + w), l * (1 - w * .4), l * .95] }); }
   for (let i = 0; i < 900; i++) { const L = i % 2, x = L ? rr(-7, .2) : rr(-2, 18.4), z = L ? rr(-4, H + 4) : rr(-8, -.9); if (noise(x * .8 + 9, z * .8) < .42 || !free(x, z, .62)) continue; const l = rr(.75, 1.15); fern.push({ x, z, ry: rng() * TAU, s: rr(.5, .95), h: rr(.7, 1.1), c: [l * rr(.9, 1.2), l, l * .9] }); }
   for (let i = 0; i < 90; i++) { const L = i % 2, x = L ? rr(-6, -.5) : rr(-1, 18), z = L ? rr(-3, H + 2) : rr(-6, -1.4); if (!free(x, z, 1.3)) continue; if (logs.length < 26) logs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.1), h: 1, y: ground(x, z) + .01 }); else if (stumps.length < 20) stumps.push({ x, z, ry: rng() * TAU, s: rr(.7, 1.15) }); }
@@ -346,6 +372,7 @@ G.buildNature = ctx => {
   for (let i = 0; i < 2200; i++) { const x = rr(-3, 38), z = rr(-3, 20), inF = infield(x, z); if (noise(x * .8 + 15, z * .8 + 44) < .5 || rng() < inF * .8 || !free(x, z, .45)) continue; const l = rr(.8, 1.12); herbs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.05) * lerp(1, .6, inF), c: [l * rr(.92, 1.2), l, l * .92] }); }
   for (let i = 0; i < 620; i++) { const z = rr(-14, 22), side = rng() < .5 ? -1 : 1, x = G.streamX(z) + side * rr(.62, 1.02); if (noise(z * .9 + side * 7, 3) < .43 || Math.abs(z - G.FORD.z) < 1 || Math.abs(z - G.BRIDGE.z) < 1 || laneDist(x, z) < .8 || pathDist(x, z) < .6) continue; const inF = z > 0 && z < H ? .62 : 1, l = rr(.8, 1.12); reeds.push({ x, z, ry: rng() * TAU, s: rr(.65, 1.15) * inF, c: [l * 1.03, l, l * .85] }); }
   for (let i = 0; i < 900; i++) { const x = rr(-1, 38), z = rr(-1.5, 19), inF = infield(x, z); if (noise(x * .7 + 60, z * .7 + 11) < .66 || rng() < inF * .75 || !free(x, z, .5) || rim(x, z) > .6) continue; flowers.push({ x, z, ry: rng() * TAU, s: rr(.6, 1) * lerp(1, .7, inF) }); }
+  }
 
   inst('gras', [crossed(C.grass, 3, .36, .3, .45, { bend: .025 })], grass, { thin: true });
   inst('hochgras', [crossed(C.tall, 3, .46, .5, .4, { bend: .05 })], tall, { thin: true });

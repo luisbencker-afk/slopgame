@@ -244,7 +244,7 @@ G.createCrowd = function ({ scene }) {
     if (S.type === 'unit' && S.lvl !== lvl) { S.lvl = lvl; S.role = roleOf(e.key, G.squadSize(e)); }
     S.seen = frame; const form0 = form(S.role, n), M = S.men, down = e.down > 0, tint = tintOf(o.tint);
     // Eigene Trupps halten ihre Front und schwenken höchstens etwas ein; nur die Männer drehen sich ganz zum Gegner
-    const axis = S.type === 'unit' ? -PI / 2 + clamp(turn(o.face + PI / 2), -.4, .4) : o.face; S.face += turn(axis - S.face) * (S.first ? 1 : Math.min(1, dt * 2.4)); const fx = Math.sin(S.face), fz = Math.cos(S.face), hop = Math.max(0, (o.y ?? 0) - G.height(x, z)), jump = Math.hypot(x - S.x, z - S.z); S.x = x; S.z = z;
+    const front = G.faceOut(x, z), axis = S.type === 'unit' ? front + clamp(turn(o.face - front), -.4, .4) : o.face; S.face += turn(axis - S.face) * (S.first ? 1 : Math.min(1, dt * 2.4)); const fx = Math.sin(S.face), fz = Math.cos(S.face), hop = Math.max(0, (o.y ?? 0) - G.height(x, z)), jump = Math.hypot(x - S.x, z - S.z); S.x = x; S.z = z;
     // Stärke nach Lebenspunkten: Verluste fallen, Geheilte rücken von hinten nach
     const full = !(e.maxHp > 0) || e.hp === undefined, want = o.ghost || full ? n : o.dead && !down ? 0 : down ? M.length : clamp(Math.ceil(e.hp / e.maxHp * n - 1e-6), 0, n);
     while (M.length > want) { let k = M.length - 1; if (want > 0 && M.length > 1) { k = 1 + Math.random() * (M.length - 1) | 0; if (M[k].flag && M.length > 2) k = k > 1 ? k - 1 : k + 1; } const m = M[k], last = M.pop(); if (last !== m) M[k] = last; if (!m.t) m.t = tplOf(S, m, lvl); drop(m, scaleOf(S, m)); }

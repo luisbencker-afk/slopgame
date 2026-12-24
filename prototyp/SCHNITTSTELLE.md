@@ -223,3 +223,17 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 - Laternen stehen am Wegrand (Wunsch der Nutzer, nicht an den Trupps): gebaut in `js/world-buildings.js` (`lantern`), Plätze in `G.WORLD_SPOTS.lamps`, höchstens 32 Lichter samt Lagerfeuer und Tor. Die Nachbearbeitung (`end`) hellt damit nachts den Boden auf. `G.LOOK3D.exposure` bleibt fest.
 - Fundstücke (Karren, Räder, Kisten, Vogelscheuche) stehen ebenfalls in `js/world-buildings.js`, reine Zierde ohne Einfluss auf Wege und Stellflächen.
 - `js/magic.js` (`G.M.magic()`): Glühwürmchen, Blütenstaub, leuchtende Pilze, Laternenschein. Glühwürmchen **dezent** halten (Wunsch der Nutzer), im Kampf keine über dem Feld.
+
+## Koop-Karte (js/terrain-koop.js)
+
+Aktiv nur mit `G.KOOP` (2 bis 6 Seiten), im Browser `index.html?koop=3&karte=123`. Auf claude.ai kommen Adressparameter nicht an, dort liegt die Wahl in `sessionStorage` (`goto` in `js/ui.js`). Ohne `G.KOOP` bleibt alles bei der Solo-Karte, Solo rechnet Zahl für Zahl wie vorher.
+
+- **Karte:** 76 × 76 Felder, sechseckige Burg in der Mitte, ringsum eine durchgehende Landschaft. Jede Seite hat ein Sechstel. Unbenutzte Seiten sind Wald. Keine toten Flächen zwischen den Seiten einbauen.
+- **Kartensamen `G.MAPSEED`:** erzeugt Hügel, Wege, Bachring, Nebenarme, Teiche, Zuläufe und Felsen. Gleicher Samen und gleiche Seitenzahl ergeben dieselbe Karte. `G.mapCheck()` verwirft Entwürfe mit ungleichem Platz, zu wenig Anhöhen oder versperrten Wegen.
+- **Richtung nie über x rechnen:** `G.prog(x,z)` ist die Tiefe (0 Waldrand, 23,2 Tor, solo = x), `G.outward(x,z)` zeigt zum Wald (solo −1, 0), `G.faceOut` die Blickrichtung dorthin, `G.sideOf` die Seite, `G.toWorld(i, x, z)` rechnet Solo-Koordinaten auf Seite i um.
+- **Wasser:** `G.waterDist(x,z)` < 0,72 ist nass. Gegner waten langsamer, bauen geht dort nicht.
+- **Kommandant:** `G.command(spieler, x, z)` 0..1, Werte in `G.CFG.COMMAND`. Er steht auf dem Torhaus und stärkt nur eigene Trupps, auch auf fremden Seiten.
+- **Spieler:** `S.players[i]` = Gold, Reserve, Laden, Gratiswürfe. `S.gold`, `S.bench` usw. meinen immer den Spieler `S.cur`. Trupps tragen `owner`, bewegen und verkaufen darf nur der Besitzer. Die Obergrenze gilt je Spieler (`S.fielded()`). Burg und Boni sind gemeinsam.
+- **Wellen:** `S.sideComp(w)` gibt die Schar je Seite, `S.pressed(w)` die Seite, die es am härtesten trifft.
+- **Darstellung:** `V.setSide(i)` dreht die Kamera zur Seite. Mauerstück, Tor und Eckturm werden einmal gebaut und sechsmal aufgestellt (`bau-ring-*`), Pflanzen liegen in Kacheln, damit nur der sichtbare Teil gezeichnet wird. `js/life.js` läuft im Koop noch nicht.
+- **Tests:** `node test/koop.test.js` (2, 3, 4 und 6 Spieler), einzelne Karte mit `KARTE=42 node test/koop.test.js 3 5`.

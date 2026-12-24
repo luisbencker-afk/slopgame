@@ -19,7 +19,9 @@ G.M.magic = () => {
   };
 
   // ---------- Schwärme: Waldrand, hinten, Bachufer, Wiese vorn, wenige über dem Feld ----------
-  const spot = (i, k) => { const a = hash(i * 1.7 + 3), b = hash(i * 2.9 + 8); return k === 0 ? [-4 + a * 5.2, -1 + b * 15] : k === 1 ? [1 + a * 19, -3.2 + b * 2.8] : k === 2 ? [G.streamX(-2 + b * 17) + (a < .5 ? -1 : 1) * (.5 + a * 1.5), -2 + b * 17] : k === 3 ? [a * 22, D + .3 + b * 3.6] : [3 + a * 16, .8 + b * (D - 1.6)]; };
+  const wet = []; if (G.KOOP) for (let i = 0; wet.length < 60 && i < 4000; i++) { const x = hash(i) * W, z = hash(i + 5000) * D, s = G.waterDist(x, z); if (s > .8 && s < 2 && G.reach(x, z) > 0 && G.prog(x, z) > 1) wet.push([x, z]); }
+  const rim = (i, p) => { for (let k = 0; ; k++) { const a = hash(i * 3.1 + k * 7.7) * TAU, C = G.CENTER, r = C.r - p, x = C.x + Math.cos(a) * r, z = C.z + Math.sin(a) * r; if (k > 40 || G.reach(x, z) > -1) return [x, z]; } };
+  const spot = (i, k) => { if (G.KOOP) return k === 2 ? wet[i % wet.length] : rim(i, k === 4 ? 4 + hash(i + 8) * 14 : -2 + hash(i + 8) * 4); const a = hash(i * 1.7 + 3), b = hash(i * 2.9 + 8); return k === 0 ? [-4 + a * 5.2, -1 + b * 15] : k === 1 ? [1 + a * 19, -3.2 + b * 2.8] : k === 2 ? [G.streamX(-2 + b * 17) + (a < .5 ? -1 : 1) * (.5 + a * 1.5), -2 + b * 17] : k === 3 ? [a * 22, D + .3 + b * 3.6] : [3 + a * 16, .8 + b * (D - 1.6)]; };
   const FLIES = 44, HALOS = 5, DUST = 150, zone = i => i % 15 === 7 ? 4 : [0, 1, 2, 3, 3, 2, 0][i % 7];
   const GOLD = [1, .78, .2], GREEN = [.72, 1, .24], GHOST = [.3, 1, .78], LILA = [.78, .5, 1];
   // aS: Zeitversatz, Größe, Schwelle (ab welcher Dämmerung es fliegt), liegt über dem Feld
@@ -39,8 +41,8 @@ G.M.magic = () => {
 
   // ---------- Leuchtende Pilze: Grüppchen am Rand und ein Hexenring auf der Wiese vorn ----------
   const caps = [], nest = (x, z, n, r, s) => { for (let i = 0; i < n; i++) { const q = caps.length, a = i * 2.4 + x, d = r * Math.sqrt((i + .3) / n); caps.push([x + Math.cos(a) * d, z + Math.sin(a) * d, s * .72 * (.55 + hash(q) * .75), q]); } };
-  [[-.6, 1.6], [-1.3, 4.6], [-.4, 8.1], [-1.1, 11.6], [2.6, -1], [7.3, -1.3], [11.6, -.9], [16.4, -1.2], [1.4, 13.9], [6.9, 14.4], [18.9, 14.1], [21.3, 13.7]].forEach(([x, z], i) => nest(x, z, 4 + i % 4, .42, .3));
-  const ring = [11.4, 14.7]; for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; caps.push([ring[0] + Math.cos(a) * 1.05, ring[1] + Math.sin(a) * .8, .15 + hash(i + 4) * .1, caps.length]); }
+  (G.KOOP ? Array.from({ length: 14 }, (_, i) => rim(i + 200, -1.5 + hash(i) * 1.6)) : [[-.6, 1.6], [-1.3, 4.6], [-.4, 8.1], [-1.1, 11.6], [2.6, -1], [7.3, -1.3], [11.6, -.9], [16.4, -1.2], [1.4, 13.9], [6.9, 14.4], [18.9, 14.1], [21.3, 13.7]]).forEach(([x, z], i) => nest(x, z, 4 + i % 4, .42, .3));
+  const ring = G.KOOP ? rim(77, -.8) : [11.4, 14.7]; for (let i = 0; i < 13; i++) { const a = i / 13 * TAU; caps.push([ring[0] + Math.cos(a) * 1.05, ring[1] + Math.sin(a) * .8, .15 + hash(i + 4) * .1, caps.length]); }
   const lathe = p => new THREE.LatheGeometry(p.map(a => new THREE.Vector2(...a)), 14), paint = (g, f) => { const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) c.push(...f(p.getX(i), p.getY(i), p.getZ(i))); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
   const hut = paint(lathe([[.02, .66], [.3, .62], [.46, .6], [.5, .66], [.44, .82], [.28, .96], [.1, 1.02], [0, 1.03]]), (x, y) => { const k = y < .64 ? 1.5 : .1 + .5 * (1 - (y - .64) / .4) ** 2; return [k, k, k]; }), stiel = lathe([[.1, -.15], [.09, .1], [.065, .4], [.08, .64]]);
   const glowing = (geo, base, power) => { const m = new THREE.MeshStandardMaterial({ color: K.lin(base), roughness: .6, emissive: 0xffffff }); m.userData.power = power;

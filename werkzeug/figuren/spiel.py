@@ -1,19 +1,22 @@
 # Hochaufgelöste Form -> Spielmodell: verkleinern, Farbe und Normalen backen, Knochen, Bewegungen, GLB
 import bpy,numpy as np,sys,math,time
 sys.argv=[sys.argv[0],'x','8','8','1']+sys.argv[1:]; ziel,netto,px=sys.argv[5],int(sys.argv[6]),int(sys.argv[7]); T0=time.time()
-src=open('bild.py').read().replace('(.50,.50,.52)','(.36,.36,.385)').replace('(.52,.29,.13)','(.43,.23,.10)').replace('(.44,.13,.075)','(.38,.10,.055)').replace('(.050,.048,.052)','(.045,.028,.030)').split("def licht")[0].replace("if not k.endswith('|v'): continue","if not k.endswith('|v') or k[:-2]=='sockel': continue"); exec(src)
+import os; HIER=os.path.dirname(os.path.abspath(__file__)); _k=os.path.join(HIER,'klassen',os.environ.get('FIGUR','schildwache')+'.py'); FIG={}
+if os.path.exists(_k): # nur die Angaben für Blender lesen: AN, GEW, KNOCHEN, HIEB, KLEIN
+    _s=open(_k).read(); exec(_s[_s.index('# --- BLENDER ---'):],FIG)
+src=open(HIER+'/bild.py').read().replace('(.50,.50,.52)','(.36,.36,.385)').replace('(.52,.29,.13)','(.43,.23,.10)').replace('(.44,.13,.075)','(.38,.10,.055)').replace('(.050,.048,.052)','(.045,.028,.030)').split("def licht")[0].replace("if not k.endswith('|v'): continue","if not k.endswith('|v') or k[:-2]=='sockel': continue"); exec(src)
 sc.render.engine='CYCLES'; sc.cycles.samples=4; sc.render.threads_mode='FIXED'; sc.render.threads=3
 TRUPP=netto<8000
 if TRUPP: # Mannschaft: Kleinkram weglassen, den man im Feld nicht sieht
-    for n in('kette','bein','zier'):
+    for n in FIG.get('KLEIN',('kette','bein','zier')):
         if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
 hoch={o.name:o for o in sc.collection.objects}
-gew=dict(helm=2.2,horn=1.5,tuch=1.2,brust=.8,guertel=.6,schnalle=.8,schurz=3.2,kette=.25,latz=.5,schulter=3.4,zier=.9,arm=.25,schiene=1.0,haende=1.3,stiefel=1.3,bein=.1,klinge=1.3,heft=1.1,schild=.7,beschlag=2.2,buckel=1.4,umhang=.7); G=sum(gew.values())
+gew=dict(helm=2.2,horn=1.5,tuch=1.2,brust=.8,guertel=.6,schnalle=.8,schurz=3.2,kette=.25,latz=.5,schulter=3.4,zier=.9,arm=.25,schiene=1.0,haende=1.3,stiefel=1.3,bein=.1,klinge=1.3,heft=1.1,schild=.7,beschlag=2.2,buckel=1.4,umhang=.7); gew.update(FIG.get('GEW',{})); G=sum(gew.get(o.name,.6) for o in sc.collection.objects)
 tief={}
 def aktiv(o,rest=()):
     bpy.ops.object.select_all(action='DESELECT'); [r.select_set(True) for r in rest]; o.select_set(True); bpy.context.view_layer.objects.active=o
 for n,o in hoch.items():
-    l=o.copy(); l.data=o.data.copy(); l.name=n+'_t'; sc.collection.objects.link(l); m=l.modifiers.new('d','DECIMATE'); m.ratio=min(1,netto*gew[n]/G/len(l.data.polygons)); aktiv(l); bpy.ops.object.modifier_apply(modifier='d')
+    l=o.copy(); l.data=o.data.copy(); l.name=n+'_t'; sc.collection.objects.link(l); m=l.modifiers.new('d','DECIMATE'); m.ratio=min(1,netto*gew.get(n,.6)/G/len(l.data.polygons)); aktiv(l); bpy.ops.object.modifier_apply(modifier='d')
     if TRUPP: # lose Splitter entfernen, dann harte Kanten statt verschmierter Normalen
         import bmesh; bm=bmesh.new(); bm.from_mesh(l.data); bm.verts.ensure_lookup_table(); offen=set(bm.verts); weg=[]
         while offen:
@@ -50,10 +53,10 @@ for k,(met,rau) in dict(silber=(1,.36),bronze=(1,.36),kupfer=(1,.38),stoff=(0,.8
     m=W[k]=bpy.data.materials.new('mini-'+k); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Metallic'].default_value=met; b.inputs['Roughness'].default_value=rau; f=t.nodes.new('ShaderNodeTexImage'); f.image=bi['farbe']; t.links.new(f.outputs[0],b.inputs['Base Color']); q=t.nodes.new('ShaderNodeTexImage'); q.image=bi['normal']; nm=t.nodes.new('ShaderNodeNormalMap'); t.links.new(q.outputs[0],nm.inputs['Color']); t.links.new(nm.outputs[0],b.inputs['Normal'])
 # Knochen: starr, jedes Teil hängt an genau einem
 ar=bpy.data.armatures.new('Skelett'); A=bpy.data.objects.new('Skelett',ar); sc.collection.objects.link(A); aktiv(A); bpy.ops.object.mode_set(mode='EDIT')
-B=dict(huefte=((0,0,1.0),None),rumpf=((0,0,1.15),'huefte'),kopf=((0,0,1.9),'rumpf'),armR=((-.70,0,1.62),'rumpf'),handR=((-.98,-.30,1.10),'armR'),armL=((.70,0,1.62),'rumpf'),beinR=((-.24,0,.95),'huefte'),beinL=((.24,0,.95),'huefte'),mantel=((0,.36,1.82),'rumpf'))
+B=dict(huefte=((0,0,1.0),None),rumpf=((0,0,1.15),'huefte'),kopf=((0,0,1.9),'rumpf'),armR=((-.70,0,1.62),'rumpf'),handR=((-.98,-.30,1.10),'armR'),armL=((.70,0,1.62),'rumpf'),beinR=((-.24,0,.95),'huefte'),beinL=((.24,0,.95),'huefte'),mantel=((0,.36,1.82),'rumpf')); B.update(FIG.get('KNOCHEN',{}))
 for n,(p,v) in B.items(): e=ar.edit_bones.new(n); e.head=p; e.tail=(p[0],p[1],p[2]+.2); e.parent=ar.edit_bones[v] if v else None
 bpy.ops.object.mode_set(mode='OBJECT')
-an=dict(helm='kopf',horn='kopf',tuch='rumpf',brust='rumpf',guertel='huefte',schnalle='huefte',schurz='huefte',kette='huefte',latz='huefte',schulter='rumpf',zier='rumpf',arm='arm',schiene='arm',haende='hand',stiefel='bein',bein='bein',klinge='handR',heft='handR',schild='armL',beschlag='armL',buckel='armL',umhang='mantel')
+an=dict(helm='kopf',horn='kopf',tuch='rumpf',brust='rumpf',guertel='huefte',schnalle='huefte',schurz='huefte',kette='huefte',latz='huefte',schulter='rumpf',zier='rumpf',arm='arm',schiene='arm',haende='hand',stiefel='bein',bein='bein',klinge='handR',heft='handR',schild='armL',beschlag='armL',buckel='armL',umhang='mantel'); an.update(FIG.get('AN',{}))
 for n,l in tief.items():
     l.data.materials.clear(); l.data.materials.append(W[str(D[n+'|m'])]); co=np.empty(len(l.data.vertices)*3); l.data.vertices.foreach_get('co',co); x=co[::3]; q=an[n]; R=np.nonzero(x<0)[0].tolist(); L=np.nonzero(x>=0)[0].tolist()
     z={'arm':(('armR',R),('armL',L)),'hand':(('handR',R),('armL',L)),'bein':(('beinR',R),('beinL',L))}.get(q,((q,R+L),))
@@ -71,11 +74,16 @@ def clip(name,n,f): # Drehung in Grad um die Weltachsen (Knochen zeigen nach obe
     tr=A.animation_data.nla_tracks.new(); tr.name=name; st=tr.strips.new(name,0,a); st.name=name; A.animation_data.action=None; tr.mute=True
 S=math.sin; tau=2*math.pi; o3=(0,0,0)
 def e(a,b,t): t=min(1,max(0,(t-a)/(b-a))); return t*t*(3-2*t)
+if 1: FIG.update(e=e,math=math,S=S,tau=tau,o3=o3)
 clip('Stehen',72,lambda t:{'rumpf':((1.2*S(tau*t),0,1.0*S(tau*t)),(0,0,.010*S(tau*t))),'kopf':((-1*S(tau*t),0,4*S(tau*t+1)),o3),'armR':((2.5*S(tau*t+.6),0,0),o3),'armL':((1.8*S(tau*t+.3),0,0),o3),'mantel':((2+2*S(tau*t),0,0),o3)})
 clip('Laufen',30,lambda t:{'huefte':((4,3.5*S(tau*t),5*S(tau*t)),(0,0,.045*abs(S(tau*t)))),'rumpf':((3,-3*S(tau*t),-9*S(tau*t)),o3),'kopf':((-5,0,5*S(tau*t)),o3),'beinR':((21*S(tau*t),0,0),(0,0,.05*max(0,math.cos(tau*t)))),'beinL':((-21*S(tau*t),0,0),(0,0,.05*max(0,-math.cos(tau*t)))),'armR':((-14*S(tau*t),0,0),o3),'armL':((8*S(tau*t),0,0),o3),'mantel':((10+5*S(2*tau*t),0,0),o3)})
 def hieb(t): # Ausholen, Schlag, zurück
     a=e(0,.32,t)-e(.32,.50,t); s_=e(.32,.50,t)-e(.68,1,t); return {'huefte':((0,0,14*a-16*s_),(0,-.10*s_,-.03*s_)),'rumpf':((-9*a+15*s_,0,12*a-18*s_),o3),'kopf':((5*a-8*s_,0,-16*a+18*s_),o3),'armR':((-62*a+30*s_,0,-8*a),o3),'handR':((-22*a+74*s_,0,0),o3),'armL':((-6*a+8*s_,0,-6*a),o3),'beinR':((-10*a+12*s_,0,0),o3),'beinL':((6*a-12*s_,0,0),o3),'mantel':((4+12*s_,0,0),o3)}
-clip('Angriff',30,hieb)
+clip('Angriff',30,FIG.get('HIEB',hieb))
+for _n,(_l,_f) in FIG.get('CLIPS',{}).items(): # eigene Bewegungen, z. B. für Tiere
+    for _t in [t for t in A.animation_data.nla_tracks if t.name==_n]: A.animation_data.nla_tracks.remove(_t)
+    if _n in bpy.data.actions: bpy.data.actions.remove(bpy.data.actions[_n])
+    clip(_n,_l,_f)
 K.data.validate(); aktiv(K,[A]); bpy.ops.wm.save_as_mainfile(filepath=ziel+'.blend')
 bpy.ops.export_scene.gltf(filepath=ziel+'.glb',use_selection=True,export_format='GLB',export_animation_mode='NLA_TRACKS',export_image_format='JPEG',export_jpeg_quality=86,export_yup=True,export_vertex_color='NONE',export_force_sampling=True,export_tangents=False)
 print('fertig',f'{time.time()-T0:.0f}s',flush=True)

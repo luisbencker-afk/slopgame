@@ -8,3 +8,4 @@ werkzeug/figuren/*.npz
 werkzeug/figuren/*.blend*
 werkzeug/figuren/*.png
 werkzeug/figuren/*.glb
+__pycache__/

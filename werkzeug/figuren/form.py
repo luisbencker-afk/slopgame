@@ -204,6 +204,9 @@ T={ # Teil: (Feld, Grenzen, Schrittweite, Werkstoff)
 'schulter':(schulter,[(-1.62,1.62),(-.66,.66),(.92,2.24)],.0095,'silber'),'zier':(zier,[(-1.1,1.1),(-.56,.56),(1.55,2.62)],.0095,'bronze'),'arm':(arm,[(-1.2,1.2),(-.6,.32),(.88,1.84)],.012,'dunkel'),
 'schiene':(schiene,[(-1.32,1.28),(-.6,.5),(.86,1.56)],.009,'silber'),'haende':(haende,[(-1.22,1.10),(-.76,-.10),(.82,1.36)],.0075,'bronze'),'stiefel':(stiefel,[(-.70,.70),(-.80,.34),(-.01,.76)],.0095,'silber'),'bein':(bein,[(-.5,.5),(-.3,.3),(.2,1.3)],.016,'dunkel'),
 'klinge':(klinge,[(-1.36,-.60),(-.46,-.26),(1.34,3.00)],.0062,'silber'),'heft':(heft,[(-1.36,-.60),(-.62,-.22),(.56,1.60)],.0072,'bronze'),'schild':(schild,[(.12,1.52),(-1.10,-.38),(.06,1.92)],.0095,'holz'),'beschlag':(beschlag,[(.12,1.52),(-1.12,-.38),(.06,1.92)],.0078,'silber'),'buckel':(buckel,[(.38,1.26),(-1.12,-.5),(.80,1.62)],.0062,'bronze'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.012,'fels'),'umhang':(umhang,[(-1.0,1.0),(-.4,1.1),(.04,1.88)],.012,'stoff')}
+# Andere Figuren: klassen/<name>.py läuft in diesem Namensraum, darf alle Teile benutzen und setzt T neu
+import os; _k=os.path.join(os.path.dirname(os.path.abspath(__file__)),'klassen',os.environ.get('FIGUR','schildwache')+'.py')
+if os.path.exists(_k): exec(compile(open(_k).read(),_k,'exec'))
 def bau(n):
     f,g,h,m=T[n]; h*=F; t=time.time(); ax=[np.arange(a,b+h,h,dtype=np.float32) for a,b in g]; X,Y,W=np.meshgrid(*ax,indexing='ij'); d=np.asarray(f(X,Y,W),np.float32); d=np.pad(d,1,constant_values=.5)
     if not(d.min()<0): return n,None,None,m,'LEER'

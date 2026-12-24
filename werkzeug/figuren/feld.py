@@ -2,10 +2,12 @@
 # python3 feld.py <ziel> <Dreiecke> <Raster>     z. B. feld.py $PWD/schildwache-trupp 2900 .024
 import sys,os; ziel,netto,ras=sys.argv[1],int(sys.argv[2]),float(sys.argv[3]); LOS=set(sys.argv[4].split(',')) if len(sys.argv)>4 else set()
 import bpy,bmesh,numpy as np,math; from mathutils import Vector; from mathutils.bvhtree import BVHTree; from scipy.spatial import cKDTree
-D=np.load('teile.npz'); src=open('spiel.py').read(); ns={}
+D=np.load('teile.npz'); HIER=os.path.dirname(os.path.abspath(__file__)); src=open(HIER+'/spiel.py').read(); FIG={}; _k=os.path.join(HIER,'klassen',os.environ.get('FIGUR','schildwache')+'.py')
+if os.path.exists(_k): _s=open(_k).read(); exec(_s[_s.index('# --- BLENDER ---'):],FIG)
+ns={'FIG':FIG}
 exec(src[src.index('an=dict('):].split('\n')[0],ns); an=ns['an']
 TB=int(sys.argv[5]) if len(sys.argv)>5 else 512
-arg=sys.argv; sys.argv=[arg[0],'x','8','8','1']; i=sp0=src.index("src=open('bild.py')"); exec(src[i:src.index('\n',i)]); sys.argv=arg; src=open('spiel.py').read() # Vorbild mit Werkstoffen
+arg=sys.argv; sys.argv=[arg[0],'x','8','8','1']; i=sp0=src.index("src=open(HIER+'/bild.py')"); exec(src[i:src.index('\n',i)]); sys.argv=arg; src=open(HIER+'/spiel.py').read() # Vorbild mit Werkstoffen
 HOCH={o.name:o for o in sc.collection.objects}
 for o in HOCH.values(): o.data.flip_normals() # form.py liefert die Flächen nach innen gedreht
 def aktiv(o,rest=()):

@@ -52,7 +52,7 @@ Ladereihenfolge: three.js, data.js, sim.js, kit.js, models-units.js, models-foes
 
 | Datei | liefert |
 |---|---|
-| js/models-units.js | `G.M.unit(key, lvl)` für alle 8 Klassen und 28 Fusionen |
+| js/models-units.js | `G.M.unit(key, lvl)` für alle 11 Klassen und 55 Fusionen |
 | js/models-foes.js | `G.M.enemy(key)` und `G.M.ally(kind)` |
 | js/models-world.js | `G.M.world()` → `{group, sun, update(t, {crows, sway}), setGrid(bool)}`: Gelände, Wald, Bach, Felsen, Burg, Dorf, Licht, Nebelwerte in `fog`, Raster |
 | js/view.js | Kamera, Figuren verwalten, Balken, Zustände, Effekte, Auswahl, Porträts. Baut selbst KEINE Modelle |
@@ -237,3 +237,22 @@ Aktiv nur mit `G.KOOP` (2 bis 6 Seiten), im Browser `index.html?koop=3&karte=123
 - **Wellen:** `S.sideComp(w)` gibt die Schar je Seite, `S.pressed(w)` die Seite, die es am härtesten trifft.
 - **Darstellung:** `V.setSide(i)` dreht die Kamera zur Seite. Mauerstück, Tor und Eckturm werden einmal gebaut und sechsmal aufgestellt (`bau-ring-*`), Pflanzen liegen in Kacheln, damit nur der sichtbare Teil gezeichnet wird. `js/life.js` läuft im Koop noch nicht.
 - **Tests:** `node test/koop.test.js` (2, 3, 4 und 6 Spieler), einzelne Karte mit `KARTE=42 node test/koop.test.js 3 5`.
+
+## Neue Klassen, Fallen und Effekte
+
+Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) mit ihren 27 Fusionen liegen in eigenen Dateien, damit zwei Leute gleichzeitig arbeiten können, ohne sich in die Quere zu kommen:
+
+| Datei | Inhalt | geladen |
+|---|---|---|
+| `js/acts-neu.js` | Verhalten, Fallen, Zustände: `G.ACTS_NEU(X)` → `{ acts, step, die }` | vor `sim.js` |
+| `js/models-neu.js` | Ausrüstung und Figuren: `G.M_NEU(helfer)` → `{ W, CL, FU }` | nach `figures.js`, vor `models-units.js` |
+| `js/effects-neu.js` | Effekte: `G.FX_NEU(X)`, Fallen auf dem Feld: `G.createTraps({ scene })` → `{ group, update(liste, dt, T), warm(), clear() }` | vor `effects.js` |
+| `js/tips-neu.js` | Texte für die Tooltips, ergänzt `G.TIPS` | nach `tips.js` |
+
+- **Aufgebot:** `S.pool` nennt die 8 von 11 Klassen, die ein Run anbietet (`G.ROSTER`). Es wird mitgespeichert; ältere Stände bekommen die ersten acht. Der Übungsplatz hat alle.
+- **Fallen:** `S.traps`, je `{ id, kind, x, z, r, owner, uses, wait, sprung, click, ttl, alive }`, `kind` ist `eisen`, `draht`, `pfahl`, `fass`, `nest`, `grab` oder `grube`. `sprung` läuft nach dem Auslösen hoch.
+- **Zustände am Gegner:** `root` (festgehalten), `sleep`, `lure` mit `lureTo`, `lit` mit `litF` (nimmt mehr Schaden), `taunt` mit `tauntT`, `hoist`, `motes`, `jig`. Am Trupp: `guard` (halber Schaden), `beam` (Winkel des Leuchtturms).
+- **Nacht:** `G.isNight(welle)` gilt für Regeln und Bild.
+- **Neue Effekte in `S.fx`:** `dig snap blast smoke firework crit spike hands notes rats shine snare bite dance flash star beam ward soul strings cage`. `blast` kennt `r`, `color`, `big` und `dirt`.
+- **Effekte und Kamera:** `FX.kick` ist die Stärke des Wackelns für dieses Bild, `FX.fight` sagt, ob gerade gekämpft wird. Beides setzt und liest `view.js`.
+- **Test:** `test/view.html?s=neu&k=alch+falle,licht` zeigt bestimmte Trupps im Kampf, `await fang('blast', 9)` in der Konsole hält den Moment eines Effekts fest.

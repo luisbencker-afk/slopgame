@@ -10,4 +10,4 @@ Mechanik-Prototyp eines Roguelike-Tower-Defense im düsteren Mittelalter: Trupps
 
 - **Texturen und Scans:** Poly Haven, CC0, siehe `prototyp/assets/HERKUNFT.md`
 
-Stand: spielbarer Prototyp mit zehn Wellen, 8 Klassen und 28 Verschmelzungen.
+Stand: spielbarer Prototyp mit zehn Wellen, 11 Klassen und 55 Verschmelzungen.

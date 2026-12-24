@@ -51,8 +51,11 @@ const num = n => Math.round(n).toLocaleString('de-DE');
 const dec = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const nameOf = k => G.def(k).name;
 // lange Fusionsnamen für die schmalen Ladenkarten
-const CUT = 'Pavesen-meister Spiegel-ritter Igel-phalanx Pech-träger Glocken-panzer Schwarm-träger Grabstein-wächter Schatten-jäger Ballisten-meister Brand-schütze Klang-schütze Königinnen-schütze Seelen-jäger Drachen-springer Pest-doktor Mitter-nacht Hornisse Schatten-dieb Blitz-fänger Banner-herr Honig-pikenier Knochen-pfähler Zeit-brauer Mutterkorn-brauer Flicken-meister Schwarm-dirigent Toten-geläut Motten-königin'.split(' ').reduce((o, w) => (o[w.replace('-', '')] = w.replace('-', '\u00ad'), o), {});
-const SHY = { wache: 'Schild\u00adwache', bogen: 'Bogen\u00adschütze', assa: 'Assas\u00adsine', speer: 'Speer\u00adträger', alch: 'Alche\u00admist', glocke: 'Glöck\u00adner', imker: 'Imker', toten: 'Toten\u00adgräber' };
+const CUT = 'Pavesen-meister Spiegel-ritter Igel-phalanx Pech-träger Glocken-panzer Schwarm-träger Grabstein-wächter Schatten-jäger Ballisten-meister Brand-schütze Klang-schütze Königinnen-schütze Seelen-jäger Drachen-springer Pest-doktor Mitter-nacht Hornisse Schatten-dieb Blitz-fänger Banner-herr Honig-pikenier Knochen-pfähler Zeit-brauer Mutterkorn-brauer Flicken-meister Schwarm-dirigent Toten-geläut Motten-königin Gruben-wächter Selbstschuss-bauer Schlingen-leger Pfahl-gräber Minen-leger Schellen-leger Erdwespen-hüter Grab-räuber Pfeif-schütze Schlangen-beschwörer Reigen-führer Mohn-brauer Kapell-meister Ratten-könig Toten-tänzer Leuchtturm-wärter Sternen-schütze Licht-lanzer Feuer-werker Nacht-wächter Glühwürmchen-hüter Seelen-lotse Puppen-spieler Licht-käfig Traum-wandler'.split(' ').reduce((o, w) => (o[w.replace('-', '')] = w.replace('-', '\u00ad'), o), {});
+const SHY = { wache: 'Schild\u00adwache', bogen: 'Bogen\u00adschütze', assa: 'Assas\u00adsine', speer: 'Speer\u00adträger', alch: 'Alche\u00admist', glocke: 'Glöck\u00adner', imker: 'Imker', toten: 'Toten\u00adgräber', falle: 'Fallen\u00adsteller', floete: 'Ratten\u00adfänger', licht: 'Laternen\u00adträger' };
+// Klassen, die in diesem Run nicht angeworben werden können; außerhalb eines Runs keine
+const absent = () => { const g = inRun() ? S : parked; return g && g.pool ? G.CLASS_KEYS.filter(k => !g.pool.includes(k)) : []; };
+const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const face = (key, px, cls) => { let src = EMPTY; try { src = V.portrait(key, px) || EMPTY; } catch (e) { console.warn('Porträt', key, e); } return h('img', { src, alt: '', class: cls, draggable: 'false' }); };
 const partsText = key => G.parts(key).map(nameOf).join(' + ');
@@ -266,7 +269,7 @@ function unitCard(u) {
   const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();
   const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key, r = S.combine(o, u); if (r) { joined(r, a, b); changed(); } } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
-  const list = base && G.CLASS_KEYS.filter(k => k !== u.key).map(k => {
+  const list = base && G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
     if (o) return [0, join(o, nameOf(key), `Jetzt mit ${nameOf(k)} verschmelzen`)];
     return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, 'mit ' + nameOf(k))))];
@@ -581,9 +584,9 @@ function bookDetail(k) {
 }
 function openBook(k) {
   if (k) bookKey = k; if (k && G.FUSIONS[k]) bookCls = null;
-  const body = h('div', { class: 'book' }), K = G.CLASS_KEYS;
+  const body = h('div', { class: 'book' }), K = G.CLASS_KEYS, away = absent();
   const pick = key => { bookKey = key; draw(); const f = body.querySelector(innerWidth < 1000 ? '.fus[aria-expanded=true]' : `.matrix [aria-pressed=true]`); if (f) f.focus({ preventScroll: innerWidth >= 1000 }); };
-  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': key, 'aria-pressed': String(key === bookKey), onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, nameOf(key)));
+  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': key, 'aria-pressed': String(key === bookKey), class: G.parts(key).some(p => away.includes(p)) ? 'away' : null, onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, SHY[key] || nameOf(key)));
   const draw = () => {
     if (innerWidth >= 1000) {
       const lit = G.parts(bookKey);
@@ -598,7 +601,7 @@ function openBook(k) {
   if (!G.def(bookKey)) bookKey = 'bogen+assa';
   draw(); const onSize = () => { if (!G.def(bookKey) && innerWidth >= 1000) bookKey = 'bogen+assa'; draw(); }; let was = innerWidth >= 1000;
   const rs = () => { if (was !== innerWidth >= 1000) { was = !was; onSize(); } }; addEventListener('resize', rs);
-  dialog('dBook', [dhead('Fusionsbuch', 'dBook'), body], { onclose: () => removeEventListener('resize', rs) });
+  dialog('dBook', [dhead('Fusionsbuch', 'dBook'), away.length > 0 && h('p', { class: 'roster' }, h('b', {}, 'In diesem Run nicht dabei: '), listed(away.map(nameOf)) + '.'), body], { onclose: () => removeEventListener('resize', rs) });
 }
 
 // ---------- Übungsplatz ----------
@@ -696,7 +699,7 @@ function enter(to, game) {
 function newRun(here) {
   if (KO && here !== true) return goto({ koop: KO, karte: newMap(), los: 1 }); // jeder Koop-Run bekommt eine neue Karte
   parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor }); if (KO) V.setSide(0); enter('run', g); persist();
-  if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); hint(0);
+  if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); hint(0);
 }
 function resume() {
   if (KO) try { const d = JSON.parse(mem.run); if (d.karte !== G.MAPSEED || d.koop !== KO) return goto({ koop: d.koop, karte: d.karte, weiter: 1 }); } catch { /* unten gemeldet */ }

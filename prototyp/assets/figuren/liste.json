@@ -1,3 +1,6 @@
 {
-  "figuren": {}
+  "figuren": {
+    "unit:wache": { "datei": "schildwache.glb", "feld": "schildwache-hauptmann.glb", "fern": "schildwache-fern.glb", "hoehe": 1.3 },
+    "man:wache": { "datei": "schildwache-trupp.glb", "fern": "schildwache-fern.glb", "hoehe": 1.3 }
+  }
 }

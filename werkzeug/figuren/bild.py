@@ -1,0 +1,27 @@
+import bpy,numpy as np,sys,math
+from mathutils import Vector
+out,W,H,sp=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]),int(sys.argv[4]); cams=sys.argv[5:]
+bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene; D=np.load('teile.npz')
+def mat(n,hell,dunkel,rau,met=1,rd=.25):
+    m=bpy.data.materials.new(n); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; g=t.nodes.new('ShaderNodeNewGeometry'); r=t.nodes.new('ShaderNodeValToRGB'); ao=t.nodes.new('ShaderNodeAmbientOcclusion'); ao.inputs['Distance'].default_value=.10; ao.samples=6; mu=t.nodes.new('ShaderNodeMath'); mu.operation='MULTIPLY'
+    at=t.nodes.new('ShaderNodeAttribute'); at.attribute_name='patina'; se=t.nodes.new('ShaderNodeSeparateColor'); no=t.nodes.new('ShaderNodeTexNoise'); no.inputs['Scale'].default_value=9; no.inputs['Detail'].default_value=8
+    def rech(op,x,y,c=None):
+        q=t.nodes.new('ShaderNodeMath'); q.operation=op
+        for i,w in enumerate((x,y,c)):
+            if w is None: continue
+            if isinstance(w,(int,float)): q.inputs[i].default_value=w
+            else: t.links.new(w,q.inputs[i])
+        return q.outputs[0]
+    L=t.links.new; L(at.outputs['Color'],se.inputs[0]); wert=rech('MULTIPLY',se.outputs[0],rech('MULTIPLY_ADD',no.outputs[0],.55,.32)); wert=rech('MULTIPLY_ADD',se.outputs[1],.55,wert); L(wert,r.inputs[0]); r.color_ramp.elements[0].position=.16; r.color_ramp.elements[1].position=.95; r.color_ramp.elements[0].color=(*dunkel,1); r.color_ramp.elements[1].color=(*hell,1); L(r.outputs[0],b.inputs['Base Color']); b.inputs['Metallic'].default_value=met; b.inputs['Roughness'].default_value=rau; return m
+M=dict(silber=mat('silber',(.50,.50,.52),(.006,.006,.007),.33),bronze=mat('bronze',(.52,.29,.13),(.010,.006,.003),.34),kupfer=mat('kupfer',(.44,.13,.075),(.010,.003,.002),.36),stoff=mat('stoff',(.050,.048,.052),(.004,.004,.005),.55,.35),holz=mat('holz',(.085,.080,.078),(.006,.005,.005),.45,.6),fels=mat('fels',(.10,.095,.09),(.006,.006,.006),.75,.0),dunkel=mat('dunkel',(.13,.13,.14),(.008,.008,.009),.42))
+for k in D.files:
+    if not k.endswith('|v'): continue
+    n=k[:-2]; me=bpy.data.meshes.new(n); v,t=D[k],D[n+'|t']; me.vertices.add(len(v)); me.vertices.foreach_set('co',v.ravel()); me.loops.add(len(t)*3); me.loops.foreach_set('vertex_index',t.ravel()); me.polygons.add(len(t)); me.polygons.foreach_set('loop_start',np.arange(0,len(t)*3,3)); me.update(); pa=me.color_attributes.new('patina','FLOAT_COLOR','POINT'); c4=np.ones((len(v),4),np.float32); c4[:,:2]=D[n+'|a']; pa.data.foreach_set('color',c4.ravel()); me.polygons.foreach_set('use_smooth',np.ones(len(t),bool)); me.validate(); o=bpy.data.objects.new(n,me); me.materials.append(M[str(D[n+'|m'])]); sc.collection.objects.link(o)
+def licht(p,sz,e,col,ziel=(0,0,1.4)):
+    l=bpy.data.lights.new('l','AREA'); l.size=sz; l.energy=e; l.color=col; o=bpy.data.objects.new('l',l); o.location=p; o.rotation_euler=(Vector(ziel)-Vector(p)).to_track_quat('-Z','Y').to_euler(); sc.collection.objects.link(o)
+licht((-3.2,-3.6,4.6),1.6,330,(1,.96,.90)); licht((3.8,-2.2,2.6),1.2,150,(.80,.88,1)); licht((2.4,3.2,3.6),1.5,420,(.85,.92,1)); licht((-2.8,2.6,2.6),1.2,260,(1,.72,.45)); licht((-1.6,-4.2,.35),1.4,130,(1,.86,.72),(0,0,.35)); licht((2.2,-4,.5),1.2,60,(.8,.88,1),(0,0,.5))
+w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.010,.010,.012,1)
+sc.render.engine='CYCLES'; sc.cycles.samples=sp; sc.cycles.use_denoising=True; sc.cycles.max_bounces=5; sc.render.threads_mode='FIXED'; sc.render.threads=4; sc.view_settings.view_transform='AgX'; sc.view_settings.look='AgX - Medium High Contrast'; sc.view_settings.exposure=.4
+sc.render.resolution_x,sc.render.resolution_y=W,H; ca=bpy.data.cameras.new('c'); co=bpy.data.objects.new('c',ca); sc.collection.objects.link(co); sc.camera=co; ca.lens=70
+for i,cm in enumerate(cams):
+    az,el,dist,zz=map(float,cm.split(',')); a=math.radians(az); e=math.radians(el); z=Vector((0,0,zz)); co.location=z+Vector((math.sin(a)*math.cos(e),-math.cos(a)*math.cos(e),math.sin(e)))*dist; co.rotation_euler=(z-co.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=f'{out}{i}.png'; bpy.ops.render.render(write_still=True)

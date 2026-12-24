@@ -6,3 +6,5 @@ Alle Texturen, Felsscans und das Himmelsbild in diesem Ordner stammen von [Poly 
 - 3D-Scans: rock_face_01, rock_face_02
 - Himmel: qwantani_sunset_puresky (`sky/sky_1k.hdr`)
 - Oberfläche (`ui/*.webp`): eigene Bilder aus `werkzeug/schmiede.py` und `werkzeug/werte.html`, Holz und Lack auf Grundlage von old_planks_02 und clay_plaster
+
+- `figuren/schildwache*.glb`: eigene Arbeit, gebaut mit `werkzeug/figuren/`.

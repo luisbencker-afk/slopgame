@@ -41,3 +41,7 @@
 
 ## Was das Spiel daraus macht
 Porträts und einzelne Figuren zeigen das Modell in voller Güte. In den Trupps stehen Hunderte Männer: Dort wird es auf höchstens etwa 3.000 Dreiecke je Mann verkleinert (Hauptmann 6.000), die Texturfarbe wandert in die Ecken, und jede Ecke folgt ihrem stärksten Knochen. Code: `js/figures-glb.js`.
+
+## Eigene Fassungen fürs Schlachtfeld
+Bei detailreichen Modellen zerreißt das automatische Verkleinern dünne Platten. Dafür gibt es zwei Angaben: `"feld"` (Hauptmann, bis rund 6000 Dreiecke) und `"fern"` (Schatten, Gefallene, schwache Rechner, rund 1300). Die Mannschaft bekommt einen eigenen Eintrag `man:…` mit höchstens 3000 Dreiecken. Diese Dateien nimmt das Spiel unverändert. Teilen sich alle Werkstoffe eines Modells dasselbe Bild, bleiben Textur und Normalen auch im Trupp erhalten.
+`"blick"`: Drehung der Figur auf der Karte in Grad (üblich 14). Vorbild: `unit:wache` und `man:wache` in `liste.json`, gebaut mit `werkzeug/figuren/`.

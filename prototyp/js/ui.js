@@ -522,27 +522,41 @@ function tierText(b) {
 }
 const splitCurse = b => { const [a, c] = b.desc.split(/\s*Fluch:\s*/); return [a, c]; };
 const curseEl = c => c && h('span', { class: 'curse' }, 'Fluch: ' + c);
-function spiritCard(id, b, pick, i) {
+function stoneCard(id, b, pick, i) {
   const [good, curse] = splitCurse(b);
   return h('button', { type: 'button', class: 'spirit' + (id === 'ahne' ? ' kin' : ''), style: `--i:${i}`, onclick: pick }, h('span', { class: 'sig' }, icon(b.g)), h('h3', {}, b.ghost.name), h('span', { class: 'death' }, b.ghost.death),
     h('span', { class: 'gift' }, b.name), h('span', {}, good), curseEl(curse), h('span', { class: 'tier' }, rankTag(b), tierText(b)));
 }
+// Die Ahnen erscheinen als durchscheinende Gestalten über dem Schlachtfeld; jede leiht sich den Körper eines Trupps
+const BODY = { balduin: 'wache+toten', isolde: 'bogen+assa', knut: 'toten+falle', mechthild: 'licht', kunibert: 'wache', zwilling: 'assa', walburga: 'glocke+licht', namenlos: 'toten+floete' };
+const calmly = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function ghostCard(id, b, pick, i) {
+  const [good, curse] = splitCurse(b), body = BODY[b.g] || (S.ancestor && S.ancestor.cls) || 'wache', shape = cls => face(body, 512, cls);
+  return h('button', { type: 'button', class: `ghost g-${b.g} t-${b.tier}`, style: `--i:${i}`, onclick: pick },
+    h('span', { class: 'shade', 'aria-hidden': 'true' }, h('span', { class: 'ray' }), h('span', { class: 'halo' }, icon(b.g)), h('span', { class: 'body' }, shape('echo'), shape('self'))),
+    h('span', { class: 'words' }, h('h3', {}, b.ghost.name), h('span', { class: 'death' }, b.ghost.death), h('span', { class: 'gift' }, b.name), h('span', { class: 'does' }, good), curseEl(curse), h('span', { class: 'tier' }, tierText(b))));
+}
 const lootCard = (b, pick) => h('button', { type: 'button', class: 'loot ' + rankOf(b), onclick: pick }, h('span', { class: 'from' }, rankTag(b), b.source), h('b', {}, b.name), h('span', {}, splitCurse(b)[0]), curseEl(splitCurse(b)[1]));
-// Glutfunken, während die Geister sprechen
+// Lichtpunkte, die aufsteigen, während die Geister sprechen
 const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2.5 + Math.random() * 3).toFixed(1)}px;--d:${(5 + Math.random() * 6).toFixed(1)}s;--w:${(-Math.random() * 10).toFixed(1)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px` })));
 function openBless() {
   if ($('#dBless')) return;
   const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch';
-  const done = id => {
+  let fixed = false;
+  const done = (id, el) => { // Der Gewählte flammt auf, die anderen verwehen, dann geht es weiter
+    if (fixed) return; fixed = true; const d = $('#dBless'); if (!ghosts || calmly()) return finish(id);
+    d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && finish(id), id ? 900 : 450);
+  };
+  const g = S, finish = id => {
     const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); $('#dBless').close();
     if (id) say(id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
     if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
     hideHint(); mem.hints = 1; changed();
   };
   const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => b.ghost ? spiritCard(id, b, () => done(id), i) : lootCard(b, () => done(id)))),
-    btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
-  d.classList.add(ghosts ? 'visit' : 'spoils'); if (ghosts) d.prepend(embers(34));
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost ? ghostCard(id, b, e => done(id, e.currentTarget), i) : b.ghost ? stoneCard(id, b, () => done(id), i) : lootCard(b, () => done(id)))),
+    btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
+  d.classList.add(ghosts ? 'visit' : 'spoils'); if (ghosts) { document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); }
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
 function byRank(ids) {

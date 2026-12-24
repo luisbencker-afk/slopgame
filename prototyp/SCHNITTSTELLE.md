@@ -235,7 +235,8 @@ Aktiv nur mit `G.KOOP` (2 bis 6 Seiten), im Browser `index.html?koop=3&karte=123
 - **Kommandant:** `G.command(spieler, x, z)` 0..1, Werte in `G.CFG.COMMAND`. Er steht auf dem Torhaus und stärkt nur eigene Trupps, auch auf fremden Seiten.
 - **Spieler:** `S.players[i]` = Gold, Reserve, Laden, Gratiswürfe. `S.gold`, `S.bench` usw. meinen immer den Spieler `S.cur`. Trupps tragen `owner`, bewegen und verkaufen darf nur der Besitzer. Die Obergrenze gilt je Spieler (`S.fielded()`). Burg und Boni sind gemeinsam.
 - **Wellen:** `S.sideComp(w)` gibt die Schar je Seite, `S.pressed(w)` die Seite, die es am härtesten trifft.
-- **Darstellung:** `V.setSide(i)` dreht die Kamera zur Seite. Mauerstück, Tor und Eckturm werden einmal gebaut und sechsmal aufgestellt (`bau-ring-*`), Pflanzen liegen in Kacheln, damit nur der sichtbare Teil gezeichnet wird. `js/life.js` läuft im Koop noch nicht.
+- **Darstellung:** `V.setSide(i)` dreht die Kamera zur Seite. Mauerstück, Tor und Eckturm werden einmal gebaut und sechsmal aufgestellt (`bau-ring-*`), Pflanzen liegen in Kacheln, damit nur der sichtbare Teil gezeichnet wird. `js/life.js` läuft nur im Solo, im Koop übernimmt `js/life-koop.js`.
+- **Burghof:** `js/world-yard.js` baut Platz, Straßen und sechs Viertel (`G.YARD`, `G.quarterAt(k,x,z)`): Schmiede, Kapelle, Markt, Stall, Lager, Brunnen. `G.WORLD_SPOTS.yard` nennt Höhe und Maße, `G.WORLD_SPOTS.flames` alle Feuerstellen `{x,y,z,s}`. `js/life-koop.js` zeichnet Bewohner, Wachen, Tiere, Flammen und Funken.
 - **Tests:** `node test/koop.test.js` (2, 3, 4 und 6 Spieler), einzelne Karte mit `KARTE=42 node test/koop.test.js 3 5`.
 
 ## Neue Klassen, Fallen und Effekte
@@ -256,3 +257,7 @@ Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) 
 - **Neue Effekte in `S.fx`:** `dig snap blast smoke firework crit spike hands notes rats shine snare bite dance flash star beam ward soul strings cage`. `blast` kennt `r`, `color`, `big` und `dirt`.
 - **Effekte und Kamera:** `FX.kick` ist die Stärke des Wackelns für dieses Bild, `FX.fight` sagt, ob gerade gekämpft wird. Beides setzt und liest `view.js`.
 - **Test:** `test/view.html?s=neu&k=alch+falle,licht` zeigt bestimmte Trupps im Kampf, `await fang('blast', 9)` in der Konsole hält den Moment eines Effekts fest.
+
+## Ladebild und Auswahl
+- `js/load.js` läuft vor allen anderen Skripten: `LOADVIEW.set(0..1)`, `LOADVIEW.done()`. Das Bild ist eine Aufnahme aus dem Spiel (`assets/ui/burg-nacht.jpg`), bewegt wird nur `transform` und `opacity`.
+- Die Ahnen (`ghostCard` in `js/ui.js`) stehen als Geister über dem sichtbaren Schlachtfeld, `BODY` nennt ihre Figur; solange sie da sind, trägt `body` die Klasse `haunted`. Beute und Handel nutzen die Karte `boonCard` mit einer Figur aus `V.portrait`. Welche Figur zu welcher Beute gehört, steht in `BRINGS`. Neue Einträge dort ergänzen, sonst erscheint nur ein Symbol.

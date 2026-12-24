@@ -67,6 +67,7 @@ const getShapes = () => {
   return F;
 };
 
+G.M.lifeShapes = getShapes;
 G.M.life = () => {
   const F = getShapes(), group = new THREE.Group(); group.name = 'leben';
   const calm = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);

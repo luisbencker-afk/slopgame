@@ -39,7 +39,6 @@ function flowField(rng, route) {
   return d;
 }
 
-G.mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 G.createGame = function (opts = {}) {
   const seed = opts.seed ?? (Math.random() * 1e9) | 0, rng = G.mulberry(seed);
@@ -412,7 +411,7 @@ G.createGame = function (opts = {}) {
     const a = Math.ceil(n * (.4 + r() * .15)), b = Math.ceil((n - a) * .6); add(kinds[0], a); add(kinds[1], b); add(kinds[2], n - a - b); return out;
   };
   // Koop: jede Seite bekommt ihre eigene Schar. Ab KOOP.FROM trifft es eine Seite härter, dort hilft man sich aus
-  S.pressed = w => { if (N < 2 || w < C.KOOP.FROM) return -1; let s = 0, was = -1; for (let i = C.KOOP.FROM; i <= w; i++) { s = (G.mulberry(S.trail + i * 7919)() * N) | 0; if (s === was) s = (s + 1) % N; was = s; } return s; };
+  S.pressed = w => { if (N < 2 || w < C.KOOP.FROM) return -1; let s = 0, was = -1; for (let i = C.KOOP.FROM; i <= w; i++) { s = (G.mulberry(S.trail + i * 7919)() * N) | 0; if (s === was && N > 2) s = (s + 1) % N; was = s; } return s; };
   S.sideComp = w => {
     const base = S.composition(w); if (N < 2) return [base]; const hard = S.pressed(w);
     return S.players.map((_, i) => { const o = {}; for (const [k, n] of Object.entries(base)) { const boss = G.ENEMIES[k].boss, m = hard < 0 ? n : boss ? (i === hard ? n : 0) : Math.max(1, Math.round(n * (i === hard ? C.KOOP.PRESS : C.KOOP.CALM))); if (m) o[k] = m; } return o; });
@@ -684,11 +683,11 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { koop: N, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
-    if (!d || d.v !== 2 || (d.koop || 1) !== N || !(d.castle > 0) || !['prep', 'bless', 'won'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
+    if (!d || d.v !== 2 || (d.koop || 1) !== N || N > 1 && d.karte !== G.MAPSEED || !(d.castle > 0) || !['prep', 'bless', 'won'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
     if (d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); wall(); // ältere Stände kennen manches nicht oder anders

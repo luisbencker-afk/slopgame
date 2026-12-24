@@ -1,17 +1,28 @@
 // Koop-Karte: sechseckige Burg in der Mitte, ringsum eine durchgehende Landschaft, eine Seite je Spieler.
 // Wirkt nur, wenn G.KOOP (Spielerzahl 2..6) gesetzt ist. Im Browser: index.html?koop=3. Ersetzt dann alle Funktionen aus terrain.js.
 // Begriffe: Tiefe G.prog(x,z) = wie x auf der Solo-Karte (0 Waldrand .. 23.2 Tor). Seite i hat ein eigenes, gedrehtes Koordinatensystem:
+// Das Gelände entsteht aus dem Kartensamen G.MAPSEED (?karte=123): Hügel, Wege, Bach, Nebenarme, Teiche, Felsen. Gleicher Samen = gleiche Karte.
+// Unfaire oder unpassierbare Entwürfe werden verworfen (G.mapCheck), der nächste Entwurf folgt ebenfalls aus dem Samen.
 // G.toLocal(i,x,z) → [lx,lz], G.toWorld(i,lx,lz) → [x,z]; darin liegt die Solo-Karte (24 × 13). Seite 0 schaut nach −x, Seite 1 folgt im Uhrzeigersinn von oben gesehen nach +z.
 {
-const C = G.CFG, ask = typeof location !== 'undefined' && new URLSearchParams(location.search).get('koop');
-if (ask) G.KOOP = Math.max(2, Math.min(6, ask | 0 || 2));
+// Wahl aus der Adresse; auf claude.ai kommen Adressparameter nicht an, dort liegt sie in sessionStorage (siehe goto in js/ui.js)
+const C = G.CFG, web = typeof location !== 'undefined'; let wish = web ? new URLSearchParams(location.search) : null;
+if (web && !wish.has('koop') && window.claude) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
+const ask = web && wish.get('koop'); G.WISH = wish;
+if (ask) {
+  G.KOOP = Math.max(2, Math.min(6, ask | 0 || 2)); const q = wish, k = parseInt(q.get('karte'), 10);
+  G.MAPSEED = k > 0 ? k % 1e6 : 1 + Math.floor(Math.random() * 999999);
+  if (!(k > 0) && !window.claude) { q.set('karte', G.MAPSEED); try { history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } } // Neuladen behält die Karte
+}
 // Solo: Tiefe ist x, nach außen ist −x
 G.prog = (x, z) => x; G.outward = () => [-1, 0]; G.sideOf = () => 0; G.SIDES = 1;
+G.faceOut = (x, z) => { const [a, b] = G.outward(x, z); return Math.atan2(a, b); }; // Blickrichtung zum Wald
 G.command = () => 0; // Kommandantenbonus 0..1
 if (G.KOOP) {
-  const N = G.SIDES = G.KOOP, { ridge, smooth, clamp, noise, smax, finish, heightRange, T, RIDGE, SOUTH, ROUTES, ROCKS } = G.TERRA;
+  const N = G.SIDES = G.KOOP, { smooth, clamp, noise: noise0, smax, finish, heightRange, T } = G.TERRA;
   const PI = Math.PI, AP = 6.5 * Math.sqrt(3), WALL = 24.2, R = AP + WALL, O = 38; // AP: Abstand Mitte bis Mauer, Mauerlänge 13; O: Mitte der Karte
   C.W = C.H = O * 2; C.BUILD_MIN = 0; C.BUILD_MAX = C.W - 1;
+  G.MAPSEED = G.MAPSEED || 1; let noise = noise0;
   G.CENTER = { x: O, z: O, ap: AP, r: R };
 
   // ---------- Seiten ----------
@@ -23,6 +34,7 @@ if (G.KOOP) {
   G.toWorld = (i, lx, lz) => { const d = AP + WALL - lx, l = flip(i) ? 6.5 - lz : lz - 6.5; return [O + OUT[i][0] * d + LAT[i][0] * l, O + OUT[i][1] * d + LAT[i][1] * l]; };
   const rel = (x, z) => wrap(PI - Math.atan2(z - O, x - O)) / (PI / 3); // Winkel in Seiten: 0 = Mitte Seite 0, .5 = Grenze zu Seite 1
   const sideAt = (x, z) => ((Math.round(rel(x, z)) % 6) + 6) % 6;
+  G.OUT = OUT;
   G.sideOf = (x, z) => { const s = sideAt(x, z); if (s < N) return s; const t = ((rel(x, z) % 6) + 6) % 6; return t < (N - 1 + 6) / 2 ? N - 1 : 0; };
   // Tiefe: innen folgt sie der sechseckigen Mauer, nach außen wird daraus ein Kreis
   G.prog = (x, z) => { const a = x - O, b = z - O, r = Math.hypot(a, b); if (r < .01) return WALL + AP; const t = rel(x, z), q = (t - Math.round(t)) * PI / 3, w = AP / Math.cos(q); return r <= w ? WALL + (w - r) : WALL * (1 - (r - w) / (R - w)); };
@@ -34,87 +46,103 @@ if (G.KOOP) {
   };
   const inPlay = (x, z) => N === 6 || G.reach(x, z) > 0;
 
-  // ---------- Tore, Wege, Grenzland ----------
+  // Punkt aus Richtung (in Seiten, 0 = Mitte Seite 0) und Tiefe; side: seitlicher Versatz in Feldern
+  const at = (t, p, side = 0) => { const q = (t - Math.round(t)) * PI / 3, w = AP / Math.cos(q), r = p > WALL ? w - (p - WALL) : w + (1 - p / WALL) * (R - w), a = PI - t * PI / 3 - side / r; return [O + Math.cos(a) * r, O + Math.sin(a) * r]; };
+  const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+  const lineD = (L, x, z) => { let d = 99; for (let i = 1; i < L.length; i++) d = Math.min(d, segD(x, z, L[i - 1], L[i])); return d; };
+  const table = (x0, z0, x1, z1, st, f) => { // vorgerechnetes Raster mit weichem Zwischenwert
+    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, d = new Float32Array(nx * nz), k = 1 / st; for (let j = 0, n = 0; j < nz; j++) for (let i = 0; i < nx; i++) d[n++] = f(x0 + i * st, z0 + j * st);
+    return (x, z) => { const u = clamp((x - x0) * k, 0, nx - 1.001), v = clamp((z - z0) * k, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, n = j * nx + i; return (d[n] * (1 - f) + d[n + 1] * f) * (1 - g) + (d[n + nx] * (1 - f) + d[n + nx + 1] * f) * g; };
+  };
+  // ---------- Tore und Kommandanten: auf jeder Karte gleich ----------
   const W2 = (i, p) => G.toWorld(i, ...p);
   G.GATES = Array.from({ length: N }, (_, i) => { const [x, z] = W2(i, [C.CASTLE_X, 6.5]); return { x, z }; }); G.GATE = G.GATES[0];
   G.COMMANDERS = Array.from({ length: N }, (_, i) => { const [x, z] = W2(i, [WALL + .5, 6.5]); return { x, z }; });
   G.command = (owner, x, z) => { const k = G.COMMANDERS[owner]; return k ? clamp((C.COMMAND.REACH - Math.hypot(x - k.x, z - k.z)) / (C.COMMAND.REACH - C.COMMAND.FULL), 0, 1) : 0; };
-  // Grenze b liegt zwischen Seite b und b + 1; along: Abstand von der Burgecke, off: seitlicher Versatz
-  const CORNER = AP / Math.cos(PI / 6), borderAng = b => ang(b) - PI / 6;
-  const onBorder = (b, along, off = 0) => { const a = borderAng(b), r = CORNER + along; return [O + Math.cos(a) * r + Math.sin(a) * off, O + Math.sin(a) * r - Math.cos(a) * off]; };
-  const BORDERS = Array.from({ length: N === 6 ? 6 : N - 1 }, (_, b) => b);
-  G.MOUNDS = BORDERS.map(b => { const [x, z] = onBorder(b, 10.5); return { x, z, a: b, b: (b + 1) % 6 }; });
-  G.ROUTE_SIDE = []; G.ROUTES = [];
-  const route = (side, pts) => { G.ROUTES.push(pts); G.ROUTE_SIDE.push(side); };
-  for (let i = 0; i < N; i++) for (const r of ROUTES) route(i, r.map(p => W2(i, p)));
-  // Grenzwege laufen links und rechts am Grenzhügel vorbei zum Tor der jeweiligen Seite
-  for (const b of BORDERS) for (const [side, s] of [[b, -1], [(b + 1) % 6, 1]]) {
-    const lz = v => { const [x, z] = onBorder(b, 6, s * 6); return G.toLocal(side, x, z)[1] > 6.5 ? 6.5 + v : 6.5 - v; };
-    route(side, [onBorder(b, 34), onBorder(b, 26), onBorder(b, 19, s * .6), onBorder(b, 14.5, s * 3.6), onBorder(b, 9, s * 4.8), W2(side, [18, lz(6)]), W2(side, [21.2, lz(2.4)]), W2(side, [23.8, 6.5])]);
-  }
+  const BORDERS = Array.from({ length: N === 6 ? 6 : N - 1 }, (_, b) => b); // Grenze b liegt zwischen Seite b und b + 1
   G.routesOf = i => G.ROUTES.filter((_, k) => G.ROUTE_SIDE[k] === i);
-
-  // ---------- Bach: schlängelt sich als Ring um die Burg ----------
-  const bend = a => 5 + Math.sin(a * 5 + .4) * .75 + Math.sin(a * 11 + 1) * .4 + Math.sin(a * 17 + 2) * .18;
-  G.streamOff = (x, z) => G.prog(x, z) - bend(Math.atan2(z - O, x - O)); // Abstand zur Bachmitte
-  G.streamPoint = a => { // Punkt der Bachmitte in Richtung a
-    const dx = Math.cos(a), dz = Math.sin(a), want = bend(a); let lo = CORNER, hi = R; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (G.prog(O + dx * m, O + dz * m) > want) lo = m; else hi = m; } return [O + dx * lo, O + dz * lo];
-  };
-  const cross = (i, lz) => { const [x, z] = W2(i, [5, lz]), a = Math.atan2(z - O, x - O), p = G.streamPoint(a); return { x: p[0], z: p[1], a }; };
-  G.BRIDGES = Array.from({ length: N }, (_, i) => ({ ...cross(i, 10.5), len: 2.7, wide: 1.1 })); G.BRIDGE = G.BRIDGES[0];
-  G.FORDS = [...Array.from({ length: N }, (_, i) => cross(i, 5.6)), ...BORDERS.map(b => { const p = G.streamPoint(borderAng(b)); return { x: p[0], z: p[1], a: borderAng(b) }; })]; G.FORD = G.FORDS[0];
-  const bridgeAt = (x, z) => { for (const b of G.BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 4) continue; const c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < b.len / 2 && Math.abs(v) < b.wide / 2) return 1 - (u / (b.len / 2)) ** 2; } return -1; };
   G.streamX = () => -1e3; G.waterY = () => -.2;
-  G.inWater = (x, z) => Math.abs(G.streamOff(x, z)) < .72 && bridgeAt(x, z) < 0;
+
+  const build = seed => {
+  const rng = G.mulberry(seed), rr = (a, b) => a + rng() * (b - a), nx = rr(0, 400), nz = rr(0, 400); noise = (x, z) => noise0(x + nx, z + nz);
+
+  // ---------- Bach: schlängelt sich als Ring um die Burg, mal nah, mal fern; dazu Nebenarme und Teiche ----------
+  const base = rr(4.4, 7), waves = [[2, rr(.2, .9)], [3, rr(.2, .9)], [5, rr(.3, .8)], [11, rr(.2, .4)], [17, rr(.1, .2)]].map(([n, k]) => [n, k, rr(0, 6.28)]);
+  const bend = a => Math.max(3.4, base + waves.reduce((s, [n, k, q]) => s + Math.sin(a * n + q) * k, 0));
+  const dirOf = t => PI - t * PI / 3, ringAt = t => bend(dirOf(t));
+  G.WATERS = []; G.PONDS = []; // Nebenarme { line, w (halbe Breite) }, Teiche { x, z, r }
+  for (let i = 0; i < 6; i++) { const kind = rng(), t = i + rr(-.3, .3), s = rng() < .5 ? -1 : 1, deep = rr(10, 14.5), k0 = rr(0, 6), wob = (k, n) => Math.sin(k * n + k0) * .9;
+    const vary = [rng(), rng(), rng()];
+    if (kind < .4) { const L = [], n = 14; for (let k = 0; k <= n; k++) { const q = k / n, u = t + s * q * .16; L.push(at(u, ringAt(u) + (deep - ringAt(u)) * q, wob(k, .8))); } const [x, z] = L[n]; G.WATERS.push({ line: L, w: .5 }); G.PONDS.push({ x, z, r: 1.3 + vary[0] * .8 }); } // Teich mit Abfluss
+    else if (kind < .75) { const L = [], n = 26, wide = .3 + vary[0] * .16; for (let k = 0; k <= n; k++) { const q = k / n, u = t + (q - .5) * 2 * wide, up = Math.sin(q * PI) ** .7; L.push(at(u, ringAt(u) + (deep - ringAt(u)) * up, wob(k, .7) * up)); } G.WATERS.push({ line: L, w: .6 }); } // Nebenarm, der eine Insel umschließt
+    { const L = []; for (let k = 0; k <= 16; k++) { const u = i + .15 + vary[1] * .7; L.push(at(u + (vary[2] - .5) * k * .012, ringAt(u) - k * 2.4, wob(k, .9) * 1.2)); } if (vary[2] < .6) G.WATERS.push({ line: L, w: .5 }); } // Zulauf aus dem Wald
+  }
+  // Abstand zum Wasser: < .72 = nass, außen in Feldern ab der Bachmitte gezählt
+  const wetness = (x, z) => { let s = Math.abs(G.prog(x, z) - bend(Math.atan2(z - O, x - O))); const add = e => { s = Math.min(s, e); };
+    for (const { line, w } of G.WATERS) { const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
+  const water = table(0, 0, C.W, C.H, .2, wetness); G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? water(x, z) : wetness(x, z);
+
+  // ---------- Wege: je Seite zwei eigene, an jeder Grenze einer für jede der beiden Seiten ----------
+  G.ROUTE_SIDE = []; G.ROUTES = []; const route = (side, pts) => { G.ROUTES.push(pts); G.ROUTE_SIDE.push(side); };
+  for (let i = 0; i < N; i++) { const m = rng() < .5 ? 1 : -1; for (const s of [-m, m]) {
+    const a = rr(3.5, 9) * s, b = rr(.6, 1.7), q = rr(0, 6), f = rr(.24, .4), pts = []; for (const p of [-12, -6, -2, 1.5, 5, 8.5, 12, 15.5, 18.8]) pts.push(at(i, p, a * clamp(1 - p / 23, 0, 1) ** .8 + Math.sin(p * f + q) * b * clamp((23 - p) / 8, 0, 1)));
+    route(i, [...pts, W2(i, [21.4, 6.5 + rr(-.6, .6)]), W2(i, [23.8, 6.5])]); } }
+  for (const b of BORDERS) { const t0 = rr(-.04, .04); for (const [side, s] of [[b, -1], [b + 1, 1]]) { const w = rr(.1, .17), pts = []; for (const [p, k] of [[-12, 0], [-5, 0], [0, .1], [4, .5], [8, 1], [12, 1.3], [16, 1.9]]) pts.push(at(b + .5 + t0 + s * w * k, p, rr(-.7, .7))); route(side % 6, [...pts, at(side - s * .13, 19.6), W2(side % 6, [21.7, 6.5]), W2(side % 6, [23.8, 6.5])]); } }
+
+  // Brücken und Furten: wo Wege den Bachring kreuzen
+  const cross = L => { for (let i = 1; i < L.length; i++) for (let k = 0; k < 20; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 20, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 20, a = Math.atan2(z - O, x - O); if (G.prog(x, z) > bend(a)) return { x, z, a }; } return { x: L[3][0], z: L[3][1], a: 0 }; };
+  G.BRIDGES = Array.from({ length: N }, (_, i) => ({ ...cross(G.ROUTES[i * 2]), len: 2.7, wide: 1.1 })); G.BRIDGE = G.BRIDGES[0];
+  G.FORDS = G.ROUTES.map((L, k) => k < N * 2 && k % 2 === 0 ? null : cross(L)).filter(Boolean); G.FORD = G.FORDS[0];
+  const bridgeAt = (x, z) => { for (const b of G.BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 4) continue; const c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < b.len / 2 && Math.abs(v) < b.wide / 2) return 1 - (u / (b.len / 2)) ** 2; } return -1; };
+  G.inWater = (x, z) => G.waterDist(x, z) < .72 && bridgeAt(x, z) < 0;
+
+  // ---------- Hügel: drei je Seite, reihum über den ganzen Ring verteilt, also auch auf den Grenzen. Eine Flanke steil, die andere begehbar ----------
+  const HILLS = []; G.MOUNDS = []; const swell = rr(.3, .8);
+  for (let k = 0; k < 18; k++) { const t = k / 3 + rr(-.13, .13), big = k % 3 === (k / 3 | 0) % 2 ? 1 : 0, p = rr(9.5, 17), [x, z] = at(t, p), dir = rr(0, PI), len = big ? rr(2, 5) : rr(.5, 3), turn = rr(-.8, .8), pts = [[x, z]];
+    for (const s of [1, -1]) { const a = dir + turn * s + (s < 0 ? PI : 0), q = [x + Math.cos(a) * len / 2, z + Math.sin(a) * len / 2]; s > 0 ? pts.push(q) : pts.unshift(q); }
+    HILLS.push({ x, z, pts, h: big ? rr(1.75, 2.4) : rr(1, 1.9), flat: big ? rr(1.1, 1.7) : rr(.8, 1.3), cliff: rr(0, 6.28), steep: rr(1.1, 1.7), soft: rr(2.6, 4) }); if (Math.abs(t - Math.round(t)) > .3) G.MOUNDS.push({ x, z }); }
+  const hill = (H, x, z) => { if (Math.abs(x - H.x) > 9 || Math.abs(z - H.z) > 9) return 0; const d = lineD(H.pts, x, z) - H.flat; if (d <= 0) return H.h; const a = .5 + .5 * Math.cos(Math.atan2(z - H.z, x - H.x) - H.cliff), w = H.soft + (H.steep - H.soft) * smooth(.45, .8, a); return H.h * (1 - smooth(0, w, d)); };
 
   // ---------- Höhen ----------
   function raw(x, z) {
     const p0 = G.prog(x, z); if (p0 > WALL + 2) return 1.8;
     const wx = x + (noise(x * .5 + 3, z * .5) - .5) * 1.5 + (noise(x * 1.3, z * 1.3 + 9) - .5) * .55, wz = z + (noise(x * .5, z * .5 + 17) - .5) * 1.4 + (noise(x * 1.3 + 31, z * 1.3) - .5) * .55;
     let h = 0;
-    if (p0 > 1) {
-      for (let i = 0; i < 6; i++) { const [lx, lz] = G.toLocal(i, wx, wz); if (lx < 3 || lx > 24 || lz < -8 || lz > 13) continue; h = smax(h, Math.max(ridge(lx, Math.max(lz, -.2), RIDGE), ridge(lx, lz, SOUTH)), .3); }
-      for (let b = 0; b < 6; b++) { // Grenzhügel: länglicher Rücken quer zur Grenze, oben flach
-        const a = borderAng(b), dx = wx - O, dz = wz - O, u = dx * Math.cos(a) + dz * Math.sin(a) - CORNER - 10.5, v = dx * Math.sin(a) - dz * Math.cos(a), d = Math.hypot(u, Math.max(0, Math.abs(v) - .9));
-        if (d < 5) h = smax(h, 1.75 * (1 - smooth(1.35, 3.5, d)), .4);
-      }
-    }
+    if (p0 > -8) for (const H of HILLS) { const q = hill(H, wx, wz); if (q > .01) h = smax(h, q, .35); }
+    h *= smooth(-5, 3, p0);
     const p = G.prog(wx, wz);
     h = smax(h, smooth(16.2, 23.4, p) * 1.75, .7);
-    h += (noise(x * .33 + 8, z * .33) - .5) * .34 + (noise(x * .9, z * .9 + 4) - .5) * .2 + (noise(x * 2.6 + 1, z * 2.6) - .5) * .09;
+    h += (noise(x * .33 + 8, z * .33) - .5) * .34 + (noise(x * .13 + 2, z * .13) - .5) * swell + (noise(x * .9, z * .9 + 4) - .5) * .2 + (noise(x * 2.6 + 1, z * 2.6) - .5) * .09;
     h += smooth(2.5, -9, p) * 1.3 + smooth(-14, -40, p0) * 4;
     const plate = smooth(23, 24, p0); h += (1.8 - h) * plate;
-    const s = Math.abs(G.streamOff(x, z)), au = Math.exp(-((s / 2.1) ** 2)); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
+    const s = G.waterDist(x, z), au = Math.exp(-((s / 2.1) ** 2)); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
     h -= .5 * Math.exp(-((s / .68) ** 4));
     if (s < 1.5) for (const f of G.FORDS) { const d = Math.abs((x - f.x) * Math.sin(f.a) - (z - f.z) * Math.cos(f.a)); if (d < 2.5 && (x - f.x) ** 2 + (z - f.z) ** 2 < 9) h += .2 * Math.exp(-((d / .75) ** 2) - (s / .9) ** 4); }
     return h;
   }
-  const table = (x0, z0, x1, z1, st) => {
-    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, d = new Float32Array(nx * nz), k = 1 / st; for (let j = 0, n = 0; j < nz; j++) for (let i = 0; i < nx; i++) d[n++] = raw(x0 + i * st, z0 + j * st);
-    return (x, z) => { const u = clamp((x - x0) * k, 0, nx - 1.001), v = clamp((z - z0) * k, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, n = j * nx + i; return (d[n] * (1 - f) + d[n + 1] * f) * (1 - g) + (d[n + nx] * (1 - f) + d[n + nx + 1] * f) * g; };
-  };
   let near = null, wide = null;
-  G.land = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (near || (near = table(0, 0, C.W, C.H, .2)))(x, z) : (wide || (wide = table(-40, -40, C.W + 40, C.H + 40, .8)))(x, z);
+  G.land = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (near || (near = table(0, 0, C.W, C.H, .2, raw)))(x, z) : (wide || (wide = table(-40, -40, C.W + 40, C.H + 40, .8, raw)))(x, z);
   G.height = (x, z) => { const h = G.land(x, z), b = bridgeAt(x, z); return b < 0 ? h : Math.max(h, .16 + .1 * b); };
 
+  G.slopeRaw = (x, z) => Math.hypot(G.land(x + .3, z) - G.land(x - .3, z), G.land(x, z + .3) - G.land(x, z - .3)) / .6;
   // ---------- Felder ----------
-  const cellOf = p => p.map(Math.floor), key = (c, r) => c * 128 + r, memo = f => { const m = new Map(); return (c, r) => { const k = key(c, r); let v = m.get(k); if (v === undefined) m.set(k, v = f(c, r)); return v; }; };
-  G.ROCKS = []; for (let i = 0; i < N; i++) for (const [c, r] of ROCKS) G.ROCKS.push(cellOf(W2(i, [c + .5, r + .5])));
-  for (const b of BORDERS) for (const [a, o] of [[4, 0], [17.5, -2.4], [17, 2.6]]) G.ROCKS.push(cellOf(onBorder(b, a, o)));
+  const key = (c, r) => c * 128 + r, memo = f => { const m = new Map(); return (c, r) => { const k = key(c, r); let v = m.get(k); if (v === undefined) m.set(k, v = f(c, r)); return v; }; };
+  // jeder zweite Fels ist ein Paar: erst zwei nebeneinander geben einem Trupp Deckung
+  G.ROCKS = []; for (let i = 0; i < N; i++) for (let k = 0, n = 0; k < 40 && n < 6; k++) { const [x, z] = at(i + rr(-.5, .5), rr(7, 20.5)); if (G.ROCKS.every(q => Math.hypot(q[0] - x, q[1] - z) > 3) && G.ROUTES.every(L => lineD(L, x, z) > .9) && G.waterDist(x, z) > 1.2 && G.slopeRaw(x, z) < .8) { const c = Math.floor(x), r = Math.floor(z); G.ROCKS.push([c, r]); if (n++ % 2) G.ROCKS.push(rng() < .5 ? [c + 1, r] : [c, r + 1]); } }
   const rocks = new Set(G.ROCKS.map(k => key(...k))), inside = (c, r) => c >= 0 && r >= 0 && c < C.W && r < C.H;
   G.isRock = (c, r) => rocks.has(key(c, r));
-  G.slope = (x, z) => Math.hypot(G.land(x + .3, z) - G.land(x - .3, z), G.land(x, z + .3) - G.land(x, z - .3)) / .6;
+  G.slope = G.slopeRaw;
   G.isSteep = memo((c, r) => { if (!inside(c, r) || G.prog(c + .5, r + .5) > 22) return false; let s = 0; for (const a of [.25, .5, .75]) for (const b of [.25, .5, .75]) s += G.slope(c + a, r + b); return s / 9 > 1.12; });
   const atGate = (x, z) => G.GATES.some(g => Math.hypot(x - g.x, z - g.z) < 1.3);
   G.blocked = memo((c, r) => { if (!inside(c, r)) return true; const x = c + .5, z = r + .5, p = G.prog(x, z); return p < -1.6 || p > 23.4 && !atGate(x, z) || !inPlay(x, z) || G.isRock(c, r) || G.isSteep(c, r); });
-  const wet = memo((c, r) => { let n = 0; for (const a of [.2, .5, .8]) for (const b of [.2, .5, .8]) if (Math.abs(G.streamOff(c + a, r + b)) < .72) n++; return n >= 4; });
+  const wet = memo((c, r) => { let n = 0; for (const a of [.2, .5, .8]) for (const b of [.2, .5, .8]) if (G.waterDist(c + a, r + b) < .72) n++; return n >= 4; });
   G.canBuild = memo((c, r) => { const x = c + .5, z = r + .5, p = G.prog(x, z); return p >= 3 + noise(x * .4, z * .4 + 30) * .8 && p <= 22.9 && (N === 6 || G.reach(x, z) > .8) && !G.blocked(c, r) && !wet(c, r); });
 
   // ---------- Boni: gleiche Regeln wie solo, nur entlang der Seite gemessen ----------
   G.terrain = memo((c, r) => {
     const x = c + .5, z = r + .5, h = G.land(x, z), p = G.prog(x, z), [ox, oz] = G.outward(x, z), t = { key: 'wiese', name: 'Wiese', lines: [], range: heightRange(h), dmg: 1, armor: 0, heal: 0 };
     const wall = d => Math.max(...[1, 2, 3].map(i => G.land(x - oz * d * i, z + ox * d * i))) > h + T.WALL;
-    if (wet(c, r)) { const b = bridgeAt(x, z) >= 0; Object.assign(t, b ? { key: 'furt', name: 'Holzbrücke' } : { key: 'furt', name: G.FORDS.some(f => Math.hypot(f.x - x, f.z - z) < 1.3) ? 'Furt' : 'Bach' }); if (!b) t.note = 'Gegner waten hier nur langsam'; }
+    if (wet(c, r)) { const b = bridgeAt(x, z) >= 0; Object.assign(t, b ? { key: 'furt', name: 'Holzbrücke' } : { key: 'furt', name: G.FORDS.some(f => Math.hypot(f.x - x, f.z - z) < 1.3) ? 'Furt' : G.PONDS.some(q => Math.hypot(q.x - x, q.z - z) < q.r + .5) ? 'Teich' : 'Bach' }); if (!b) t.note = 'Gegner waten hier nur langsam'; }
     else if (G.ROCKS.some(([a, b]) => Math.abs(a - c) + Math.abs(b - r) === 1)) Object.assign(t, { key: 'deckung', name: 'Deckung am Fels', armor: T.COVER_ARMOR });
     else if (p >= T.CASTLE_COL) Object.assign(t, { key: 'burg', name: 'Im Schutz der Burg', heal: T.CASTLE_HEAL });
     else if (h >= T.HILL) Object.assign(t, { key: 'hoehe', name: G.MOUNDS.some(m => Math.hypot(m.x - x, m.z - z) < 3.4) ? 'Grenzhügel' : 'Anhöhe', armor: T.HILL_ARMOR });
@@ -122,5 +150,16 @@ if (G.KOOP) {
     else if (wet(c - 1, r) || wet(c + 1, r) || wet(c, r - 1) || wet(c, r + 1)) { Object.assign(t, { key: 'ufer', name: 'Bachufer' }); t.note = 'Gegner im Wasser sind langsamer'; }
     return finish(t);
   });
+  };
+
+  // ---------- Prüfung: jede Seite braucht ähnlich viel Platz und Anhöhen, jeder Waldrand muss jedes eigene Tor erreichen ----------
+  G.mapCheck = () => {
+    const room = Array(N).fill(0), high = Array(N).fill(0); for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (G.canPlace(c, r)) { const i = G.sideOf(c + 1, r + 1); room[i]++; if (G.land(c + 1, r + 1) >= T.HILL) high[i]++; }
+    const seen = new Set(), todo = G.GATES.slice(0, 1).map(g => [g.x | 0, g.z | 0]); for (const [c, r] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + a) * 128 + r + b; if (!seen.has(k) && !G.blocked(c + a, r + b)) { seen.add(k); todo.push([c + a, r + b]); } }
+    let cut = 0, all = 0; for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (!G.blocked(c, r)) { all++; if (!seen.has(c * 128 + r)) cut++; }
+    const gates = G.GATES.every(g => seen.has((g.x | 0) * 128 + (g.z | 0))), lo = Math.min(...room), hi = Math.max(...room);
+    return { room, high, cut, ok: gates && cut < all * .01 && lo > 190 && hi / lo < 1.35 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
+  };
+  let tries = 0; do build(G.MAPSEED * 13 + tries * 7919); while (!G.mapCheck().ok && ++tries < 24); G.MAPTRIES = tries;
 }
 }

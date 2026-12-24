@@ -1,7 +1,7 @@
 // Bedienung: Schleife, Eingaben, alle Tafeln und Dialoge. Spielregeln stehen in sim.js.
 {
 const $ = s => document.querySelector(s);
-const STORE = 'ahnenwacht.v1';
+const KO = G.KOOP || 0, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
 const ACCENT = 0x9fe0cf;
 const DEMO_MIX = { pluen: 5, wolf: 2, schuetz: 2, koloss: 1 };
 const FUSION_KEYS = Object.keys(G.FUSIONS);
@@ -69,7 +69,7 @@ const ui = {};
 
 const inRun = () => screen === 'run', inSand = () => screen === 'sand';
 const modal = () => !!document.querySelector('dialog[open]');
-const owned = () => [...S.units, ...S.bench].filter(Boolean);
+const mine = u => u.owner === S.cur, owned = () => [...S.units.filter(mine), ...S.bench].filter(Boolean);
 const alive = u => u && (S.units.includes(u) || S.bench.includes(u));
 
 function persist() {
@@ -94,6 +94,24 @@ function joined(res, aKey, bKey) {
   if (res.type === 'fuse') fusionMoment(aKey, bKey, res.key); else say(`${nameOf(res.key)} ist jetzt Stufe ${res.lvl}.`);
 }
 
+// ---------- Koop: Seiten der Burg ----------
+const pName = i => G.CFG.PLAYERS[i][0], pCol = i => '#' + G.CFG.PLAYERS[i][1].toString(16).padStart(6, '0');
+const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!window.claude) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => 1 + Math.floor(Math.random() * 999999);
+// Vorerst sitzen alle an einem Rechner: Seite wählen heißt, für diesen Spieler zu handeln
+function play(i) { if (!KO || i === S.cur && V.side === i) return; endDrag(); S.cur = i; sel = null; cardOpen = false; V.setSide(i); render(); }
+function look(d) { V.setSide((V.side + d + 6) % 6); renderSides(); }
+function renderSides() {
+  if (!ui.sides) return; ui.sides.hidden = !inRun(); const hard = S.phase === 'prep' || S.phase === 'fight' ? S.pressed(S.wave) : -1;
+  ui.sides.replaceChildren(btn('‹', () => look(-1), '', { 'aria-label': 'Ansicht nach links drehen (Q)' }), ...S.players.map((p, i) => h('button', { type: 'button', class: 'btn side' + (V.side === i ? ' seen' : ''), style: `--own:${pCol(i)}`, 'aria-pressed': String(S.cur === i), 'aria-label': `Seite ${pName(i)}${hard === i ? ', wird am härtesten getroffen' : ''}`, onclick: () => play(i) }, h('i'), pName(i), h('small', {}, `${p.gold} G`), hard === i && icon('skull'))), btn('›', () => look(1), '', { 'aria-label': 'Ansicht nach rechts drehen (E)' }));
+}
+const commandText = v => v > .005 ? `Kommandant: +${Math.round(v * G.CFG.COMMAND.DMG * 100)} % Schaden, +${Math.round(v * G.CFG.COMMAND.HP * 100)} % Leben` : 'Zu weit weg vom Kommandanten: kein Bonus';
+function coopMenu() {
+  const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), pick = () => { const k = parseInt(nr.value, 10); return k > 0 ? k : newMap(); };
+  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'dim' }, 'Vorerst spielt ihr zusammen an einem Rechner.'),
+    h('label', { for: 'karte' }, 'Kartennummer (leer = zufällig)'), nr,
+    h('div', { class: 'stack' }, [2, 3, 4, 5, 6].map(n => btn(`${n} Seiten`, () => goto({ koop: n, karte: pick() }), n === 2 ? 'main' : '')))], { label: 'Koop' });
+}
+
 // ---------- Kopfzeile ----------
 function buildHud() {
   const hud = $('#hud'); hud.replaceChildren(); report = null; cardOpen = false;
@@ -116,7 +134,8 @@ function buildHud() {
   ui.card = h('aside', { id: 'card', hidden: true });
   ui.dock = h('section', { id: 'dock', 'aria-label': inSand() ? 'Übungsplatz' : 'Laden und Reserve' });
   ui.demo = h('section', { id: 'demo', hidden: true });
-  hud.append(ui.top, ui.omen, ui.card, ui.hint, ui.dock, ui.demo); hud.hidden = false;
+  ui.sides = KO ? h('nav', { id: 'sides', 'aria-label': 'Seiten der Burg' }) : null;
+  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo); hud.hidden = false;
   [ui.top, ui.dock, ui.demo].forEach(e => sizes.observe(e));
   ui.last = {};
 }
@@ -125,7 +144,7 @@ function tickHud() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
   put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.endless ? `Endlos · Welle ${S.wave}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
-  put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.units.length}/${S.cap()}`);
+  put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.fielded()}/${S.cap()}`);
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle <= S.castleMax * .35);
   if (S.castle < prevCastle && inRun()) { ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); }
@@ -141,7 +160,7 @@ function layout() {
   if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
-    ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px'; $('#toasts').style.top = top + 64 + 'px';
+    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px'; $('#toasts').style.top = top + 64 + 'px';
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
     ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
@@ -157,7 +176,7 @@ function render() {
   document.body.classList.toggle('fighting', fight);
   const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), inSand() && h('span', { class: 'label' }, 'Boni'), String(n)].filter(Boolean)); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n : fight;
   if (ui.abort) ui.abort.hidden = !fight;
-  renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
+  renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
   V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
   V.showGrid(!fight && S.phase === 'prep');
 }
@@ -169,7 +188,7 @@ function ghostLine() {
 }
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), h('p', {}, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), ...[marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), h('p', {}, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -204,7 +223,7 @@ function buy(i) {
   hint(1); changed();
 }
 function reroll() { if (!inRun() || S.phase !== 'prep') return; if (!S.reroll()) return say('Nicht genug Gold.', 'bad'); changed(); }
-function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; const v = S.value(u); S.sell(u); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${v} Gold.`); changed(); }
+function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; if (!mine(u)) return say(`Dieser Trupp gehört Seite ${pName(u.owner)}.`, 'bad'); const v = S.value(u); S.sell(u); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${v} Gold.`); changed(); }
 function startWave() {
   if (S.phase !== 'prep') return;
   if (!S.units.length) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
@@ -259,8 +278,9 @@ function unitCard(u) {
     h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, SHY[u.key] || nameOf(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
     h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
+    KO && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
     g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
-    h('div', { class: 'acts' }, prep && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
+    h('div', { class: 'acts' }, prep && mine(u) && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
     same && h('div', { style: 'margin-top:10px' }, join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, `Mit dem zweiten Trupp dieser Art`)),
     base && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), list),
   ].filter(Boolean);
@@ -354,7 +374,7 @@ function aim() {
     other = S.unitAt(cell.c, cell.r); if (other === u) other = null;
     if (other) { cell = { c: other.c, r: other.r }; valid = true; } else { const a = anchor(cell, u || { key: drag.key, lvl: drag.lvl, c: -1, r: -1 }); cell = { c: a.c, r: a.r }; valid = a.ok; }
     if (!valid) { tip = [canStand(cell.c, cell.r) ? 'Hier ist kein Platz für einen ganzen Trupp.' : 'Hier kann niemand stehen.']; cls = 'no'; }
-    else if (!other && !(u && u.c >= 0) && S.units.length >= S.cap()) { valid = false; tip = [`Höchstens ${S.cap()} Trupps auf dem Feld.`]; cls = 'no'; }
+    else if (!other && !(u && u.c >= 0) && S.fielded() >= S.cap()) { valid = false; tip = [`Höchstens ${S.cap()} Trupps auf dem Feld.`]; cls = 'no'; }
     else if (!u && other) { valid = false; tip = ['Dieses Feld ist besetzt.']; cls = 'no'; }
   }
   if (other === u) other = null;
@@ -370,6 +390,7 @@ function aim() {
     const rg = rangeAt(res ? res.key : drag.key, res ? res.lvl : drag.lvl, cell.c, cell.r), info = boni(g) + (rg ? `. Reichweite ${dec(rg)}` : '');
     if (tip) land = `${g.name}: ${info}`; else tip = [g.name, info[0].toUpperCase() + info.slice(1)];
   }
+  if (KO && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
   Object.assign(drag, { cell, slot, valid });
   V.setDrag({ key: drag.key, lvl: drag.lvl, cell, valid, combine: res });
   (ui.slots || []).forEach((s, i) => s.classList.toggle('over', i === slot));
@@ -428,7 +449,7 @@ function bindInput(canvas) {
     if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { if (drag) { endDrag(); render(); } pinch = 0; return; } }
     if (e.button === 2 || e.button === 1) { orbit = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ } return; }
     const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
-    grab(e, u ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
+    grab(e, u && mine(u) ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
   });
   addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) {
@@ -450,6 +471,8 @@ function key(e) {
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
   else if (/^[1-5]$/.test(e.key)) buy(+e.key - 1);
   else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
+  else if (KO && /^[qe]$/i.test(e.key)) look(/q/i.test(e.key) ? -1 : 1);
+  else if (KO && e.key === 'Tab' && inRun()) { e.preventDefault(); play((S.cur + (e.shiftKey ? KO - 1 : 1)) % KO); }
   else if (e.key === 'Delete' && sel) sell(sel);
   else if (e.key === 'Escape') { if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
 }
@@ -588,7 +611,7 @@ function openSand(save) {
 }
 function leaveSand() { demo = null; pal = null; const p = parked; parked = null; if (p) { enter('run', p); if (p.phase === 'bless') openBless(); } else showTitle(); }
 // Aufstellung ohne feste Feldmaße: Mitte des bebaubaren Bereichs, sonst der nächste freie Platz
-const midfield = () => { const C = G.CFG; return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
+const midfield = () => { const C = G.CFG; if (KO) return G.toWorld(0, 11, 6.5).map(v => Math.round(v - foot() / 2)); return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
 function putNear(g, key, lvl, c, r) {
   const C = G.CFG, spots = [];
   for (let x = C.BUILD_MIN; x <= C.BUILD_MAX; x++) for (let y = 0; y < C.H; y++) if (canStand(x, y)) spots.push([Math.hypot(x - c, y - r), x, y]);
@@ -670,11 +693,13 @@ function enter(to, game) {
   screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
   document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
 }
-function newRun() {
-  parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor }); enter('run', g); persist();
+function newRun(here) {
+  if (KO && here !== true) return goto({ koop: KO, karte: newMap(), los: 1 }); // jeder Koop-Run bekommt eine neue Karte
+  parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor }); if (KO) V.setSide(0); enter('run', g); persist();
   if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); hint(0);
 }
 function resume() {
+  if (KO) try { const d = JSON.parse(mem.run); if (d.karte !== G.MAPSEED || d.koop !== KO) return goto({ koop: d.koop, karte: d.karte, weiter: 1 }); } catch { /* unten gemeldet */ }
   const g = G.createGame({ ancestor: mem.ancestor });
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
@@ -686,7 +711,8 @@ function showTitle() {
   const [mc, mr] = midfield(), n = foot(); [['wache', -1, 0], ['speer', -1, 1], ['bogen', 0, -2], ['toten', 0, 2], ['glocke', 1, -1]].forEach(([k, dc, dr]) => putNear(S, k, 1, mc + dc * n, mr + dr * n));
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', newRun) : btn('Run beginnen', newRun, 'main'), btn('Übungsplatz', () => openSand())].filter(Boolean));
+  if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())])].filter(Boolean));
   layout();
 }
 
@@ -741,7 +767,10 @@ function start(data) {
   addEventListener('resize', () => { V.resize(); if (screen !== 'title') render(); else layout(); });
   addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
   V.resize(); showTitle();
-  if (saved.screen === 'run' && mem.run) resume();
+  const q = G.WISH, auto = KO && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
+  if (auto) { q.delete(auto); try { if (window.claude) sessionStorage.setItem('ahnenwacht.wahl', String(q)); else history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } }
+  if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
+  else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);
   requestAnimationFrame(loop); loading();
   G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, render }; // nur zum Prüfen in der Konsole

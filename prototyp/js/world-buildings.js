@@ -15,7 +15,8 @@ const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t
 const curve = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c; for (let k = 0; k < 4; k++) { const t = k / 4, f = n => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); o.push([f(0), f(1)]); } } o.push(p[p.length - 1]); return o; };
 
 // ---------- Lage: identisch mit js/models-world.js, Regeln und Figuren hängen daran ----------
-const WALL = [[22.2, -2.3], [25.4, -3.4], [29, -2.2], [29.3, 8.9], [25.8, 11], [22.2, 10.7]]; // Burg gezeichnet um ihr Tor bei 21.2 / 4.5
+const KO = G.KOOP ? G.CENTER : null; // Koop: ein Mauerstück mit Tor und Eckturm wird sechsmal um die Mitte gestellt, Bergfried und Häuser stehen im Hof
+const WALL = KO ? [[22.2, -2], [25.4, -3.4], [29, -2.2], [29.3, 8.9], [25.8, 11], [22.2, 11]] : [[22.2, -2.3], [25.4, -3.4], [29, -2.2], [29.3, 8.9], [25.8, 11], [22.2, 10.7]]; // Burg gezeichnet um ihr Tor bei 21.2 / 4.5
 const TOWERS = [[.72, 2.9, 1.5], [.55, 2.6, 0], [.65, 2.7, 1.3], [.62, 2.7, 1.2], [.55, 2.4, 0], [.7, 2.35, 0]]; // Radius, Höhe, Dachhöhe
 const FIELDS = [[36.6, 14.4, 5, 4, .12], [19.4, -9.2, 3.8, 4.6, -.25], [41, .5, 4, 5, .1], [31.8, -12.4, 4, 2.6, .3], [12.5, 20, 7, 3.4, .06]]; // x, z, Breite, Tiefe, Drehung
 //        x, z, Drehung, Länge, Breite, Rauch
@@ -290,6 +291,7 @@ G.buildBuildings = (ctx = {}) => {
     const m = round(L / .085); for (let i = 0; i < m; i++) { const x = (i + .5) / m * L - L / 2, c = vary(OLD, .2, .05); if (i % 5 === 2) { box(w, x, .11, .345, L / m - .004, .2, .022, c, { bev: .004 }); box(w, x, .43, .345, L / m - .004, .12, .022, c, { bev: .004 }); } else box(w, x, .25 + rr(-.012, .012), .345, L / m - .004, .5, .022, c, { bev: .004 }); }
     const a = .62; shingles('wood', plane([0, .44, .5], [0, cos(a), sin(a)], [0, sin(a), -cos(a)]), 0, .55, () => [[-L / 2 - .08, L / 2 + .08]], vary(OLD, .05)); box(w, 0, .44 + .275 * sin(a) - .025, .5 - .275 * cos(a), L + .14, .025, .55, OAK, { r: [a, 0, 0] });
   };
+  const turn6 = (x, z, k) => { const a = k * PI / 3, dx = x - KO.x, dz = z - KO.z; return [KO.x + dx * cos(a) + dz * sin(a), KO.z - dx * sin(a) + dz * cos(a)]; };
   const VINES = [];
   within(OX, 0, OZ, 0, () => {
     // ----- Mauern -----
@@ -304,9 +306,11 @@ G.buildBuildings = (ctx = {}) => {
       const q = t => [a[0] + dx * t + ux * .2, a[1] + dz * t + uz * .2], A = q(ra / L), B = q(1 - rb / L); merlons(...A, ...B, TOP + .08, round((L - ra - rb) / .43)); if (o.hoard) within(mx + ux * .24, TOP + .02, mz + uz * .24, atan2(ux, uz), () => hoard(o.hoard));
     };
     const R = i => TOWERS[i][0] * .93;
-    curtain(WALL[0], WALL[1], R(0), R(1)); curtain(WALL[1], WALL[2], R(1), R(2)); curtain(WALL[2], WALL[3], R(2), R(3)); curtain(WALL[3], WALL[4], R(3), R(4), { vine: [[.55, 1.7, .9, 170]] }); curtain(WALL[4], WALL[5], R(4), R(5), { hoard: 1.25, vine: [[.16, 1.6, .8, 150], [.86, 1.3, .7, 120]] }); curtain(WALL[5], [22.2, gS + .37], R(5), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] });
+    if (KO) { zone = 'ring'; curtain(WALL[5], [22.2, gS + .37], R(0), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] }); }
+    else { curtain(WALL[0], WALL[1], R(0), R(1)); curtain(WALL[1], WALL[2], R(1), R(2)); curtain(WALL[2], WALL[3], R(2), R(3)); curtain(WALL[3], WALL[4], R(3), R(4), { vine: [[.55, 1.7, .9, 170]] }); curtain(WALL[4], WALL[5], R(4), R(5), { hoard: 1.25, vine: [[.16, 1.6, .8, 150], [.86, 1.3, .7, 120]] }); curtain(WALL[5], [22.2, gS + .37], R(5), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] }); }
     // ----- Rundtürme -----
     TOWERS.forEach(([r, h, roof], i) => {
+      if (KO && i) return;
       const [x, z] = WALL[i], S = drum(x, Y, z, v => r * (1 + .34 * smooth(.95, -.95, v))), holes = [[PI * 1.5, h * .66], [PI, h * .72], [PI * 1.25, h * .4], [PI * 1.75, h * .5]].map(([u, v]) => ({ u, w: .045 / r, v0: v - .16, v1: v + .16 }));
       masonry(S, -1.6, h - .05, () => [[0, TAU]], { holes }); const jam = (q, du, dv, w, hh, d, c) => { const p = S.at(q.u, (q.v0 + q.v1) / 2 + dv, 0); box(bat('stone'), p.x + p.u[0] * du, p.y, p.z + p.u[2] * du, w, hh, d, c, { r: atan2(p.n[0], p.n[2]), bev: .012 }); };
       for (const q of holes) { const p = S.at(q.u, (q.v0 + q.v1) / 2, -.03); box(bat('stone'), p.x, p.y, p.z, .06, .36, .03, DARK, { r: atan2(p.n[0], p.n[2]) }); for (const s of [-1, 1]) for (let k = 0; k < 2; k++) jam(q, s * .06, -.085 + k * .17, .07, .165, .06, vary(mul(STONE, 1.1), .08)); jam(q, 0, .2, .22, .07, .07, mul(STONE, 1.1)); }
@@ -337,7 +341,11 @@ G.buildBuildings = (ctx = {}) => {
       for (const s of [-1, 1]) within(gx - .6, Y - .06, 4.5 + s * .46, s * .3, () => { const H = u => .98 + .42 * sqrt(max(0, 1 - ((.44 - u) / .46) ** 2)); for (let i = 0; i < 5; i++) { const u = (i + .5) * .088, h = H(u); box(bat('wood'), -u, h / 2, 0, .084, h, .05, vary(PLANK, .14), { bev: .008 }); } for (const y of [.14, .56, .98]) { box(ir, -.2, y, 0, .4, .045, .066, ic, { bev: .006 }); for (let i = 0; i < 5; i++) box(bat('metal', 1), -.045 - i * .088, y, 0, .022, .022, .084, C.iron, { bev: .008 }); } for (const y of [.35, .77]) for (let i = 0; i < 5; i++) box(bat('metal', 1), -.045 - i * .088, y, 0, .02, .02, .066, C.iron, { bev: .006 }); });
     }
     // ----- Bergfried -----
-    const kx = 26.6, kz = 2.3, kh = 5.6, kw = 2.3, hw = kw / 2;
+    const kx = 26.6, kz = 2.3, kh = 5.6, kw = 2.3, hw = kw / 2, poles = () => {
+      for (const z of [gN, gS]) { beam(bat('wood'), [gx - .68, Y + 1.9, z - .2], [gx - .68, Y + 1.9, z + .2], .028, .028, OAK, { bev: .008 }); for (const s of [-.17, .17]) beam(bat('metal'), [gx - .52, Y + 1.93, z + s], [gx - .69, Y + 1.9, z + s], .02, .02, C.ironDark, { rough: 0 }); banner({ at: [gx - .7, Y + 1.89, z - .15], dir: [0, 0, 1], w: .3, h: .8 }); }
+    }; let nRing = 0;
+    if (KO) { poles(); for (const f of VINES.splice(0)) f(); nRing = flags.length; zone = 'innen'; }
+    within(KO ? 6.9 : 0, 0, KO ? 2.2 : 0, 0, () => {
     for (const [nx, nz] of WALLS) {
       const S = plane([kx + nx * hw, Y, kz + nz * hw], [nx, 0, nz], [0, 1, 0], v => .15 * smooth(.95, .1, v)), holes = nx < 0 || nz > 0 ? [[1.9, .4, 0], [3.1, -.45, 1], [4.5, .1, 1]].map(([y, o, lit]) => ({ u: o, w: lit ? .17 : .06, v0: y - .2, v1: y + .16, arch: 'rund', lit })) : []; if (nz > 0) holes.push({ u: -.45, w: .34, v0: 1.02, v1: 1.5, arch: 'rund', door: 1 });
       masonry(S, -.3, kh - .02, v => { const q = hw + .15 * smooth(.95, .1, v); return [[-q, q, 1, 1]]; }, { holes, flat: nz < 0 }); for (const h of holes) windowIn(S, h, h.door ? { depth: .09, frame: .08 } : { glow: h.lit ? WARM : null, bars: h.lit ? 1 : 0, frame: .06 });
@@ -347,7 +355,7 @@ G.buildBuildings = (ctx = {}) => {
     box(bat('stone'), kx, Y + kh + .01, kz, kw + .34, .08, kw + .34, mul(STONE, .8), { bev: .02 }); slab(kx - hw - .17, kx + hw + .17, kz - hw - .17, kz + hw + .17, Y + kh + .08, .3);
     for (const s of [-1, 1]) { merlons(kx - hw - .12, kz + s * (hw + .08), kx + hw + .12, kz + s * (hw + .08), Y + kh + .11, 5, .29); merlons(kx + s * (hw + .08), kz - hw + .16, kx + s * (hw + .08), kz + hw - .16, Y + kh + .11, 4, .27); }
     box(bat('wood'), kx, Y + kh + .22, kz, kw * .74, .3, kw * .74, mul(OAK, .5)); pyramid('wood', kx, Y + kh + .32, kz, kw * .84, 1.32, TILE); tube(bat('wood'), [[kx, Y + kh + 1.4, kz], [kx, Y + kh + 2.65, kz]], .026, .018, 8, OAK); lathe(bat('metal'), kx, Y + kh + 2.65, kz, [[.001, 0], [.032, .02], [.032, .045], [.001, .07]], 10, GOLD); banner({ at: [kx + .02, Y + kh + 2.52, kz], dir: [.993, 0, .12], w: .74, h: .36, fly: true });
-    for (const z of [gN, gS]) { beam(bat('wood'), [gx - .68, Y + 1.9, z - .2], [gx - .68, Y + 1.9, z + .2], .028, .028, OAK, { bev: .008 }); for (const s of [-.17, .17]) beam(bat('metal'), [gx - .52, Y + 1.93, z + s], [gx - .69, Y + 1.9, z + s], .02, .02, C.ironDark, { rough: 0 }); banner({ at: [gx - .7, Y + 1.89, z - .15], dir: [0, 0, 1], w: .3, h: .8 }); }
+    if (!KO) poles();
     banner({ at: [kx - .02, Y + 4.05, kz + hw + .08], dir: [1, 0, 0], w: .42, h: 1.15 }); beam(bat('wood'), [kx - .08, Y + 4.06, kz + hw + .07], [kx + .46, Y + 4.06, kz + hw + .07], .03, .03, OAK);
     // ----- Palas und Schuppen -----
     within(24.7, Y, 7, 1.25, () => house(2, 1.2, 1.15, 1, { roof: 'shingle', roofC: TILE, seed: 4, lean: .006, plinth: .42 })); within(28.2, Y, 5.4, 0, () => house(1.6, 1, .75, .75, { seed: 2, barn: true }));
@@ -362,14 +370,21 @@ G.buildBuildings = (ctx = {}) => {
     for (const [x, z] of [[24.6, 3.3], [25, 3.9], [24.1, 3.9], [25.7, 4.4]]) within(x, Y, z, [rr(-.06, .06), .2, rr(-.12, .12)], () => { const c = stoneC(); box(bat('fels'), 0, .22, 0, .11, .62, .06, c, { bev: .016, rough: .012 }); box(bat('fels'), 0, .36, 0, .32, .09, .058, c, { bev: .016, rough: .01 }); }); // Gräber
     // ----- Hof -----
     barrel(23.3, 8.6, 1, Y); barrel(23.55, 8.75, .92, Y); barrel(23.35, 8.95, 1.05, Y); barrel(23.42, 8.72, .85, Y + .27); woodpile(27.5, Y, 6.7, 0, .9, 4); woodpile(27.6, Y, 7.9, .3, .8, 4); for (let i = 0; i < 3; i++) box(bat('wood'), 25.9 + i * .27, Y + .12, 8.9 + (i % 2) * .08, .23, .24, .23, vary(PLANK, .12), { r: rr(-.3, .3), bev: .012 });
-    for (let i = 0; i < 13; i++) { const h = (i + 1) * .147; box(bat('stone'), 23.5 + i * .13, Y + h / 2 - .02, 10.36 + i * .011, .15, h, .34, stoneC(), { bev: .014, rough: .008 }); } // Treppe zum Wehrgang
+    if (!KO) for (let i = 0; i < 13; i++) { const h = (i + 1) * .147; box(bat('stone'), 23.5 + i * .13, Y + h / 2 - .02, 10.36 + i * .011, .15, h, .34, stoneC(), { bev: .014, rough: .008 }); } // Treppe zum Wehrgang
+    if (KO) for (const f of VINES.splice(0)) f();
+    });
     // ----- Fackelhalter -----
     const torch = (x, y, z, dx = 0) => { const ir = bat('metal'); beam(bat('wood'), [x - dx * .35, y - .3, z], [x, y + .02, z], .032, .032, OAK, { bev: .009 }); lathe(ir, x, y - .07, z, [[.02, 0], [.045, .03], [.062, .1], [.066, .12], [.056, .12], [.03, .05]], 10, mul(C.ironDark, .8)); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + .4; beam(ir, [x + cos(a) * .058, y + .03, z + sin(a) * .058], [x + cos(a) * .07, y + .13, z + sin(a) * .07], .011, .011, C.ironDark, { bev: .003, rough: 0 }); } if (dx) beam(ir, [x - dx * .85, y - .14, z], [x - dx * .1, y - .14, z], .022, .022, C.ironDark, { rough: 0 }); flames.push({ x: x + OX, y: y + .13, z: z + OZ }); };
-    torch(gx - .72, Y + 1.12, 3.93, -.2); torch(gx - .72, Y + 1.12, 5.07, -.2); torch(22.2, TOP + .5, .6); torch(22.2, TOP + .5, 8.2); torch(kx - hw - .16, Y + 1.5, kz + .8, -.2); for (const f of VINES) f();
+    if (KO) zone = 'ring';
+    torch(gx - .72, Y + 1.12, 3.93, -.2); torch(gx - .72, Y + 1.12, 5.07, -.2); torch(22.2, TOP + .5, .6); torch(22.2, TOP + .5, 8.2); if (!KO) torch(kx - hw - .16, Y + 1.5, kz + .8, -.2); for (const f of VINES) f();
+    if (KO) { // Fackeln und Fahnen auf alle sechs Seiten, Banner in der Farbe des Spielers
+      for (const f of flames.splice(0)) for (let k = 0; k < 6; k++) { const [x, z] = turn6(f.x, f.z, k); flames.push({ x, y: f.y, z }); }
+      const all = flags.splice(0); all.forEach((f, i) => { if (i >= nRing) return flags.push({ ...f, at: [f.at[0] + 6.9, f.at[1], f.at[2] + 2.2] }); for (let k = 0; k < 6; k++) { const [x, z] = turn6(f.at[0] + OX, f.at[2] + OZ, k), a = k * PI / 3; flags.push({ ...f, at: [x - OX, f.at[1], z - OZ], dir: [f.dir[0] * cos(a) + f.dir[2] * sin(a), 0, -f.dir[0] * sin(a) + f.dir[2] * cos(a)], col: k < G.KOOP ? mul(lin(G.CFG.PLAYERS[k][1]), .55) : null }); } });
+    }
   });
 
   // ==================== DORF ====================
-  zone = 'dorf';
+  zone = 'dorf'; if (!KO) { // Dorf, Zäune und Kleinkram gehören zur festen Solo-Karte
   HOUSES.forEach(([x, z, ry, L, B, smoke], i) => at(x, z, ry, () => {
     const h = .82 + (i % 3) * .08, rh = B * (.82 + (i % 2) * .12), barn = i === 7, sh = i === 1 || i === 6 || i === 9; house(L, B, h, rh, { barn, smoke: !!smoke, seed: i, lean: .03, roof: sh ? 'shingle' : 'thatch', roofC: sh ? mix(OLD, TILE, .25 + (i % 2) * .25) : vary(mix(C.thatch, i % 2 ? C.straw : C.woodDark, .12 + (i % 3) * .08), .06) });
     const s = i % 2 ? 1 : -1, wd = bat('wood'), X = -s * (B / 2 + .14); if (!barn) woodpile(s * (B / 2 + .24), 0, -L * .22, PI / 2, .75, 3 + i % 3); if (i % 3 === 0) { barrel(X, L * .36); if (i % 2) barrel(X, L * .22, .85); } if (i % 4 === 1) { box(wd, X, .16, L * .3, .16, .04, .5, vary(PLANK, .1)); for (const t of [.17, .43]) box(wd, X, .07, L * t, .12, .16, .04, OAK); }
@@ -391,17 +406,21 @@ G.buildBuildings = (ctx = {}) => {
   cart(22.4, 15.4, 1.3, 'heu'); cart(36.6, 7.6, .5, 'fass'); for (const a of [[19.3, 14.2, -.35, .85], [1.9, 14.05, .3, .7], [12.3, -1.5, .1, .8]]) runestone(...a);
   // Brunnen
   at(29.6, -5.6, 0, () => { const wd = bat('wood'); masonry(drum(0, 0, 0, () => .3, 1.43), -.3, .42, () => [[0, TAU]], { tex: 'bruch' }); lathe(bat('fels'), 0, .3, 0, [[.23, .12], [.23, -.1], [.001, -.1]], 20, mul(STONE2, .2)); for (let i = 0; i < 11; i++) { const a = (i + .5) / 11 * TAU; box(bat('stone'), cos(a) * .275, .445, sin(a) * .275, .152, .06, .13, vary(STONE, .12), { r: PI / 2 - a, bev: .016, rough: .008 }); } for (const s of [-1, 1]) post([s * .3, -.1, 0], [s * .3, 1.02, 0], .06, .06); tube(wd, [[-.36, .8, 0], [.4, .8, 0]], .035, .035, 8, PLANK); tube(wd, [[.06, .78, .036], [.06, .55, .036]], .007, .007, 4, C.wicker, false); lathe(wd, .06, .46, .036, [[.045, 0], [.055, .1], [.047, .1], [.04, .02]], 10, PLANK); within(0, 0, 0, PI / 2, () => gable('wood', .62, .5, 1, .3, OLD, .07, .06)); });
-  { // Holzbrücke auf dem Weg durch die Aue, Steg des Feldwegs
-    const b = G.BRIDGE, w = bat('wood'), n = 21, L = b.len + .5, hy = u => .16 + .1 * (1 - min(1, (u * L / (b.len / 2)) ** 2)); DAMP = .4;
+  }
+  for (const b0 of KO ? G.BRIDGES : [G.BRIDGE]) within(KO ? b0.x : 0, 0, KO ? b0.z : 0, KO ? -b0.a : 0, () => { // Holzbrücke auf dem Weg durch die Aue, Steg des Feldwegs
+    const b = KO ? { ...b0, x: 0, z: 0 } : b0, gy = KO ? (x, z) => ground(b0.x + x * cos(b0.a) - z * sin(b0.a), b0.z + x * sin(b0.a) + z * cos(b0.a)) : ground, w = bat('wood'), n = 21, L = b.len + .5, hy = u => .16 + .1 * (1 - min(1, (u * L / (b.len / 2)) ** 2)); DAMP = .4;
     for (let i = 0; i < n; i++) { const u = (i + .5) / n - .5, x = b.x + u * L, l = b.wide + .2 + rr(-.05, .05); beam(w, [x + rr(-.012, .012), hy(u) - .024, b.z - l / 2], [x + rr(-.012, .012), hy(u) - .024, b.z + l / 2 + rr(-.04, .04)], L / n - .012, .055, vary(mix(PLANK, OLD, rng()), .16), { bev: .009, rough: .01, crack: 1 }); for (const s of [-1, 1]) lathe(bat('metal', 1), x, hy(u) + .003, b.z + s * b.wide * .43, [[.011, 0], [.009, .006], [.001, .008]], 6, C.ironDark); }
     for (const s of [-1, 1]) { const z = b.z + s * b.wide * .42, pts = f => [-.5, -.3, -.1, .1, .3, .5].map(f); tube(w, pts(u => [b.x + u * L, hy(u) - .115, z]), .07, .066, 9, OAK); const pz = b.z + s * (b.wide / 2 + .09); for (const u of [-.44, -.15, .15, .44]) { const x = b.x + u * L; tube(w, [[x, -.75, pz + s * .02], [x + rr(-.01, .01), .1, pz], [x + rr(-.02, .02), hy(u) + .47, pz]], .05, .038, 9, vary(OAK, .1)); if (abs(u) < .3) beam(w, [x, -.32, pz], [x + Math.sign(u) * .4, .06, pz], .04, .04, OAK); } for (const h of [.42, .24]) tube(w, pts(u => [b.x + u * L * .96, hy(u) + h + rr(-.008, .008), pz + s * .012]), .025, .021, 7, vary(PLANK, .1)); }
-    for (const u of [-.15, .15]) tube(w, [[b.x + u * L, .03, b.z - .75], [b.x + u * L, .03, b.z + .75]], .05, .05, 8, OAK); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = b.x + s * (L / 2 + rr(-.05, .16)), z = b.z + (i - 2) * .27; boulder(x, ground(x, z) + .01, z, .24, .16, .26, stoneC()); }
+    for (const u of [-.15, .15]) tube(w, [[b.x + u * L, .03, b.z - .75], [b.x + u * L, .03, b.z + .75]], .05, .05, 8, OAK); for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const x = b.x + s * (L / 2 + rr(-.05, .16)), z = b.z + (i - 2) * .27; boulder(x, gy(x, z) + .01, z, .24, .16, .26, stoneC()); }
+    if (KO) { DAMP = 1; return; }
     const bx = G.streamX(15.6); for (let i = 0; i < 13; i++) { const x = bx - 1.2 + i * .2, l = .55 + rr(-.04, .03); beam(w, [x + rr(-.015, .015), .07, 15.6 - l], [x + rr(-.015, .015), .07, 15.6 + l], .186, .05, vary(mix(PLANK, OLD, rng()), .16), { bev: .009, rough: .01, crack: 1 }); } for (const s of [-.4, .4]) tube(w, [[bx - 1.35, 0, 15.6 + s], [bx + 1.35, 0, 15.6 + s]], .06, .055, 8, OAK); DAMP = 1;
-  }
+  });
+  if (!KO) {
   // Bildstock mit Kerze, Wegweiser
   at(14.4, 14.5, .1, () => { const s = bat('stone'); box(s, 0, .04, 0, .46, .2, .4, STONE2, { bev: .025, rough: .015 }); box(s, 0, .17, 0, .34, .1, .3, STONE, { bev: .02 }); lathe(bat('fels'), 0, .2, 0, [[.13, 0], [.12, .04], [.09, .07], [.085, .5], [.09, .56], [.13, .6], [.14, .64]], 16, STONE); for (const x of [-.14, .14]) box(s, x, 1, 0, .06, .32, .26, STONE, { bev: .014 }); box(s, 0, 1, -.1, .24, .32, .06, mul(STONE, .7), { bev: .01 }); box(s, 0, .85, 0, .38, .05, .32, STONE, { bev: .014 }); box(s, 0, 1.17, 0, .38, .05, .32, STONE, { bev: .014 }); gable('fels', .3, .36, 1.19, .2, SLATE, .05, .03); const g = bat('glow'); lathe(g, .02, .93, .02, [[.018, 0], [.02, .02], [.012, .05], [.001, .075]], 8, mul(WARM, 2)); lathe(bat('plaster'), .02, .875, .02, [[.02, 0], [.02, .055], [.001, .056]], 8, C.linen); box(g, 0, .99, -.066, .2, .22, .006, mul(WARM, .3)); lamp(plane([0, 0, 0], [0, 0, 1]), 0, .98, .12, P.lantern); });
   at(6.9, 14.6, .2, () => { const w = bat('wood'); tube(w, [[0, -.2, 0], [.01, .5, 0], [-.01, 1.1, .01]], .05, .04, 9, OAK); for (const [y, s, r] of [[.92, 1, .04], [.7, -1, -.05]]) within(0, y, .05, [0, y < .8 ? .2 : 0, r], () => { box(w, s * .18, 0, 0, .56, .14, .035, vary(PLANK, .08), { bev: .01, rough: .008 }); box(w, s * .47, 0, 0, .1, .1, .034, PLANK, { r: [0, 0, PI / 4], bev: .01 }); for (let i = 0; i < 4; i++) box(w, s * (.05 + i * .09), rr(-.01, .01), .02, .05, .06, .004, mul(OAK, .4), { bev: .001 }); }); for (let i = 0; i < 5; i++) boulder(cos(i * 1.3) * .1, .02, sin(i * 1.3) * .1, .14, .12, .13, stoneC()); });
 
+  }
   // ---------- Weglaternen: abwechselnd links und rechts der beiden Wege, dazu am Feldweg vorn. Ihr Licht macht view.js (spots.lamps) ----------
   const lamps = [], lantern = (x, z, dx, dz) => { // Pfosten mit Ausleger zum Weg hin, daran die Laterne
     const l = hypot(dx, dz) || 1, H = rr(1.02, 1.14), Y0 = ground(x, z);
@@ -412,10 +431,13 @@ G.buildBuildings = (ctx = {}) => {
       lathe(g, 0, y - .075, d, [[.044, 0], [.05, .06], [.044, .135]], 8, mul(WARM, 1.5)); for (let i = 0; i < 3; i++) boulder(cos(i * 2.2) * .07, .01, sin(i * 2.2) * .07, .11, .1, .1, stoneC());
     }); lamps.push({ x: x + dx / l * .27, y: Y0 + H - .27, z: z + dz / l * .27 });
   };
-  G.ROUTES.forEach((R, k) => { let next = k ? 1.2 : 2.4, s = k ? 1 : -1; for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i], l = hypot(bx - ax, bz - az); for (; next < l; next += 2.9) { const t = next / l, px = lerp(ax, bx, t), pz = lerp(az, bz, t); if (px < -2.6 || px > 20.6) continue; for (const q of [s, -s]) { const x = px - (bz - az) / l * .85 * q, z = pz + (bx - ax) / l * .85 * q; if (abs(x - G.streamX(z)) < 1.25 || abs(ground(x, z) - ground(px, pz)) > .45 || G.blocked(floor(x), floor(z))) continue; lantern(x, z, px - x, pz - z); break; } s = -s; } next -= l; } });
-  for (const [x, z] of [[1.2, 15], [8.2, 15.1], [15.9, 14.75], [20.9, 15.1]]) lantern(x, z, 0, 1);
+  if (KO) G.ROUTES.slice(0, G.KOOP * 2).forEach((R, k) => { let s = k % 2 ? 1 : -1, last = 0; for (let i = 1; i < R.length; i++) for (let t = 0; t < 1; t += .1) { const [ax, az] = R[i - 1], [bx, bz] = R[i], l = hypot(bx - ax, bz - az), px = lerp(ax, bx, t), pz = lerp(az, bz, t), p = G.prog(px, pz); last += l * .1; if (last < 3.6 || p < -1 || p > 20) continue;
+    for (const q of [s, -s]) { const x = px - (bz - az) / l * .85 * q, z = pz + (bx - ax) / l * .85 * q; if (G.waterDist(x, z) < 1.25 || abs(ground(x, z) - ground(px, pz)) > .45 || G.blocked(floor(x), floor(z)) || lamps.some(o => hypot(o.x - x, o.z - z) < 2.6)) continue; lantern(x, z, px - x, pz - z); last = 0; s = -s; break; } } });
+  else G.ROUTES.forEach((R, k) => { let next = k ? 1.2 : 2.4, s = k ? 1 : -1; for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i], l = hypot(bx - ax, bz - az); for (; next < l; next += 2.9) { const t = next / l, px = lerp(ax, bx, t), pz = lerp(az, bz, t); if (px < -2.6 || px > 20.6) continue; for (const q of [s, -s]) { const x = px - (bz - az) / l * .85 * q, z = pz + (bx - ax) / l * .85 * q; if (abs(x - G.streamX(z)) < 1.25 || abs(ground(x, z) - ground(px, pz)) > .45 || G.blocked(floor(x), floor(z))) continue; lantern(x, z, px - x, pz - z); break; } s = -s; } next -= l; } });
+  if (!KO) for (const [x, z] of [[1.2, 15], [8.2, 15.1], [15.9, 14.75], [20.9, 15.1]]) lantern(x, z, 0, 1);
 
   // ---------- Fundstücke am Wegrand ----------
+  if (!KO) {
   const oldWheel = (x, y, z, r, bogen = .74) => { // Rad mit ausgebrochenem Kranz und fehlenden Speichen
     const w = bat('wood'), c = vary(OLD, .1), pr = [[r * .8, -.024], [r, -.024], [r, .024], [r * .8, .024], [r * .8, -.024]], a0 = .5; for (let k = 0; k < 4; k++) sheet(w, 20, 1, (u, v, o) => { const p = pr[k + v], a = a0 + u * TAU * bogen; o[0] = x + p[1]; o[1] = y + cos(a) * p[0]; o[2] = z + sin(a) * p[0]; }, c); for (const e of [0, 1]) { const a = a0 + e * TAU * bogen; box(w, x, y + cos(a) * r * .9, z + sin(a) * r * .9, .046, r * .19, .03, mul(c, .8), { r: [a, 0, 0], bev: .006, rough: .012 }); }
     tube(w, [[x - .06, y, z], [x + .06, y, z]], .042, .038, 10, OAK); for (let i = 0; i < 8; i++) { const a = a0 + (i + .4) / 8 * TAU, whole = (i + .4) / 8 < bogen; beam(w, [x, y + cos(a) * .03, z + sin(a) * .03], [x, y + cos(a) * r * (whole ? .84 : .42), z + sin(a) * r * (whole ? .84 : .42)], .024, .024, c, { bev: .006 }); } };
@@ -438,9 +460,10 @@ G.buildBuildings = (ctx = {}) => {
   at(18, 14.1, -.35, () => { const w = bat('wood'), c = bat('cloth'), t = bat('thatch'); tube(w, [[0, -.2, 0], [.015, 1.12, 0]], .026, .022, 7, OLD); tube(w, [[-.42, .83, 0], [.42, .78, 0]], .018, .016, 6, OLD); lathe(c, 0, .3, 0, [[.2, 0], [.17, .14], [.12, .32], [.14, .48], [.06, .6]], 12, vary(mix(C.leather, C.moss, .4), .1), { wob: .2 }); for (const s of [-1, 1]) { tube(c, [[s * .08, .83, 0], [s * .34, .8, 0]], .065, .075, 9, mix(C.leather, C.moss, .4), false); tube(t, [[s * .33, .8, 0], [s * .46, .77, .01]], .035, .012, 6, C.straw); }
     lathe(c, .01, .92, 0, [[.03, 0], [.09, .04], [.1, .11], [.07, .19], [.001, .21]], 12, mix(C.linen, C.wicker, .5)); lathe(t, .012, 1.05, 0, [[.21, -.015], [.2, 0], [.1, .035], [.075, .12], [.02, .24], [.001, .25]], 14, mul(C.straw, .8)); for (const s of [-1, 1]) box(bat('stone'), .01 + s * .035, 1.035, .092, .018, .022, .01, DARK, { bev: .002 }); });
 
+  }
   // ---------- Stoff: Banner und Fahne im Wind, Punkte werden je Bild versetzt ----------
   const cloth = (() => {
-    const A = LITE ? 18 : 26, B = LITE ? 30 : 44, p = [], c = [], t = [], idx = []; for (const f of flags) { const s = p.length / 3; f.s = s; f.p = [f.at[0] + OX, f.at[1], f.at[2] + OZ]; f.nu = f.fly ? B : A; f.nv = f.fly ? A : B; for (let j = 0; j <= f.nv; j++) for (let i = 0; i <= f.nu; i++) { const u = i / f.nu, v = j / f.nv, a = f.fly ? u : v, q = f.fly ? v : u; p.push(0, 0, 0); t.push(u * f.w, v * f.h); const edge = min(q, 1 - q) < .08, x = abs(q - .5), tree = !edge && (x < .035 && a > .24 && a < .66 || [.24, .33, .42].some((t, i) => a > t && a < t + .15 && x < (a - t) * (1.15 + i * .35)) || a > .64 && a < .675 && x < .17), k = mul(edge || tree ? GOLD : RED, edge ? .6 : tree ? .85 : .95); c.push(...mul(k, (.82 + .3 * noise(u * 5 + s, v * 7)) * (1 - .3 * smooth(.7, 1, a)))); } const W = f.nu + 1; for (let j = 0; j < f.nv; j++) for (let i = 0; i < f.nu; i++) { const a = s + j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } }
+    const A = LITE ? 18 : 26, B = LITE ? 30 : 44, p = [], c = [], t = [], idx = []; for (const f of flags) { const s = p.length / 3; f.s = s; f.p = [f.at[0] + OX, f.at[1], f.at[2] + OZ]; f.nu = f.fly ? B : A; f.nv = f.fly ? A : B; for (let j = 0; j <= f.nv; j++) for (let i = 0; i <= f.nu; i++) { const u = i / f.nu, v = j / f.nv, a = f.fly ? u : v, q = f.fly ? v : u; p.push(0, 0, 0); t.push(u * f.w, v * f.h); const edge = min(q, 1 - q) < .08, x = abs(q - .5), tree = !edge && (x < .035 && a > .24 && a < .66 || [.24, .33, .42].some((t, i) => a > t && a < t + .15 && x < (a - t) * (1.15 + i * .35)) || a > .64 && a < .675 && x < .17), k = mul(edge || tree ? GOLD : f.col || RED, edge ? .6 : tree ? .85 : .95); c.push(...mul(k, (.82 + .3 * noise(u * 5 + s, v * 7)) * (1 - .3 * smooth(.7, 1, a)))); } const W = f.nu + 1; for (let j = 0; j < f.nv; j++) for (let i = 0; i < f.nu; i++) { const a = s + j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(idx); return g;
   })();
   const calm = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -459,6 +482,7 @@ G.buildBuildings = (ctx = {}) => {
   };
   let tris = 0, meshes = 0, fineTris = 0; const fine = []; const mesh = (g, b) => { const m = new THREE.Mesh(g, material(b.name)), n = g.index.count / 3; m.name = 'bau-' + b.zone + '-' + b.name + (b.fine ? '-fein' : ''); m.castShadow = b.name !== 'glow' && b.name !== 'lampe' && b.name !== 'metal' && !b.fine; m.receiveShadow = b.name !== 'glow' && b.name !== 'lampe'; m.matrixAutoUpdate = false; group.add(m); tris += n; meshes++; if (b.fine) { fine.push(m); fineTris += n; } };
   for (const k in bats) { const b = bats[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.p.slice(0, b.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.q.slice(0, b.n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(b.c.slice(0, b.n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.t.slice(0, b.n * 2), 2)); g.setIndex(new THREE.BufferAttribute(b.i.slice(0, b.k), 1)); mesh(g, b); }
+  if (KO) for (const m of [...group.children]) if (m.name.startsWith('bau-ring-')) for (let k = 1; k < 6; k++) { const o = m.clone(), [x, z] = turn6(0, 0, k); o.position.set(x, 0, z); o.rotation.y = k * PI / 3; o.updateMatrix(); if (fine.includes(m)) fine.push(o); group.add(o); }
   mesh(cloth, { name: 'cloth', zone: 'burg' });
   const setQuality = k => { for (const m of fine) m.visible = k !== 'mittel' && k !== 'niedrig'; }; setQuality(ctx.quality);
 
@@ -466,7 +490,7 @@ G.buildBuildings = (ctx = {}) => {
   const LANES = [curve([[33.4, 15], [33.4, 10], [33.2, 4], [32.4, -2.6], [28, -4.6], [24.6, -4], [23.2, -5], [22.2, -6.1], [20, -6.2]]), curve([[-9, 17.4], [-3, 16.3], [3, 15.7], [G.streamX(15.6), 15.6], [9, 15.9], [15, 15.3], [21, 15.9], [27, 15.3], [33.4, 15], [42, 16]])];
   const xz = ([x, z]) => ({ x, z }), walk = ([x, z]) => ({ x: x + OX, y: TOP + .08, z: z + OZ }), end = LANES[1].findIndex(q => hypot(q[0] - LANES[0][0][0], q[1] - LANES[0][0][1]) < .05);
   const spots = {
-    lamps,
+    lamps, commanders: KO ? Array.from({ length: G.KOOP }, (_, k) => { const [x, z] = turn6(gx - .12 + OX, 4.5 + OZ, k); return { x, y: GT + .09, z }; }) : null,
     lane: [...LANES[1].slice(0, end), ...LANES[0]].map(xz), village: [HOUSES[10], HOUSES[1], HOUSES[0], ...HOUSES.slice(2, 10)].map(xz), fields: [FIELDS[1], FIELDS[4], FIELDS[0], FIELDS[2], FIELDS[3]].map(xz),
     chapel: { x: 24.3 + OX, z: 1.15 + OZ, ry: -.35 }, gateTop: { x: gx + OX, y: GT + .09, z: G.GATE.z }, kitchen: { x: 24.7 + OX, y: Y + 2.2, z: 7 + OZ },
     wall: [[22.2, gS], WALL[5], WALL[4], WALL[3], WALL[2], WALL[1], WALL[0], [22.2, gN]].map(walk),

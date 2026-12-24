@@ -4,7 +4,7 @@ if (!n) {
   const { spawnSync, spawn } = require('child_process'), extra = process.argv.slice(2);
   Promise.all([2, 3, 4, 6].map(k => new Promise(res => { const p = spawn(process.execPath, [__filename, String(k), k > 3 ? '3' : '8', ...extra]); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('exit', c => { process.stdout.write(o); res(c); }); }))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; });
 } else {
-  globalThis.G = { KOOP: n };
+  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n };
   for (const f of ['data', 'terrain', 'terrain-koop', 'sim']) require('../js/' + f + '.js');
   const C = G.CFG, RUNS = +process.argv[3] || 6, verbose = process.argv.includes('-v'); let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
   const seen = {};

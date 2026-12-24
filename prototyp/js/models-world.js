@@ -6,7 +6,7 @@
 //  - Dunst und weiche Schatten stecken in THREE.ShaderChunk und gelten damit für alle Materialien der Szene
 {
 G.M = G.M || {};
-const K = G.K, P = K.PAL, SURF = G.SURF, PI = Math.PI, W = G.CFG.W, H = G.CFG.H;
+const K = G.K, P = K.PAL, SURF = G.SURF, PI = Math.PI, W = G.CFG.W, H = G.CFG.H, KO = G.KOOP ? G.CENTER : null; // KO: Koop-Karte, sechseckige Burg in der Mitte (js/terrain-koop.js)
 const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 const lin = h => new THREE.Color(h).convertSRGBToLinear();
 
@@ -52,10 +52,10 @@ const fl = v => (+v).toFixed(4), v3 = c => `vec3(${fl(c.r)}, ${fl(c.g)}, ${fl(c.
     #else
       float ff = smoothstep(fogNear, fogFar, fogDepth);
     #endif
-    float gm = (smoothstep(1.5, -13., fw.x) + smoothstep(-2., -19., fw.z) * smoothstep(40., 14., fw.x)) * ${fl(LOOK.forestHaze)} + smoothstep(-6., -22., fw.z) * .22;
+    ${KO ? `float rr = length(fw.xz - vec2(${fl(KO.x)}, ${fl(KO.z)})); float gm = smoothstep(${fl(KO.r - 2)}, ${fl(KO.r + 13)}, rr) * ${fl(LOOK.forestHaze)};` : `float gm = (smoothstep(1.5, -13., fw.x) + smoothstep(-2., -19., fw.z) * smoothstep(40., 14., fw.x)) * ${fl(LOOK.forestHaze)} + smoothstep(-6., -22., fw.z) * .22;
     vec2 hw = (fw.xz - vec2(11.5, 5.8)) / vec2(4.5, 1.6); gm += ${fl(LOOK.hollowHaze)} * exp(-dot(hw, hw)) * smoothstep(.75, -.05, fw.y);
-    float bw = (fw.x - 5.) / 2.6; gm += ${fl(LOOK.streamHaze)} * exp(-bw * bw) * smoothstep(.5, -.3, fw.y);
-    gm *= (.55 + .8 * fgN(fw.xz * .22)) * mix(1., .28, smoothstep(.8, 5.5, fw.y - max(0., -15. - fw.z) * .25));
+    float bw = (fw.x - 5.) / 2.6; gm += ${fl(LOOK.streamHaze)} * exp(-bw * bw) * smoothstep(.5, -.3, fw.y);`}
+    gm *= (.55 + .8 * fgN(fw.xz * .22)) * mix(1., .28, smoothstep(.8, 5.5, fw.y - ${KO ? '0.' : 'max(0., -15. - fw.z) * .25'}));
     float sv = pow(max(dot(fd, ${SUNV}) * .5 + .5, 0.), 3.); vec3 fc = mix(fogColor, fogColor * vec3(2.05, 1.42, .86), clamp(sv * 1.1, 0., .75));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, clamp(1. - (1. - ff) * (1. - clamp(gm, 0., .8)), 0., .96)); }
   #endif`;
@@ -71,26 +71,34 @@ const fl = v => (+v).toFixed(4), v3 = c => `vec3(${fl(c.r)}, ${fl(c.g)}, ${fl(c.
     ` + a.slice(j);
 }
 
-const ground = G.land;
+const ground = G.land, KO_AREA = G.KOOP || 0;
 const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const curve = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c; for (let k = 0; k < 4; k++) { const t = k / 4, f = n => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); o.push([f(0), f(1)]); } } o.push(p[p.length - 1]); return o; };
 const lineDist = (L, x, z) => { let d = 9; for (let i = 1; i < L.length; i++) d = Math.min(d, segDist(x, z, L[i - 1], L[i])); return d; };
-const TRACKS = G.ROUTES.map(curve), pathDist = (x, z) => x < -13 || x > W + .4 ? 9 : Math.min(lineDist(TRACKS[0], x, z), lineDist(TRACKS[1], x, z) + .08);
+// Abstände zu Wegen im Koop: vorgerechnetes Raster, die Karte hat bis zu 24 Wege
+const gridDist = lines => { const S = .25, A = -8, n = Math.round((W + 16) / S) + 1, d = new Float32Array(n * n).fill(9); // jedes Wegstück trägt sich nur in seiner Nähe ein
+  for (const L of lines) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], c0 = v => clamp(Math.floor((v - 3 - A) / S), 0, n - 1), c1 = v => clamp(Math.ceil((v + 3 - A) / S), 0, n - 1); for (let q = c0(Math.min(a[1], b[1])); q <= c1(Math.max(a[1], b[1])); q++) for (let p = c0(Math.min(a[0], b[0])); p <= c1(Math.max(a[0], b[0])); p++) { const k = q * n + p, v = segDist(A + p * S, A + q * S, a, b); if (v < d[k]) d[k] = v; } }
+  return (x, z) => { const u = (x - A) / S, v = (z - A) / S, i = u | 0, j = v | 0; if (u < 0 || v < 0 || i >= n - 1 || j >= n - 1) return 9; const f = u - i, g = v - j, k = j * n + i; return (d[k] * (1 - f) + d[k + 1] * f) * (1 - g) + (d[k + n] * (1 - f) + d[k + n + 1] * f) * g; }; };
+const TRACKS = G.ROUTES.map(curve), pathDist = KO ? gridDist(TRACKS) : (x, z) => x < -13 || x > W + .4 ? 9 : Math.min(lineDist(TRACKS[0], x, z), lineDist(TRACKS[1], x, z) + .08);
 // Dorfstraße hinter der Burg und Feldweg im Vordergrund
 const LANES = [curve([[33.4, 15], [33.4, 10], [33.2, 4], [32.4, -2.6], [28, -4.6], [24.6, -4], [23.2, -5], [22.2, -6.1], [20, -6.2]]), curve([[-9, 17.4], [-3, 16.3], [3, 15.7], [G.streamX(15.6), 15.6], [9, 15.9], [15, 15.3], [21, 15.9], [27, 15.3], [33.4, 15], [42, 16]])];
-const laneDist = (x, z) => Math.min(lineDist(LANES[0], x, z), lineDist(LANES[1], x, z));
+const laneDist = KO ? () => 9 : (x, z) => Math.min(lineDist(LANES[0], x, z), lineDist(LANES[1], x, z));
 const OX = G.GATE.x - 21.2, OZ = G.GATE.z - 4.5; // Burg ist um ihr Tor bei (21.2, 4.5) herum gezeichnet und wird hierhin verschoben
 const WALL = [[22.2, -2.3], [25.4, -3.4], [29, -2.2], [29.3, 8.9], [25.8, 11], [22.2, 10.7]];
-const inYard = (x, z) => { x -= OX; z -= OZ; let c = false; for (let i = 0, j = 5; i < 6; j = i++) { const a = WALL[i], b = WALL[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
-const nearCastle = (x, z) => x > W - .4 && x < 32.4 && z > -2.4 && z < 14;
-const FIELDS = [[36.6, 14.4, 5, 4, .12], [19.4, -9.2, 3.8, 4.6, -.25], [41, .5, 4, 5, .1], [31.8, -12.4, 4, 2.6, .3], [12.5, 20, 7, 3.4, .06]]; // x, z, Breite, Tiefe, Drehung
+const inYard = KO ? (x, z) => G.prog(x, z) > 24.4 : (x, z) => { x -= OX; z -= OZ; let c = false; for (let i = 0, j = 5; i < 6; j = i++) { const a = WALL[i], b = WALL[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+const nearCastle = KO ? (x, z) => G.prog(x, z) > 23.4 : (x, z) => x > W - .4 && x < 32.4 && z > -2.4 && z < 14;
+const FIELDS = KO ? [] : [[36.6, 14.4, 5, 4, .12], [19.4, -9.2, 3.8, 4.6, -.25], [41, .5, 4, 5, .1], [31.8, -12.4, 4, 2.6, .3], [12.5, 20, 7, 3.4, .06]]; // x, z, Breite, Tiefe, Drehung
 const fieldAt = (x, z) => FIELDS.some(f => { const c = Math.cos(f[4]), s = Math.sin(f[4]), dx = x - f[0], dz = z - f[1]; return Math.abs(dx * c - dz * s) < f[2] / 2 + .2 && Math.abs(dx * s + dz * c) < f[3] / 2 + .2; });
 //        x, z, Drehung, Länge, Breite, Rauch
 const HOUSES = [[21.6, -4.2, .25, 1.9, 1.35, 1], [24.8, -6.3, -.2, 2.2, 1.45, 0], [27.9, -6.9, .5, 1.8, 1.3, 1], [22.6, -8.2, 1.3, 1.7, 1.25, 0], [35, -2.4, 1.2, 2.1, 1.45, 0],
   [35, 2, 1.75, 2, 1.4, 1], [35, 6.4, 1.4, 1.9, 1.35, 0], [38, 4, .3, 2.2, 1.5, 0], [37.6, -4.8, -.4, 1.9, 1.35, 0], [35.2, 10.4, 1.5, 1.9, 1.35, 1], [26.4, 18.2, .15, 2, 1.4, 1]];
 const CHURCH = [31.2, -8, .18];
-const built = (x, z, m) => HOUSES.some(h => Math.hypot(x - h[0], z - h[1]) < m) || Math.hypot(x - CHURCH[0], z - CHURCH[1]) < m + 1;
+const built = KO ? () => false : (x, z, m) => HOUSES.some(h => Math.hypot(x - h[0], z - h[1]) < m) || Math.hypot(x - CHURCH[0], z - CHURCH[1]) < m + 1;
 
+// Waldigkeit im Koop: 1 im Wald (vor der Karte und auf unbenutzten Seiten), 0 im bespielten Gebiet
+const wild = (x, z, w = 0) => Math.max(smooth(.6, -2.6, G.prog(x, z) + w), G.prog(x, z) < 23.2 ? smooth(1.4, -1.4, G.reach(x, z) + w) : 0), stream = KO ? G.waterDist : (x, z) => Math.abs(x - G.streamX(z));
+// Ausschnitt mit feinem Netz: nur die bespielten Seiten
+const BOX = KO && (() => { const b = [1e9, 1e9, -1e9, -1e9]; for (let x = 0; x <= W; x++) for (let z = 0; z <= H; z++) if (G.prog(x, z) > -2 && G.prog(x, z) < 26 && G.reach(x, z) > -2) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); } return b; })();
 
 const tri = v => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.computeVertexNormals(); return g; };
 const PRISM = tri([-.5, 0, .5, .5, 0, .5, 0, 1, .5, .5, 0, -.5, -.5, 0, -.5, 0, 1, -.5, // Satteldach, First entlang z
@@ -145,7 +153,7 @@ G.M.world = ({ renderer } = {}) => {
 
   // ---------- Boden: ein glattes Netz, im Feld alle 6 cm ein Punkt. Was wo liegt, steht in den Ecken, gemischt wird im Shader ----------
   const axis = (...s) => { const o = [s[0]]; for (let i = 1; i < s.length; i += 2) { const a = o[o.length - 1], n = Math.round((s[i + 1] - a) / s[i]); for (let k = 1; k <= n; k++) o.push(a + (s[i + 1] - a) * k / n); } return o; };
-  const xs = axis(-42, 1.4, -8, .25, -1, .0625, 25, .25, 36, 1.4, 72), zs = axis(-44, 1.4, -9, .25, -1.5, .0625, 14.5, .125, 18, .4, 22, 1.2, 38), nx = xs.length, nz = zs.length;
+  const kx = (a, b) => axis(...[-40, 1.6, a - 4, .5, a, .125, b, .5, b + 4, 1.6, W + 40]); const xs = KO ? kx(BOX[0], BOX[2]) : axis(-42, 1.4, -8, .25, -1, .0625, 25, .25, 36, 1.4, 72), zs = KO ? kx(BOX[1], BOX[3]) : axis(-44, 1.4, -9, .25, -1.5, .0625, 14.5, .125, 18, .4, 22, 1.2, 38), nx = xs.length, nz = zs.length;
   const earth = (x, z) => noise(x * .85 + 7, z * 1.05) * .65 + noise(x * 2.3, z * 2.6 + 3) * .35; // > .6: kahle, erdige Stellen
   // RD(name, uv, dx, dy) im Boden-Shader: liest Farbe (cc, um 1) und Relief (pp) einer Schicht mit fertigen Ableitungen
   const layers = src => { let o = '', i = 0, k; while ((k = src.indexOf('RD(', i)) >= 0) { o += src.slice(i, k); let j = k + 3, d = 1; const a = ['']; for (; d; j++) { const c = src[j]; if (c === '(') d++; if (c === ')' && !--d) break; if (c === ',' && d === 1) a.push(''); else a[a.length - 1] += c; } const [n, uv, gx, gy] = a.map(t => t.trim()), t = q => `texture2DGradEXT(${q}_${n}, (${uv}) * i_${n}, (${gx}) * i_${n}, (${gy}) * i_${n})`; o += `cc = dec(${t('m')}.rgb) / a_${n}; pp = ${t('p')};`; i = j + 1; } return o + src.slice(i); };
@@ -154,11 +162,11 @@ G.M.world = ({ renderer } = {}) => {
     const N = nx * nz, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), wgt = new Float32Array(N * 4), idx = new Uint32Array((nx - 1) * (nz - 1) * 6), c = new THREE.Color(), hs = new Float32Array(N);
     const low = lin(0x3b4524), mid = lin(0x4d512a), high = lin(0x5e5830), dry = lin(0x706038), red = lin(0x6a4f2c);
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
-      const x = xs[i], z = zs[j], y = ground(x, z), inner = x > -9 && x < 37 && z > -10 && z < 22, d = x > -13 && x < W + .4 ? pathDist(x, z) : 9, n = noise(x * .55 + 20, z * .7), n2 = noise(x * 1.7, z * 1.7 + 50), wob = (noise(x * 2.4, z * 2.4) - .5) * .5, ea = earth(x, z);
-      const st = Math.abs(x - G.streamX(z)), house = built(x, z, 1.5), castle = nearCastle(x, z), ld = inner ? laneDist(x, z) : 9;
+      const x = xs[i], z = zs[j], y = ground(x, z), inner = KO ? x > BOX[0] - 2 && x < BOX[2] + 2 && z > BOX[1] - 2 && z < BOX[3] + 2 : x > -9 && x < 37 && z > -10 && z < 22, d = KO || x > -13 && x < W + .4 ? pathDist(x, z) : 9, n = noise(x * .55 + 20, z * .7), n2 = noise(x * 1.7, z * 1.7 + 50), wob = (noise(x * 2.4, z * 2.4) - .5) * .5, ea = earth(x, z);
+      const st = stream(x, z), house = built(x, z, 1.5), castle = nearCastle(x, z), ld = inner ? laneDist(x, z) : 9;
       const way = Math.max(1 - smooth(.15, .85, d + wob * .7), (1 - smooth(.2, .8, ld + wob * .7)) * .95, smooth(.55, .78, ea) * .62, inYard(x, z) ? .95 : castle ? .35 : 0, house ? .55 : 0);
       const track = (1 - smooth(.05, .3, Math.abs(d - .2))) * (x < W ? 1 : 0), wet = Math.max(1 - smooth(.62, 1.12, st + wob * .5), track * smooth(.45, .7, noise(x * .9 + 3, z * .9)) * .5);
-      const wood = Math.max(smooth(1.6, -1.6, x + wob * 3), smooth(-1.1, -3.6, z + wob * 2) * smooth(20.5, 17, x), smooth(-13, -16, z), smooth(24, 27, z)) * (d < .5 ? .5 : 1);
+      const wood = KO ? wild(x, z, wob * 3) * (d < .5 ? .5 : 1) : Math.max(smooth(1.6, -1.6, x + wob * 3), smooth(-1.1, -3.6, z + wob * 2) * smooth(20.5, 17, x), smooth(-13, -16, z), smooth(24, 27, z)) * (d < .5 ? .5 : 1);
       // Verformung: Fahrrinnen, Klumpen auf Erde, Grasbulte
       const rut = Math.min(d, ld), fine = inner ? (noise(x * 6, z * 6 + 30) - .5) * .035 + (noise(x * 13 + 5, z * 13) - .5) * (.012 + .022 * way) : 0; hs[k] = y + fine - (rut < .5 && x < W + 10 ? .035 * Math.exp(-(((rut - .21) / .07) ** 2)) - .01 : 0); pos.set([x, hs[k], z], k * 3);
       c.copy(low).lerp(mid, smooth(-.3, .25, y + (n - .5) * .7)).lerp(high, smooth(.35, 1.4, y + (n - .5) * 1.1) * .9).lerp(dry, smooth(1.3, 2.3, y + (n2 - .5) * 1.2) * .7).lerp(red, smooth(.62, .85, n2) * .25); col.set([c.r, c.g, c.b], k * 3);
@@ -176,7 +184,7 @@ G.M.world = ({ renderer } = {}) => {
         vec3 dec(vec3 c) { return pow(c, vec3(2.2)); }
       ` + s.fragmentShader.replace('#include <map_fragment>', '').replace('#include <color_fragment>', `
         vec2 q = vP.xz, dx = dFdx(q), dy = dFdy(q); vec3 dPx = dFdx(vP), dPy = dFdy(vP); vec3 gn = normalize(vN), cc, dc; vec4 pp, dp; float big = sF(q * .33), med = sN(q * 1.3 + 9.), fine = sN(q * 5.7), slope = 1. - gn.y;
-        float inF = smoothstep(-.6, .6, q.x) * smoothstep(${fl(W)}, ${fl(W - 1.5)}, q.x) * smoothstep(-.8, .4, q.y) * smoothstep(${fl(H + .8)}, ${fl(H - .4)}, q.y);
+        float inF = ${KO ? `1. - smoothstep(${fl(KO.r - 1)}, ${fl(KO.r + 1)}, length(q - vec2(${fl(KO.x)}, ${fl(KO.z)})))` : `smoothstep(-.6, .6, q.x) * smoothstep(${fl(W)}, ${fl(W - 1.5)}, q.x) * smoothstep(-.8, .4, q.y) * smoothstep(${fl(H + .8)}, ${fl(H - .4)}, q.y)`};
         vec3 col = vColor * (.72 + .56 * big) * (.88 + .24 * med); vec2 nr = vec2(0.); float rg = .9, ht = .5;
         float e0 = max(vG.x + smoothstep(.16, .36, slope + (med - .5) * .1) * .8, vG.z);
         // Gras: je nach großem Rauschen einer von zwei verdrehten Ausschnitten, nur im Übergang beide
@@ -204,7 +212,7 @@ G.M.world = ({ renderer } = {}) => {
     m.customProgramCacheKey = () => 'welt-boden';
     const terrain = new THREE.Mesh(g, m); terrain.receiveShadow = true; terrain.name = 'gelaende'; terrain.renderOrder = 5; /* zuletzt: Verdecktes wird vor dem teuren Shader verworfen */ group.add(terrain);
     { // Schatten des Geländes wirft ein grobes Netz aus jedem vierten Punkt, unsichtbar und leicht abgesenkt
-      const o = []; for (let j = 0; j + 4 < nz; j += 4) for (let i = 0; i + 4 < nx; i += 4) { if (xs[i] < -6 || xs[i] > 34 || zs[j] < -7 || zs[j] > 18) continue; const a = j * nx + i, d = a + 4 * nx; o.push(a, d, a + 4, a + 4, d, d + 4); }
+      const o = []; for (let j = 0; j + 4 < nz; j += 4) for (let i = 0; i + 4 < nx; i += 4) { if (KO ? xs[i] < BOX[0] - 6 || xs[i] > BOX[2] + 6 || zs[j] < BOX[1] - 6 || zs[j] > BOX[3] + 6 : xs[i] < -6 || xs[i] > 34 || zs[j] < -7 || zs[j] > 18) continue; const a = j * nx + i, d = a + 4 * nx; o.push(a, d, a + 4, a + 4, d, d + 4); }
       const c2 = new THREE.BufferGeometry(); c2.setAttribute('position', g.attributes.position); c2.setIndex(o); const w = new THREE.Mesh(c2, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); w.position.y = -.07; w.castShadow = true; w.name = 'gelaendeschatten'; group.add(w); } lap('boden');
   }
 
@@ -242,8 +250,8 @@ G.M.world = ({ renderer } = {}) => {
       for (const [k, s, e] of [[.5, .36, .42], [2.6, .3, .44], [4.3, .24, .46]]) { const X = x + Math.cos(a + k) * e, Z = z + Math.sin(a + k) * e; add(boulder(rng, 14, 9), M(X, ground(X, Z) + s * .3, Z, [k, a, 0], [s, s * .8, s * .9])); }
     });
     // Felswand: Flicken aus einem feinen Raster, waagerecht aus dem Hang geschoben; Bänke, Klüfte, oben und seitlich im Boden verankert
-    const st = .032, X0 = 6.5, X1 = 22, Z0 = -1, Z1 = 13.2, mx = Math.round((X1 - X0) / st), mz = Math.round((Z1 - Z0) / st), id = new Int32Array((mx + 1) * (mz + 1)).fill(-1), b0 = pos.length / 3, mask = new Float32Array(id.length);
-    for (let j = 0, k = 0; j <= mz; j++) for (let i = 0; i <= mx; i++, k++) { const x = X0 + i * st, z = Z0 + j * st, s = G.slope(x, z); mask[k] = s < .7 ? 0 : smooth(.8, 1.45, s + (noise(x * 1.4 + 5, z * 1.4) - .5) * .7) * smooth(.3, .55, pathDist(x, z)); }
+    const st = KO ? .07 : .032, X0 = KO ? BOX[0] : 6.5, X1 = KO ? BOX[2] : 22, Z0 = KO ? BOX[1] : -1, Z1 = KO ? BOX[3] : 13.2, mx = Math.round((X1 - X0) / st), mz = Math.round((Z1 - Z0) / st), id = new Int32Array((mx + 1) * (mz + 1)).fill(-1), b0 = pos.length / 3, mask = new Float32Array(id.length);
+    for (let j = 0, k = 0; j <= mz; j++) for (let i = 0; i <= mx; i++, k++) { const x = X0 + i * st, z = Z0 + j * st, s = G.slope(x, z); mask[k] = s < .7 || KO && G.prog(x, z) > 22.6 ? 0 : smooth(.8, 1.45, s + (noise(x * 1.4 + 5, z * 1.4) - .5) * .7) * smooth(.3, .55, pathDist(x, z)); }
     for (let j = 1, k; j < mz; j++) for (let i = 1; i < mx; i++) { k = j * (mx + 1) + i; let near = 0; for (const o of [0, 1, -1, mx + 1, -mx - 1, mx, -mx, mx + 2, -mx - 2]) near = Math.max(near, mask[k + o]); if (near < .01) continue;
       const x = X0 + i * st, z = Z0 + j * st, a = mask[k], e = .22, y = ground(x, z), dx = ground(x - e, z) - ground(x + e, z), dz = ground(x, z - e) - ground(x, z + e), l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, along = x * uz - z * ux;
       const v = (y + (noise(x * .7, z * .7) - .5) * .35 + along * .05) / .3, f = v - Math.floor(v), ledge = smooth(0, .3, f) * (1 - smooth(.72, 1, f)), kl = noise(along * 2.6 + 40, Math.floor(v) * 3.7), cleft = smooth(.1, 0, Math.abs(noise(along * 1.5 + 7, y * .5) - .5)); // Bank, Block, Kluft
@@ -253,16 +261,19 @@ G.M.world = ({ renderer } = {}) => {
     const m = new THREE.Mesh(g, SURF.mat('rock', { vertexColors: true, scale: .62, bump: 1.7 })); m.castShadow = m.receiveShadow = true; m.name = 'felsen'; group.add(m);
     // lose Steine: am Bach, im Geröll unter den Wänden, verstreut
     const lists = [[], [], []]; let cnt = 0; const put = (x, z, s, o = {}) => lists[s > .12 ? 2 : cnt++ & 1].push({ x, z, ry: rng() * 6, rx: rng() * .5, s, h: .62 + rng() * .2, hex: mix(0x5f5a50, 0x8c8371, rng()), ...o });
-    for (let i = 0; i < 1500; i++) { const z = rr(-6, 19), sd = rng() < .5 ? -1 : 1, a = rng(); if (Math.abs(z - G.BRIDGE.z) < .7) continue; put(G.streamX(z) + sd * rng() ** .5 * .95, z, .018 + a ** 5 * .16, { hex: mix(0x47443c, 0x817867, rng()) }); }
+    if (KO) { const bed = 700 * KO_AREA; for (let i = 0; i < 40000 && lists[0].length + lists[1].length < bed; i++) { const x = rr(BOX[0], BOX[2]), z = rr(BOX[1], BOX[3]), s = stream(x, z), a = rng(); if (s > 1.1 || s < .1 && a < .8 || pathDist(x, z) < .7 && a < .5) continue; put(x, z, .018 + a ** 5 * .16, { hex: mix(0x47443c, 0x817867, rng()) }); }
+      for (let i = 0; i < 700 * KO_AREA; i++) { const x = rr(BOX[0], BOX[2]), z = rr(BOX[1], BOX[3]), a = rng(); if (stream(x, z) < .8 || nearCastle(x, z) || earth(x, z) < .5 && a < .7) continue; put(x, z, .018 + a ** 6 * .12); } }
+    else { for (let i = 0; i < 1500; i++) { const z = rr(-6, 19), sd = rng() < .5 ? -1 : 1, a = rng(); if (Math.abs(z - G.BRIDGE.z) < .7) continue; put(G.streamX(z) + sd * rng() ** .5 * .95, z, .018 + a ** 5 * .16, { hex: mix(0x47443c, 0x817867, rng()) }); }
     for (let i = 0, n2 = 0; i < 9000 && n2 < 600; i++) { const x = rr(7, 21), z = rr(0, 12.6), up = Math.max(G.slope(x, z - .45), G.slope(x, z + .45)); if (up < 1 || G.slope(x, z) > .8 || pathDist(x, z) < .45) continue; n2++; put(x, z, .02 + rng() ** 4 * .2); }
     for (let i = 0; i < 900; i++) { const x = rr(-2, 34), z = rr(-2.5, H + 6), a = rng(); if (Math.abs(x - G.streamX(z)) < .8 || nearCastle(x, z) || built(x, z, 1.2) || earth(x, z) < .5 && a < .7) continue; put(x, z, .018 + a ** 6 * .1); }
-    for (const [o, dz, s] of [[-.55, .1, .19], [-.2, -.12, .22], [.18, .08, .2], [.55, -.06, .19], [-.35, .45, .13], [.4, .5, .12]]) lists[2].push({ x: G.FORD.x + o, z: G.FORD.z + dz, y: G.waterY(G.FORD.z) + .015, ry: o * 9, s, h: .42, hex: 0x857e71 }); // Trittsteine
+    for (const [o, dz, s] of [[-.55, .1, .19], [-.2, -.12, .22], [.18, .08, .2], [.55, -.06, .19], [-.35, .45, .13], [.4, .5, .12]]) lists[2].push({ x: G.FORD.x + o, z: G.FORD.z + dz, y: G.waterY(G.FORD.z) + .015, ry: o * 9, s, h: .42, hex: 0x857e71 }); } // Trittsteine
     const sm = SURF.mat('rock', { color: 0xffffff, scale: .5 }); lists.forEach((l, i) => { inst(boulder(rng, i === 2 ? 6 : 2, 7), sm, l, i === 2); }); lap('felsen');
   }
 
   // Gescannte Felswände vor die geschichteten legen, sobald sie geladen sind: am Fuß des Hangs aufgestellt, oben auf das Gelände gekappt
   const foot = x => { for (let z = 6.2; z > .5; z -= .05) if (ground(x, z) > .55 && G.slope(x, z) > .7) return z; return null; };
   const scanWalls = async () => {
+    if (KO) return; // die gescannten Wände passen nur an den festen Höhenzug der Solo-Karte
     const [A, B] = await Promise.all([SURF.scan('rock_face_01'), SURF.scan('rock_face_02')]);
     //  Scan, x, Größe, Drehung, vor/zurück
     const put = [[A, 9.9, .66, -.28, 0], [B, 11.7, .92, .1, .05], [A, 13.1, .68, .22, 0], [B, 15.4, .62, -.3, 0], [A, 16.9, .4, .1, 0], [B, 18.6, .5, .35, 0]];
@@ -292,16 +303,21 @@ G.M.world = ({ renderer } = {}) => {
 
   // ---------- Bach: durchsichtig über dem Kiesbett, Strömung, Himmelsglanz, gespiegelter Waldrand, Schaum an Ufer und Steinen ----------
   {
-    const pos = [], dep = [], idx = [], ac = 18, ls = []; for (let z = -42; z < 36; z += z > -8 && z < 20 ? .12 : .6) ls.push(z);
-    ls.forEach((z, j) => { const x0 = G.streamX(z), y = G.waterY(z); for (let i = 0; i <= ac; i++) { const x = x0 + (i / ac - .5) * 2.2; pos.push(x, y, z); dep.push(y - ground(x, z), (i / ac - .5) * 2.2, Math.exp(-(((z - G.FORD.z) / 1.1) ** 2)) + .5 * Math.exp(-(((z - G.BRIDGE.z) / .8) ** 2))); if (j && i) { const k = j * (ac + 1) + i; idx.push(k - ac - 2, k - 1, k, k - ac - 2, k, k - ac - 1); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const pos = [], dep = [], idx = [], ac = 18, ls = [];
+    if (KO) { // Wasserfläche als Raster über allem, was nass ist: Ring, Nebenarme, Teiche, Zuläufe
+      const S = .2, A = -22, n = Math.round((W - 2 * A) / S), id = new Map(), sd = new Map(), get = (i, j) => { const k = j * (n + 1) + i; if (id.has(k)) return id.get(k); const x = A + i * S, z = A + j * S, s = stream(x, z), a = Math.atan2(z - KO.z, x - KO.x), foam = G.FORDS.reduce((m, f) => Math.max(m, Math.exp(-(((x - f.x) ** 2 + (z - f.z) ** 2) / 1.2))), 0), v = pos.length / 3; pos.push(x, G.waterY(z), z); dep.push(G.waterY(z) - ground(x, z), s, foam, a * KO.r); id.set(k, v); return v; };
+      const wet = (i, j) => { const k = j * (n + 1) + i; let v = sd.get(k); if (v === undefined) sd.set(k, v = stream(A + i * S, A + j * S)); return v < 1.15; };
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (wet(i, j) || wet(i + 1, j) || wet(i, j + 1) || wet(i + 1, j + 1)) { const a = get(i, j), b = get(i + 1, j), c = get(i, j + 1), d = get(i + 1, j + 1); idx.push(a, c, d, a, d, b); }
+    } else for (let z = -42; z < 36; z += z > -8 && z < 20 ? .12 : .6) ls.push(z);
+    ls.forEach((z, j) => { const x0 = G.streamX(z), y = G.waterY(z); for (let i = 0; i <= ac; i++) { const x = x0 + (i / ac - .5) * 2.2; pos.push(x, y, z); dep.push(y - ground(x, z), (i / ac - .5) * 2.2, Math.exp(-(((z - G.FORD.z) / 1.1) ** 2)) + .5 * Math.exp(-(((z - G.BRIDGE.z) / .8) ** 2)), z); if (j && i) { const k = j * (ac + 1) + i; idx.push(k - ac - 2, k - 1, k, k - ac - 2, k, k - ac - 1); } } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 4)); g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: 0, transparent: true, envMapIntensity: .4, depthWrite: false });
     m.onBeforeCompile = s => {
-      s.uniforms.uT = TIME; s.vertexShader = 'attribute vec3 aD; varying vec3 vD, vP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD = aD; vP = position;');
-      s.fragmentShader = 'varying vec3 vD, vP; uniform float uT;\n' + SURF.GLSL + `
+      s.uniforms.uT = TIME; s.vertexShader = 'attribute vec4 aD; varying vec4 vD; varying vec3 vP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD = aD; vP = position;');
+      s.fragmentShader = 'varying vec4 vD; varying vec3 vP; uniform float uT;\n' + SURF.GLSL + `
         float wv(vec2 p) { return sN(vec2(p.x * 3.2, p.y * 1.5 - uT * .85)) * .5 + sN(vec2(p.x * 7.5 + 3., p.y * 3.4 - uT * 1.5)) * .3 + sN(vec2(p.x * 15. - uT * .3, p.y * 9. - uT * 2.3)) * .2; }
       ` + s.fragmentShader.replace('#include <color_fragment>', `
-        vec2 q = vec2(vD.y, vP.z); float w0 = wv(q); vec2 wn = vec2(wv(q + vec2(.03, 0.)) - w0, wv(q + vec2(0., .03)) - w0) / .03; float d = vD.x + (w0 - .5) * .03;
+        vec2 q = ${KO ? 'vP.xz * .8' : 'vec2(vD.y, vD.w)'}; float w0 = wv(q); vec2 wn = vec2(wv(q + vec2(.03, 0.)) - w0, wv(q + vec2(0., .03)) - w0) / .03; float d = vD.x + (w0 - .5) * .03;
         float fo = sN(vec2(vP.x * 9., vP.z * 4. - uT * 1.4)) * .6 + sN(vec2(vP.x * 23., vP.z * 13. - uT * 2.1)) * .4;
         float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9);
         diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
@@ -320,18 +336,19 @@ G.M.world = ({ renderer } = {}) => {
   // ---------- Licht ----------
   const hemi = new THREE.HemisphereLight(lin(LOOK.skyLight), lin(LOOK.groundLight), LOOK.hemi); group.add(hemi);
   const sun = new THREE.DirectionalLight(lin(LOOK.sunColor), LOOK.sun);
-  sun.target.position.set(14, 0, 6); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); group.add(sun, sun.target);
-  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -.0005; sun.shadow.normalBias = .035;
+  if (KO) { const [x, z] = G.toWorld(0, 11, 6.5); sun.target.position.set(x, 0, z); } else sun.target.position.set(14, 0, 6); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); group.add(sun, sun.target);
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = KO ? -.0009 : -.0005; sun.shadow.normalBias = KO ? .07 : .035; // größerer Ausschnitt, gröbere Schattenpunkte
   { // Ausschnitt genau um Feld, Waldrand und Burg legen
     const cam = sun.shadow.camera, m = new THREE.Matrix4().lookAt(sun.position, sun.target.position, cam.up).setPosition(sun.position).invert(), v = new THREE.Vector3(), b = new THREE.Box3();
-    for (const x of [-4, 32]) for (const y of [-.5, 5]) for (const z of [-5, 16]) b.expandByPoint(v.set(x, y, z).applyMatrix4(m));
+    if (KO) for (const x of [-20, 20]) for (const y of [-.5, 6]) for (const z of [-20, 20]) b.expandByPoint(v.set(sun.target.position.x + x, y, sun.target.position.z + z).applyMatrix4(m));
+    else for (const x of [-4, 32]) for (const y of [-.5, 5]) for (const z of [-5, 16]) b.expandByPoint(v.set(x, y, z).applyMatrix4(m));
     Object.assign(cam, { left: b.min.x, right: b.max.x, bottom: b.min.y, top: b.max.y, near: 4, far: 80 }); cam.updateProjectionMatrix();
   }
   const env = renderer ? skyLight(renderer) : null; lap('himmel'); let fresh = null;
   const late = Promise.all([scanWalls().catch(e => console.info('Felsscans fehlen:', e.message)), renderer ? SURF.sky().then(h => { fresh = skyLight(renderer, h); }).catch(e => console.info('Himmelsfoto fehlt:', e.message)) : null]);
 
   // ---------- Bäume und Bauten ----------
-  const ctx = { K, SURF, P, OX, OZ, rng, ground, pathDist, laneDist, slope: G.slope, group, TIME, sun, LOOK, noise, HOUSES, CHURCH, FIELDS, WALL, LANES, built, fieldAt, nearCastle, inYard };
+  const ctx = { K, SURF, P, OX, OZ, rng, ground, pathDist, laneDist, slope: G.slope, group, TIME, sun, LOOK, noise, HOUSES, CHURCH, FIELDS, WALL, LANES, built, fieldAt, nearCastle, inYard, KO, BOX, wild, stream };
   const old = {}; // Übergang: alte Bauten, bis world-buildings.js da ist
   const land = (m, kind) => kind === 'stone' ? SURF.mat('stonewall', { vertexColors: true, proj: 'wall' }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), lambert = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const limb = (g, a, b, r, hex) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), m = K.add(g, 'taper', hex, [0, 0, 0], [r * 2, d.length(), r * 2]); m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };
@@ -449,7 +466,8 @@ G.M.world = ({ renderer } = {}) => {
   const parts = [], take = f => { const n = f(ctx); if (n.group && !n.group.parent) group.add(n.group); parts.push(n); return n; };
   Object.assign(ctx, { quality: G.QUALITY || 'ultra', shade: { pars: SURF.GLSL, color: 'diffuseColor.rgb *= sCloud(vW.xz);' } });
   if (G.buildNature) take(G.buildNature); lap('natur');
-  if (G.buildBuildings) { const n = take(G.buildBuildings), s = { ...n, ...n.spots };
+  if (KO) { const n = take(G.buildBuildings), s = { ...n, ...n.spots }; old.flames = n.flames; old.chimneys = n.chimneys || []; G.WORLD_SPOTS = { lamps: s.lamps, commanders: s.commanders }; const fire = new THREE.InstancedMesh(K.GEO.cone, new THREE.MeshBasicMaterial(), Math.max(1, n.flames.length * 2)); fire.frustumCulled = false; group.add(fire); n.flames.forEach((f, i) => { fire.setColorAt(i * 2, tint.setHex(P.ember)); fire.setColorAt(i * 2 + 1, tint.setHex(P.lantern)); }); old.fire = fire; }
+  else if (G.buildBuildings) { const n = take(G.buildBuildings), s = { ...n, ...n.spots };
     const xz = ([x, z]) => ({ x, z }), f2 = LANES[1].findIndex(q => Math.hypot(q[0] - LANES[0][0][0], q[1] - LANES[0][0][1]) < .05);
     G.WORLD_SPOTS = { lane: [...LANES[1].slice(0, f2), ...LANES[0]].map(xz), village: [HOUSES[10], HOUSES[1], HOUSES[0], ...HOUSES.slice(2, 10)].map(xz), fields: [FIELDS[1], FIELDS[4], FIELDS[0], FIELDS[2], FIELDS[3]].map(xz) };
     for (const k of ['lane', 'village', 'fields', 'chapel', 'wall', 'gateTop', 'kitchen', 'camp', 'meadow', 'banners', 'bell', 'lamps']) if (s[k]) G.WORLD_SPOTS[k] = s[k];
@@ -465,10 +483,11 @@ G.M.world = ({ renderer } = {}) => {
     fragmentShader: 'varying vec2 vQ; varying vec3 vI; uniform float uT, uO; uniform vec3 uC;\n' + SURF.GLSL + 'void main() { float r = length(vQ); if (r > 1.) discard; float n = sF(vQ * 1.7 + vI.xy * 3.1 + uT * .03); float a = smoothstep(1., .1, r + (n - .5) * .7) * (.45 + .8 * n) * uO; gl_FragColor = vec4(uC, a);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n }' });
     const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2), m, n); o.frustumCulled = false; group.add(o); return o; };
   const PUFF = 9, smoke = chimneys.length ? soft(chimneys.length * PUFF, lin(0xa8a49c), LOOK.smoke * 2.2, false) : null; if (smoke) smoke.renderOrder = 3;
-  const MIST = [[-3, 1, 4.6], [-4, 6, 5.5], [-3, 11, 5], [-9, 4, 7], [3, -4, 5], [10, -4.6, 6], [17, -6.5, 5], [26, -11.5, 7], [36, -10.5, 7], [-1, -4, 5], [11.2, 5.8, 2.7]]; // letzter Eintrag: Hohlweg
+  const rim = (n, p) => Array.from({ length: n }, (_, i) => { const a = (i + .5) / n * PI * 2, r = KO.r + p; return [KO.x + Math.cos(a) * r, KO.z + Math.sin(a) * r, 5.5]; }).filter(([x, z]) => G.reach(x, z) > -4);
+  const MIST = KO ? rim(16, 2) : [[-3, 1, 4.6], [-4, 6, 5.5], [-3, 11, 5], [-9, 4, 7], [3, -4, 5], [10, -4.6, 6], [17, -6.5, 5], [26, -11.5, 7], [36, -10.5, 7], [-1, -4, 5], [11.2, 5.8, 2.7]]; // letzter Eintrag: Hohlweg
   const mist = soft(MIST.length * 2, lin(0xb9b4a6), LOOK.mistSheets, true), mistY = MIST.map(([x, z]) => ground(x, z)); mist.renderOrder = 2; let shafts;
   { // Lichtbahnen: schmale Bänder entlang der Sonnenrichtung, quer zur Kamera gestellt
-    const S = [[-1.2, 1.2, 1.1], [.2, 3.4, .7], [-.6, 5.6, 1.4], [1, 7.6, .8], [-.2, 9.6, 1.2], [1.2, 12, .9], [4.4, -1.6, 1], [8.2, -1.4, 1.3], [12.6, -1.2, .9], [16, -1, 1.2]], pos = [], uv = [], w = [];
+    const S = KO ? rim(30, .5).map(([x, z], i) => [x, z, .8 + i % 3 * .25]) : [[-1.2, 1.2, 1.1], [.2, 3.4, .7], [-.6, 5.6, 1.4], [1, 7.6, .8], [-.2, 9.6, 1.2], [1.2, 12, .9], [4.4, -1.6, 1], [8.2, -1.4, 1.3], [12.6, -1.2, .9], [16, -1, 1.2]], pos = [], uv = [], w = [];
     S.forEach(([x, z, k], i) => { const y = ground(x, z) - .1, L = 7 + i % 3; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) { pos.push(x + TOSUN.x * L * v, y + TOSUN.y * L * v, z + TOSUN.z * L * v); uv.push(u, v); w.push(k * (1 - v * .35), i); } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(w, 2));
     const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: TIME, uK: { value: 1 } }, vertexShader: `attribute vec2 aS; varying vec2 vU; varying float vI; void main() { vU = uv; vI = aS.y; vec4 p = viewMatrix * vec4(position, 1.); vec3 d = mat3(viewMatrix) * ${SUNV}; p.xyz += normalize(cross(d, normalize(p.xyz))) * uv.x * aS.x; gl_Position = projectionMatrix * p; }`,
@@ -482,7 +501,7 @@ G.M.world = ({ renderer } = {}) => {
 
 
   // ---------- Bewegung ----------
-  let lastT = 0, crowsNow = 0;
+  let lastT = 0, crowsNow = 0, out = null;
   const setM = (m, i, x, y, z, rx, ry, rz, sx, sy, sz) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
   dummy.rotation.order = 'YXZ';
   const NONE = {};
@@ -497,16 +516,18 @@ G.M.world = ({ renderer } = {}) => {
     if (smoke) smoke.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < MIST.length * 2; i++) { const k = i >> 1, p = MIST[k], u = i & 1, w = p[2] < 3 ? .5 : 1; setM(mist, i, p[0] + (Math.sin(t * .07 + i * 1.7) * 1.2 + u) * w, mistY[k] + (.5 + u * .55) * w, p[1] + (Math.cos(t * .05 + i) * .7 - u) * w * w, 0, 0, 0, p[2], 1, p[2] * (w < 1 ? .42 : .7)); }
     mist.instanceMatrix.needsUpdate = true;
-    const n = Math.ceil(crowsNow - .001); birds.count = n; wings.count = n * 2;
+    const cr = KO && out && out.focus ? out.focus : null; const n = Math.ceil(crowsNow - .001); birds.count = n; wings.count = n * 2;
     for (let i = 0; i < n; i++) {
-      const a = t * (.5 + (i % 5) * .06) + i * 1.7, r = 1.8 + (i % 4) * .9, cx = -.4 + (i % 3) * 1.1, cz = 2.5 + (i * 37 % 60) / 6, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r * .8, y = 3.3 + (i % 6) * .35 + Math.sin(a * 2) * .3, ry = Math.atan2(-Math.sin(a), Math.cos(a) * .8), s = .85 + (i % 3) * .1;
+      const a = t * (.5 + (i % 5) * .06) + i * 1.7, r = 1.8 + (i % 4) * .9, cx = (cr ? cr.x : 0) - .4 + (i % 3) * 1.1, cz = (cr ? cr.z : 0) + 2.5 + (i * 37 % 60) / 6, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r * .8, y = 3.3 + (i % 6) * .35 + Math.sin(a * 2) * .3, ry = Math.atan2(-Math.sin(a), Math.cos(a) * .8), s = .85 + (i % 3) * .1;
       const flap = calm ? .25 : Math.sin(t * 9 + i * 2) * .6 * (Math.sin(t * .7 + i) > -.2 ? 1 : .25) + .15;
       setM(birds, i, x, y, z, 0, ry, .25, s, s, s); setM(wings, i * 2, x, y, z, 0, ry, .25 + flap, s, s, s); setM(wings, i * 2 + 1, x, y, z, 0, ry, .25 - flap, -s, s, s);
     }
     if (n) birds.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
     for (const p of parts) if (p.update) p.update(t, dt, o);
   };
-  SURF.load({ mittel: 1024, niedrig: 512 }[ctx.quality] || 2048); const out = { group, sun, hemi, env, ready: Promise.all([SURF.ready, late]) }; update(0); lap('rest');
+  SURF.load({ mittel: 1024, niedrig: 512 }[ctx.quality] || 2048); out = { group, sun, hemi, env, ready: Promise.all([SURF.ready, late]) }; update(0); lap('rest');
+    // Koop: Sonne und Schatten auf die betrachtete Seite richten, Krähen kreisen dort am Waldrand
+  if (KO) out.lookAt = i => { const [x, z] = G.toWorld(i, 11, 6.5), [a, b] = G.toWorld(i, 0, 6.5); out.focus = { x: a, z: b - 5 }; sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true); };
   group.traverse(o => { if (o !== sun && o !== sun.target) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst

@@ -1,7 +1,8 @@
 // Verbindet Spielzustand, Modelle (G.M) und Effekte (G.createEffects): Kamera, Figuren, Balken, Marken, Auswahl, Porträts.
 // Verändert den Spielzustand nie, außer S.fx zu leeren.
 {
-const K = G.K, PI = Math.PI, W = G.CFG.W, H = G.CFG.H, MX = W / 2, MZ = H / 2, GATE = G.GATE || { x: G.CFG.CASTLE_X, z: MZ }; // Maße nur aus den Spieldaten
+let MX = G.CFG.W / 2, MZ = G.CFG.H / 2; // Blickmitte, im Koop die Mitte der betrachteten Seite
+const K = G.K, PI = Math.PI, W = G.CFG.W, H = G.CFG.H, KO = G.KOOP ? G.CENTER : null, GATE = G.GATE || { x: G.CFG.CASTLE_X, z: MZ }; // Maße nur aus den Spieldaten
 const FOOT = G.CFG.FOOT || 1, HALF = FOOT / 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const FIG = 1.38;          // Figuren größer, als ein Feld nahelegt, damit man sie aus der Ferne erkennt
@@ -87,6 +88,9 @@ class Quads {
   decal(sp, x, z, s, c, a) { // liegt auf dem Gelände, der Neigung angepasst
     c = this.ton(c);
     const h = (i, j) => G.height(i, j) + .05; this.quad(sp, x - s, h(x - s, z + s), z + s, x + s, h(x + s, z + s), z + s, x + s, h(x + s, z - s), z - s, x - s, h(x - s, z - s), z - s, c[0], c[1], c[2], a);
+  }
+  circleAt(x, y, z, rad, w, c, a, seg = 28) { // waagerechter Ring in fester Höhe, etwa auf dem Torhaus
+    c = this.ton(c); for (let i = 0; i < seg; i++) { const p = [i, i + 1].map(k => k / seg * Math.PI * 2), q = (k, r) => [x + Math.cos(p[k]) * r, y, z + Math.sin(p[k]) * r]; this.quad(0, ...q(0, rad), ...q(1, rad), ...q(1, rad - w), ...q(0, rad - w), c[0], c[1], c[2], a); }
   }
   circle(x, z, rad, w, c, a, seg = 48, up = .06) {
     c = this.ton(c); let px, py, pz, qx, qy, qz; const i0 = Math.max(0, rad - w);
@@ -215,7 +219,7 @@ G.createView = function (canvas, floatLayer) {
   const start = small ? 'mittel' : /RTX|RX [67]\d{3}|Arc|Apple M\d/i.test(gpu) ? 'ultra' : /Intel|SwiftShader|Basic Render|Mali|Adreno/i.test(gpu) ? 'mittel' : 'hoch'; // erste Stufe nach Grafikkarte, danach regelt die Messung
   let world; try { world = G.M && G.M.world ? G.M.world({ renderer, quality: start }) : plainWorld(); } catch (e) { console.error('Welt fehlerhaft, Ersatz wird gezeigt:', e); world = plainWorld(); }
   scene.add(world.group); const sun = world.sun, post = new Post(renderer), fxRoot = new THREE.Group(); scene.add(fxRoot); renderer.info.autoReset = false; scene.environment = world.env || plainEnv(renderer);
-  let life = null; try { if (G.M && G.M.life) { life = G.M.life(); scene.add(life.group); } } catch (e) { console.error('Leben auf der Karte fehlt:', e); life = null; }
+  let life = null; try { if (G.M && G.M.life) { if (!KO) life = G.M.life(); if (life) scene.add(life.group); } } catch (e) { console.error('Leben auf der Karte fehlt:', e); life = null; }
   let magic = null; try { if (G.M && G.M.magic) { magic = G.M.magic(); scene.add(magic.group); } } catch (e) { console.error('Zauber fehlt:', e); magic = null; }
   const project = (x, y, z) => { _v.set(x, y, z).project(cam); return { x: (_v.x + 1) / 2 * w, y: (1 - _v.y) / 2 * h, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 }; };
   const FX = G.createEffects ? G.createEffects({ scene: fxRoot, floatLayer, project }) : plainFx();
@@ -237,16 +241,22 @@ G.createView = function (canvas, floatLayer) {
 
   // ----- Kamera: das Feld füllt die Breite, Waldrand und Burg werden vorn angeschnitten. Reicht die Höhe nicht, wird der Blick flacher.
   // Auf schmalen Bildschirmen zeigt sie nur einen Ausschnitt, den man seitlich verschiebt. -----
-  const fitP = [], box = [0, 0, 0, 0]; const addFit = (x, z, dy) => fitP.push(new THREE.Vector3(x, G.height(x, z) + dy, z));
+  // Bildachsen: u läuft vom Wald zur Burg, v auf die Kamera zu, wie x und z der Solo-Karte. Im Koop drehen sie sich mit der betrachteten Seite, die Burg bleibt rechts.
+  let side = 0, turnTo = 0, turnAt = 0, turnYaw = 0; const VW = KO ? 24 : W, V0 = KO ? -2.6 : 0, V1 = KO ? 15.4 : H, CU0 = VW / 2, CV0 = KO ? 6.5 : H / 2;
+  const loc = (u, v) => { if (!KO) return [u, v]; const a = PI - turnAt * PI / 3, ox = Math.cos(a), oz = Math.sin(a), r = KO.ap + 1 + 23.2 - u; return [KO.x + ox * r + oz * (v - 6.5), KO.z + oz * r - ox * (v - 6.5)]; };
+  const aimSide = () => { [MX, MZ] = loc(CU0, CV0); turnYaw = turnAt * PI / 3; camDirty = true; };
+  function setSide(i, now) { if (!KO) return; side = i; turnTo = turnAt + ((i - turnAt) % 6 + 9) % 6 - 3; panX = panZ = 0; if (now) turnAt = turnTo; if (world.lookAt) world.lookAt(i); landList = null; near = null; camDirty = true; aimSide(); }
+  let near = null; // Laternen nahe der betrachteten Seite
+  const fitP = [], box = [0, 0, 0, 0]; const addFit = (u, v, dy) => { const [x, z] = loc(u, v); fitP.push(new THREE.Vector3(x, G.height(x, z) + dy, z)); };
   function placeCam(dist) {
-    const p = clamp(.68 + pitch + (w < h ? .15 : 0) - flat, .45, 1.25), cx = MX + panX, cz = MZ + panZ;
-    cam.position.set(cx + Math.sin(yaw) * Math.cos(p) * dist, .8 + Math.sin(p) * dist, cz + Math.cos(yaw) * Math.cos(p) * dist); cam.lookAt(cx, .8, cz); cam.updateMatrixWorld();
+    const p = clamp(.68 + pitch + (w < h ? .15 : 0) - flat, .45, 1.25), [cx, cz] = loc(CU0 + panX, CV0 + panZ), yaw1 = yaw + turnYaw;
+    cam.position.set(cx + Math.sin(yaw1) * Math.cos(p) * dist, .8 + Math.sin(p) * dist, cz + Math.cos(yaw1) * Math.cos(p) * dist); cam.lookAt(cx, .8, cz); cam.updateMatrixWorld();
   }
   function measure() { box[0] = box[1] = 1e9; box[2] = box[3] = -1e9; for (const f of fitP) { _v.copy(f).project(cam); const x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); } }
   function fitCam() {
-    camDirty = false; const fw = Math.max(60, w - ins.left - ins.right - 8), fh = Math.max(60, h - ins.top - ins.bottom - 8), span = Math.max(9, fw / 38), part = span < W;
-    fitP.length = 0; if (part) { for (const s of [-.5, .5]) addFit(MX + s * span, MZ, 0); addFit(MX, 0, 1.6); addFit(MX, H + .15, 0); }
-    else { for (const x of [.6, W - .6]) addFit(x, 0, 1); for (const x of [G.CFG.BUILD_MIN - .9, MX, G.CFG.BUILD_MAX + 1.5]) addFit(x, H + .15, 0); addFit(MX, 0, 1); addFit(GATE.x + .3, GATE.z, 2.4); }
+    camDirty = false; const fw = Math.max(60, w - ins.left - ins.right - 8), fh = Math.max(60, h - ins.top - ins.bottom - 8), span = Math.max(9, fw / 38), part = span < VW;
+    fitP.length = 0; if (part) { for (const s of [-.5, .5]) addFit(CU0 + s * span, CV0, 0); addFit(CU0, V0, 1.6); addFit(CU0, V1 + .15, 0); }
+    else { for (const x of [.6, VW - .6]) addFit(x, V0, 1); for (const x of KO ? [2.1, CU0, 22.5] : [G.CFG.BUILD_MIN - .9, CU0, G.CFG.BUILD_MAX + 1.5]) addFit(x, V1 + .15, 0); addFit(CU0, V0, 1); addFit(23.5, 6.5, 2.4); }
     cam.aspect = w / h; cam.clearViewOffset(); cam.updateProjectionMatrix();
     const px = panX, pz = panZ; panX = panZ = 0; let hi = 0;
     for (flat = 0; ; flat += .04) { // so steil wie möglich, solange die Breite gefüllt bleibt
@@ -254,7 +264,7 @@ G.createView = function (canvas, floatLayer) {
       placeCam(hi); measure(); if (part || flat >= .18 || box[2] - box[0] > fw * .985) break;
     }
     placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = (1 - Math.min(1, zoomF)) * 1.6;
-    if (part && !reach) home = 1; reach = part ? Math.max(0, (W + 1 - span) / 2) : 0; const rx = Math.max(reach, MX * lim), rz = MZ * lim; // erster Blick auf die Burgseite
+    if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = KO ? 14 : Math.max(reach, CU0 * lim), rz = KO ? 16 : CV0 * lim; // erster Blick auf die Burgseite
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
@@ -303,7 +313,7 @@ G.createView = function (canvas, floatLayer) {
   function viewOf(o, kind, key, lvl) {
     const sq = squad(o), id = kind + key + lvl + (sq ? 's' : ''); let v = views.get(o.id);
     if (v && (v.o !== o || v.id !== id)) { give(v.r); dropTomb(v); views.delete(o.id); v = null; }
-    if (!v) { v = { o, id, kind, sq, r: sq ? null : take(kind, key, lvl), x: o.x, z: o.z, y: 0, face: o.face ?? (kind === 'enemy' ? PI / 2 : -PI / 2), t: Math.random() * 9, mv: 0, lie: 0, hp: o.hp, fl: 0, sc: 0, pop: kind === 'enemy' ? 1 : 0, seen: 0, tomb: null, age: 0 }; views.set(o.id, v); }
+    if (!v) { v = { o, id, kind, sq, r: sq ? null : take(kind, key, lvl), x: o.x, z: o.z, y: 0, face: o.face ?? G.faceOut(o.x, o.z) + (kind === 'enemy' ? PI : 0), t: Math.random() * 9, mv: 0, lie: 0, hp: o.hp, fl: 0, sc: 0, pop: kind === 'enemy' ? 1 : 0, seen: 0, tomb: null, age: 0 }; views.set(o.id, v); }
     return v;
   }
   function draw(o, kind, key, dt, fdt) {
@@ -311,7 +321,7 @@ G.createView = function (canvas, floatLayer) {
     // Ort und Blick weich nachführen; Sprünge schneller und im Bogen
     const dx = o.x - v.x, dz = o.z - v.z, d = Math.hypot(dx, dz), k = 1 - Math.exp(-(fight ? fdt : dt) * (d > 1 ? 22 : 15)); v.x += dx * k; v.z += dz * k;
     const vel = fdt > .0005 ? d * k / fdt : 0; v.mv += (Math.min(1, vel * 1.3) - v.mv) * Math.min(1, fdt * 10); v.t += fdt * (calm && v.mv < .1 ? 0 : .6 + Math.min(1, vel * .3));
-    const want = fight ? o.face ?? (foe ? PI / 2 : -PI / 2) : -PI / 2; let df = (want - v.face) % (PI * 2); if (df > PI) df -= PI * 2; if (df < -PI) df += PI * 2; v.face += df * Math.min(1, dt * 12);
+    const front = G.faceOut(o.x, o.z), want = fight ? o.face ?? (foe ? front + PI : front) : front; let df = (want - v.face) % (PI * 2); if (df > PI) df -= PI * 2; if (df < -PI) df += PI * 2; v.face += df * Math.min(1, dt * 12);
     if (o.hp < v.hp - o.maxHp * .012) v.fl = .11; v.hp = o.hp; v.fl = Math.max(0, v.fl - dt); v.pop = Math.min(1, v.pop + dt * 5);
     const lying = foe ? o.down > .45 : unit && !o.alive && !(o.grave > 0); v.lie += ((lying ? 1 : 0) - v.lie) * Math.min(1, dt * 9); if (v.lie < .01) v.lie = 0;
     const fusion = unit && G.parts(key).length > 1, chosen = unit && S.chosen && G.parts(key).includes(S.chosen);
@@ -322,7 +332,7 @@ G.createView = function (canvas, floatLayer) {
     const up = o.alive || o.grave > 0; let st = 'base';
     if (unit && !o.alive || o.down > 0) st = 'dead'; else if (v.fl > 0) st = 'flash'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
     const hitA = fight ? clamp((o.anim || 0) / .3, 0, 1) : 0;
-    if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? 0 : v.face, v.mv, v.t, hitA, unit && !o.alive || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'));
+    if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? G.faceOut(v.x, v.z) + PI / 2 : v.face, v.mv, v.t, hitA, unit && !o.alive || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'));
     else { paint(r, st); pose(r, v.mv, v.t, hitA, v.lie, o.stun > 0 && !calm ? Math.sin(T * 5 + v.t) * .1 : 0); }
     const air = foe && o.fly && !sq ? 1.2 * sc : 0; FX.status(o, v.x, v.y + air, v.z, fdt, air ? .6 * sc : tall); // immer melden: Geschosse und Fäden lesen daraus ihre Lage
     if (!up || o.down > 0) return;
@@ -350,13 +360,23 @@ G.createView = function (canvas, floatLayer) {
   }
   const LAND = { hoehe: [[.95, .8, .42], .34], deckung: [[.55, .68, .8], .2], burg: [[.8, .5, .36], .18], weg: [[.3, .22, .15], .24], furt: [[.36, .62, .72], .26], ufer: [[.36, .62, .72], .2] }; let landList = null;
   function terrainTint() {
-    if (!G.terrain) return; if (!landList) { landList = []; for (let c = G.CFG.BUILD_MIN; c <= G.CFG.BUILD_MAX; c++) for (let r = 0; r < H; r++) { const t = G.canBuild(c, r) && G.terrain(c, r), l = t && LAND[t.key]; if (l) landList.push([c, r, l[0], t.key === 'hoehe' ? l[1] * clamp(.45 + ((t.range || 1) - 1) * 1.6, .45, 1) : l[1]]); } }
-    for (const [c, r, col, a] of landList) Qg.patch(c + .06, r + .06, c + .94, r + .94, 2, col, a, .052);
+    if (!G.terrain) return; if (!landList) { landList = []; const [fx, fz] = loc(CU0 + panX, CV0 + panZ); for (let c = G.CFG.BUILD_MIN; c <= G.CFG.BUILD_MAX; c++) for (let r = 0; r < H; r++) { const t = (!KO || Math.abs(c - fx) < 17 && Math.abs(r - fz) < 17) && G.canBuild(c, r) && G.terrain(c, r), l = t && LAND[t.key]; if (l) landList.push([c, r, l[0], t.key === 'hoehe' ? l[1] * clamp(.45 + ((t.range || 1) - 1) * 1.6, .45, 1) : l[1]]); } }
+    for (const [c, r, col, a] of landList) Qg.patch(c + .06, r + .06, c + .94, r + .94, KO ? 1 : 2, col, a, .052);
   }
   function edgePan(dt) { // Ausschnitt wandert mit, wenn man am Bildrand zieht
-    const c = drag.cell; if (!reach || !c) return; const p = project(c.c + HALF, G.height(c.c + HALF, c.r + HALF), c.r + HALF), m = w * .14, d = p.x < m ? -1 : p.x > w - m ? 1 : 0; if (d) { panX += d * dt * 5; camDirty = true; }
+    const c = drag.cell; if (!reach && !KO || !c) return; const p = project(c.c + HALF, G.height(c.c + HALF, c.r + HALF), c.r + HALF), m = w * .14, d = p.x < m ? -1 : p.x > w - m ? 1 : 0; if (d) { panX += d * dt * 5; camDirty = true; } if (KO) { const e = p.y < ins.top + h * .1 ? -1 : p.y > h - ins.bottom - h * .08 ? 1 : 0; if (e) { panZ += e * dt * 6; camDirty = true; } }
+  }
+  // Kommandanten: stehen auf dem Torhaus ihrer Seite. Beim Ziehen und Auswählen zeigt der Boden, wie weit der Bonus reicht
+  let chiefs = null; const ownCol = i => K.lin(G.CFG.PLAYERS[i][1]).toArray();
+  function commanders(dt) {
+    if (!KO || !G.WORLD_SPOTS || !G.WORLD_SPOTS.commanders) return;
+    if (!chiefs) chiefs = G.WORLD_SPOTS.commanders.map((p, i) => { const r = take('unit', 'speer+glocke', 3); r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = G.faceOut(p.x, p.z); r.root.scale.setScalar(FIG * 1.35); return { r, p, col: ownCol(i) }; });
+    chiefs.forEach((c, i) => { pose(c.r, 0, T + i * 1.7, 0, 0, 0); Qg.circleAt(c.p.x, c.p.y + .03, c.p.z, .42, .07, c.col, .95); });
+    const who = drag ? S.cur : sel && sel.c >= 0 ? sel.owner : -1; if (who < 0 || !G.COMMANDERS[who]) return; const k = G.COMMANDERS[who], M = G.CFG.COMMAND, c = ownCol(who);
+    for (const [q, a] of [[1, .9], [.5, .6], [.15, .35]]) Qg.circle(k.x, k.z, M.REACH - q * (M.REACH - M.FULL), .07, c, a, 96, .07);
   }
   function overlays(dt) {
+    commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
     const show = drag ? 'stark' : gridOn; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
     if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
@@ -366,9 +386,9 @@ G.createView = function (canvas, floatLayer) {
       frameAt(x, z, col, .95, .045);
       if (drag.valid) rangeRing(x, z, rangeOf(drag.key, drag.lvl || 1, a, b), drag.combine ? COL.join : COL.sel); if (drag.combine) Qg.circle(x, z, HALF + .1 + (calm ? 0 : Math.sin(T * 6) * .07), .09, col, 1, 28, .08);
       const lvl = drag.lvl || 1, id = drag.key + lvl, st = drag.combine ? 'fuse' : drag.valid ? 'ok' : 'bad'; GE.key = drag.key; GE.lvl = lvl;
-      if (squad(GE)) { drawSquad(GE, x, G.height(x, z) + (drag.combine ? .5 : .06), z, -PI / 2, 0, T, 0, false, look(st), st); return; }
+      if (squad(GE)) { drawSquad(GE, x, G.height(x, z) + (drag.combine ? .5 : .06), z, G.faceOut(x, z), 0, T, 0, false, look(st), st); return; }
       if (ghostId !== id) { if (ghost) give(ghost); ghost = take('unit', drag.key, lvl); ghostId = id; }
-      ghost.root.position.set(x, G.height(x, z) + (drag.combine ? .55 : .12), z); ghost.root.rotation.y = -PI / 2; ghost.root.scale.setScalar(FIG * (1 + (lvl - 1) * .05)); paint(ghost, st); pose(ghost, 0, T, 0, 0, 0);
+      ghost.root.position.set(x, G.height(x, z) + (drag.combine ? .55 : .12), z); ghost.root.rotation.y = G.faceOut(x, z); ghost.root.scale.setScalar(FIG * (1 + (lvl - 1) * .05)); paint(ghost, st); pose(ghost, 0, T, 0, 0, 0);
     } else if (ghost) { give(ghost); ghost = null; ghostId = ''; }
   }
   const GE = { id: 'geist', unit: 1, key: 'wache', lvl: 1, hp: 1, maxHp: 1, alive: true }; // Platzhalter für den gezogenen Trupp
@@ -378,7 +398,7 @@ G.createView = function (canvas, floatLayer) {
   }
 
   function threat() { // 0 ruhig bis 1 bedrohlich: im Kampf nach Zahl und Nähe der Gegner, davor nach der Welle
-    if (!S) return 0; if (S.phase !== 'fight') return clamp(S.wave / G.CFG.WAVES, 0, 1) * .4; let n = 0; for (const e of S.enemies) if (!e.gone && e.hp > 0) n += (e.boss ? 8 : e.big ? 3 : 1) * (.6 + .8 * clamp(e.x / W, 0, 1)); return clamp(.35 + n / 40, 0, 1);
+    if (!S) return 0; if (S.phase !== 'fight') return clamp(S.wave / G.CFG.WAVES, 0, 1) * .4; let n = 0; for (const e of S.enemies) if (!e.gone && e.hp > 0) n += (e.boss ? 8 : e.big ? 3 : 1) * (.6 + .8 * clamp(G.prog(e.x, e.z) / 24, 0, 1)); return clamp(.35 + n / 40, 0, 1);
   }
 
   // ----- Tageszeit: wandert mit den Wellen, sechs Wellen sind ein Tag; während der Schlacht rückt sie sichtbar vor.
@@ -403,8 +423,9 @@ G.createView = function (canvas, floatLayer) {
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const lamp = (x, y, z, r) => { if (lit >= LAMPS) return; const l = lamps[lit]; l.x = x; l.y = y; l.z = z; l.r = r; l.on = smooth(0, .3, now.night - .05 - .25 * ((lit * .618) % 1)); lit++; };
   function lanterns() {
-    lit = 0; if (now.night < .02) { post.lamps = 0; return; } const camp = life && life.camp && life.camp(); if (camp) lamp(camp.x, camp.y + .4, camp.z, 3.4); for (const s of [-1, 1]) lamp(GATE.x - .5, G.height(GATE.x - .5, GATE.z) + 1.7, GATE.z + s * 1.5, 3);
-    for (const l of (G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || []) lamp(l.x, l.y, l.z, 3.1);
+    lit = 0; if (now.night < .02) { post.lamps = 0; return; } const camp = life && life.camp && life.camp(); if (camp) lamp(camp.x, camp.y + .4, camp.z, 3.4); if (KO) { for (const s of [-1, 1]) { const [x, z] = loc(22.7, 6.5 + s * 1.5); lamp(x, G.height(x, z) + 1.7, z, 3); } if (!near) near = [...((G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || [])].sort((a, b) => Math.hypot(a.x - MX, a.z - MZ) - Math.hypot(b.x - MX, b.z - MZ)).slice(0, LAMPS - 2); }
+    else for (const s of [-1, 1]) lamp(GATE.x - .5, G.height(GATE.x - .5, GATE.z) + 1.7, GATE.z + s * 1.5, 3);
+    for (const l of near || (G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || []) lamp(l.x, l.y, l.z, 3.1);
     post.lamps = lit; const U = post.end.uniforms; for (let i = 0; i < lit; i++) { const l = lamps[i], f = calm ? 1 : 1 + .03 * Math.sin(T * 7 + i * 2.1) + .02 * Math.sin(T * 13 + i); _v.set(l.x, l.y, l.z).applyMatrix4(cam.matrixWorldInverse); U.uL.value[i].set(_v.x, _v.y, _v.z, l.r * f); U.uLF.value[i] = l.on; }
   }
 
@@ -413,7 +434,7 @@ G.createView = function (canvas, floatLayer) {
     sel = drag = null; omenKey = ''; shake = 0; FX.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
   }
   function frame(dt) {
-    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (camDirty) fitCam();
+    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } if (camDirty) fitCam();
     if (S && S.phase === 'fight') { if (dt > 0) speed += (clamp((S.time - lastTime) / dt, 0, 5) - speed) * .25; } else speed = 1; if (S) lastTime = S.time || 0;
     if (S && CW && wasFight && S.phase !== 'fight') CW.clearFallen ? CW.clearFallen() : CW.clear(); wasFight = !!S && S.phase === 'fight'; // Gefallene versinken nach der Welle
     const fdt = dt * (speed < .05 ? 0 : speed); // Bewegung und Effekte folgen dem Spieltempo (Pause, 2x, 4x)
@@ -423,7 +444,7 @@ G.createView = function (canvas, floatLayer) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
       sweep(fdt); FX.play(S.fx); S.fx.length = 0; FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
-    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(_v.set(MX, 0, -3)) + 4); post.finish(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
+    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
   }
 
   // ----- Auswahl mit der Maus: Strahl gegen G.height, kein Netz-Raycasting -----
@@ -457,15 +478,16 @@ G.createView = function (canvas, floatLayer) {
     const q = o.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(a, 0, 0, px, px); return cache[id] = o.toDataURL();
   }
 
+  if (KO) setSide(0, true);
   if (CW && CW.warm) CW.warm(); setLevel(start); const todo0 = Math.max(1, CW ? CW.warming : 1);
   return {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); },
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
-    setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
+    setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
-    orbit(dx, dy) { if (zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
-    zoom(f) { zoomF = clamp(zoomF * f, .4, 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
+    orbit(dx, dy) { if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
+    zoom(f) { zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, ratio, degraded, views: views.size }),
   };
 };

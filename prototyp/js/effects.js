@@ -179,7 +179,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       case 'proc': return text(x, z, f.text);
       case 'midnight': nightT = 1.3; return;
       case 'castle': {
-        const cx = G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1, cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
+        const cx = f.x ?? (G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1), cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
         burst(DUST, 13, cx, cy + .35, z, 2.4, 1.5, 1.1, .55, 0, C(P.stone)); burst(CHIP, 8, cx, cy + .9, z, 2.2, 3.2, 1, .17, 9, C(P.stoneDark)); burst(WOOD, 6, cx, cy + .8, z, 2, 3, 1, .22, 9, C(P.wood)); return;
       }
       case 'puff': burst(DUST, 9, x, y + .3, z, 1.5, 1, .75, .38, 0, soft(c ?? P.stone)); burst(CHIP, 3, x, y + .3, z, 1.3, 1.8, .6, .08, 8, soft(c ?? P.stone)); return;
@@ -273,6 +273,11 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       const f = 1 - k, s = calm ? .3 : .12 + out(k) * .4, y = o.y + .5; for (const d of [-1, 1]) for (let i = 0; i < 2; i++) { const u = d * (s + i * .13), b = d * .1; E.rib.sign(o.x, y, o.z, u - b, .32, u, 0, .05, C(P.linen), f * (.85 - i * .35)); E.rib.sign(o.x, y, o.z, u, 0, u - b, -.32, .05, C(P.linen), f * (.85 - i * .35)); }
     },
     row(o, k) {
+      if (G.KOOP) { // im Koop läuft die Reihe vom Tor zum Wald hinaus
+        const [ux, uz] = G.outward(o.x, o.z), p = G.prog(o.x, o.z), h = calm ? 1 : out(Math.min(1, k * 1.6)), f = k < .4 ? 1 : (1 - k) / .6, c = C(P.lantern), a = -Math.max(0, 22 - p) * h, b = Math.min(20, Math.max(0, p - 2)) * h, N = 26; let l = null;
+        for (let i = 0; i <= N; i++) { const t = a + (b - a) * i / N, q = [o.x + ux * t, o.z + uz * t]; if (l) for (const e of [-.46, .46]) { const n = [-uz * e, ux * e], i2 = .55, L = .07, V = (w, s) => [w[0] + n[0] * s, gy(w[0] + n[0] * s, w[1] + n[1] * s) + L, w[1] + n[1] * s]; E.rib.quad(...V(l, 1), ...V(q, 1), ...V(q, i2), ...V(l, i2), c, .65 * f, .65 * f, 0, 0); } l = q; }
+        return;
+      }
       const a = G.CFG.BUILD_MIN, b = G.CFG.BUILD_MAX + 1, h = calm ? 1 : out(Math.min(1, k * 1.6)), f = k < .4 ? 1 : (1 - k) / .6, c = C(P.lantern), x0 = o.x + (a - o.x) * h, x1 = o.x + (b - o.x) * h, zz = Math.floor(o.z) + .5, N = 22; let l = x0;
       for (let i = 1; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; for (const e of [-.46, .46]) { const z = zz + e, i2 = zz + e * .55, L = .07; E.rib.quad(l, gy(l, z) + L, z, x, gy(x, z) + L, z, x, gy(x, i2) + L, i2, l, gy(l, i2) + L, i2, c, .65 * f, .65 * f, 0, 0); } l = x; }
       for (let x = Math.ceil(x0) + .3; x < x1 - .3; x += 1.5) { const g = gy(x, zz) + .1; for (const s of [-1, 1]) E.rib.line(x + .16, gy(x + .16, zz + s * .24) + .1, zz + s * .24, x - .12, g, zz, .07, .07, c, .8 * f, .8 * f); }

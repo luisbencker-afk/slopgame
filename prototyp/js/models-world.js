@@ -501,6 +501,7 @@ G.M.world = ({ renderer } = {}) => {
 
 
   // ---------- Bewegung ----------
+  for (const m of [fire, smoke, birds, wings]) if (m) m.name = 'regung'; // bewegt sich: gehört nicht ins stehende Landschaftsbild (view.js)
   let lastT = 0, crowsNow = 0, out = null;
   const setM = (m, i, x, y, z, rx, ry, rz, sx, sy, sz) => { dummy.position.set(x, y, z); dummy.rotation.set(rx, ry, rz); dummy.scale.set(sx, sy, sz); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix); };
   dummy.rotation.order = 'YXZ';

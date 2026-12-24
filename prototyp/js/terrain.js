@@ -105,6 +105,7 @@ G.terrain = memo((c, r) => {
   else if (wet(c - 1, r) || wet(c + 1, r)) { Object.assign(t, { key: 'ufer', name: 'Bachufer' }); t.note = 'Gegner im Wasser sind langsamer'; }
   return finish(t);
 });
+G.TERRA = { ridge, smooth, clamp, noise, smax, finish, heightRange, T, RIDGE, SOUTH, ROUTES: G.ROUTES, ROCKS: G.ROCKS }; // Bausteine für terrain-koop.js
 // ---------- Stellfläche eines Trupps (2×2) ----------
 G.canPlace = (c, r) => G.canBuild(c, r) && G.canBuild(c + 1, r) && G.canBuild(c, r + 1) && G.canBuild(c + 1, r + 1);
 const RANK = ['weg', 'hoehe', 'deckung', 'burg', 'ufer', 'furt', 'wiese'];

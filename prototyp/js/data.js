@@ -30,6 +30,9 @@ G.CFG = {
   SILVER: w => 0.2 + 0.07 * w, // Anteil Silber nach Welle w
   // Endlos nach dem Sieg: alle BOSS Wellen ein Anführer, danach ein Handel mit Fluch; HP und DMG sind der Zuwachs je Welle
   ENDLESS: { BOSS: 3, HP: 1.13, DMG: 1.08, MAX: 18 },
+  // Koop: Kommandant auf der Mauer stärkt die Trupps seines Spielers. Voll bis FULL Felder Abstand, bei REACH ist Schluss
+  COMMAND: { DMG: .25, HP: .15, FULL: 3, REACH: 16 },
+  KOOP: { CASTLE: 50, PRESS: 1.35, CALM: .8, FROM: 3 }, // Burgleben je weiterem Spieler; ab Welle FROM trifft es eine Seite härter (PRESS), die übrigen leichter (CALM)
   RAGE_AT: 36,               // Sekunden, danach drehen Gegner durch (verhindert Patt)
   cap: w => w > 10 ? Math.min(16, 11 + Math.floor((w - 8) / 3)) : Math.min(12, 5 + Math.floor(w / 2) + 1),
   income: w => 7 + Math.floor(w / 2),

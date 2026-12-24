@@ -172,7 +172,7 @@ class Post {
         if (uDof.w > .5) { float k = smoothstep(uDof.x, uDof.y, zAt(vUv)) * uDof.z; if (k > .4) { vec3 m = c; float w = 1.; for (int i = 0; i < 14; i++) { float r = sqrt((float(i) + .5) / 14.) * k, a = float(i) * 2.39996; vec2 u = vUv + vec2(cos(a), sin(a)) * r / vec2(textureSize(t, 0)); float q = step(uDof.x, zAt(u)); m += min(texture2D(t, u).rgb, vec3(8.)) * q; w += q; } c = m / w; } } // nur hinter dem Spielfeld
         if (uG.x + uG.y + uG.z > 0.) c += texture2D(g, vUv).x * uG; if (uV > .5) { vec3 e = uMul; if (uNight > .01) { // Leuchtendes bleibt hell, Laternen holen Farbe und Licht zurück
             if (uLN > 0) { vec4 q = iP * vec4(vUv * 2. - 1., texture2D(tD, vUv).x * 2. - 1., 1.); vec3 p = q.xyz / q.w, g = vec3(0.); for (int i = 0; i < 32; i++) { if (i >= uLN) break; vec3 d = p - uL[i].xyz; float f = max(0., 1. - dot(d, d) / (uL[i].w * uL[i].w)); g += f * f * uLF[i] * vec3(1.25, .86, .46); } g = g / (1. + dot(g, vec3(.33)) * .7); e += g * 1.5; }
-            e = mix(e, max(e, vec3(1.)), smoothstep(.9, 2.2, max(c.r, max(c.g, c.b)) * uExp)); } c *= e; } if (uB > 0.) c += texture2D(b, vUv).rgb * uB; if (uV < .5 && s.a > 0.) c /= s.a; c = develop(c);
+            e = mix(e, max(e, vec3(1.)), smoothstep(.9, 2.2, max(c.r, max(c.g, c.b)) * uExp)); } c *= e; } if (uB > 0.) c += texture2D(b, vUv).rgb * uB; if (uV < .5 && s.a > 0.) c /= s.a; c = develop(c); if (uV > .5) { c = clamp(c, 0., 1.); c = mix(c, c * c * (3. - 2. * c), .42); float l = dot(c, vec3(.3, .59, .11)); c = max(vec3(0.), mix(vec3(l), c, 1.2)); } // Spielbild: mehr Kontrast und Farbe, Porträts bleiben
         if (uV > .5) { float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, .96); c = mix(vec3(l), c, 1.07); c = mix(c * uLo + vec3(.005, .005, .012), c * uHi, smoothstep(.02, .55, l)); vec2 q = (vUv - .5) * vec2(1.05, 1.15); c *= 1. - .42 * smoothstep(.22, .85, dot(q, q) * 1.6); }
         c = toSRGB(clamp(c, 0., 1.)); c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.; gl_FragColor = vec4(c, uV > .5 ? 1. : s.a); }`, { blending: THREE.NoBlending });
   }
@@ -228,7 +228,7 @@ G.createView = function (canvas, floatLayer) {
   const tex = atlas(), Qg = new Quads(scene, tex, 5000, true, 1), Qo = new Quads(scene, tex, 1500, false, 8);
   Qg.mesh.layers.set(1); Qg.tone = K.show; Qo.mesh.layers.set(2); fxRoot.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) o.layers.set(1); }); scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
 
-  let S = null, w = 1, h = 1, ins = { top: 0, right: 0, bottom: 0, left: 0 }, yaw = 0, pitch = 0, zoomF = 1, panX = 0, panZ = 0, camDirty = true, ppu = 40;
+  let S = null, w = 1, h = 1, ins = { top: 0, right: 0, bottom: 0, left: 0 }, yaw = 0, pitch = 0, tief = 0, zoomF = 1, panX = 0, panZ = 0, camDirty = true, ppu = 40;
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
@@ -249,8 +249,18 @@ G.createView = function (canvas, floatLayer) {
   function setSide(i, now) { if (!KO) return; side = i; turnTo = turnAt + ((i - turnAt) % 6 + 9) % 6 - 3; panX = panZ = 0; if (now) turnAt = turnTo; if (world.lookAt) world.lookAt(i); landList = null; near = null; camDirty = true; aimSide(); }
   let near = null; // Laternen nahe der betrachteten Seite
   const fitP = [], box = [0, 0, 0, 0]; const addFit = (u, v, dy) => { const [x, z] = loc(u, v); fitP.push(new THREE.Vector3(x, G.height(x, z) + dy, z)); };
+  // Kampfkamera: fährt zu Beginn der Welle ans Gefecht heran und folgt ihm, danach zurück. Wer selbst zoomt oder schiebt, hat das Steuer bis zur nächsten Welle.
+  const uv = (x, z) => { if (!KO) return [x, z]; const a = PI - turnAt * PI / 3, ox = Math.cos(a), oz = Math.sin(a), dx = x - KO.x, dz = z - KO.z; return [KO.ap + 24.2 - dx * ox - dz * oz, 6.5 + dx * oz - dz * ox]; };
+  const NAH = .56; let hand = false, folgt = false; const vorher = { z: 1, x: 0, y: 0 };
+  function kampfkamera(dt) {
+    const fight = !!S && S.phase === 'fight'; if (!fight) { if (folgt || tief > 0) { const k = 1 - Math.exp(-dt * 2.2); if (!hand) { zoomF += (vorher.z - zoomF) * k; panX += (vorher.x - panX) * k; panZ += (vorher.y - panZ) * k; } tief = tief < .004 ? 0 : tief * (1 - k); folgt = tief > 0; camDirty = true; } else hand = false; return; }
+    if (hand || calm || G.CFG_VIEW.photo) return; let n = 0, u = 0, v = 0;
+    for (const e of S.enemies) { if (e.gone || e.hp <= 0) continue; let d = 99; for (const q of S.units) if (q.c >= 0 && q.alive) d = Math.min(d, Math.hypot(q.x - e.x, q.z - e.z)); const [a, b] = uv(e.x, e.z); if (d > 5 || a < -1 || a > VW + 1 || b < -4 || b > 17) continue; const w = 1 / (1 + d * d * .3); n += w; u += a * w; v += b * w; }
+    if (n < .12) { if (!folgt) return; n = 0; } if (!folgt) { folgt = true; vorher.z = zoomF; vorher.x = panX; vorher.y = panZ; }
+    const k = 1 - Math.exp(-dt * .9); if (n) { panX += (u / n + 1.2 - CU0 - panX) * k; panZ += (v / n - CV0 - panZ) * k; } zoomF += (Math.min(vorher.z, NAH) - zoomF) * k; tief += (.13 - tief) * k; camDirty = true;
+  }
   function placeCam(dist) {
-    const p = clamp(.68 + pitch + (w < h ? .15 : 0) - flat, .45, 1.25), [cx, cz] = loc(CU0 + panX, CV0 + panZ), yaw1 = yaw + turnYaw;
+    const p = clamp(.68 - tief + pitch + (w < h ? .15 : 0) - flat, .45, 1.25), [cx, cz] = loc(CU0 + panX, CV0 + panZ), yaw1 = yaw + turnYaw;
     cam.position.set(cx + Math.sin(yaw1) * Math.cos(p) * dist, .8 + Math.sin(p) * dist, cz + Math.cos(yaw1) * Math.cos(p) * dist); cam.lookAt(cx, .8, cz); cam.updateMatrixWorld();
   }
   function measure() { box[0] = box[1] = 1e9; box[2] = box[3] = -1e9; for (const f of fitP) { _v.copy(f).project(cam); const x = (_v.x + 1) / 2 * w, y = (1 - _v.y) / 2 * h; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); } }
@@ -264,7 +274,7 @@ G.createView = function (canvas, floatLayer) {
       let lo = 8; hi = 160; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; placeCam(m); measure(); if (box[2] - box[0] > fw || box[3] - box[1] > fh) lo = m; else hi = m; }
       placeCam(hi); measure(); if (part || flat >= .18 || box[2] - box[0] > fw * .985) break;
     }
-    placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = (1 - Math.min(1, zoomF)) * 1.6;
+    placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = Math.min(.8, (1 - Math.min(1, zoomF)) * 1.6);
     if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = KO ? 14 : Math.max(reach, CU0 * lim), rz = KO ? 16 : CV0 * lim; // erster Blick auf die Burgseite
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
@@ -279,7 +289,7 @@ G.createView = function (canvas, floatLayer) {
   function setLevel(k) {
     level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const n = k === 'ultra' ? Math.max(sun0, Lv.shadow) : Lv.shadow, sc = sun.shadow.camera, type = THREE.PCFSoftShadowMap; sun.shadow.radius = (sc.far - sc.near) * .045 / (sc.right - sc.left);
       if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); } if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
-    if (CW) { CW.shadows = Lv.soft; CW.fine = k === 'ultra' || k === 'hoch'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(k); sunAt = -1; resize();
+    if (CW) { CW.shadows = Lv.soft; CW.fine = k === 'ultra' || k === 'hoch'; CW.klar = k !== 'niedrig'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(k); sunAt = -1; resize();
   }
   function resize() { const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || innerWidth)); h = Math.max(1, Math.round(r.height || innerHeight)); ratio = Math.min(Lv.ratio, window.devicePixelRatio || 1, Math.max(.6, Math.sqrt(Lv.mp / (w * h)))) * share; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), Lv.aa, Lv.full); camDirty = true; }
   let autoDense = true, denseNow = 'voll'; const DENSE = { voll: 1, mittel: .7, niedrig: .45 };
@@ -410,12 +420,12 @@ G.createView = function (canvas, floatLayer) {
   // sun/hemi: Farbe und Stärke, mul: Belichtung, lo/hi: Tönung der Schatten und Lichter, mag: wie viel Zauber unterwegs ist, night: 0..1 für Laternen und Mond -----
   const tag = (sun, si, hemi, hi, fog, mul, lo, top, air, mag, night) => ({ sun: K.lin(sun), si, hemi: K.lin(hemi), hi, fog: K.lin(fog), mul: new THREE.Vector3(...mul), lo: new THREE.Vector3(...lo), top: new THREE.Vector3(...top), air, mag, night });
   const DAY = [
-    tag(0xffe6c4, 1.12, 0xb4cbe6, 1.25, 0xa9b1b4, [1.06, 1.06, 1.06], [.96, .995, 1.05], [1.02, 1.01, .97], .022, .05, 0),   // heller Tag
-    tag(0xffc582, 1.12, 0xa9bdd6, 1, 0xa79c8c, [1.02, 1, .97], [.95, .985, 1.07], [1.05, 1.01, .92], .032, .25, 0),          // goldener Abend
+    tag(0xffe2b8, 1.4, 0xa8c4ec, 1.05, 0x8fa3b4, [1.1, 1.09, 1.08], [.93, .99, 1.09], [1.04, 1.01, .95], .012, .05, 0),   // heller Tag
+    tag(0xffb868, 1.4, 0x9fb6dc, .95, 0x94887e, [1.06, 1.03, .99], [.92, .97, 1.12], [1.07, 1.01, .9], .02, .25, 0),          // goldener Abend
     tag(0xffb488, .8, 0x7fa0e6, 1.9, 0x657a98, [.66, .78, .93], [.89, .99, 1.15], [1.05, 1.01, .93], .022, .8, .4),          // blaue Stunde
     tag(0xa9c4ff, .62, 0x6f92e0, 1.8, 0x34486a, [.42, .54, .76], [.84, .98, 1.2], [.96, 1.02, 1.05], .014, 1, 1),            // Nacht, Mondlicht
     tag(0xffb7a0, .85, 0xa8b4e8, 1.6, 0x9c94a4, [.84, .83, .92], [.95, .97, 1.12], [1.07, 1, .95], .036, .5, .2),            // Morgengrauen
-    tag(0xffe0b4, 1.1, 0xb4cbe6, 1.15, 0xa8aca8, [1.05, 1.04, 1.02], [.955, .99, 1.055], [1.03, 1.01, .955], .026, .1, 0),   // Vormittag
+    tag(0xffdca8, 1.36, 0xa8c4ec, 1, 0x8f9ca4, [1.09, 1.07, 1.05], [.93, .985, 1.09], [1.05, 1.01, .94], .014, .1, 0),   // Vormittag
   ], now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0), sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0; let hour = -1;
   function daylight(dt) {
     const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
@@ -444,7 +454,7 @@ G.createView = function (canvas, floatLayer) {
       if (!Lv.live) scene.traverse(o => { if (o.castShadow && !fest(o)) { o.castShadow = false; muted.push(o); } }); } }; // ein stehendes Schattenbild darf nichts Bewegtes enthalten
   const muted = [], fest = o => { for (; o; o = o.parent) { if (o.name === 'burgleben') return false; if (o === world.group) return true; } return false; };
   function frame(dt) {
-    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } if (camDirty) fitCam();
+    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } kampfkamera(dt); if (camDirty) fitCam();
     if (S && S.phase === 'fight') { if (dt > 0) speed += (clamp((S.time - lastTime) / dt, 0, 5) - speed) * .25; } else speed = 1; if (S) lastTime = S.time || 0;
     if (S && CW && wasFight && S.phase !== 'fight') CW.clearFallen ? CW.clearFallen() : CW.clear(); wasFight = !!S && S.phase === 'fight'; // Gefallene versinken nach der Welle
     const fdt = dt * (speed < .05 ? 0 : speed); // Bewegung und Effekte folgen dem Spieltempo (Pause, 2x, 4x)
@@ -538,8 +548,8 @@ G.createView = function (canvas, floatLayer) {
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe', k) : localStorage.removeItem('ahnenwacht.stufe'); } catch { /* kein Speicher */ } share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait, portraitLater,
     setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
-    orbit(dx, dy) { if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
-    zoom(f) { zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
+    orbit(dx, dy) { hand = true; if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
+    zoom(f) { hand = true; zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, ratio, degraded, views: views.size }),
   };
 };

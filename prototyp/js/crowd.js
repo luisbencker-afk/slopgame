@@ -21,7 +21,7 @@ const FOE = { pluen: 24, schild: 22, wieder: 23, schuetz: 20, wolf: 20 }, ALLY =
 const typeOf = e => e.kind && !e.key ? 'ally' : G.ENEMIES[e.key] ? 'enemy' : 'unit';
 const kindOf = k => (G.def(k) || {}).kind;
 G.squadSize = e => { const t = typeOf(e); if (t !== 'unit') return (t === 'ally' ? ALLY[e.kind] : FOE[e.key]) || 1; const l = clamp(e.lvl || 1, 1, 3) - 1, p = G.parts(e.key); return Math.max(p.length > 1 ? 6 : 1, Math.round(p.reduce((a, c) => a + (MEN[c] || MEN.wache)[l], 0) / p.length)); };
-const MEN = { wache: [20, 22, 25], speer: [20, 22, 25], bogen: [18, 20, 22], assa: [10, 12, 14], toten: [10, 12, 14], alch: [8, 10, 12], imker: [8, 10, 12], glocke: [5, 6, 7], falle: [9, 11, 13], floete: [8, 10, 12], licht: [7, 8, 9] }; // je Stufe; Fusionen nehmen die Mitte
+const MEN = { wache: [13, 14, 16], speer: [13, 14, 16], bogen: [13, 14, 15], assa: [10, 12, 14], toten: [10, 12, 14], alch: [8, 10, 12], imker: [8, 10, 12], glocke: [5, 6, 7], falle: [9, 11, 13], floete: [8, 10, 12], licht: [7, 8, 9] }; // je Stufe; Fusionen nehmen die Mitte
 
 // ---------- Einfache Männer: gleiche Körper und Farben wie die Hauptleute, aber schlichte Ausrüstung ----------
 const UP = new THREE.Vector3(0, 1, 0), A = K.add;
@@ -114,7 +114,7 @@ const patch = (mat, U, depth) => {
 };
 const sc = { walk: 0, t: 0, attack: 0, style: 'swing' };
 // Fertige Modelle mit eigenem Bild: Schwärze, Kerben und Kanten stecken schon darin, hier kommen nur Metall und Bodenschatten dazu
-const BILD = f => f.replace('#include <color_fragment>', '#include <color_fragment>\n float offen = 1.; diffuseColor.rgb *= mix(vec3(.30), vec3(.62), smoothstep(.0, .5, vUp));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vSurf.x > .5 ? .40 : .8;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vSurf.x > .5 ? .85 : 0.;');
+const BILD = f => f.replace('#include <color_fragment>', '#include <color_fragment>\n float offen = 1.; diffuseColor.rgb *= mix(vec3(.6), vec3(1.25), smoothstep(.0, .5, vUp));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vSurf.x > .5 ? .40 : .8;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vSurf.x > .5 ? .6 : 0.;');
 function template(id, o, ziel) {
   if (o.userData.glb) o = o.userData.glb.fassung(ziel);
   const u = o.userData, bones = [], teile = [], kopf = u.rig && u.rig.head, az = kopf && kopf.userData.antlitz, mischt = !!az && az.mix.length > 0; let nv = 0, ni = 0;
@@ -164,8 +164,8 @@ function form(role, n) {
   // Platz 0 Hauptmann, Platz 1 Fahne; die hinteren Glieder stehen am Ende der Liste und dünnen zuerst aus
   const ranks = (sizes, f0, pitch, gap, shift = 0) => sizes.forEach((k, i) => l.push(...row(k, f0 - i * pitch, gap, shift * (i % 2 ? .25 : -.25) * gap)));
   const split = (m, per) => { const o = []; while (m > 0) { o.push(Math.min(per, m)); m -= per; } return o; };
-  if (role === 'line' || role === 'order') { const per = n > 17 ? 6 : n > 10 ? 5 : 4, c = split(n - 1, per); l.push([.74, 0]); ranks(c, .4, Math.min(.36, 1.08 / Math.max(1, c.length - 1)), SPAN / 5 * (per < 6 ? 1.1 : 1)); }
-  else if (role === 'loose') { const q = n > 13 ? 3 : 2, c = []; for (let i = 0, m = n - 1; i < q; i++) { const k = Math.ceil(m / (q - i)); c.push(k); m -= k; } l.push([.74, 0]); ranks(c, .34, .45, Math.min(.36, SPAN / (c[0] - .5)), 1); }
+  if (role === 'line' || role === 'order') { const weit = n > 10 && n < 18, per = n > 17 ? 6 : 4, c = split(n - 1, per); l.push([.74, 0]); ranks(c, .4, Math.min(.36, 1.08 / Math.max(1, c.length - 1)), weit ? .45 : SPAN / 5 * (per < 6 ? 1.1 : 1)); if (weit) for (const p of l.slice(1)) p[0] = .4 - (.4 - p[0]) * 1.2; }
+  else if (role === 'loose') { const q = n > 13 ? 3 : 2, c = []; for (let i = 0, m = n - 1; i < q; i++) { const k = Math.ceil(m / (q - i)); c.push(k); m -= k; } l.push([.74, 0]); ranks(c, .34, .45, n < 18 ? .45 : Math.min(.36, SPAN / (c[0] - .5)), 1); }
   else if (role === 'karren') { l.push([.66, 0]); for (let i = 1; i < n; i++) { const w = i / n * TAU; l.push([Math.cos(w) * .66, Math.sin(w) * .62]); } } // um den Glockenkarren
   else if (role === 'bund') { l.push([.06, 0]); const m = n - 1, a = m > 8 ? Math.round(m * .36) : 0, b = m - a; for (let i = 0; i < b; i++) { const w = (i + .5) / b * TAU, r = (a ? .72 : .52) + (i % 3 - 1) * .05; l.push([Math.cos(w) * r, Math.sin(w) * r]); } for (let i = 0; i < a; i++) { const w = i / a * TAU + .3; l.push([Math.cos(w) * .38, Math.sin(w) * .38]); } } // lockere Gruppe um den Hauptmann
   else if (role === 'scatter') { l.push([.8, 0]); let m = n - 1, k = 2; while (m > 0) { const c = Math.min(m, k, 6); l.push(...row(c, 1.07 - k * .27, .32)); m -= c; k++; } }
@@ -180,7 +180,7 @@ Object.assign(FLAG, { alch: [0xc4552a, P.leatherDark], imker: [0xe0b040, P.black
 for (const k in FLAG) FLAG[k] = FLAG[k].map(h => K.lin(h));
 const JIT = { line: .022, order: .022, loose: .03, bund: .04, karren: .02, mob: .06, scatter: .035, wand: 0 };
 const ROLE = { ranged: 'loose', leap: 'scatter', support: 'bund', melee: 'line' };
-const roleOf = (key, n) => key === 'glocke' ? 'karren' : n > 16 || kindOf(key) === 'leap' ? ROLE[kindOf(key)] || 'line' : 'bund';
+const roleOf = (key, n) => key === 'glocke' ? 'karren' : n > 12 || kindOf(key) === 'leap' ? ROLE[kindOf(key)] || 'line' : 'bund';
 
 // Glockenkarren der Glöckner: zweirädrig, Fahrtrichtung +z; die Glocke hängt drehbar bei BELL_Y
 const BELL_Y = .92; let cartGeo = null;
@@ -200,7 +200,7 @@ G.createCrowd = function ({ scene }) {
   const root = new THREE.Group(); root.name = 'crowd'; scene.add(root);
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const batches = new Map(), squads = new Map(), fallen = [], d = new THREE.Object3D(); d.rotation.order = 'YXZ';
-  let density = 1, dt = 0, frame = 0, shadows = true, fine = true, men = 0, sinking = false;
+  let density = 1, dt = 0, frame = 0, shadows = true, fine = true, klar = true, men = 0, sinking = false;
 
   // ----- Zeichenpakete -----
   const NONE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -325,7 +325,7 @@ G.createCrowd = function ({ scene }) {
     // Trupps, die nicht mehr gezeichnet werden: Getötete fallen, alles andere (verkauft, Burg erreicht) verschwindet
     for (const [e, S] of squads) if (S.seen !== frame) { squads.delete(e); if (e.hp <= 0 && !e.gone) for (const m of S.men) if (m.t) drop(m, scaleOf(S, m)); }
     for (let i = fallen.length - 1; i >= 0; i--) { const m = fallen[i]; m.fly = Math.min(1, m.fly + dt * 3); m.lie = m.fly; m.v = 0; m.y = m.hy; if (m.gone) { m.sink += dt * .16 * m.pace; if (m.sink > .5) { fallen.splice(i, 1); continue; } } drawMan(m, m.t, m.scale, WHITE, false, null); }
-    for (const b of batches.values()) { const m = b.m, s = b.s; m.count = s.count = b.n; m.visible = b.n > 0 && fine; s.visible = b.n > 0 && (shadows || !fine); s.castShadow = shadows; s.material = fine ? NONE : b.t.lo.mat; if (!b.n) continue; for (const a of [m.instanceMatrix, m.instanceColor, b.pose, b.mix, b.kopf]) { a.updateRange.count = b.n * a.itemSize; a.needsUpdate = true; } }
+    for (const b of batches.values()) { const m = b.m, s = b.s; m.count = s.count = b.n; const gut = fine || klar && !!b.t.uv; m.visible = b.n > 0 && gut; s.visible = b.n > 0 && (shadows || !gut); s.castShadow = shadows; s.material = gut ? NONE : b.t.lo.mat; if (!b.n) continue; for (const a of [m.instanceMatrix, m.instanceColor, b.pose, b.mix, b.kopf]) { a.updateRange.count = b.n * a.itemSize; a.needsUpdate = true; } }
     for (const m of stills) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   return {
@@ -334,6 +334,7 @@ G.createCrowd = function ({ scene }) {
     get density() { return density; }, set density(v) { v = clamp(+v || 1, .25, 1); if (v === density) return; density = v; for (const S of squads.values()) { S.men.length = 0; S.first = true; } }, // Trupps stellen sich sofort neu auf, ohne Gefallene
     clearFallen() { for (const m of fallen) m.gone = true; },
     clear() { squads.clear(); fallen.length = 0; begin(0); end(); },
+    get klar() { return klar; }, set klar(v) { klar = !!v; }, // fertige Modelle sind so sparsam, dass sie auch in der Stufe mittel gut gezeichnet werden
     get fine() { return fine; }, set fine(v) { fine = !!v; }, // false: überall die sparsame Fassung
     get shadows() { return shadows; }, set shadows(v) { shadows = !!v; },
     get stats() { let tris = 0, n = 0; for (const b of batches.values()) if (b.n) { n++; tris += (fine ? b.t.tris : 0) * b.n + (shadows || !fine ? b.t.lo.tris * b.n : 0); } return { squads: squads.size, men, fallen: fallen.length, batches: n, tris }; },

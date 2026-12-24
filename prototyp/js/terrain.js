@@ -6,7 +6,8 @@
 // G.canPlace(c,r) / G.terrainAt(c,r) Stellfläche eines Trupps: 2×2 Felder mit (c,r) als Ecke oben links
 // G.GATE {x,z} Burgtor · G.BRIDGE {x,z,len,wide} · G.FORD {x,z} · G.ROUTES zwei Wege vom Wald zum Tor als Punktlisten
 {
-G.mulberry = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; // Zufall mit Samen, auch für js/terrain-koop.js und js/sim.js
+const Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
+G.mulberry = s => { const f = () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; f.get = () => s | 0; f.set = v => { s = v; }; return f; }; // Zufall mit Samen, auch für js/terrain-koop.js und js/sim.js
 const C = G.CFG, T = { FLAT: .3, RANGE_PER_M: .15, HILL: .7, HILL_ARMOR: 1, COVER_ARMOR: 3, CASTLE_COL: 19, CASTLE_HEAL: .015, WALL: .7, PASS_ARMOR: 2, PASS_DMG: 1.1, ...C.TERRAIN };
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -52,9 +53,9 @@ function raw(x, z) {
   h += smooth(15, 26, z) * -.5;
   const plate = smooth(23, 24, x) * smooth(33.5, 31.5, x) * smooth(-.8, .6, z) * smooth(14.4, 12.8, z); h += (1.8 - h) * plate; // Burgplateau
   // Aue: am Bach ist das Land flach, dann das Bett
-  const s = Math.abs(x - G.streamX(z)), au = Math.exp(-((s / 2.1) ** 2)); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
-  h -= .5 * Math.exp(-((s / .68) ** 4));
-  const fd = Math.exp(-(((z - G.FORD.z) / .75) ** 2) - (s / .9) ** 4); h += .2 * fd; // Furt: Kiesbank
+  const s = Math.abs(x - G.streamX(z)), au = Math.exp(-(Math.pow(s / 2.1, 2))); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
+  h -= .5 * Math.exp(-(Math.pow(s / .68, 4)));
+  const fd = Math.exp(-(Math.pow((z - G.FORD.z) / .75, 2)) - Math.pow(s / .9, 4)); h += .2 * fd; // Furt: Kiesbank
   return h + far(x, z);
 }
 // Zwei Raster: fein für Feld und Nähe, grob für die Ferne. Entstehen beim ersten Zugriff.
@@ -70,7 +71,7 @@ G.land = (x, z) => {
 };
 G.height = (x, z) => {
   const h = G.land(x, z), b = G.BRIDGE, dz = Math.abs(z - b.z), dx = Math.abs(x - b.x); if (dz > b.wide / 2 || dx > b.len / 2) return h;
-  return Math.max(h, .16 + .1 * (1 - (dx / (b.len / 2)) ** 2));
+  return Math.max(h, .16 + .1 * (1 - Math.pow(dx / (b.len / 2), 2)));
 };
 
 // ---------- Felder ----------

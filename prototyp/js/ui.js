@@ -69,6 +69,7 @@ let demo = null, pal = null;  // Vorführung; gewählte Figur auf dem Übungspla
 const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...DEMO_MIX } };
 let hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
 const ui = {};
+let net = null; // Online-Koop: { room, you, tick, aim, ... }, siehe unten bei „Online“
 
 const inRun = () => screen === 'run', inSand = () => screen === 'sand';
 const modal = () => !!document.querySelector('dialog[open]');
@@ -76,6 +77,7 @@ const mine = u => u.owner === S.cur, owned = () => [...S.units.filter(mine), ...
 const alive = u => u && (S.units.includes(u) || S.bench.includes(u));
 
 function persist() {
+  if (net) return; // der Spielstand liegt auf dem Server
   const r = inRun() ? S : parked;
   if (r && (r.phase === 'prep' || r.phase === 'bless' || r.phase === 'won')) mem.run = r.save();
   store.set();
@@ -101,16 +103,17 @@ function joined(res, aKey, bKey) {
 const pName = i => G.CFG.PLAYERS[i][0], pCol = i => '#' + G.CFG.PLAYERS[i][1].toString(16).padStart(6, '0');
 const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!G.FRAMED) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => 1 + Math.floor(Math.random() * 999999);
 // Vorerst sitzen alle an einem Rechner: Seite wählen heißt, für diesen Spieler zu handeln
-function play(i) { if (!KO || i === S.cur && V.side === i) return; endDrag(); S.cur = i; sel = null; cardOpen = false; V.setSide(i); render(); }
+function play(i) { if (!KO || i === S.cur && V.side === i) return; if (net && i !== net.you && net.room.players[i].on) { V.setSide(i); renderSides(); return; } /* Mitspieler: nur hinschauen, solange jemand da ist */ endDrag(); S.cur = i; sel = null; cardOpen = false; V.setSide(i); render(); }
 function look(d) { V.setSide((V.side + d + 6) % 6); renderSides(); }
 function renderSides() {
   if (!ui.sides) return; ui.sides.hidden = !inRun(); const hard = S.phase === 'prep' || S.phase === 'fight' ? S.pressed(S.wave) : -1;
-  ui.sides.replaceChildren(btn('‹', () => look(-1), '', { 'aria-label': 'Ansicht nach links drehen (Q)' }), ...S.players.map((p, i) => h('button', { type: 'button', class: 'btn side' + (V.side === i ? ' seen' : ''), style: `--own:${pCol(i)}`, 'aria-pressed': String(S.cur === i), 'aria-label': `Seite ${pName(i)}${hard === i ? ', wird am härtesten getroffen' : ''}`, onclick: () => play(i) }, h('i'), pName(i), h('small', {}, `${p.gold} G`), hard === i && icon('skull'))), btn('›', () => look(1), '', { 'aria-label': 'Ansicht nach rechts drehen (E)' }));
+  ui.sides.replaceChildren(btn('‹', () => look(-1), '', { 'aria-label': 'Ansicht nach links drehen (Q)' }), ...S.players.map((p, i) => h('button', { type: 'button', class: 'btn side' + (V.side === i ? ' seen' : ''), style: `--own:${pCol(i)}`, 'aria-pressed': String(S.cur === i), 'aria-label': `Seite ${pName(i)}${hard === i ? ', wird am härtesten getroffen' : ''}`, onclick: () => play(i) }, h('i'), net ? h('span', {}, who(i)) : pName(i), h('small', {}, net && !net.room.players[i].on ? 'weg' : `${p.gold} G`), net && S.phase === 'prep' && net.room.players[i].ready && h('b', { class: 'ok', title: 'bereit' }, '✓'), hard === i && icon('skull'))), btn('›', () => look(1), '', { 'aria-label': 'Ansicht nach rechts drehen (E)' }));
 }
+const who = i => i === net.you ? 'Ihr' : net.room.players[i].name;
 const commandText = v => v > .005 ? `Kommandant: +${Math.round(v * G.CFG.COMMAND.DMG * 100)} % Schaden, +${Math.round(v * G.CFG.COMMAND.HP * 100)} % Leben` : 'Zu weit weg vom Kommandanten: kein Bonus';
 function coopMenu() {
   const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), pick = () => { const k = parseInt(nr.value, 10); return k > 0 ? k : newMap(); };
-  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'dim' }, 'Vorerst spielt ihr zusammen an einem Rechner.'),
+  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'dim' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
     h('label', { for: 'karte' }, 'Kartennummer (leer = zufällig)'), nr,
     h('div', { class: 'stack' }, [2, 3, 4, 5, 6].map(n => btn(`${n} Seiten`, () => goto({ koop: n, karte: pick() }), n === 2 ? 'main' : '')))], { label: 'Koop' });
 }
@@ -153,7 +156,7 @@ function tickHud() {
   if (S.castle < prevCastle && inRun()) { ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); }
   prevCastle = S.castle;
 }
-function setSpeed(v) { if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
+function setSpeed(v) { if (net) return G.NETZ.send({ t: 'tempo', v }); if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
 function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? paused : !paused && [0, 1, 2, 4][i] === speed))); }
 
 // Meldet der Darstellung, was die Bedienung verdeckt
@@ -216,25 +219,36 @@ function renderDock() {
   ui.dock.className = ''; ui.dock.replaceChildren(h('div', { class: 'run-dock' }, shop,
     btn([icon('dice'), 'Neu würfeln', free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'dim' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
     h('div', { class: 'reserve' }, h('p', { class: 'cap' }, 'Reserve: aufs Feld ziehen'), h('div', { class: 'row' }, ui.slots)),
-    btn([icon('horn'), h('span', {}, 'Welle beginnen')], startWave, 'main go horn')));
+    btn([icon('horn'), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
 }
 function changed() { persist(); render(); }
+// Jede Aktion läuft über G.TAT (netz-regeln.js). Online geht sie zuerst an den Server und gilt, sobald sie von dort zurückkommt
+function act(name, args, then) {
+  if (!net) return then(G.TAT(S, S.cur, name, args));
+  if (!G.NETZ.up) return say('Keine Verbindung. Einen Moment …', 'bad');
+  net.asked.set(++net.k, then); G.NETZ.send({ t: 'tat', k: net.k, p: S.cur, n: name, a: args });
+}
 function buy(i) {
   if (!inRun() || S.phase !== 'prep') return;
-  const k = S.shop[i] && S.offer(S.shop[i]).key, r = S.buy(i); if (r.err) return say(r.err, 'bad');
-  if (r.copy) say(`Till und Tilda schenken euch eine Kopie: ${nameOf(k)}.`, 'boo');
-  hint(1); changed();
+  if (!S.shop[i]) return; const k = S.offer(S.shop[i]).key;
+  act('buy', [i], r => {
+    if (r.err) return say(r.err, 'bad');
+    if (r.copy) say(`Till und Tilda schenken euch eine Kopie: ${nameOf(k)}.`, 'boo');
+    hint(1); changed();
+  });
 }
-function reroll() { if (!inRun() || S.phase !== 'prep') return; if (!S.reroll()) return say('Nicht genug Gold.', 'bad'); changed(); }
-function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; if (!mine(u)) return say(`Dieser Trupp gehört Seite ${pName(u.owner)}.`, 'bad'); const v = S.value(u); S.sell(u); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${v} Gold.`); changed(); }
+function reroll() { if (!inRun() || S.phase !== 'prep') return; act('reroll', [], r => r.err ? say(r.err, 'bad') : changed()); }
+function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; if (!mine(u)) return say(`Dieser Trupp gehört Seite ${pName(u.owner)}.`, 'bad'); act('sell', [G.refOf(S, u)], r => { if (r.err) return say(r.err, 'bad'); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${r.gold} Gold.`); changed(); }); }
 function startWave() {
   if (S.phase !== 'prep') return;
   if (!S.units.length) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
+  if (net) { const v = !me().ready; endDrag(); return G.NETZ.send({ t: 'bereit', v }); }
   persist(); report = null; pal = null; sel = null; cardOpen = false; endDrag();
   if (inSand()) { S.wave = sand.wave; if (sand.own && !Object.values(sand.mix).some(Boolean)) return say('Eure Mischung ist leer.', 'bad'); S.startWave(demo ? DEMO_MIX : sand.own ? Object.fromEntries(Object.entries(sand.mix).filter(e => e[1])) : undefined); }
   else S.startWave();
-  paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render();
+  marched();
 }
+function marched() { paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
 
 // ---------- Kontexthinweise der ersten Welle ----------
 const HINTS = ['Heuert unten im Laden Krieger an.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
@@ -267,7 +281,7 @@ const statList = (s, lvl) => h('dl', { class: 'stats' }, [['Leben', num(s.hp)], 
 const levels = n => h('p', { class: 'lvl' }, `Stufe ${n}`, [1, 2, 3].map(i => h('i', { class: i > n ? 'off' : '' })));
 function unitCard(u) {
   const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();
-  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key, r = S.combine(o, u); if (r) { joined(r, a, b); changed(); } } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
+  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key; act('combine', [G.refOf(S, o), G.refOf(S, u)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
   const list = base && G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
@@ -425,10 +439,12 @@ function dragUp(e) {
   } else render();
 }
 function moveTo(u, to) {
-  const other = to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r), a = u.key, b = other && other.key, r = S.move(u, to);
-  if (r.err) { say(r.err.replace('Einheiten', 'Trupps'), 'bad'); return render(); }
-  sel = null; if (r.res) joined(r.res, a, b); else if (to.bench === undefined) hint(hintStep < 2 ? 2 : 3);
-  changed();
+  const other = to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r), a = u.key, b = other && other.key;
+  act('move', [G.refOf(S, u), to.bench !== undefined ? { bench: to.bench } : { c: to.c, r: to.r }], r => {
+    if (r.err) { say(r.err.replace('Einheiten', 'Trupps'), 'bad'); return render(); }
+    sel = null; if (r.res) joined(r.res, a, b); else if (to.bench === undefined) hint(hintStep < 2 ? 2 : 3);
+    changed();
+  });
 }
 function placeNew(key, lvl, cell) { if (S.phase !== 'prep') return; if (!S.place(key, lvl, cell.c, cell.r)) say('Hier kann niemand stehen.', 'bad'); }
 function tapSlot(i) {
@@ -502,12 +518,16 @@ function densityRow() {
   draw(); return box;
 }
 function openMenu() {
+  if (net) return netMenu();
   const canSave = S.phase !== 'fight';
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('div', { class: 'stack' },
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    densityRow(), h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]))]);
+    densityRow(), keyList()]);
+}
+function keyList() {
+  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
@@ -549,19 +569,21 @@ function openBless() {
   const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch';
   let fixed = false;
   const done = (id, el) => { // Der Gewählte flammt auf, die anderen verwehen, dann geht es weiter
-    if (fixed) return; fixed = true; const d = $('#dBless'); if (!ghosts || calmly()) return finish(id);
-    d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && finish(id), id ? 900 : 450);
+    if (net) return G.NETZ.send({ t: 'wahl', id }); // online stimmen alle ab, siehe segen bei „Online“
+    if (fixed) return; fixed = true; const d = $('#dBless'); if (!ghosts || calmly()) return blessed(id);
+    d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && blessed(id), id ? 900 : 450);
   };
-  const g = S, finish = id => {
-    const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); $('#dBless').close();
-    if (id) say(id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
-    if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
-    hideHint(); mem.hints = 1; changed();
-  };
+  const g = S;
   const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
     h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, () => done(id), i))),
     btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
-  if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); }
+  if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
+}
+function blessed(id, stay) {
+  const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); clearTimeout(wait); if ($('#dBless') && !stay) $('#dBless').close();
+  if (id) say(id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
+  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
+  hideHint(); mem.hints = 1; changed();
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
 function byRank(ids) {
@@ -689,7 +711,7 @@ const FIRST = ['Konrad', 'Adelheid', 'Wulfram', 'Irmgard', 'Ottokar', 'Hedwig', 
 const any = a => a[Math.random() * a.length | 0];
 const record = w => { const neu = w > (mem.best || 0); if (neu) mem.best = w; return neu; };
 function openEnd(won) {
-  const g = S;
+  const g = S; if (net) return netEnd(won);
   if (won) {
     record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
     return dialog('dEnd', [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `Der Hirschkönig liegt vor euren Mauern. Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g)),
@@ -734,8 +756,98 @@ function showTitle() {
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())])].filter(Boolean));
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())])].filter(Boolean));
   layout();
+}
+
+// ---------- Online ----------
+// Der Server (server/raum.js) ordnet alle Aktionen und rechnet mit. Hier läuft dasselbe Spiel, einen Hauch hinter ihm her.
+const LAG = 7; // Schritte Abstand, damit der Kampf auch bei schwankender Leitung gleichmäßig läuft
+const me = () => net.room.players[net.you];
+const listNames = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || '';
+const waiting = k => { const l = net.room.players.filter((p, i) => i !== net.you && p.on && (k === 'ready' ? !p.ready : p.vote === undefined)).map(p => p.name); return l.length ? `Warten auf ${listNames(l)}` : 'Gleich geht es los'; };
+const FIGS = ['wache', 'bogen', 'speer', 'alch', 'glocke', 'toten']; // wer auf welchem Platz steht
+const wishRaum = code => { try { const q = new URLSearchParams(location.search); code ? q.set('raum', code) : q.delete('raum'); history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '')); } catch { /* nur Bequemlichkeit */ } };
+
+function openOnline(code = '') {
+  const name = h('input', { id: 'oName', maxlength: 16, autocomplete: 'nickname', value: G.NETZ.name, placeholder: 'So sehen euch die anderen' }), nr = h('input', { id: 'oCode', class: 'code', maxlength: 5, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', value: code, placeholder: 'ABCDE' });
+  const go = c => { const n = name.value.trim(); if (!n) { say('Wie heißt ihr? Bitte einen Namen eintragen.', 'bad'); return name.focus(); } G.NETZ.name = n; $('#dOnline').close(); connect(c); };
+  const join = () => { const c = nr.value.trim().toUpperCase(); if (c.length !== 5) { say('Der Raumcode hat fünf Buchstaben.', 'bad'); return nr.focus(); } go(c); };
+  dialog('dOnline', [dhead('Online spielen', 'dOnline'), h('p', {}, 'Bis zu sechs Spieler halten zusammen eine Burg, jeder an seinem Rechner und auf seiner Seite.'),
+    h('label', { for: 'oName' }, 'Euer Name'), name,
+    h('form', { onsubmit: e => { e.preventDefault(); join(); } }, h('label', { for: 'oCode' }, 'Raumcode'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn' + (code ? ' main' : '') }, 'Beitreten'))),
+    !code && h('div', { class: 'stack' }, btn('Neuen Raum eröffnen', () => go(null), 'main'))], { label: 'Online spielen' });
+  (G.NETZ.name && code ? nr : name).focus();
+}
+function connect(code) {
+  net = { room: null, you: 0, k: 0, asked: new Map(), tick: 0, aim: 0, live: false };
+  G.NETZ.start({
+    up() { document.body.classList.remove('offline'); wishRaum(G.NETZ.code); },
+    down() { document.body.classList.add('offline'); net.asked.clear(); net.live = false; if (drag) { endDrag(); if (screen !== 'title') render(); } say('Verbindung verloren. Wir verbinden neu …', 'bad'); },
+    gone(text) { leaveNet(); say(text, 'bad'); },
+    fehler: m => say(m.text, 'bad'), raum: onRoom, stand: onState,
+    nein(m) { const f = net.asked.get(m.k); net.asked.delete(m.k); if (f) f({ err: m.err }); },
+    tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k), r = G.TAT(S, m.p, m.n, m.a); if (r.err) return G.NETZ.send({ t: 'stand' }); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
+    welle() { if (!net.live) return; shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
+    takt(m) { net.aim = m.tick; speed = m.speed; paused = m.paused; showSpeed(); if (m.by !== undefined && m.by !== net.you) say(paused ? `${net.room.players[m.by].name} hält die Zeit an.` : `${net.room.players[m.by].name}: Tempo ${speed}×.`); },
+    ende(m) { if (!net.live) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); G.NETZ.send({ t: 'stand' }); } },
+    segen(m) { // Der Stand gilt sofort, das Bild darf noch ausklingen
+      if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
+      if (slow) { d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => d.isConnected && d.close(), m.id ? 900 : 450); } blessed(m.id, slow);
+    },
+    weiter() { if (!net.live) return; shut(); clearTimeout(wait); S.goOn(); prevPhase = 'won'; },
+  }, code);
+}
+function leaveNet(tell) { G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = 1; showTitle(); }
+function onRoom(m) {
+  const old = net.room; net.room = m; net.you = m.you;
+  if (m.phase === 'lobby') { if (net.live || screen !== 'title') { net.live = false; clearTimeout(wait); shut(); showTitle(); } return openLobby(); }
+  if (m.koop !== KO || m.karte !== G.MAPSEED) return goto({ koop: m.koop, karte: m.karte, raum: m.code }); // andere Karte: Seite baut sich neu auf und kommt über den Raumcode zurück
+  if (!me().da && !net.live) { if (!net.wait) { net.wait = true; const d = $('#dLobby'); if (d) d.close(); G.NETZ.send({ t: 'da' }); } return; }
+  if (!net.live) return;
+  if (old && old.phase === 'spiel') m.players.forEach((p, i) => { const o = old.players[i]; if (i === net.you || !o || p.on === o.on) return; say(p.on ? `${p.name} ist wieder da.` : `${o.name} ist weg. Bis dahin könnt ihr diese Seite mit steuern.`, p.on ? 'boo' : 'bad'); });
+  if (S.cur !== net.you && m.players[S.cur].on) { endDrag(); S.cur = net.you; sel = null; }
+  if (drag && drag.on) renderSides(); else render(); showVotes();
+}
+// Ganzer Spielstand vom Server: beim Einstieg, nach einem Abbruch oder falls etwas auseinanderlief
+function onState(m) {
+  const first = !net.live, g = G.createGame({ seed: m.seed }); if (!g.load(m.save)) return say('Der Spielstand ließ sich nicht laden. Ladet die Seite neu.', 'bad');
+  g.cur = net.you; if (m.fight) g.startWave(); net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
+  if (first) V.setSide(net.you); enter('run', g); prevCastle = g.castle;
+  if (g.phase === 'won') netEnd(true); else if (g.phase === 'bless') openBless(); else if (first && g.wave === 1 && !g.units.length) { if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); hint(0); }
+}
+// Kampf im Takt des Servers: eigene Uhr, sanft nachgeregelt; großer Rückstand (nach dem Wiedereinstieg) wird schnell aufgeholt
+function netStep(dt) {
+  if (!net.live || S.phase !== 'fight' || screen === 'title') { acc = 0; return; } if (!G.NETZ.up) return;
+  if (!paused) net.aim += dt * 60 * speed; const gap = net.aim - LAG * speed - net.tick, t0 = performance.now();
+  if (gap > 90 * speed) { while (net.tick < net.aim - LAG * speed && S.phase === 'fight' && performance.now() - t0 < 14) { S.step(1 / 60); net.tick++; S.fx.length = 0; } acc = 0; return; }
+  acc += (paused ? Math.max(0, Math.min(gap, 60 * dt * speed)) : dt * 60 * speed * (gap > 8 * speed ? 1.2 : gap < -4 * speed ? .5 : 1));
+  while (acc >= 1 && S.phase === 'fight' && net.tick < net.aim) { S.step(1 / 60); net.tick++; acc--; } if (acc > 1) acc = 1;
+}
+function openLobby() {
+  const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
+  const nr = boss && h('input', { id: 'oKarte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig', value: keep || '' }), link = G.NETZ.link(m.code);
+  const copy = btn('Einladung kopieren', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Kopiert'; setTimeout(() => { copy.textContent = 'Einladung kopieren'; }, 1800); } catch { say(`Schickt den anderen den Code ${m.code}.`); } });
+  const body = [h('h2', {}, 'Wer hält die Burg?'), h('p', { class: 'sub' }, 'Raumcode ', h('b', { class: 'code' }, m.code), copy),
+    h('div', { class: 'wall' }, Array.from({ length: 6 }, (_, i) => { const p = m.players[i]; return h('div', { class: 'seat' + (p ? p.on ? '' : ' off' : ' free'), style: `--own:${pCol(i)}` }, h('span', { class: 'fig', 'aria-hidden': 'true' }, face(FIGS[i], 512)), h('b', {}, p ? p.name : 'frei'), h('small', {}, !p ? '' : !p.on ? 'verbindet …' : [i === m.you && 'ihr', i === m.host && 'eröffnet den Run'].filter(Boolean).join(', '))); })),
+    h('div', { class: 'gate' }, boss ? [h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: parseInt(nr.value, 10) || 0 }), 'main go', { disabled: n < 2 })] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
+  if (d) d.replaceChildren(...body); else d = dialog('dLobby', body, { lock: true, label: 'Raum' }); if (had && nr) { nr.focus(); nr.setSelectionRange(9, 9); }
+}
+// Wer hat welchen Segen gewählt? Es gilt die Mehrheit, bei Gleichstand die frühere Stimme
+function showVotes() {
+  const d = $('#dBless'); if (!d || !net || S.phase !== 'bless') return; const ps = net.room.players, mark = id => ps.map((p, i) => p.on && p.vote === id ? h('span', { class: 'vote', style: `--own:${pCol(i)}` }, h('i'), who(i)) : null).filter(Boolean);
+  [...d.querySelector('.spirits').children].forEach((c, i) => { c.querySelectorAll('.votes').forEach(x => x.remove()); c.setAttribute('aria-pressed', String(me().vote === S.offers[i])); const l = mark(S.offers[i]); if (l.length) c.append(h('span', { class: 'votes' }, l)); });
+  const skip = d.querySelector('.skip'); skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l));
+  d.querySelector('.sub').textContent = me().vote === undefined ? 'Stimmt ab: Die Mehrheit entscheidet, bei Gleichstand die frühere Stimme.' : waiting('vote') + '.';
+}
+function netMenu() {
+  dialog('dMenu', [dhead('Menü', 'dMenu'), h('p', {}, 'Raumcode ', h('b', { class: 'code' }, net.room.code)), h('div', { class: 'stack' }, btn('Weiterspielen', shut, 'main'),
+    net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), densityRow(), keyList()]);
+}
+function netEnd(won) {
+  const g = S; dialog('dEnd', won ? [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `Der Hirschkönig liegt vor euren Mauern. Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g))]
+    : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' })
+    .append(h('div', { class: 'stack' }, won && btn('Weiterkämpfen: Endlos', () => G.NETZ.send({ t: 'weiter' }), 'main') || '', btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), won ? '' : 'main'), btn('Raum verlassen', () => leaveNet(true))));
 }
 
 // ---------- Schleife ----------
@@ -748,13 +860,13 @@ function phaseChange() {
   }
   persist(); render(); const g = S;
   if (p === 'bless') wait = setTimeout(() => S === g && g.phase === 'bless' && openBless(), 900);
-  if (p === 'won' || p === 'lost') { if (p === 'lost') mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), 1400); }
+  if (p === 'won' || p === 'lost') { if (p === 'lost' && !net) mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), 1400); }
 }
 function loop(t) {
   requestAnimationFrame(loop);
   const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-  const run = S.phase === 'fight' && !paused && !modal() && screen !== 'title';
-  if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
+  const run = !net && S.phase === 'fight' && !paused && !modal() && screen !== 'title';
+  if (net) netStep(dt); else if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
   dragPulse(dt);
   V.frame(dt); // Effekttempo leitet die Darstellung aus S.time ab
   if (screen === 'title') return;
@@ -792,6 +904,7 @@ function start(data) {
   if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
   else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);
+  const raum = (G.WISH && G.WISH.get('raum') || '').toUpperCase(); if (raum && G.NETZ.can) G.NETZ.knows(raum) ? connect(raum) : openOnline(raum);
   requestAnimationFrame(loop); loading();
   G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, render }; // nur zum Prüfen in der Konsole
 }

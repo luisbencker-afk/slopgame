@@ -5,11 +5,12 @@
 // S.traps: { id, kind, x, z, r, owner, uses, wait, sprung, ttl, alive }. sprung läuft nach dem Auslösen hoch und dient der Anzeige
 globalThis.G = globalThis.G || {};
 G.ACTS_NEU = X => {
+  const Math = G.MATH;
   const { S, C, HALF, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, mine, L, shoot, lineFoes, boom, melee, spear } = X;
   const TEAL = 0x7fc4b4, RED = 0xb8506a, LIGHT = 0xf0cf8a, walk = e => !e.fly, night = () => G.isNight(S.wave), dark = () => night() ? 2 : 1;
 
   // ---------- Zustände; wer schon oft gefangen war, lässt sich immer kürzer halten, sonst gäbe es ein Patt ----------
-  const tire = (e, t) => { e.tired = (e.tired || 0) + 1; return t * Math.max(.3, .85 ** (e.tired - 1)); };
+  const tire = (e, t) => { e.tired = (e.tired || 0) + 1; return t * Math.max(.3, Math.pow(.85, e.tired - 1)); };
   const root = (e, t) => { if (e.fly) return; e.root = Math.max(e.root || 0, tire(e, e.big ? t * .4 : t)); };
   const lure = (e, to, t) => { if (e.big || e.conf > 0) return false; e.lure = Math.max(e.lure || 0, tire(e, t)); e.lureTo = to; e.tgt = null; return true; };
   const sleep = (e, t) => { if (e.big) return false; e.sleep = Math.max(e.sleep || 0, tire(e, t)); e.tgt = null; return true; };

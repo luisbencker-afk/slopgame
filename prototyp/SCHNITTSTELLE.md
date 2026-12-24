@@ -261,3 +261,16 @@ Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) 
 ## Ladebild und Auswahl
 - `js/load.js` läuft vor allen anderen Skripten: `LOADVIEW.set(0..1)`, `LOADVIEW.done()`. Das Bild ist eine Aufnahme aus dem Spiel (`assets/ui/burg-nacht.jpg`), bewegt wird nur `transform` und `opacity`.
 - Die Ahnen (`ghostCard` in `js/ui.js`) stehen als Geister über dem sichtbaren Schlachtfeld, `BODY` nennt ihre Figur; solange sie da sind, trägt `body` die Klasse `haunted`. Beute und Handel nutzen die Karte `boonCard` mit einer Figur aus `V.portrait`. Welche Figur zu welcher Beute gehört, steht in `BRINGS`. Neue Einträge dort ergänzen, sonst erscheint nur ein Symbol.
+
+## Online-Koop (server/, js/netz.js, js/netz-regeln.js, js/math.js)
+Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext je Raum) und ordnet alle Aktionen. Übertragen werden nur Aktionen, jeder Rechner simuliert die Kämpfe selbst. Das klappt nur, wenn die Logik überall bis aufs letzte Bit gleich rechnet. **Regeln für alle, die `sim.js`, `acts-neu.js`, `terrain*.js` oder `data.js` ändern:**
+- **Rechnen:** nur `G.MATH` (in den Dateien als `Math` eingebunden), kein `**` (stattdessen `Math.pow`), kein `Math.random`, keine Uhrzeit. Zufall nur über `rng`. Browser runden `Math.sin` und Co. verschieden.
+- **Zustand:** Neue Felder an Trupps, die im Kampf wirken, in `reset(u)` zurücksetzen oder in `S.save()`/`S.load()` aufnehmen. Kennnummern (`u.id`, `e.id`) dürfen das Ergebnis nicht beeinflussen, dafür gibt es `e.sway`.
+- **Darstellung** darf den Spielstand nur lesen.
+- **Prüfen:** `node test/netz.test.js` nach jeder Änderung an den Regeln. Der Test lädt vor jeder Welle eine Kopie neu und vergleicht jede Sekunde.
+
+**Aktionen:** `G.TAT(S, spieler, name, argumente)` für `buy`, `reroll`, `sell`, `combine`, `move`; Trupps heißen `['b', platz]` oder `['f', c, r]` (`G.refOf`). `ui.js` ruft nur `act(name, argumente, danach)`, das offline sofort und online nach Bestätigung wirkt.
+
+**Nachrichten zum Server:** `neu`, `rein` (Code, Name, Token), `raus`, `los`, `lobby`, `da` (Karte geladen), `stand`, `tat`, `bereit`, `wahl`, `weiter`, `tempo`. **Vom Server:** `platz`, `raum`, `stand` (Samen, Spielstand, Schritt), `tat`, `nein`, `welle`, `takt`, `ende` (Schrittzahl und Fingerabdruck), `segen`, `weiter`, `fehler`, `ersetzt`. Weicht der Fingerabdruck ab, holt sich der Mitspieler den ganzen Stand neu.
+
+**Ablauf:** Welle startet, wenn alle Anwesenden bereit sind. Über Boni entscheidet die Mehrheit, bei Gleichstand die frühere Stimme. Tempo und Pause gelten für alle. Fällt jemand aus, dürfen die anderen dessen Seite steuern, bis der Platz wieder besetzt ist. Ahnen gibt es online noch nicht.

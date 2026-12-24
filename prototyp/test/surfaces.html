@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Oberflächen</title><style>html,body{margin:0;background:#333;height:100%;overflow:hidden}canvas{display:block}</style><body>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="../js/data.js"></script><script src="../js/kit.js"></script><script src="../js/surfaces.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="../js/math.js"></script><script src="../js/data.js"></script><script src="../js/kit.js"></script><script src="../js/surfaces.js"></script>
 <script>
 // Alle Oberflächen auf Platte und Kugel, dazu Bauzeit je Textur in times
 const N = ['grass','dirt','mud','rock','stonewall','plaster','wood','planks','thatch','shingles','bark','leaves','needles','cloth','litter','pebbles','rubble'], times = {}; for (const n of N) { const t = performance.now(); G.SURF.tex(n); times[n] = Math.round(performance.now() - t); }

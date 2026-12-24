@@ -1,0 +1,10 @@
+# Hosting bei Render: Dashboard → New → Blueprint → dieses Repo wählen. Ein Dienst liefert das Spiel aus und verbindet die Mitspieler.
+services:
+  - type: web
+    name: ahnenwacht
+    runtime: node
+    plan: free # schläft nach einiger Zeit ohne Besucher ein und braucht dann beim ersten Aufruf rund eine Minute
+    region: frankfurt
+    buildCommand: npm ci --prefix server
+    startCommand: node server/index.js
+    healthCheckPath: /health

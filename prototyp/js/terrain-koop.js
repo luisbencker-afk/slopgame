@@ -6,6 +6,7 @@
 // G.toLocal(i,x,z) → [lx,lz], G.toWorld(i,lx,lz) → [x,z]; darin liegt die Solo-Karte (24 × 13). Seite 0 schaut nach −x, Seite 1 folgt im Uhrzeigersinn von oben gesehen nach +z.
 {
 // Wahl aus der Adresse; auf claude.ai kommen Adressparameter nicht an, dort liegt sie in sessionStorage (siehe goto in js/ui.js)
+const Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
 const C = G.CFG, web = typeof location !== 'undefined'; G.FRAMED = web && (!!window.claude || window.self !== window.top); let wish = web ? new URLSearchParams(location.search) : null;
 if (web && !wish.has('koop') && G.FRAMED) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
 const ask = web && wish.get('koop'); G.WISH = wish;
@@ -74,7 +75,7 @@ if (G.KOOP) {
   for (let i = 0; i < 6; i++) { const kind = rng(), t = i + rr(-.3, .3), s = rng() < .5 ? -1 : 1, deep = rr(10, 14.5), k0 = rr(0, 6), wob = (k, n) => Math.sin(k * n + k0) * .9;
     const vary = [rng(), rng(), rng()];
     if (kind < .4) { const L = [], n = 14; for (let k = 0; k <= n; k++) { const q = k / n, u = t + s * q * .16; L.push(at(u, ringAt(u) + (deep - ringAt(u)) * q, wob(k, .8))); } const [x, z] = L[n]; G.WATERS.push({ line: L, w: .5 }); G.PONDS.push({ x, z, r: 1.3 + vary[0] * .8 }); } // Teich mit Abfluss
-    else if (kind < .75) { const L = [], n = 26, wide = .3 + vary[0] * .16; for (let k = 0; k <= n; k++) { const q = k / n, u = t + (q - .5) * 2 * wide, up = Math.sin(q * PI) ** .7; L.push(at(u, ringAt(u) + (deep - ringAt(u)) * up, wob(k, .7) * up)); } G.WATERS.push({ line: L, w: .6 }); } // Nebenarm, der eine Insel umschließt
+    else if (kind < .75) { const L = [], n = 26, wide = .3 + vary[0] * .16; for (let k = 0; k <= n; k++) { const q = k / n, u = t + (q - .5) * 2 * wide, up = Math.pow(Math.sin(q * PI), .7); L.push(at(u, ringAt(u) + (deep - ringAt(u)) * up, wob(k, .7) * up)); } G.WATERS.push({ line: L, w: .6 }); } // Nebenarm, der eine Insel umschließt
     { const L = []; for (let k = 0; k <= 16; k++) { const u = i + .15 + vary[1] * .7; L.push(at(u + (vary[2] - .5) * k * .012, ringAt(u) - k * 2.4, wob(k, .9) * 1.2)); } if (vary[2] < .6) G.WATERS.push({ line: L, w: .5 }); } // Zulauf aus dem Wald
   }
   // Abstand zum Wasser: < .72 = nass, außen in Feldern ab der Bachmitte gezählt
@@ -85,7 +86,7 @@ if (G.KOOP) {
   // ---------- Wege: je Seite zwei eigene, an jeder Grenze einer für jede der beiden Seiten ----------
   G.ROUTE_SIDE = []; G.ROUTES = []; const route = (side, pts) => { G.ROUTES.push(pts); G.ROUTE_SIDE.push(side); };
   for (let i = 0; i < N; i++) { const m = rng() < .5 ? 1 : -1; for (const s of [-m, m]) {
-    const a = rr(3.5, 9) * s, b = rr(.6, 1.7), q = rr(0, 6), f = rr(.24, .4), pts = []; for (const p of [-12, -6, -2, 1.5, 5, 8.5, 12, 15.5, 18.8]) pts.push(at(i, p, a * clamp(1 - p / 23, 0, 1) ** .8 + Math.sin(p * f + q) * b * clamp((23 - p) / 8, 0, 1)));
+    const a = rr(3.5, 9) * s, b = rr(.6, 1.7), q = rr(0, 6), f = rr(.24, .4), pts = []; for (const p of [-12, -6, -2, 1.5, 5, 8.5, 12, 15.5, 18.8]) pts.push(at(i, p, a * Math.pow(clamp(1 - p / 23, 0, 1), .8) + Math.sin(p * f + q) * b * clamp((23 - p) / 8, 0, 1)));
     route(i, [...pts, W2(i, [21.4, 6.5 + rr(-.6, .6)]), W2(i, [23.8, 6.5])]); } }
   for (const b of BORDERS) { const t0 = rr(-.04, .04); for (const [side, s] of [[b, -1], [b + 1, 1]]) { const w = rr(.1, .17), pts = []; for (const [p, k] of [[-12, 0], [-5, 0], [0, .1], [4, .5], [8, 1], [12, 1.3], [16, 1.9]]) pts.push(at(b + .5 + t0 + s * w * k, p, rr(-.7, .7))); route(side % 6, [...pts, at(side - s * .13, 19.6), W2(side % 6, [21.7, 6.5]), W2(side % 6, [23.8, 6.5])]); } }
 
@@ -93,7 +94,7 @@ if (G.KOOP) {
   const cross = L => { for (let i = 1; i < L.length; i++) for (let k = 0; k < 20; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 20, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 20, a = Math.atan2(z - O, x - O); if (G.prog(x, z) > bend(a)) return { x, z, a }; } return { x: L[3][0], z: L[3][1], a: 0 }; };
   G.BRIDGES = Array.from({ length: N }, (_, i) => ({ ...cross(G.ROUTES[i * 2]), len: 2.7, wide: 1.1 })); G.BRIDGE = G.BRIDGES[0];
   G.FORDS = G.ROUTES.map((L, k) => k < N * 2 && k % 2 === 0 ? null : cross(L)).filter(Boolean); G.FORD = G.FORDS[0];
-  const bridgeAt = (x, z) => { for (const b of G.BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 4) continue; const c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < b.len / 2 && Math.abs(v) < b.wide / 2) return 1 - (u / (b.len / 2)) ** 2; } return -1; };
+  const bridgeAt = (x, z) => { for (const b of G.BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 4) continue; const c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < b.len / 2 && Math.abs(v) < b.wide / 2) return 1 - Math.pow(u / (b.len / 2), 2); } return -1; };
   G.inWater = (x, z) => G.waterDist(x, z) < .72 && bridgeAt(x, z) < 0;
 
   // ---------- Hügel: drei je Seite, reihum über den ganzen Ring verteilt, also auch auf den Grenzen. Eine Flanke steil, die andere begehbar ----------
@@ -115,9 +116,9 @@ if (G.KOOP) {
     h += (noise(x * .33 + 8, z * .33) - .5) * .34 + (noise(x * .13 + 2, z * .13) - .5) * swell + (noise(x * .9, z * .9 + 4) - .5) * .2 + (noise(x * 2.6 + 1, z * 2.6) - .5) * .09;
     h += smooth(2.5, -9, p) * 1.3 + smooth(-14, -40, p0) * 4;
     const plate = smooth(23, 24, p0); h += (1.8 - h) * plate;
-    const s = G.waterDist(x, z), au = Math.exp(-((s / 2.1) ** 2)); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
-    h -= .5 * Math.exp(-((s / .68) ** 4));
-    if (s < 1.5) for (const f of G.FORDS) { const d = Math.abs((x - f.x) * Math.sin(f.a) - (z - f.z) * Math.cos(f.a)); if (d < 2.5 && (x - f.x) ** 2 + (z - f.z) ** 2 < 9) h += .2 * Math.exp(-((d / .75) ** 2) - (s / .9) ** 4); }
+    const s = G.waterDist(x, z), au = Math.exp(-(Math.pow(s / 2.1, 2))); h += ((noise(x * .8, z * .8) - .5) * .12 - h) * au;
+    h -= .5 * Math.exp(-(Math.pow(s / .68, 4)));
+    if (s < 1.5) for (const f of G.FORDS) { const d = Math.abs((x - f.x) * Math.sin(f.a) - (z - f.z) * Math.cos(f.a)); if (d < 2.5 && Math.pow(x - f.x, 2) + Math.pow(z - f.z, 2) < 9) h += .2 * Math.exp(-(Math.pow(d / .75, 2)) - Math.pow(s / .9, 4)); }
     return h;
   }
   let near = null, wide = null;

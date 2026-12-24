@@ -1,6 +1,6 @@
 // Spiellogik ohne jede Grafik. Läuft im Browser und in Node (siehe test/).
 {
-const C = G.CFG;
+const C = G.CFG, Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const T = C.TERRAIN, FOOT = C.FOOT, HALF = FOOT / 2;
@@ -66,7 +66,7 @@ G.createGame = function (opts = {}) {
     return l;
   })();
   S.traps = [];
-  let nid = 1, timers = [], queue = [], flows = [], lanes = []; // lanes: Wegfelder je Seite
+  let nid = 1, born = 0, timers = [], queue = [], flows = [], lanes = []; // lanes: Wegfelder je Seite
   if (G.KOOP) G.ROUTES.forEach((R, i) => { (lanes[G.ROUTE_SIDE[i]] = lanes[G.ROUTE_SIDE[i]] || []).push(flows.length); flows.push(flowField(rng, R)); });
   else flows = [0, 1, 2, 3].map(i => flowField(rng, G.ROUTES[i % G.ROUTES.length]));
   const has = id => S.blessings.includes(id);
@@ -80,7 +80,7 @@ G.createGame = function (opts = {}) {
 
   // ---------- Einheiten ----------
   S.stats = u => {
-    const d = G.def(u.key), m = C.LVL_MULT ** (u.lvl - 1);
+    const d = G.def(u.key), m = Math.pow(C.LVL_MULT, u.lvl - 1);
     let hp = d.hp * m, dmg = d.dmg * m, block = d.block, armor = d.armor + (u.lvl - 1) * 2;
     if (has('kunibert_a')) { hp *= 0.8; dmg *= 1.3; }
     if (has('namenlos_a')) dmg *= 1.3;
@@ -103,7 +103,7 @@ G.createGame = function (opts = {}) {
     if (near) { s.dmg *= 1 + C.COMMAND.DMG * near; s.hp = Math.round(s.hp * (1 + C.COMMAND.HP * near)); } u.command = near;
     s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg;
     Object.assign(u, { s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
-      haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, store: 0, bellCd: 0, souls: 0, moths: 1, used: {}, back: 0, reach: 0 });
+      haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, store: 0, bellCd: 0, souls: 0, moths: 1, beam: 0, k: 0, reels: 0, fresh: 0, landed: 0, used: {}, back: 0, reach: 0 });
   };
   const covers = (u, c, r) => c >= u.c && c < u.c + FOOT && r >= u.r && r < u.r + FOOT;
   S.unitAt = (c, r) => S.units.find(u => covers(u, c, r)) || null;
@@ -158,7 +158,7 @@ G.createGame = function (opts = {}) {
     return { ok: 1 };
   };
   S.place = (key, lvl, c, r, owner) => { if (!free(null, c, r)) return null; const u = S.makeUnit(key, lvl, owner); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
-  S.value = u => G.parts(u.key).length > 1 ? 10 * 2 ** (u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
+  S.value = u => G.parts(u.key).length > 1 ? 10 * Math.pow(2, u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
   S.sell = u => { if (S.phase !== 'prep' || !mineNow(u)) return; S.gold += S.value(u); removeUnit(u); };
 
   // ---------- Laden ----------
@@ -271,7 +271,7 @@ G.createGame = function (opts = {}) {
     u.alive = false; u.hp = 0; u.dying = 0; u.temp = 0;
     fx('death', { x: u.x, z: u.z, scale: 1 });
     if (has('walburga_a')) S.units.forEach(n => { if (n.alive && n !== u && dist(n, u) < 3) heal(n, n.maxHp * 0.5); });
-    if (has('duo_grab') && !u.used.grab) { u.used.grab = 1; for (const s of [-.35, .35]) summon('skel', u.x, u.z + s, 120 * C.LVL_MULT ** (u.lvl - 1), 16 * C.LVL_MULT ** (u.lvl - 1), u); }
+    if (has('duo_grab') && !u.used.grab) { u.used.grab = 1; for (const s of [-.35, .35]) summon('skel', u.x, u.z + s, 120 * Math.pow(C.LVL_MULT, u.lvl - 1), 16 * Math.pow(C.LVL_MULT, u.lvl - 1), u); }
   }
   function heal(u, a) { if (!u.alive || u.hp >= u.maxHp || u.dying > 0) return; u.hp = Math.min(u.maxHp, u.hp + a); fx('heal', { x: u.x, z: u.z }); }
   function summon(kind, x, z, hp, dmg, owner, o = {}) {
@@ -280,7 +280,7 @@ G.createGame = function (opts = {}) {
     S.allies.push(a); fx('puff', { x: a.x, z: a.z, color: kind === 'shadow' ? 0x2a2433 : 0x8f8a78 }); return a;
   }
   const mine = (u, kind) => S.allies.filter(a => a.alive && a.owner === u && a.kind === kind);
-  const L = u => C.LVL_MULT ** (u.lvl - 1);
+  const L = u => Math.pow(C.LVL_MULT, u.lvl - 1);
   const shoot = (u, t, color, fn, arc = 0.4) => { const d = 0.08 + dist(u, t) * 0.045; fx('shot', { x: u.x, z: u.z, tgt: t, x2: t.x, z2: t.z, dur: d, color, arc }); later(d, fn); };
   // Alles in einer Linie von u durch t
   const lineFoes = (u, t, len, w) => { const dx = t.x - u.x, dz = t.z - u.z, m = Math.hypot(dx, dz) || 1; return S.enemies.filter(e => { if (!e.alive || (e.fly && u.s.kind !== 'ranged')) return false; const ex = e.x - u.x, ez = e.z - u.z, a = (ex * dx + ez * dz) / m, b = Math.abs(ex * dz - ez * dx) / m; return a > -0.2 && a < len && b < w; }); };
@@ -361,7 +361,7 @@ G.createGame = function (opts = {}) {
     'assa+imker': { pref: e => (e.sting || 0) * 2 + Math.min(e.hp, 900) / 80, act: (u, t) => { t.sting = (t.sting || 0) + 1; if (t.sting % 10 === 0) { proc(u, 'Zehnter Stich'); fx('ring', { x: t.x, z: t.z, r: .8, color: 0xe0b040 }); hit(t, u.s.dmg * 14, u, { dot: 1 }); } else melee(u, t); } },
     'assa+toten': { act: (u, t) => melee(u, t), kill: (u, e) => { if (mine(u, 'shadow').length < 4 + u.lvl) { proc(u, 'Schatten gestohlen'); summon('shadow', e.x, e.z, e.maxHp * .5 + 60 * L(u), 16 * L(u), u, { spd: 2, scale: Math.min(1.8, e.scale) }); } } },
     'speer+alch': {
-      act: (u, t) => { const seen = []; let cur = u, n = t; for (let i = 0; i < 6 && n; i++) { fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; n = near(foes(cur, 3.4, e => !seen.includes(e)), cur); } if (seen.length > 1) proc(u, 'Kettenblitz'); seen.forEach((e, i) => { hit(e, dmgOf(u, e) * .92 ** i, u); stun(e, .25); }); },
+      act: (u, t) => { const seen = []; let cur = u, n = t; for (let i = 0; i < 6 && n; i++) { fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; n = near(foes(cur, 3.4, e => !seen.includes(e)), cur); } if (seen.length > 1) proc(u, 'Kettenblitz'); seen.forEach((e, i) => { hit(e, dmgOf(u, e) * Math.pow(.92, i), u); stun(e, .25); }); },
     },
     'speer+glocke': {
       act: u => { const row = S.units.filter(n => n !== u && n.alive && sameRow(n, u) && n.s.kind !== 'support'); let k = 0; for (const n of row) { heal(n, u.s.dmg * .6); const t = n.s.kind === 'leap' ? (n.tgt && n.tgt.alive && dist(n, n.tgt) < 2.4 ? n.tgt : null) : target(n); if (t) { ACT[n.key].act(n, t); k++; } } const t = near(foes(u, u.s.range, e => !e.fly), u); if (t) spear(u, t, 1.4); if (k) proc(u, 'Angriff!'); fx('row', { x: u.x, z: u.z }); },
@@ -435,7 +435,7 @@ G.createGame = function (opts = {}) {
     const lane = G.KOOP ? lanes[side][(rng() * lanes[side].length) | 0] : -1;
     if (lane >= 0 && x === undefined) { const p = entry(lane); x = p.x; z = p.z; }
     const d = G.ENEMIES[key], sc = G.waveScale(S.wave) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave) * (has('namenlos_u') ? .88 : 1);
-    const e = { id: nid++, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
+    const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
     e.maxHp = e.hp *= (1 + .15 * count('f_blut')) * (d.boss ? 1 + .25 * count('f_ahnen') : 1); e.dmg *= 1 + .15 * count('f_klauen'); e.spd *= 1 + .12 * count('f_eile'); e.armor += 3 * count('f_rinde');
     S.enemies.push(e); return e;
   };
@@ -450,7 +450,7 @@ G.createGame = function (opts = {}) {
     snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0;
     S.units.forEach(u => { u.done = 0; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); });
-    queue = []; S.total = 0;
+    queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
     (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => {
     const list = []; for (const [k, n] of Object.entries(c)) for (let i = 0; i < n; i++) list.push(k);
     for (let i = list.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[list[i], list[j]] = [list[j], list[i]]; }
@@ -560,8 +560,8 @@ G.createGame = function (opts = {}) {
       for (const [dc, dr] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || r2 >= C.H || c2 >= W || G.blocked(c2, r2)) continue; if (d[r2 * W + c2] < bd) { bd = d[r2 * W + c2]; bc = c2; br = r2; } }
       walkTo(e, G.KOOP ? (dist(e, homeOf(e.side)) < 1.6 ? homeOf(e.side) : { x: bc + .5, z: br + .5 }) : c >= W - 1 ? { x: C.W + .5, z: G.GATE.z } : { x: bc + .5, z: br + .5 }, dt, sf * (1 + rage));
     } else if (G.KOOP) { // Flieger: gerade aufs eigene Tor zu, leicht schlängelnd
-      const g = homeOf(e.side), m = dist(e, g) || 1, dx = (g.x - e.x) / m, dz = (g.z - e.z) / m, w = Math.sin(S.time * 2 + e.id) * .4 * Math.min(1, m / 4); e.x += (dx * e.spd * sf - dz * w) * dt; e.z += (dz * e.spd * sf + dx * w) * dt; e.face = Math.atan2(dx, dz);
-    } else { e.x += e.spd * sf * dt; e.z += (Math.sin(S.time * 2 + e.id) * .4 + (G.GATE.z - e.z) * .06) * dt; e.z = clamp(e.z, .3, C.H - .3); e.face = Math.PI / 2; }
+      const g = homeOf(e.side), m = dist(e, g) || 1, dx = (g.x - e.x) / m, dz = (g.z - e.z) / m, w = Math.sin(S.time * 2 + e.sway) * .4 * Math.min(1, m / 4); e.x += (dx * e.spd * sf - dz * w) * dt; e.z += (dz * e.spd * sf + dx * w) * dt; e.face = Math.atan2(dx, dz);
+    } else { e.x += e.spd * sf * dt; e.z += (Math.sin(S.time * 2 + e.sway) * .4 + (G.GATE.z - e.z) * .06) * dt; e.z = clamp(e.z, .3, C.H - .3); e.face = Math.PI / 2; }
     if (G.KOOP ? dist(e, homeOf(e.side)) < .45 : e.x >= C.CASTLE_X) {
       e.alive = false; e.gone = true;
       if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 2; { const g = homeOf(e.side), p = out(g, 1); fx('proc', { x: p.x, z: p.z, text: 'Das Tor hält!' }); } }
@@ -703,7 +703,7 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: rng.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
@@ -716,6 +716,7 @@ G.createGame = function (opts = {}) {
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });
     if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
     d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
+    if (d.wuerfel !== undefined) rng.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;
   };
   each(() => S.rollShop());

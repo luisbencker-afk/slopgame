@@ -148,8 +148,8 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koloss: 2, pluen: 5, schuetz: 3, wieder: 3 },
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
-G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
-G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
+G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
+G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
 
 // tier: a = alle Trupps, k = eine Klassenlinie, u = ultimativ (braucht 1 früheren Segen desselben Geists), d = Duo
 G.GHOSTS = {

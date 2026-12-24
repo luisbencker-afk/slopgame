@@ -494,7 +494,7 @@ G.createView = function (canvas, floatLayer) {
   if (world.ready && world.ready.then) world.ready.then(() => { sorted = 0; post.stale = true; });
   function landCheck() { // neues Landschaftsbild, sobald sich das Licht merklich verändert hat oder ein Trupp umzieht
     if (drawn % 30 === 0) sortLand(); if (drawn < 200 && drawn % 60 === 59) post.stale = true; const L = [sun ? sun.intensity : 0, sun ? sun.color.r * 2 : 0, sun ? sun.color.b * 2 : 0, world.hemi ? world.hemi.intensity : 0, scene.fog ? scene.fog.color.r * 2 : 0, scene.fog ? scene.fog.color.b * 2 : 0];
-    if (!lightWas || L.some((v, i) => Math.abs(v - lightWas[i]) > .035 * Math.max(.4, lightWas[i]))) { lightWas = L; post.stale = true; }
+    if (!lightWas || L.some((v, i) => Math.abs(v - lightWas[i]) > .07 * Math.max(.6, lightWas[i]))) { lightWas = L; post.stale = true; }
     if (S && drawn % 20 === 0) { let k = ''; for (const u of S.units) if (u.c >= 0) k += u.id + ',' + u.c + ',' + u.r + ';'; if (k !== unitsWas) { unitsWas = k; post.stale = true; } }
   }
   const muted = [], fest = o => { for (; o; o = o.parent) { if (o.name === 'burgleben') return false; if (o === world.group) return true; } return false; };

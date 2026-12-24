@@ -1,10 +1,11 @@
-// Ein Raum: bis zu sechs Plätze, dazu das Spiel. Der Server rechnet die Regeln aus prototyp/js selbst mit und hat immer recht.
-// Übertragen werden nur Aktionen. Die Kämpfe rechnet jeder Rechner selbst, bis aufs letzte Bit gleich (js/math.js).
+// Ein Raum: bis zu sechs Plätze, dazu das Spiel. Der Server prüft alle Aktionen mit den Regeln aus prototyp/js und ordnet sie.
+// Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
+// Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
-const MAX = 6, STEP = 1 / 60, SPEEDS = [1, 2, 4];
+const MAX = 6, SPEEDS = [1, 2, 4];
 
 class Raum {
   constructor(code) { this.code = code; this.seats = []; this.phase = 'lobby'; this.koop = 0; this.karte = 0; this.used = Date.now(); this.S = null; }
@@ -19,7 +20,7 @@ class Raum {
     clearTimeout(s.gone); s.ws = ws; s.loaded = s.ready = false; s.vote = undefined; ws.raum = this; ws.seat = s; this.send(ws, { t: 'platz', code: this.code, token: s.token }); this.tell(); return null;
   }
   leave(ws, forGood) {
-    const s = ws.seat; if (!s || s.ws !== ws) return; s.ws = null; s.ready = s.loaded = false; s.vote = undefined; ws.raum = ws.seat = null; this.used = Date.now();
+    const s = ws.seat; if (!s || s.ws !== ws) return; if (this.S && this.S.phase === 'fight') this.mark(); s.ws = null; s.ready = s.loaded = false; s.vote = undefined; ws.raum = ws.seat = null; this.used = Date.now();
     const drop = () => { if (!s.ws && this.phase === 'lobby') { this.seats = this.seats.filter(q => q !== s); this.tell(); } };
     if (this.phase === 'lobby') { if (forGood) drop(); else s.gone = setTimeout(drop, 15000).unref(); }
     this.tell(); this.check();
@@ -34,7 +35,7 @@ class Raum {
     switch (m.t) {
       case 'los': if (this.phase === 'lobby' && i === this.host) this.begin(m.karte, ws); return;
       case 'lobby': if (this.phase === 'spiel' && (i === this.host || S.phase === 'lost' || S.phase === 'won')) this.toLobby(); return;
-      case 'da': if (this.phase !== 'spiel') return; if (S.phase === 'lost') return this.toLobby(); s.loaded = true; this.stand(ws); return this.tell();
+      case 'da': if (this.phase !== 'spiel') return; if (S.phase === 'lost') return this.toLobby(); if (S.phase === 'fight') this.mark(); s.loaded = true; this.stand(ws); return this.tell();
       case 'stand': if (S && s.loaded) this.stand(ws); return;
     }
     if (this.phase !== 'spiel' || !s.loaded) return;
@@ -46,15 +47,20 @@ class Raum {
       }
       case 'bereit': if (S.phase !== 'prep') return; s.ready = !!m.v; this.tell(); return this.check();
       case 'wahl': if (S.phase !== 'bless' || !(m.id === null || S.offers.includes(m.id))) return; s.vote = m.id; s.at = this.count = (this.count || 0) + 1; this.tell(); return this.check();
+      case 'fertig': { // Ende der Welle; die Uhr verhindert, dass jemand vorspult
+        if (S.phase !== 'fight' || m.wave !== S.wave || !Number.isInteger(m.tick) || m.tick < 1 || m.tick > this.now() + 240 * this.speed) return; let g = null;
+        if (m.lost) { S.phase = 'lost'; } else { g = this.G.createGame({ seed: this.seed }); if (typeof m.save !== 'string' || !g.load(m.save) || !(g.phase === 'won' ? g.wave === S.wave : g.phase === 'bless' && g.wave === S.wave + 1)) return this.stand(ws); this.S = g; }
+        this.stop(); this.all({ t: 'ende', tick: m.tick, fp: g ? this.G.fingerprint(g) : 0 }); return this.fresh();
+      }
       case 'weiter': if (S.phase === 'won') { S.goOn(); this.all({ t: 'weiter' }); this.fresh(); } return;
-      case 'tempo': if (m.v === 0) this.paused = !this.paused; else if (SPEEDS.includes(m.v)) { this.speed = m.v; this.paused = false; } else return; this.all({ t: 'takt', tick: this.tick, speed: this.speed, paused: this.paused, by: i }); return;
+      case 'tempo': this.mark(); if (m.v === 0) this.paused = !this.paused; else if (SPEEDS.includes(m.v)) { this.speed = m.v; this.paused = false; } else return; this.beat(i); return;
     }
   }
   // Sind sich alle Anwesenden einig, geht es weiter
   check() {
     const S = this.S, l = this.online; if (this.phase !== 'spiel' || !l.length) return;
     if (S.phase === 'prep' && S.units.length && l.every(s => s.ready)) {
-      S.startWave(); S.fx.length = 0; this.tick = 0; this.acc = 0; this.paused = false; this.fresh(); this.all({ t: 'welle' }); this.last = Date.now(); this.beat = 0; clearInterval(this.timer); this.timer = setInterval(() => this.run(), 50);
+      const fp = this.G.fingerprint(S); S.startWave(); S.fx.length = 0; this.tick = 0; this.paused = false; this.last = Date.now(); this.fresh(); this.all({ t: 'welle', fp }); clearInterval(this.timer); this.timer = setInterval(() => { this.mark(); this.beat(); }, 2000);
     } else if (S.phase === 'bless' && l.every(s => s.vote !== undefined)) { // Mehrheit; bei Gleichstand zählt die früheste Stimme
       const n = new Map(); for (const s of [...l].sort((a, b) => a.at - b.at)) n.set(s.vote, (n.get(s.vote) || 0) + 1);
       const id = [...n].reduce((a, b) => b[1] > a[1] ? b : a)[0]; S.chooseBlessing(id); S.fx.length = 0; this.all({ t: 'segen', id }); this.fresh();
@@ -69,15 +75,11 @@ class Raum {
     this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
   toLobby() { this.stop(); this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
-  stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', tick: this.tick, speed: this.speed, paused: this.paused }); }
-  run() {
-    const now = Date.now(), dt = Math.min(1, (now - this.last) / 1000), S = this.S; this.last = now; if (!this.online.length) { if (now - this.used > 5000) return; } // niemand da: warten
-    if (!this.paused) this.acc += dt * this.speed; const end = now + 40; // auf schwachen Servern wird die Welle langsamer statt den Rest zu blockieren
-    while (this.acc >= STEP && S.phase === 'fight' && Date.now() < end) { S.step(STEP); S.fx.length = 0; this.acc -= STEP; this.tick++; }
-    if (this.acc > 1) this.acc = 1;
-    if (S.phase !== 'fight') { this.stop(); this.all({ t: 'ende', tick: this.tick, fp: S.phase === 'lost' ? 0 : this.G.fingerprint(S) }); this.fresh(); }
-    else if (now - this.beat > 400) { this.beat = now; this.all({ t: 'takt', tick: this.tick, speed: this.speed, paused: this.paused }); }
-  }
+  stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', tick: this.now(), speed: this.speed, paused: this.paused }); }
+  // Uhr des Kampfes in Schritten; steht, solange niemand da ist
+  mark() { const t = Date.now(); if (!this.paused && this.seats.some(s => s.ws && s.loaded)) this.tick += (t - this.last) * .06 * this.speed; this.last = t; }
+  now() { if (this.S && this.S.phase === 'fight') this.mark(); return Math.floor(this.tick); }
+  beat(by) { this.all({ t: 'takt', tick: Math.floor(this.tick), speed: this.speed, paused: this.paused, by }); }
   stop() { clearInterval(this.timer); this.timer = null; }
 }
 module.exports = { Raum, rules };

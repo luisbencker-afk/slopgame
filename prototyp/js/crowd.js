@@ -99,10 +99,10 @@ const patch = (mat, U, depth) => {
   mat.customProgramCacheKey = () => depth ? 'trupp-tiefe' : 'trupp'; return mat;
 };
 const sc = { walk: 0, t: 0, attack: 0, style: 'swing' };
-function template(id, o) {
+function template(id, o, ziel) {
   const u = o.userData, bones = [], pos = [], nor = [], col = [], bi = [], sf = [], ix = [];
   o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1);
-  o.traverse(m => {
+  if (u.glb) u.glb.netz({ bones, pos, nor, col, bi, sf, ix }, ziel); else o.traverse(m => { // fertiges Modell: figures-glb.js
     if (!m.isMesh) return; let b = bones.indexOf(m.parent); if (b < 0) b = bones.push(m.parent) - 1; m.updateMatrix();
     const g = m.geometry.clone().applyMatrix4(m.matrix), p = g.attributes.position.array, n = g.attributes.normal.array, c = g.attributes.color, S = g.attributes.aSurf, glow = m.material.userData.glow ? 1 : 0, mc = m.material.color, gf = glow ? 1 / 2.2 : 1, at = pos.length / 3;
     for (let i = 0; i < p.length; i++) { pos.push(p[i]); nor.push(n[i]); col.push(m.material.vertexColors && c ? c.array[i] : (i % 3 === 0 ? mc.r : i % 3 === 1 ? mc.g : mc.b) * gf); sf.push(S ? S.array[i] : 0); } for (let i = 0; i < p.length / 3; i++) bi.push(b, glow);
@@ -114,7 +114,7 @@ function template(id, o) {
     bones.forEach((b, i) => { const e = b.matrixWorld.elements; for (let k = 0; k < 3; k++) { const q = (row * W + i * 3 + k) * 4; data[q] = e[k]; data[q + 1] = e[4 + k]; data[q + 2] = e[8 + k]; data[q + 3] = e[12 + k]; } });
   };
   for (let i = 0; i < NI; i++) bake(IDLE + i, 0, i * .45, 0); for (let i = 0; i < NW; i++) bake(WALK + i, 1, i / NW * gait, 0); for (let i = 0; i < NH; i++) bake(HIT + i, 0, 0, 1 - i / (NH - 1));
-  bake(LIE, 0, 0, 0, () => K.limp(o)); // schlaff
+  bake(LIE, 0, 0, 0, () => { if (!u.glb) K.limp(o); }); // schlaff
   const tex = new THREE.DataTexture(data, W, ROWS, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const U = { foe: /^(foe|mob):/.test(id) ? 1 : /^unit:/.test(id) ? .3 : 0, // 1 Gegner, .3 eigener Hauptmann, 0 eigene Mannschaft
     boneTex: { value: tex }, boneSize: { value: new THREE.Vector2(W, ROWS) } }, F = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
@@ -122,11 +122,12 @@ function template(id, o) {
 }
 const temps = {}; // Vorlagen gelten für alle Spiele; gebaut wird erst bei Bedarf
 // Jede Vorlage gibt es fein (Bild) und sparsam (Schatten, schwache Rechner)
-const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build)); hi.lo = template(name, K.low(build)); hi.lo.lo = hi.lo; return temps[id] = hi; };
+const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build), /^(unit|foe):/.test(id) ? 6000 : 3000); hi.lo = template(name, K.low(build), 800); // Zahl: höchstens so viele Dreiecke bei fertigen Modellen
+  hi.lo.lo = hi.lo; return temps[id] = hi; };
 const mid = f => K.mid(f, .34);
 const pick = {
   captain: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, .7)),
-  man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => soldier(cls, rare), mid),
+  man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => G.GLB && (G.GLB.figur('man:' + cls) || G.GLB.figur('unit:' + cls)) || soldier(cls, rare), mid),
   ally: kind => pair('ally:' + kind, 'ally:' + kind, () => G.M.ally(kind), mid),
   mob: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('mob:' + key + ':' + v, 'mob:' + key, () => G.M.enemy(key, v), mid); },
   foe: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('foe:' + key + ':' + v, 'foe:' + key, () => G.M.enemy(key, v), f => K.mid(f, .8)); },

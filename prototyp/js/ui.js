@@ -33,6 +33,7 @@ const ICONS = {
   mechthild: 'M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 2-4 2-7 2 1 3 2 3 4 1-2 2-5 1-9z',
   kunibert: 'M6 20v-9a6 6 0 0112 0v9l-6 1.500zM6 12h12M12 12v9M8.500 15.500h.01M15.500 15.500h.01', zwilling: 'M4 3l13 14M20 3L7 17M14 18l4-4M10 18l-4-4M17 17l3 4M7 17l-3 4',
   walburga: 'M9 21V11h6v10zM12 11V9M12 2c2 3 2 5 0 6-2-1-2-3 0-6zM6 21h12', namenlos: 'M12 3a9 9 0 100 18 9 9 0 000-18zM5 5l14 14M8 12h2M14 12h2',
+  join: 'M5 4c0 6 7 5 7 11M19 4c0 6-7 5-7 11M12 21v-6M9 18l3 3 3-3',
   medal: 'M8 3l4 7 4-7M12 10a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 13.500v4',
   ahne: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',
 };
@@ -50,9 +51,10 @@ const sureBtn = (label, ask, fn, cls = '') => {
 const num = n => Math.round(n).toLocaleString('de-DE');
 const dec = n => n.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const nameOf = k => G.def(k).name;
-// lange Fusionsnamen für die schmalen Ladenkarten
-const CUT = 'Pavesen-meister Spiegel-ritter Igel-phalanx Pech-träger Glocken-panzer Schwarm-träger Grabstein-wächter Schatten-jäger Ballisten-meister Brand-schütze Klang-schütze Königinnen-schütze Seelen-jäger Drachen-springer Pest-doktor Mitter-nacht Hornisse Schatten-dieb Blitz-fänger Banner-herr Honig-pikenier Knochen-pfähler Zeit-brauer Mutterkorn-brauer Flicken-meister Schwarm-dirigent Toten-geläut Motten-königin Gruben-wächter Selbstschuss-bauer Schlingen-leger Pfahl-gräber Minen-leger Schellen-leger Erdwespen-hüter Grab-räuber Pfeif-schütze Schlangen-beschwörer Reigen-führer Mohn-brauer Kapell-meister Ratten-könig Toten-tänzer Leuchtturm-wärter Sternen-schütze Licht-lanzer Feuer-werker Nacht-wächter Glühwürmchen-hüter Seelen-lotse Puppen-spieler Licht-käfig Traum-wandler'.split(' ').reduce((o, w) => (o[w.replace('-', '')] = w.replace('-', '\u00ad'), o), {});
+// Trennstellen für lange Fusionsnamen auf schmalen Karten
+const CUT = 'Pavesen-meister Spiegel-ritter Igel-phalanx Pech-träger Glocken-panzer Schwarm-träger Grab-stein-wächter Schatten-jäger Ballisten-meister Brand-schütze Klang-schütze Köni-ginnen-schütze Seelen-jäger Drachen-springer Pest-doktor Mitter-nacht Hornisse Schatten-dieb Blitz-fänger Banner-herr Honig-pikenier Knochen-pfähler Zeit-brauer Mutter-korn-brauer Flicken-meister Schwarm-dirigent Toten-geläut Motten-königin Gruben-wächter Selbst-schuss-bauer Schlingen-leger Pfahl-gräber Minen-leger Schellen-leger Erd-wespen-hüter Grab-räuber Pfeif-schütze Schlangen-be-schwörer Reigen-führer Mohn-brauer Kapell-meister Ratten-könig Toten-tänzer Leucht-turm-wärter Sternen-schütze Licht-lanzer Feuer-werker Nacht-wächter Glüh-würmchen-hüter Seelen-lotse Puppen-spieler Licht-käfig Traum-wandler'.split(' ').reduce((o, w) => (o[w.replaceAll('-', '')] = w.replaceAll('-', '\u00ad'), o), {});
 const SHY = { wache: 'Schild\u00adwache', bogen: 'Bogen\u00adschütze', assa: 'Assas\u00adsine', speer: 'Speer\u00adträger', alch: 'Alche\u00admist', glocke: 'Glöck\u00adner', imker: 'Imker', toten: 'Toten\u00adgräber', falle: 'Fallen\u00adsteller', floete: 'Ratten\u00adfänger', licht: 'Laternen\u00adträger' };
+const soft = k => SHY[k] || CUT[nameOf(k)] || nameOf(k); // Name mit Trennstellen
 // Klassen, die in diesem Run nicht angeworben werden können; außerhalb eines Runs keine
 const absent = () => { const g = inRun() ? S : parked; return g && g.pool ? G.CLASS_KEYS.filter(k => !g.pool.includes(k)) : []; };
 const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
@@ -85,7 +87,12 @@ function persist() {
 const snapshot = () => ({ ...mem, screen, sand: inSand() && S ? { save: S.save(), wave: S.wave, demo: demo && demo.key } : null });
 
 // ---------- Meldungen ----------
-function say(text, cls = '') { const t = h('div', { class: 'toast ' + cls }, text); $('#toasts').append(t); while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove(); setTimeout(() => t.remove(), 2800); }
+let toastTop = '14px';
+function say(text, cls = '') {
+  const box = $('#toasts'), t = h('div', { class: 'toast ' + cls }, text); box.append(t); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => t.remove(), 2800 + Math.max(0, text.length - 40) * 40);
+  box.style.top = modal() || screen === 'title' ? '14px' : toastTop; // über Dialogen ganz oben, damit nichts Wichtiges verdeckt ist
+  if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } // liegt so auch über offenen Dialogen
+}
 let momentT;
 function fusionMoment(a, b, key) {
   const m = $('#moment'); m.hidden = true; m.replaceChildren(
@@ -107,15 +114,15 @@ function play(i) { if (!KO || i === S.cur && V.side === i) return; if (net && i 
 function look(d) { V.setSide((V.side + d + 6) % 6); renderSides(); }
 function renderSides() {
   if (!ui.sides) return; ui.sides.hidden = !inRun(); const hard = S.phase === 'prep' || S.phase === 'fight' ? S.pressed(S.wave) : -1;
-  ui.sides.replaceChildren(btn('‹', () => look(-1), '', { 'aria-label': 'Ansicht nach links drehen (Q)' }), ...S.players.map((p, i) => h('button', { type: 'button', class: 'btn side' + (V.side === i ? ' seen' : ''), style: `--own:${pCol(i)}`, 'aria-pressed': String(S.cur === i), 'aria-label': `Seite ${pName(i)}${hard === i ? ', wird am härtesten getroffen' : ''}`, onclick: () => play(i) }, h('i'), net ? h('span', {}, who(i)) : pName(i), h('small', {}, net && !net.room.players[i].on ? 'weg' : `${p.gold} G`), net && S.phase === 'prep' && net.room.players[i].ready && h('b', { class: 'ok', title: 'bereit' }, '✓'), hard === i && icon('skull'))), btn('›', () => look(1), '', { 'aria-label': 'Ansicht nach rechts drehen (E)' }));
+  ui.sides.replaceChildren(btn('‹', () => look(-1), '', { 'aria-label': 'Ansicht nach links drehen (Q)' }), ...S.players.map((p, i) => h('button', { type: 'button', class: 'btn side' + (V.side === i ? ' seen' : ''), style: `--own:${pCol(i)}`, 'aria-pressed': String(S.cur === i), 'aria-label': `Seite ${pName(i)}${hard === i ? ', wird am härtesten getroffen' : ''}`, onclick: () => play(i) }, h('i'), h('span', {}, net ? who(i) : pName(i)), h('small', {}, net && !net.room.players[i].on ? 'weg' : `${p.gold} G`), net && S.phase === 'prep' && net.room.players[i].ready && h('b', { class: 'ok', title: 'bereit' }, '✓'), hard === i && icon('skull'))), btn('›', () => look(1), '', { 'aria-label': 'Ansicht nach rechts drehen (E)' }));
 }
 const who = i => i === net.you ? 'Ihr' : net.room.players[i].name;
 const commandText = v => v > .005 ? `Kommandant: +${Math.round(v * G.CFG.COMMAND.DMG * 100)} % Schaden, +${Math.round(v * G.CFG.COMMAND.HP * 100)} % Leben` : 'Zu weit weg vom Kommandanten: kein Bonus';
 function coopMenu() {
   const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), pick = () => { const k = parseInt(nr.value, 10); return k > 0 ? k : newMap(); };
-  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'dim' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
-    h('label', { for: 'karte' }, 'Kartennummer (leer = zufällig)'), nr,
-    h('div', { class: 'stack' }, [2, 3, 4, 5, 6].map(n => btn(`${n} Seiten`, () => goto({ koop: n, karte: pick() }), n === 2 ? 'main' : '')))], { label: 'Koop' });
+  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
+    h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr, h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
+    h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(n => btn([h('b', {}, String(n)), ' Seiten'], () => goto({ koop: n, karte: pick() }), n === (KO || 2) ? 'main' : ''))))], { label: 'Koop' });
 }
 
 // ---------- Kopfzeile ----------
@@ -125,8 +132,8 @@ function buildHud() {
   ui.speed = speeds.map(([l, v]) => btn(v ? l : icon('pause'), () => setSpeed(v), '', { 'aria-label': v ? `Tempo ${l}` : 'Pause' }));
   ui.wave = h('span'); ui.castle = h('b'); ui.life = h('i'); ui.gold = h('b'); ui.men = h('b'); ui.rest = h('b');
   ui.castleBox = h('span', { class: 'stat', title: 'Burgleben' }, icon('castle'), ui.castle, h('span', { class: 'life' }, ui.life));
-  ui.goldBox = h('span', { class: 'stat', title: 'Gold' }, icon('coin'), ui.gold, h('small', { class: 'word' }, 'Gold'));
-  ui.menBox = h('span', { class: 'stat', title: 'Trupps auf dem Feld' }, icon('men'), ui.men, h('small', { class: 'word' }, 'Trupps'));
+  ui.goldBox = h('span', { class: 'stat purse', title: 'Gold' }, icon('coin'), ui.gold, h('small', { class: 'word' }, 'Gold'));
+  ui.menBox = h('span', { class: 'stat men', title: 'Trupps auf dem Feld' }, icon('men'), ui.men, h('small', { class: 'word' }, 'Trupps'));
   ui.restBox = h('span', { class: 'stat', title: 'Verbleibende Gegner' }, icon('skull'), ui.rest, h('small', { class: 'word' }, 'übrig'));
   ui.bless = btn('', () => inSand() ? openToggles() : openBlessings());
   const back = inSand() && btn(parked ? h('span', {}, 'Zurück', h('span', { class: 'label' }, ' zum Run')) : 'Verlassen', leaveSand, 'back');
@@ -166,7 +173,8 @@ function layout() {
   if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
-    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px'; $('#toasts').style.top = top + 64 + 'px';
+    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
+    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
     ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
@@ -180,7 +188,7 @@ function render() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
   document.body.classList.toggle('fighting', fight);
-  const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), inSand() && h('span', { class: 'label' }, 'Boni'), String(n)].filter(Boolean)); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n : fight;
+  const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), h('span', { class: 'label' }, 'Boni'), String(n)]); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n : fight;
   if (ui.abort) ui.abort.hidden = !fight;
   renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
   V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
@@ -192,9 +200,11 @@ function ghostLine() {
   if (typeof n !== 'number' || !isFinite(n) || n < GHOST_NOW) return null;
   return h('p', { class: 'visit' }, icon('spirit'), n === GHOST_NOW ? 'Nach dieser Welle kommen die Geister.' : `Die Geister kommen nach Welle ${S.wave + n - GHOST_NOW}.`);
 }
+// Gegner mit Figur, Name und Menge
+const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', {}, S.preview().map(p => h('li', {}, p.name + ' ', h('span', {}, p.much)))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), h('p', {}, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -209,24 +219,29 @@ function renderDock() {
   if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
   if (inSand()) return renderSandDock();
   const mine = owned(), free = S.freeRolls || 0;
-  const shop = h('div', { class: 'row shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((ware, i) => { if (!ware) return h('div', { class: 'offer gone' }, 'fort'); const { key: k, lvl, cost } = S.offer(ware), f = !G.CLASSES[k]; return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (mine.some(u => u.key === k && u.lvl === lvl && lvl < 3) ? ' fits' : ''), 'data-tip': k + ':' + lvl, 'aria-disabled': S.gold < cost ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold`, onclick: () => buy(i) },
-      h('span', { class: 'cost' }, icon('coin'), String(cost)), face(k, 128), (f || lvl > 1) && pips(lvl), h('span', { class: 'who' }, SHY[k] || CUT[nameOf(k)] || nameOf(k))); }));
+  const shop = h('div', { class: 'shop', role: 'group', 'aria-label': 'Laden' }, S.shop.map((ware, i) => {
+    if (!ware) return h('div', { class: 'offer gone' }, 'Ange\u00adheuert');
+    const { key: k, lvl, cost } = S.offer(ware), f = !G.CLASSES[k], poor = S.gold < cost, fits = lvl < 3 && mine.some(u => u.key === k && u.lvl === lvl); // passt: ergibt mit einem eurer Trupps die nächste Stufe
+    return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (fits ? ' fits' : ''), 'data-tip': k + ':' + lvl, 'aria-disabled': poor ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold${poor ? ', zu teuer' : ''}${fits ? ', passt zu einem eurer Trupps' : ''}`, onclick: () => buy(i) },
+      h('span', { class: 'fig' }, face(k, 256)), fits && h('span', { class: 'tag' }, icon('join'), h('span', {}, 'Passt')), h('span', { class: 'cost' }, String(cost)), (f || lvl > 1) && pips(lvl), h('span', { class: 'who' }, soft(k)));
+  }));
   ui.slots = S.bench.map((u, i) => {
-    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 128), pips(u.lvl)]);
+    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), pips(u.lvl)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
   ui.dock.className = ''; ui.dock.replaceChildren(h('div', { class: 'run-dock' }, shop,
-    btn([icon('dice'), 'Neu würfeln', free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'dim' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
-    h('div', { class: 'reserve' }, h('p', { class: 'cap' }, 'Reserve: aufs Feld ziehen'), h('div', { class: 'row' }, ui.slots)),
-    btn([icon('horn'), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
+    btn([h('span', { class: 'dinge', 'aria-hidden': 'true' }), h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
+    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, 'Reserve', h('b', {}, `${S.bench.filter(Boolean).length}/${S.bench.length}`)), ui.slots),
+    btn([h('span', { class: 'dinge horn', 'aria-hidden': 'true' }), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
 }
 function changed() { persist(); render(); }
-// Jede Aktion läuft über G.TAT (netz-regeln.js). Online geht sie zuerst an den Server und gilt, sobald sie von dort zurückkommt
+// Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
 function act(name, args, then) {
   if (!net) return then(G.TAT(S, S.cur, name, args));
   if (!G.NETZ.up) return say('Keine Verbindung. Einen Moment …', 'bad');
-  net.asked.set(++net.k, then); G.NETZ.send({ t: 'tat', k: net.k, p: S.cur, n: name, a: args });
+  const p = S.cur, now = net.live && !net.sync && p === net.you, r = now && G.TAT(S, p, name, args); if (now && r.err) return then(r);
+  net.asked.set(++net.k, now || then); G.NETZ.send({ t: 'tat', k: net.k, p, n: name, a: args }); if (now) then(r);
 }
 function buy(i) {
   if (!inRun() || S.phase !== 'prep') return;
@@ -254,7 +269,7 @@ function marched() { paused = false; prevPhase = 'fight'; if (inRun()) hint(4); 
 const HINTS = ['Heuert unten im Laden Krieger an.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
 function hint(step) {
   if (mem.hints || !inRun() || step <= hintStep && step !== 0) return;
-  hintStep = step; ui.hint.replaceChildren(h('span', {}, HINTS[step]), btn(icon('close'), hideHint, '', { 'aria-label': 'Hinweis schließen' })); ui.hint.hidden = false;
+  hintStep = step; ui.hint.replaceChildren(h('span', {}, HINTS[step]), btn(icon('close'), hideHint, 'x', { 'aria-label': 'Hinweis schließen' })); ui.hint.hidden = false;
 }
 function hideHint() { ui.hint.hidden = true; }
 
@@ -283,30 +298,30 @@ function unitCard(u) {
   const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();
   const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key; act('combine', [G.refOf(S, o), G.refOf(S, u)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
-  const list = base && G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
+  const all = base ? G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
     if (o) return [0, join(o, nameOf(key), `Jetzt mit ${nameOf(k)} verschmelzen`)];
     return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, 'mit ' + nameOf(k))))];
-  }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  }) : [], now = all.filter(x => !x[0]).map(x => x[1]), list = all.filter(x => x[0]).map(x => x[1]);
   ui.dmg = h('b', {}, num(u.done || 0));
   ui.squad = h('p', { class: 'dim' }, men(u));
   const g = ground(u.c, u.r), st = { ...S.stats(u) }; st.range = rangeAt(u.key, u.lvl, u.c, u.r) || st.range;
   return [
-    h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, SHY[u.key] || nameOf(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
+    h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, soft(u.key)), levels(u.lvl), ui.squad), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
+    (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
     h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
     KO && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
     g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
     h('div', { class: 'acts' }, prep && mine(u) && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
-    same && h('div', { style: 'margin-top:10px' }, join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, `Mit dem zweiten Trupp dieser Art`)),
-    base && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), list),
+    list.length > 0 && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), h('div', {}, list)),
   ].filter(Boolean);
 }
 function reportCard() {
   const max = Math.max(1, ...report.rows.map(r => r.done));
   const close = () => { report = null; render(); };
-  return [h('div', { class: 'dhead', style: 'margin:0' }, h('h2', { style: 'font-size:28px' }, report.title), btn(icon('close'), close, 'x', { 'aria-label': 'Bericht schließen' })),
-    report.gold && h('p', {}, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
+  return [h('div', { class: 'dhead' }, h('h2', {}, report.title), btn(icon('close'), close, 'x', { 'aria-label': 'Bericht schließen' })),
+    report.gold > 0 && h('p', { class: 'earned' }, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
     h('ul', { class: 'bars' }, report.rows.map(r => h('li', {}, face(r.key, 96), h('span', {}, `${nameOf(r.key)} ${r.lvl}`, r.fell && h('span', { class: 'fell' }, ' gefallen')), h('b', {}, num(r.done)), h('span', { class: 'bar' }, h('i', { style: `width:${r.done / max * 100}%` }))))),
     btn('Weiter', close, '', { style: 'width:100%' })].filter(Boolean);
 }
@@ -504,7 +519,7 @@ function dialog(id, content, { lock, onclose, label } = {}) {
   if (lock) d.addEventListener('keydown', e => { if (e.key === 'Escape') e.preventDefault(); });
   else d.addEventListener('pointerdown', e => { if (e.target === d && !inBox(d, e.clientX, e.clientY)) d.close(); });
   d.addEventListener('close', () => { d.remove(); onclose && onclose(); });
-  if (drag) endDrag(); document.body.append(d); d.showModal(); d.scrollTop = 0; return d;
+  if (drag) endDrag(); document.body.append(d); d.showModal(); d.focus(); d.scrollTop = 0; return d;
 }
 const dhead = (t, d) => h('div', { class: 'dhead' }, h('h2', {}, t), btn(icon('close'), () => $('#' + d).close(), 'x', { 'aria-label': 'Schließen' }));
 const shut = () => document.querySelectorAll('dialog[open]').forEach(d => d.close());
@@ -533,7 +548,6 @@ const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufend
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
 const rankOf = b => RANKS.some(r => r[0] === b.rank) ? b.rank : 'gold';
 const rankName = b => RANKS.find(r => r[0] === rankOf(b))[1];
-const rankTag = b => h('span', { class: 'rank ' + rankOf(b) }, rankName(b));
 const TIER = { a: 'Für alle Trupps', u: 'Ultimativer Segen' };
 function tierText(b) {
   if (b.tier === 'd') return 'Duo-Segen: ' + b.duo.map(g => G.GHOSTS[g].name).join(' und ');
@@ -604,7 +618,7 @@ function openToggles() {
   if (S.phase !== 'prep') return say('Boni lassen sich nur zwischen den Wellen ändern.', 'bad');
   const count = id => S.blessings.filter(b => b === id).length;
   const gold = (id, b) => {
-    const t = h('button', { type: 'button', class: 'toggle', 'aria-pressed': String(count(id) > 0), onclick: () => { count(id) ? S.dropBlessing(id) : S.addBlessing(id); t.setAttribute('aria-pressed', String(count(id) > 0)); } }, h('span', {}, h('b', {}, b.name), h('small', {}, b.desc), h('small', {}, b.ghost.name)));
+    const t = h('button', { type: 'button', class: 'toggle', 'aria-pressed': String(count(id) > 0), onclick: () => { count(id) ? S.dropBlessing(id) : S.addBlessing(id); t.setAttribute('aria-pressed', String(count(id) > 0)); } }, h('span', {}, h('b', {}, b.name), h('small', {}, b.desc), h('small', { class: 'from' }, b.ghost.name)));
     return t;
   };
   const stack = (id, b) => {
@@ -627,7 +641,7 @@ function openBook(k) {
   if (k) bookKey = k; if (k && G.FUSIONS[k]) bookCls = null;
   const body = h('div', { class: 'book' }), K = G.CLASS_KEYS, away = absent();
   const pick = key => { bookKey = key; draw(); const f = body.querySelector(innerWidth < 1000 ? '.fus[aria-expanded=true]' : `.matrix [aria-pressed=true]`); if (f) f.focus({ preventScroll: innerWidth >= 1000 }); };
-  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': key, 'aria-pressed': String(key === bookKey), class: G.parts(key).some(p => away.includes(p)) ? 'away' : null, onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, SHY[key] || nameOf(key)));
+  const cell = key => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': key, 'aria-pressed': String(key === bookKey), class: G.parts(key).some(p => away.includes(p)) ? 'away' : null, onclick: () => pick(key) }, face(key, 128), G.CLASSES[key] && h('span', {}, soft(key)));
   const draw = () => {
     if (innerWidth >= 1000) {
       const lit = G.parts(bookKey);
@@ -689,7 +703,7 @@ function renderSandDock() {
     tools = [segment('Art', [['k', 'Klassen'], ['f', 'Fusionen']], sand.group, v => { sand.group = v; pal = null; render(); }), segment('Stufe', [[1, 'Stufe 1'], [2, '2'], [3, '3']], sand.lvl, v => { sand.lvl = v; render(); })];
     content = (sand.group === 'k' ? G.CLASS_KEYS : FUSION_KEYS).map(k => {
       const pickPal = () => { pal = pal === k ? null : k; sel = null; report = null; render(); };
-      const b = h('button', { type: 'button', class: 'offer' + (pal === k ? ' sel' : ''), 'data-tip': k + ':' + sand.lvl, 'aria-pressed': String(pal === k), onclick: e => { if (!e.detail) pickPal(); } }, face(k, 128), h('span', { style: 'overflow-wrap:anywhere;hyphens:auto' }, SHY[k] || nameOf(k)));
+      const b = h('button', { type: 'button', class: 'offer' + (pal === k ? ' sel' : ''), 'data-tip': k + ':' + sand.lvl, 'aria-pressed': String(pal === k), onclick: e => { if (!e.detail) pickPal(); } }, h('span', { class: 'fig' }, face(k, 256)), h('span', { class: 'who' }, soft(k)));
       b.addEventListener('pointerdown', e => grab(e, { key: k, lvl: sand.lvl }, pickPal)); return b;
     });
   } else {
@@ -697,12 +711,12 @@ function renderSandDock() {
     const waves = Array.from({ length: G.CFG.WAVES }, (_, i) => btn(String(i + 1), () => { sand.wave = S.wave = i + 1; render(); }, '', { 'aria-pressed': String(sand.wave === i + 1), 'aria-label': `Welle ${i + 1}` }));
     const step = (k, d) => () => { sand.mix[k] = Math.max(0, Math.min(40, (sand.mix[k] || 0) + d)); render(); };
     content = sand.own ? [h('div', { class: 'mix' }, h('span', {}, 'Stärke wie Welle'), h('div', {}, btn('−', () => { sand.wave = S.wave = Math.max(1, sand.wave - 1); render(); }, '', { 'aria-label': 'schwächer' }), h('output', {}, String(sand.wave)), btn('+', () => { sand.wave = S.wave = Math.min(10, sand.wave + 1); render(); }, '', { 'aria-label': 'stärker' }))),
-      ...Object.keys(G.ENEMIES).map(k => h('div', { class: 'mix' }, h('span', {}, G.ENEMIES[k].name), h('div', {}, btn('−', step(k, -1), '', { 'aria-label': 'weniger ' + G.ENEMIES[k].name }), h('output', {}, String(sand.mix[k] || 0)), btn('+', step(k, 1), '', { 'aria-label': 'mehr ' + G.ENEMIES[k].name }))))]
-      : [...waves, h('p', { class: 'dim', style: 'align-self:center;padding-left:8px' }, Object.entries(S.composition ? S.composition(sand.wave) : G.WAVES[sand.wave - 1]).map(([k, n]) => `${n} ${G.ENEMIES[k].name}`).join(', '))];
+      ...Object.keys(G.ENEMIES).map(k => h('div', { class: 'mix' + (sand.mix[k] ? ' on' : '') }, h('span', {}, face(k, 128), G.ENEMIES[k].name), h('div', {}, btn('−', step(k, -1), '', { 'aria-label': 'weniger ' + G.ENEMIES[k].name }), h('output', {}, String(sand.mix[k] || 0)), btn('+', step(k, 1), '', { 'aria-label': 'mehr ' + G.ENEMIES[k].name }))))]
+      : [h('div', { class: 'waves', role: 'group', 'aria-label': 'Welle' }, waves), h('ul', { class: 'foes' }, Object.entries(S.composition ? S.composition(sand.wave) : G.WAVES[sand.wave - 1]).map(([k, n]) => foe(k, G.ENEMIES[k].name, `${n}×`)))];
   }
   const row = h('div', { class: 'scroll', 'data-k': sand.tab + sand.group, onwheel: e => { if (!e.deltaX) row.scrollLeft += e.deltaY; } }, content);
   ui.dock.replaceChildren(h('div', { class: 'sand-dock' }, h('div', { class: 'sand-bar' }, segment('Bereich', [['units', 'Trupps'], ['wave', 'Gegner']], sand.tab, v => { sand.tab = v; pal = null; render(); }), tools,
-    h('div', { class: 'end' }, btn('Feld leeren', () => { S.units = []; sel = null; report = null; render(); }, '', { disabled: !S.units.length }), btn(sand.own ? 'Mischung starten' : `Welle ${sand.wave} starten`, startWave, 'main'))), h('div', { style: 'grid-column:1/-1;min-width:0' }, row)));
+    h('div', { class: 'end' }, btn('Feld leeren', () => { S.units = []; sel = null; report = null; render(); }, '', { disabled: !S.units.length }), btn(sand.own ? 'Mischung starten' : `Welle ${sand.wave} starten`, startWave, 'main'))), row));
   row.scrollLeft = left;
 }
 
@@ -724,7 +738,7 @@ function openEnd(won) {
   const line = nameOf(fallen.cls), input = h('input', { id: 'lord', maxlength: 40, autocomplete: 'off', value: fallen.name });
   const form = h('form', { onsubmit: e => { e.preventDefault(); fallen.name = input.value.trim().slice(0, 40) || fallen.name; store.set(); risen(); } },
     h('label', { for: 'lord' }, 'Wer hat diese Burg gehalten?'), input,
-    h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main go', style: 'width:100%' }, 'Zu den Ahnen geleiten'));
+    h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main' }, 'Zu den Ahnen geleiten'));
   const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
   input.focus(); input.select();
   const risen = () => { d.replaceChildren(h('div', { class: 'risen' }, face(fallen.cls, 256), h('h2', {}, fallen.name), h('p', {}, `spukt nun in diesen Mauern. Ab Welle 3 kann euch dieser Geist erscheinen: ${line} samt Fusionen, +40 % Schaden, +20 % Leben.`)),
@@ -761,7 +775,8 @@ function showTitle() {
 }
 
 // ---------- Online ----------
-// Der Server (server/raum.js) ordnet alle Aktionen und rechnet mit. Hier läuft dasselbe Spiel, einen Hauch hinter ihm her.
+// Der Server (server/raum.js) ordnet alle Aktionen und gibt die Uhr vor. Hier läuft dasselbe Spiel: Eigene Aktionen gelten sofort, Kämpfe rechnet jeder Rechner selbst.
+// Weicht etwas ab (Ablehnung, anderer Fingerabdruck), holt resync() den ganzen Stand vom Server.
 const LAG = 7; // Schritte Abstand, damit der Kampf auch bei schwankender Leitung gleichmäßig läuft
 const me = () => net.room.players[net.you];
 const listNames = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || '';
@@ -774,23 +789,24 @@ function openOnline(code = '') {
   const go = c => { const n = name.value.trim(); if (!n) { say('Wie heißt ihr? Bitte einen Namen eintragen.', 'bad'); return name.focus(); } G.NETZ.name = n; $('#dOnline').close(); connect(c); };
   const join = () => { const c = nr.value.trim().toUpperCase(); if (c.length !== 5) { say('Der Raumcode hat fünf Buchstaben.', 'bad'); return nr.focus(); } go(c); };
   dialog('dOnline', [dhead('Online spielen', 'dOnline'), h('p', {}, 'Bis zu sechs Spieler halten zusammen eine Burg, jeder an seinem Rechner und auf seiner Seite.'),
-    h('label', { for: 'oName' }, 'Euer Name'), name,
-    h('form', { onsubmit: e => { e.preventDefault(); join(); } }, h('label', { for: 'oCode' }, 'Raumcode'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn' + (code ? ' main' : '') }, 'Beitreten'))),
-    !code && h('div', { class: 'stack' }, btn('Neuen Raum eröffnen', () => go(null), 'main'))], { label: 'Online spielen' });
+    h('div', { class: 'field' }, h('label', { for: 'oName' }, 'Euer Name'), name),
+    h('form', { class: 'field', onsubmit: e => { e.preventDefault(); join(); } }, h('label', { for: 'oCode' }, 'Raumcode der anderen'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn' + (code ? ' main' : '') }, 'Beitreten'))),
+    !code && h('p', { class: 'or' }, 'oder'), !code && h('div', { class: 'stack' }, btn('Neuen Raum eröffnen', () => go(null), 'main'))], { label: 'Online spielen' });
   (G.NETZ.name && code ? nr : name).focus();
 }
+const resync = () => { if (net.sync) return; net.sync = true; G.NETZ.send({ t: 'stand' }); };
 function connect(code) {
   net = { room: null, you: 0, k: 0, asked: new Map(), tick: 0, aim: 0, live: false };
   G.NETZ.start({
     up() { document.body.classList.remove('offline'); wishRaum(G.NETZ.code); },
-    down() { document.body.classList.add('offline'); net.asked.clear(); net.live = false; if (drag) { endDrag(); if (screen !== 'title') render(); } say('Verbindung verloren. Wir verbinden neu …', 'bad'); },
+    down() { document.body.classList.add('offline'); net.asked.clear(); net.live = net.sync = false; if (drag) { endDrag(); if (screen !== 'title') render(); } say('Verbindung verloren. Wir verbinden neu …', 'bad'); },
     gone(text) { leaveNet(); say(text, 'bad'); },
     fehler: m => say(m.text, 'bad'), raum: onRoom, stand: onState,
-    nein(m) { const f = net.asked.get(m.k); net.asked.delete(m.k); if (f) f({ err: m.err }); },
-    tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k), r = G.TAT(S, m.p, m.n, m.a); if (r.err) return G.NETZ.send({ t: 'stand' }); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
-    welle() { if (!net.live) return; shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
+    nein(m) { const f = net.asked.get(m.k); net.asked.delete(m.k); if (f === true) { say(m.err, 'bad'); resync(); } else if (f) f({ err: m.err }); },
+    tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k); if (f === true) { net.asked.delete(m.k); return; } if (net.sync) return; const r = G.TAT(S, m.p, m.n, m.a); if (r.err) return resync(); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
+    welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
     takt(m) { net.aim = m.tick; speed = m.speed; paused = m.paused; showSpeed(); if (m.by !== undefined && m.by !== net.you) say(paused ? `${net.room.players[m.by].name} hält die Zeit an.` : `${net.room.players[m.by].name}: Tempo ${speed}×.`); },
-    ende(m) { if (!net.live) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); G.NETZ.send({ t: 'stand' }); } },
+    ende(m) { if (!net.live || net.sync) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); resync(); } },
     segen(m) { // Der Stand gilt sofort, das Bild darf noch ausklingen
       if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
       if (slow) { d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => d.isConnected && d.close(), m.id ? 900 : 450); } blessed(m.id, slow);
@@ -812,7 +828,7 @@ function onRoom(m) {
 // Ganzer Spielstand vom Server: beim Einstieg, nach einem Abbruch oder falls etwas auseinanderlief
 function onState(m) {
   const first = !net.live, g = G.createGame({ seed: m.seed }); if (!g.load(m.save)) return say('Der Spielstand ließ sich nicht laden. Ladet die Seite neu.', 'bad');
-  g.cur = net.you; if (m.fight) g.startWave(); net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
+  g.cur = net.you; if (m.fight) g.startWave(); net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = net.sync = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
   if (first) V.setSide(net.you); enter('run', g); prevCastle = g.castle;
   if (g.phase === 'won') netEnd(true); else if (g.phase === 'bless') openBless(); else if (first && g.wave === 1 && !g.units.length) { if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); hint(0); }
 }
@@ -820,10 +836,11 @@ function onState(m) {
 function netStep(dt) {
   if (!net.live || S.phase !== 'fight' || screen === 'title') { acc = 0; return; } if (!G.NETZ.up) return;
   if (!paused) net.aim += dt * 60 * speed; const gap = net.aim - LAG * speed - net.tick, t0 = performance.now();
-  if (gap > 90 * speed) { while (net.tick < net.aim - LAG * speed && S.phase === 'fight' && performance.now() - t0 < 14) { S.step(1 / 60); net.tick++; S.fx.length = 0; } acc = 0; return; }
+  net.wave = S.wave; if (gap > 90 * speed) { while (net.tick < net.aim - LAG * speed && S.phase === 'fight' && performance.now() - t0 < 14) { S.step(1 / 60); net.tick++; S.fx.length = 0; } acc = 0; return finished(); }
   acc += (paused ? Math.max(0, Math.min(gap, 60 * dt * speed)) : dt * 60 * speed * (gap > 8 * speed ? 1.2 : gap < -4 * speed ? .5 : 1));
-  while (acc >= 1 && S.phase === 'fight' && net.tick < net.aim) { S.step(1 / 60); net.tick++; acc--; } if (acc > 1) acc = 1;
+  while (acc >= 1 && S.phase === 'fight' && net.tick < net.aim) { S.step(1 / 60); net.tick++; acc--; } if (acc > 1) acc = 1; finished();
 }
+function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save() }); }
 function openLobby() {
   const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
   const nr = boss && h('input', { id: 'oKarte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig', value: keep || '' }), link = G.NETZ.link(m.code);
@@ -911,6 +928,9 @@ function start(data) {
 const hot = window.claude && window.claude.hot;
 try { hot && hot.snapshot && hot.snapshot(snapshot); } catch (e) { console.warn(e); }
 // erst das Ladebild zeichnen lassen, der Aufbau der Welt blockiert danach kurz
-const go = d => { let on = false; const run = () => { if (!on) { on = true; start(d); } }; requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }; // verdeckte Tabs zeichnen nicht
+const go = d => {
+  let on = false; const run = () => { if (on) return; on = true; Promise.race([G.GLB ? G.GLB.laden : 0, new Promise(r => setTimeout(r, 30000))]).then(() => start(d)); }, soon = () => { requestAnimationFrame(() => setTimeout(run, 30)); setTimeout(run, 400); }; // verdeckte Tabs zeichnen nicht
+  if (document.readyState === 'complete') soon(); else { addEventListener('load', soon, { once: true }); setTimeout(soon, 1200); } // sonst fehlt das Bild, solange der Aufbau blockiert
+};
 if (hot && hot.ready) hot.ready(go); else go((hot && hot.data) || {});
 }

@@ -5,14 +5,16 @@ const wait = ms => new Promise(r => setTimeout(r, ms)), until = async (f, what, 
 class Client {
   constructor(url, name) { Object.assign(this, { url, name, bad: 0, checks: 0, errs: [] }); }
   open(hello) { return new Promise(res => { const ws = this.ws = new WebSocket(this.url); ws.on('open', () => { this.send(hello); res(); }); ws.on('message', d => this.got(JSON.parse(d))); }); }
+  finish() { while (this.S.phase === 'fight') { this.S.step(1 / 60); this.S.fx.length = 0; this.tick++; } }
+  report() { const wave = this.S.wave; this.finish(); this.send(this.S.phase === 'lost' ? { t: 'fertig', wave, tick: this.tick, lost: true } : { t: 'fertig', wave, tick: this.tick, save: this.S.save() }); }
   send(m) { this.ws.send(JSON.stringify(m)); }
   got(m) {
     if (m.t === 'platz') { this.code = m.code; this.token = m.token; } else if (m.t === 'fehler' || m.t === 'nein') this.errs.push(m);
     else if (m.t === 'raum') { this.raum = m; if (m.phase === 'spiel' && this.map !== m.karte) { this.map = m.karte; this.G = rules(m.koop, m.karte); } if (m.phase === 'spiel' && !m.players[m.you].da && this.asked !== this.ws) { this.asked = this.ws; this.send({ t: 'da' }); } }
     else if (m.t === 'stand') { this.S = this.G.createGame({ seed: m.seed }); assert(this.S.load(m.save), 'Laden'); this.tick = 0; if (m.fight) this.S.startWave(); }
-    else if (m.t === 'tat') { const r = this.G.TAT(this.S, m.p, m.n, m.a); if (r.err) this.bad++; } else if (m.t === 'welle') { this.S.startWave(); this.tick = 0; }
+    else if (m.t === 'tat') { const r = this.G.TAT(this.S, m.p, m.n, m.a); if (r.err) this.bad++; } else if (m.t === 'welle') { assert(this.G.fingerprint(this.S) === m.fp, 'gleicher Stand vor der Welle'); this.S.startWave(); this.tick = 0; }
     else if (m.t === 'segen') this.S.chooseBlessing(m.id);
-    else if (m.t === 'ende') { while (this.S.phase === 'fight') { this.S.step(1 / 60); this.S.fx.length = 0; this.tick++; } this.checks++; if (this.tick !== m.tick || m.fp && this.G.fingerprint(this.S) !== m.fp) this.bad++; }
+    else if (m.t === 'ende') { this.finish(); this.checks++; if (this.tick !== m.tick || m.fp && this.G.fingerprint(this.S) !== m.fp) this.bad++; }
   }
 }
 (async () => {
@@ -29,9 +31,9 @@ class Client {
   a.send({ t: 'tat', n: 'buy', a: ['x'] }); a.send({ t: 'tat', n: '__proto__', a: [] }); a.send({ t: 'tat', n: 'move', a: [['f', 1, 1], { c: 1e9, r: 0 }] }); await until(() => a.errs.length >= 3, 'Unsinn abgelehnt');
   while (r.S && r.S.phase !== 'lost' && r.S.phase !== 'won' && waves < 4) {
     await shop(a, 0); await shop(b, 1); const own = r.S.units.find(u => u.owner === 0); a.errs = b.errs = []; b.errs = []; b.send({ t: 'tat', n: 'sell', a: [['f', own.c, own.r]] }); await until(() => b.errs.length, 'fremder Verkauf');
-    a.send({ t: 'bereit', v: true }); await wait(30); assert(r.S.phase === 'prep', 'wartet auf Bert'); b.send({ t: 'bereit', v: true }); await until(() => r.S.phase === 'fight', 'Welle'); r.speed = 40; waves++;
+    a.send({ t: 'bereit', v: true }); await wait(30); assert(r.S.phase === 'prep', 'wartet auf Bert'); b.send({ t: 'bereit', v: true }); await until(() => r.S.phase === 'fight' && a.S.phase === 'fight', 'Welle'); a.send({ t: 'fertig', wave: r.S.wave, tick: 99999, save: r.S.save() }); await wait(40); assert(r.S.phase === 'fight', 'Vorspulen abgewiesen'); r.tick = 1e5; waves++;
     if (waves === 2) { await wait(120); b.ws.close(); await until(() => !r.seats[1].ws, 'Bert weg'); await wait(80); b.S = null; await b.open({ t: 'rein', code: a.code, name: 'Bert', token: b.token }); }
-    const n = a.checks; await until(() => a.checks > n, 'Wellenende'); await wait(50); if (r.S.phase !== 'bless') break;
+    const n = a.checks; await until(() => b.S, 'Wiedereinstieg'); (waves % 2 ? a : b).report(); await until(() => a.checks > n, 'Wellenende'); await wait(50); if (r.S.phase !== 'bless') break;
     a.send({ t: 'wahl', id: r.S.offers[0] }); b.send({ t: 'wahl', id: r.S.offers[1] }); await until(() => r.S.phase === 'prep', 'Segen'); await wait(20); assert(a.G.fingerprint(a.S) === G.fingerprint(r.S) && b.G.fingerprint(b.S) === G.fingerprint(r.S), 'Stände nach Segen ' + waves);
   }
   assert(waves >= 2, 'zu früh verloren'); assert.equal(a.bad + b.bad, 0, 'Abweichungen'); assert.equal(r.seats.length, 2);

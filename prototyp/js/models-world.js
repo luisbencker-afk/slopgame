@@ -250,7 +250,7 @@ G.M.world = ({ renderer } = {}) => {
       for (const [k, s, e] of [[.5, .36, .42], [2.6, .3, .44], [4.3, .24, .46]]) { const X = x + Math.cos(a + k) * e, Z = z + Math.sin(a + k) * e; add(boulder(rng, 14, 9), M(X, ground(X, Z) + s * .3, Z, [k, a, 0], [s, s * .8, s * .9])); }
     });
     // Felswand: Flicken aus einem feinen Raster, waagerecht aus dem Hang geschoben; Bänke, Klüfte, oben und seitlich im Boden verankert
-    const st = KO ? .07 : .032, X0 = KO ? BOX[0] : 6.5, X1 = KO ? BOX[2] : 22, Z0 = KO ? BOX[1] : -1, Z1 = KO ? BOX[3] : 13.2, mx = Math.round((X1 - X0) / st), mz = Math.round((Z1 - Z0) / st), id = new Int32Array((mx + 1) * (mz + 1)).fill(-1), b0 = pos.length / 3, mask = new Float32Array(id.length);
+    const st = KO ? .1 : .045, X0 = KO ? BOX[0] : 6.5, X1 = KO ? BOX[2] : 22, Z0 = KO ? BOX[1] : -1, Z1 = KO ? BOX[3] : 13.2, mx = Math.round((X1 - X0) / st), mz = Math.round((Z1 - Z0) / st), id = new Int32Array((mx + 1) * (mz + 1)).fill(-1), b0 = pos.length / 3, mask = new Float32Array(id.length);
     for (let j = 0, k = 0; j <= mz; j++) for (let i = 0; i <= mx; i++, k++) { const x = X0 + i * st, z = Z0 + j * st, s = G.slope(x, z); mask[k] = s < .7 || KO && G.prog(x, z) > 22.6 ? 0 : smooth(.8, 1.45, s + (noise(x * 1.4 + 5, z * 1.4) - .5) * .7) * smooth(.3, .55, pathDist(x, z)); }
     for (let j = 1, k; j < mz; j++) for (let i = 1; i < mx; i++) { k = j * (mx + 1) + i; let near = 0; for (const o of [0, 1, -1, mx + 1, -mx - 1, mx, -mx, mx + 2, -mx - 2]) near = Math.max(near, mask[k + o]); if (near < .01) continue;
       const x = X0 + i * st, z = Z0 + j * st, a = mask[k], e = .22, y = ground(x, z), dx = ground(x - e, z) - ground(x + e, z), dz = ground(x, z - e) - ground(x, z + e), l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l, along = x * uz - z * ux;
@@ -531,7 +531,7 @@ G.M.world = ({ renderer } = {}) => {
   group.traverse(o => { if (o !== sun && o !== sun.target) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst
-  const setQuality = k => { const n = { ultra: 4096, hoch: 4096, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k !== 'niedrig'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
+  const setQuality = k => { const n = { ultra: 4096, hoch: 2048, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k === 'ultra' || k === 'hoch'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
   return Object.assign(out, { mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
 };
 }

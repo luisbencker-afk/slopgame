@@ -110,7 +110,7 @@ const COL = { back: [.05, .04, .035], foe: [.72, .2, .15], ally: [.42, .64, .72]
 // ---------- Niedergetretenes Gras: kleine Karte des Feldes, die Pflanzen der Welt ducken sich dort ----------
 const TR = 4, TW = G.CFG.W * TR, TH = G.CFG.H * TR, trod = new Uint8Array(TW * TH * 4), trodTex = new THREE.DataTexture(trod, TW, TH, THREE.RGBAFormat); trodTex.magFilter = trodTex.minFilter = THREE.LinearFilter;
 const press = (x, z) => { const R = 1.12 * TR, cx = x * TR, cz = z * TR; for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(TH - 1, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(TW - 1, cx + R); i++) { const q = 1.25 - Math.max(Math.abs(i + .5 - cx), Math.abs(j + .5 - cz)) / R; if (q > 0) { const k = (j * TW + i) * 4, v = Math.min(255, trod[k] + 26, 1e3 * q | 0); if (v > trod[k]) trod[k] = v; } } };
-const recover = () => { for (let k = 0; k < trod.length; k += 4) if (trod[k]) trod[k] -= Math.min(trod[k], 2); trodTex.needsUpdate = true; };
+let healed = 0; const recover = () => { if (++healed % 6) return;  for (let k = 0; k < trod.length; k += 4) if (trod[k]) trod[k] -= Math.min(trod[k], 12); trodTex.needsUpdate = true; };
 function duck(root) { // hängt sich an die Pflanzenmaterialien der Welt, ohne deren Datei zu ändern
   const seen = new Set(); root.traverse(o => { if (!o.isInstancedMesh || !/^natur-(gras|segge|stroh|hochgras|kraut|farn|blum)/.test(o.name)) return; const src = o.material; if (Array.isArray(src)) return;
     if (!src.userData.duck) { const old = src.onBeforeCompile, key = src.customProgramCacheKey; src.userData.duck = true; seen.add(src); src.onBeforeCompile = function (s, r) { old.call(this, s, r); s.uniforms.trod = { value: trodTex }; s.vertexShader = 'uniform sampler2D trod;\n' + s.vertexShader.replace('#include <project_vertex>', `#ifdef USE_INSTANCING
@@ -129,7 +129,7 @@ const DEVELOP = `uniform float uExp; vec3 fit(vec3 v) { return (v * (v + .024578
   vec3 develop(vec3 c) { c *= uExp / .6; c = fit(vec3(dot(c, vec3(.59719, .35458, .04823)), dot(c, vec3(.07600, .90834, .01566)), dot(c, vec3(.02840, .13383, .83777))));
     return clamp(vec3(dot(c, vec3(1.60475, -.53108, -.07367)), dot(c, vec3(-.10208, 1.10813, -.00605)), dot(c, vec3(-.00327, -.07276, 1.07602))), 0., 1.); }
   vec3 toSRGB(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }`;
-// Sonnenschatten mit Halbschatten, der mit dem Abstand zum Schattenwerfer breiter wird. Ersetzt den PCFSoft-Zweig von three für alle Materialien.
+// Sonnenschatten mit weichem Rand, 3 Proben je Bildpunkt, am Rand 8. Ersetzt den PCFSoft-Zweig von three für alle Materialien.
 // shadow.radius = Halbschatten je Tiefeneinheit in Kartenmaßen (setzt view.js aus dem Ausschnitt der Sonnenkamera)
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', `
 #if __VERSION__ >= 300
@@ -138,11 +138,11 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
  #define tiefe(m, u) unpackRGBAToDepth(texture2D(m, u))
 #endif
   float softSun(sampler2D m, vec2 size, float k, vec3 c) {
-    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, sum = 0., n = 0., wide = min(k * .22, .0055);
-    for (int i = 0; i < 8; i++) { float r = sqrt((float(i) + .5) / 8.), t = a + float(i) * 2.39996; float d = tiefe(m, c.xy + vec2(cos(t), sin(t)) * r * wide); if (d < c.z - .0008) { sum += d; n += 1.; } }
-    if (n < .5) return 1.; float pen = clamp((c.z - sum / n) * k, 1.3 / size.x, .006), o = 0.; c.z -= pen * .16;
-    for (int i = 0; i < 20; i++) { float r = sqrt((float(i) + .5) / 20.), t = a + float(i) * 2.39996; o += step(c.z, tiefe(m, c.xy + vec2(cos(t), sin(t)) * r * pen)); }
-    return o / 20.; }
+    float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832, o = 0., w = clamp(k * .012, 1.6 / size.x, .0024); c.z -= w * .16;
+    for (int i = 0; i < 3; i++) { float t = a + float(i) * 2.0944; o += step(c.z, tiefe(m, c.xy + vec2(cos(t), sin(t)) * w)); }
+    if (o < .5 || o > 2.5) return o / 3.; // eindeutig hell oder dunkel: weitere Proben nur am Rand
+    for (int i = 0; i < 5; i++) { float t = a + .6 + float(i) * 1.2566; o += step(c.z, tiefe(m, c.xy + vec2(cos(t), sin(t)) * w * .6)); }
+    return o / 8.; }
   float getShadow(`).replace('#if defined( SHADOWMAP_TYPE_PCF )', '#if defined( SHADOWMAP_TYPE_PCF_SOFT )\n shadow = softSun(shadowMap, shadowMapSize, shadowRadius, shadowCoord.xyz);\n#elif defined( SHADOWMAP_TYPE_PCF )');
 class Post {
   constructor(renderer) {
@@ -216,7 +216,8 @@ G.createView = function (canvas, floatLayer) {
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 1, 260);
   const dbg = renderer.getContext().getExtension('WEBGL_debug_renderer_info'), gpu = dbg ? String(renderer.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : 'unbekannt', small = Math.min(innerWidth, innerHeight) < 600;
-  const start = small ? 'mittel' : /RTX|RX [67]\d{3}|Arc|Apple M\d/i.test(gpu) ? 'ultra' : /Intel|SwiftShader|Basic Render|Mali|Adreno/i.test(gpu) ? 'mittel' : 'hoch'; // erste Stufe nach Grafikkarte, danach regelt die Messung
+  let kept = null; try { kept = localStorage.getItem('ahnenwacht.stufe'); } catch { /* kein Speicher */ } if (!/^(ultra|hoch|mittel|niedrig)$/.test(kept)) kept = null;
+  const start = kept || (small ? 'mittel' : /RTX [345]0[6-9]0|RX [679]\d{3}/i.test(gpu) ? 'ultra' : /Intel|SwiftShader|Basic Render|Mali|Adreno/i.test(gpu) ? 'mittel' : 'hoch'); // erste Stufe nach Grafikkarte, danach regelt die Messung und merkt sich das Ergebnis
   let world; try { world = G.M && G.M.world ? G.M.world({ renderer, quality: start }) : plainWorld(); } catch (e) { console.error('Welt fehlerhaft, Ersatz wird gezeigt:', e); world = plainWorld(); }
   scene.add(world.group); const sun = world.sun, post = new Post(renderer), fxRoot = new THREE.Group(); scene.add(fxRoot); renderer.info.autoReset = false; scene.environment = world.env || plainEnv(renderer);
   let life = null; try { if (G.M && G.M.life) { life = KO ? G.M.lifeKoop() : G.M.life(); if (life) scene.add(life.group); } } catch (e) { console.error('Leben auf der Karte fehlt:', e); life = null; }
@@ -272,22 +273,23 @@ G.createView = function (canvas, floatLayer) {
   if (world.group) duck(world.group);
   let primed = false, undo = null; const first = () => { if (primed || CW.warming) return; primed = true; CW.prime(); undo = prime; };
   const prime = () => { const back = []; for (const g of [CW.group, fxRoot, Qg.mesh, Qo.mesh]) g.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine)) return; const r = o.geometry.drawRange, was = [o.visible, o.count, r.count]; if (o.isInstancedMesh) { if (o.count) return; o.instanceMatrix.array.fill(0, 0, 16); o.instanceMatrix.needsUpdate = true; o.count = 1; } else if (r.count === 0) o.geometry.setDrawRange(0, 3); else if (o.visible) return; o.visible = true; back.push(() => { o.visible = was[0]; if (o.isInstancedMesh) o.count = was[1]; else o.geometry.setDrawRange(0, was[2]); }); }); return () => back.forEach(f => f()); }; // Effekte und Standbilder einmal leer zeichnen, damit ihre Shader vor der ersten Schlacht fertig sind
-  const LEVEL = { ultra: { ratio: 2, aa: 4, ao: 16, full: true, air: 28, dof: 4, bloom: true, shadow: 4096, dense: 'voll', soft: true }, hoch: { ratio: 1.75, aa: 4, ao: 10, air: 16, dof: 0, bloom: true, shadow: 0, dense: 'voll', soft: true }, mittel: { ratio: 1.15, aa: 4, ao: 6, air: 0, dof: 0, bloom: true, shadow: 2048, dense: 'voll', soft: true }, niedrig: { ratio: 1, aa: 2, ao: 0, air: 0, dof: 0, bloom: false, shadow: 1024, dense: 'mittel', soft: false } }, DOWN = ['ultra', 'hoch', 'mittel', 'niedrig']; G.CFG_VIEW.levels = LEVEL; G.CFG_VIEW.scene = scene; // zum Abstimmen und Messen offen
-  let level = start, Lv = LEVEL[start], cpu = 0, gsum = 0, bad = 0, share = 1, drawn = 0, autoLevel = true, ratio = 1, slow = 0, seen = 0, degraded = 0; const sun0 = sun && sun.shadow ? sun.shadow.mapSize.x : 0;
+  // ratio: Bildpunkte je CSS-Punkt · aa: Kantenglättung · ao/air: Proben für Verdeckung und Lichtbahnen, 0 = aus · mp: höchstens so viele Bildpunkte · live: Schattenkarte alle n Bilder neu, 0 = nur einmal (Burg, Felsen, Bäume), Truppen haben immer ihren Bodenschatten
+  const LEVEL = { ultra: { ratio: 1.5, aa: 4, ao: 8, air: 10, dof: 0, bloom: true, shadow: 4096, dense: 'voll', soft: true, live: 3, mp: 3.2e6 }, hoch: { ratio: 1.25, aa: 4, ao: 6, air: 0, dof: 0, bloom: true, shadow: 2048, dense: 'voll', soft: false, live: 0, mp: 2.4e6 }, mittel: { ratio: 1, aa: 2, ao: 0, air: 0, dof: 0, bloom: true, shadow: 2048, dense: 'voll', soft: false, live: 0, mp: 1.8e6 }, niedrig: { ratio: 1, aa: 0, ao: 0, air: 0, dof: 0, bloom: false, shadow: 1024, dense: 'mittel', soft: false, live: 0, mp: 1.1e6 } }, DOWN = ['ultra', 'hoch', 'mittel', 'niedrig']; G.CFG_VIEW.levels = LEVEL; G.CFG_VIEW.scene = scene; // zum Abstimmen und Messen offen
+  let sunAt = -1, level = start, Lv = LEVEL[start], cpu = 0, gsum = 0, bad = 0, share = 1, drawn = 0, autoLevel = true, ratio = 1, slow = 0, seen = 0, degraded = 0; const sun0 = sun && sun.shadow ? sun.shadow.mapSize.x : 0;
   function setLevel(k) {
-    level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const n = k === 'ultra' ? Math.max(sun0, Lv.shadow) : Lv.shadow ? Math.min(sun0, Lv.shadow) : sun0, sc = sun.shadow.camera, type = k === 'niedrig' ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; sun.shadow.radius = k === 'niedrig' ? 1 : (sc.far - sc.near) * .045 / (sc.right - sc.left);
+    level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const n = k === 'ultra' ? Math.max(sun0, Lv.shadow) : Lv.shadow, sc = sun.shadow.camera, type = THREE.PCFSoftShadowMap; sun.shadow.radius = (sc.far - sc.near) * .045 / (sc.right - sc.left);
       if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); } if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
-    if (CW) { CW.shadows = Lv.soft; CW.fine = k === 'ultra' || k === 'hoch'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(k); resize();
+    if (CW) { CW.shadows = Lv.soft; CW.fine = k === 'ultra' || k === 'hoch'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(k); sunAt = -1; resize();
   }
-  function resize() { const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || innerWidth)); h = Math.max(1, Math.round(r.height || innerHeight)); ratio = Math.min(Lv.ratio, window.devicePixelRatio || 1, Math.max(1, Math.sqrt((Lv.mp || 3.3e6) / (w * h)))) * share; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), Lv.aa, Lv.full); camDirty = true; }
+  function resize() { const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || innerWidth)); h = Math.max(1, Math.round(r.height || innerHeight)); ratio = Math.min(Lv.ratio, window.devicePixelRatio || 1, Math.max(.6, Math.sqrt(Lv.mp / (w * h)))) * share; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), Lv.aa, Lv.full); camDirty = true; }
   let autoDense = true, denseNow = 'voll'; const DENSE = { voll: 1, mittel: .7, niedrig: .45 };
   function dense(k) { denseNow = k; if (CW) CW.density = DENSE[k]; }
   function quality(dt) { // hält die Bildrate auf schwachen Geräten: erst Stufe mittel, dann niedrig, zuletzt weniger Männer
-    if (document.hidden) return; seen++; slow += dt; gsum += post.ms; if (seen < 120) return; const avg = slow / seen, g = gsum / seen; seen = slow = gsum = 0;
+    if (document.hidden) return; seen++; slow += dt; gsum += post.ms; if (seen < 60) return; const avg = slow / seen, g = gsum / seen; seen = slow = gsum = 0;
     // Mit Zeitmessung zählt die wirkliche Last; gedrosselte oder verdeckte Fenster stufen dann nicht zurück
     // Teilt sich das Spiel die Grafikkarte mit anderen Programmen, verrät das nur der wirkliche Bildabstand, und der gilt nur im Vordergrund
-    const lag = avg > .024 && document.hasFocus(); if (post.tq ? Math.max(g, cpu) < 15.5 && !lag : avg < .024) { bad = 0; return; } if (++bad < 2) return; bad = 0; if (post.tq && (g > cpu || lag) && ratio > 1.02) { share = Math.max(share * .82, 1 / Math.min(Lv.ratio, window.devicePixelRatio || 1)); resize(); return; } degraded++; // zuerst weniger Bildpunkte (nie unter 1 je CSS-Punkt), dann die nächste Stufe; // erst nach zwei schlechten Messfenstern, einzelne Aufbauspitzen zählen nicht
-    share = 1; if (autoLevel && level !== 'niedrig') setLevel(DOWN[DOWN.indexOf(level) + 1]); else if (autoDense) dense('niedrig');
+    const lag = avg > .0205 && document.hasFocus(); if (post.tq ? Math.max(g, cpu) < 12 && !lag : avg < .0205) { bad = 0; return; } if (++bad < 2) return; bad = 0; if (post.tq && (g > cpu || lag) && ratio > 1.02) { share = Math.max(share * .8, 1 / ratio * share); resize(); return; } degraded++; // zuerst weniger Bildpunkte (nie unter 1 je CSS-Punkt), dann die nächste Stufe; // erst nach zwei schlechten Messfenstern, einzelne Aufbauspitzen zählen nicht
+    share = 1; if (autoLevel && level !== 'niedrig') { setLevel(DOWN[DOWN.indexOf(level) + 1]); if (drawn > 400) try { localStorage.setItem('ahnenwacht.stufe', level); } catch { /* kein Speicher */ } } else if (autoDense) dense('niedrig');
   }
 
   // ----- Figuren verwalten -----
@@ -433,6 +435,11 @@ G.createView = function (canvas, floatLayer) {
     for (const v of views.values()) { give(v.r); dropTomb(v); } views.clear(); for (const v of corpses) give(v.r); corpses.length = 0; if (ghost) { give(ghost); ghost = null; ghostId = ''; }
     sel = drag = null; omenKey = ''; shake = 0; FX.clear(); if (traps) traps.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
   }
+  // Schattenkarte: nur auf der höchsten Stufe laufend, sonst wenn sich an Burg und Landschaft etwas geändert hat (Laden, Stufenwechsel) und alle paar Sekunden
+  renderer.shadowMap.autoUpdate = false;
+  const shade = () => { const n = Lv.live || (drawn < 200 ? 20 : 600); if (sunAt < 0 || drawn - sunAt >= n || sun && sun.shadow && !sun.shadow.map) { sunAt = drawn; renderer.shadowMap.needsUpdate = true;
+      if (!Lv.live) scene.traverse(o => { if (o.castShadow && !fest(o)) { o.castShadow = false; muted.push(o); } }); } }; // ein stehendes Schattenbild darf nichts Bewegtes enthalten
+  const muted = [], fest = o => { for (; o; o = o.parent) { if (o.name === 'burgleben') return false; if (o === world.group) return true; } return false; };
   function frame(dt) {
     const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } if (camDirty) fitCam();
     if (S && S.phase === 'fight') { if (dt > 0) speed += (clamp((S.time - lastTime) / dt, 0, 5) - speed) * .25; } else speed = 1; if (S) lastTime = S.time || 0;
@@ -444,7 +451,7 @@ G.createView = function (canvas, floatLayer) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
       sweep(fdt); FX.fight = S.phase === 'fight'; FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
-    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
+    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
   }
 
   // ----- Auswahl mit der Maus: Strahl gegen G.height, kein Netz-Raycasting -----
@@ -483,7 +490,7 @@ G.createView = function (canvas, floatLayer) {
   return {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); },
-    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
+    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe', k) : localStorage.removeItem('ahnenwacht.stufe'); } catch { /* kein Speicher */ } share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
     setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },

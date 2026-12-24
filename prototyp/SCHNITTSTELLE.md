@@ -46,6 +46,15 @@ shot(x,z,tgt,x2,z2,dur,color,arc) · bolt(x,z,x2,z2) · slash(x,z,x2,z2) · thru
 ## Bedienung (js/ui.js)
 Startet alles, besitzt die Schleife (requestAnimationFrame, fester Sim-Schritt, Tempo Pause/1×/2×/4×) und alle Eingaben.
 
+Gestaltung (`style.css`, Farben und Flächen als Variablen am Anfang der Datei):
+- Fantasy wie in großen Rollenspielen: geschmiedete Rahmen, Eichenbohlen, Pergament, roter Lack. Kein flacher Look, keine Leuchtränder. Abschnitt „Werkstoffe“ in `style.css` bestimmt das Material, der Teil davor die Anordnung.
+- Rahmen, Münzen, Holz und Lack in `assets/ui/*.webp` sind gerendertes Relief aus `werkzeug/schmiede.py` (Python mit numpy, scipy, pillow; Holz und Putz aus den Poly-Haven-Texturen). Würfel und Horn sind eigene 3D-Bilder.
+- Gold = Auswahl, Fusion. Roter Lack = Hauptknopf. Grüne Edelsteine = passt zusammen. Eisen = leer oder zu teuer. Rot = Gefahr oder zu teuer. Weißer Ring = Tastaturfokus.
+- Kleinste Schrift 14px, Kontrast mindestens 4,5:1.
+- Bilder für Metall (`--t-iron`, `--t-bronze`, `--t-silver`, `--t-altgold`) und die Runen der Geisterauswahl (`--t-runes-lit`) erzeugt `js/ui-art.js`.
+- `soft(schlüssel)` liefert den Namen mit Trennstellen für schmale Karten; neue Fusionen mit langem Namen in `CUT` ergänzen.
+- `#toasts` ist ein Popover, damit Meldungen auch über offenen Dialogen zu sehen sind.
+
 ## 3D-Modelle (aufgeteilt, gemeinsamer Stil)
 Alle Modelle benutzen ausschließlich js/kit.js (`G.K`): Palette, Materialien, Grundformen, Körperbau, Haltung. Stilregeln stehen oben in kit.js.
 Ladereihenfolge: three.js, data.js, sim.js, kit.js, models-units.js, models-foes.js, models-world.js, view.js, ui.js.
@@ -274,3 +283,14 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 **Nachrichten zum Server:** `neu`, `rein` (Code, Name, Token), `raus`, `los`, `lobby`, `da` (Karte geladen), `stand`, `tat`, `bereit`, `wahl`, `weiter`, `tempo`. **Vom Server:** `platz`, `raum`, `stand` (Samen, Spielstand, Schritt), `tat`, `nein`, `welle`, `takt`, `ende` (Schrittzahl und Fingerabdruck), `segen`, `weiter`, `fehler`, `ersetzt`. Weicht der Fingerabdruck ab, holt sich der Mitspieler den ganzen Stand neu.
 
 **Ablauf:** Welle startet, wenn alle Anwesenden bereit sind. Über Boni entscheidet die Mehrheit, bei Gleichstand die frühere Stimme. Tempo und Pause gelten für alle. Fällt jemand aus, dürfen die anderen dessen Seite steuern, bis der Platz wieder besetzt ist. Ahnen gibt es online noch nicht.
+
+## Fertige Modelle (GLB aus Unreal, Blender …)
+- `js/figures-glb.js` ersetzt Figuren durch Modelle aus `assets/figuren/liste.json`. Namen, Felder und Export: `assets/figuren/LIESMICH.md`. Fehlt ein Modell oder ist es kaputt, bleibt die gebaute Figur.
+- Trupps bekommen eine verkleinerte Fassung (`G.K.simplify` in `kit.js`, Haken `userData.glb` in `template()` von `crowd.js`).
+
+## Online: Rechnung und Tempo (gilt vor älteren Angaben oben)
+- Der Server rechnet keine Kämpfe mehr. Er ordnet Aktionen, gibt die Uhr vor und vergleicht Prüfsummen. Nach dem Kampf melden die Spieler `fertig` mit Welle, Schritt und Spielstand.
+- Jeder Spieler hat eigene Würfel (`S.as(spieler, fn)`), deshalb wirken eigene Käufe und Züge sofort, ohne auf den Server zu warten. Alles Zufällige in Aktionen muss über `rng()` in `sim.js` laufen.
+
+## Grafikstufen
+- Außer in `ultra` wird die Schattenkarte nur bei Änderungen neu gerechnet; bewegte Figuren werfen dort keinen Kartenschatten. Die gefundene Stufe merkt sich der Browser (`ahnenwacht.stufe`), die Auflösung passt sich laufend an.

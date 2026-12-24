@@ -159,3 +159,30 @@ K.pose = (o, { walk = 0, t = 0, attack = 0, style = 'swing' } = {}) => {
   else if (style === 'ring') { r.armR.rotation.x -= a * .9; r.armR.rotation.z += a * .4; }
 };
 }
+// ---------- Netze vereinfachen ----------
+// K.simplify({ index, pos, nor?, rest: [[Array, Breite, fest?], ...], part? }, ziel) → dieselbe Form mit höchstens rund ziel Dreiecken. Klappt mit jedem Netz, auch mit geladenen Modellen.
+// Jeder zusammenhängende Teil bekommt ein eigenes Raster, das ihn in jeder Richtung mindestens zweimal teilt: Klingen und Speere bleiben stehen.
+// fest: Werte von einer Ecke übernehmen statt mitteln. part(i): Teilnummer unter 1024, etwa der Knochen
+// Ecken derselben Rasterzelle rücken auf den äußersten Punkt der Zelle (der Umriss bleibt), Normalen und Farben werden je Blickrichtung gemittelt.
+G.K.simplify = (m, ziel) => {
+  const { index, pos, nor, rest = [], part } = m, nT = index.length / 3, nV = pos.length / 3; if (nT <= ziel) return m;
+  const up = new Int32Array(nV).map((_, i) => i), root = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, join = (a, b) => { a = root(a); b = root(b); if (a !== b) up[a] = b; };
+  const weld = new Map(); for (let i = 0; i < nV; i++) { const k = Math.round(pos[i * 3] * 2e3) + ',' + Math.round(pos[i * 3 + 1] * 2e3) + ',' + Math.round(pos[i * 3 + 2] * 2e3) + ',' + (part ? part(i) : 0), o = weld.get(k); if (o === undefined) weld.set(k, i); else join(i, o); }
+  for (let t = 0; t < index.length; t += 3) { join(index[t], index[t + 1]); join(index[t], index[t + 2]); }
+  const box = new Map(), B = new Array(nV); for (let i = 0; i < nV; i++) { const r = root(i); let b = box.get(r); if (!b) box.set(r, b = { id: box.size, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); B[i] = b; for (let k = 0; k < 3; k++) { const v = pos[i * 3 + k]; if (v < b.lo[k]) b.lo[k] = v; if (v > b.hi[k]) b.hi[k] = v; } }
+  const cell = new Array(nV), cls = new Array(nV), run = size => {
+    for (const b of box.values()) b.n = b.lo.map((l, k) => Math.max(2, Math.min(400, Math.round((b.hi[k] - l) / size))));
+    const cells = new Map(), kinds = new Map(); for (let i = 0; i < nV; i++) {
+      const b = B[i]; let far = 0, c = b.id * (part ? 1024 : 1) + (part ? part(i) : 0); for (let k = 0; k < 3; k++) { const e = b.hi[k] - b.lo[k] || 1e-9, q = (pos[i * 3 + k] - b.lo[k]) / e; c = c * 401 + Math.min(b.n[k] - 1, q * b.n[k] | 0); far += ((q - .5) * e) ** 2; }
+      let z = cells.get(c); if (!z) cells.set(c, z = { id: cells.size, at: i, far }); else if (far > z.far) { z.far = far; z.at = i; } cell[i] = z;
+      let d = 0; if (nor) { const x = nor[i * 3], y = nor[i * 3 + 1], w = nor[i * 3 + 2], X = Math.abs(x), Y = Math.abs(y), Z = Math.abs(w); d = X >= Y && X >= Z ? x > 0 ? 0 : 1 : Y >= Z ? y > 0 ? 2 : 3 : w > 0 ? 4 : 5; } const key = z.id * 6 + d; let g = kinds.get(key); if (!g) kinds.set(key, g = { id: kinds.size, z, l: [] }); g.l.push(i); cls[i] = g;
+    }
+    const seen = new Set(), out = []; for (let t = 0; t < index.length; t += 3) { const a = index[t], b = index[t + 1], c = index[t + 2], A = cell[a].id, D = cell[b].id, E = cell[c].id; if (A === D || D === E || A === E) continue; const lo = Math.min(A, D, E), turn = lo === A ? [A, D, E] : lo === D ? [D, E, A] : [E, A, D], k = turn.join(); if (seen.has(k)) continue; seen.add(k); out.push(cls[a].id, cls[b].id, cls[c].id); }
+    return { out, kinds };
+  };
+  let span = 0; for (const b of box.values()) for (let k = 0; k < 3; k++) span = Math.max(span, b.hi[k] - b.lo[k]);
+  let a = span / 300, b = span / 3, best = null; for (let i = 0; i < 7; i++) { const s = Math.sqrt(a * b), r = run(s); if (r.out.length / 3 > ziel) a = s; else { b = s; best = r; if (r.out.length / 3 > ziel * .85) break; } } if (!best) best = run(b);
+  const N = best.kinds.size, P = new Float32Array(N * 3), Q = nor && new Float32Array(N * 3), R = rest.map(([, w]) => new Float32Array(N * w));
+  for (const { id, z, l } of best.kinds.values()) { for (let k = 0; k < 3; k++) P[id * 3 + k] = pos[z.at * 3 + k]; if (Q) { let x = 0, y = 0, w = 0; for (const i of l) { x += nor[i * 3]; y += nor[i * 3 + 1]; w += nor[i * 3 + 2]; } const q = Math.hypot(x, y, w) || 1; Q[id * 3] = x / q; Q[id * 3 + 1] = y / q; Q[id * 3 + 2] = w / q; } rest.forEach(([arr, w, fest], j) => { for (let k = 0; k < w; k++) { if (fest) { R[j][id * w + k] = arr[z.at * w + k]; continue; } let s = 0; for (const i of l) s += arr[i * w + k]; R[j][id * w + k] = s / l.length; } }); }
+  return { index: Uint32Array.from(best.out), pos: P, nor: Q, rest: rest.map(([, w], j) => [R[j], w]), part };
+};

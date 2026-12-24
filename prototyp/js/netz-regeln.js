@@ -15,11 +15,11 @@ const DO = {
 // Liefert immer ein Objekt, bei Ablehnung mit err. Der Spielstand bleibt dann unverändert
 G.TAT = (S, p, name, args) => {
   if (S.phase !== 'prep') return { err: 'Das geht nur vor der Welle.' }; if (!Object.hasOwn(DO, name) || !Array.isArray(args) || !S.players[p]) return WEG;
-  const was = S.cur; S.cur = p; try { return DO[name](S, args) || WEG; } finally { S.cur = was; }
+  return S.as(p, () => DO[name](S, args) || WEG);
 };
 // Fingerabdruck des Spielstands: Stimmt er nicht mit dem des Servers überein, holt sich der Mitspieler den ganzen Stand neu
 G.fingerprint = S => {
-  const d = JSON.parse(S.save()), t = JSON.stringify([d.phase, d.wave, d.castle, d.wuerfel, d.kills, d.blessings, d.offers, d.chosen, d.banned, d.endless, d.players.map(p => [p.gold, p.shop, p.freeRolls, p.bench.map(u => u && [u[0], u[1]])]), d.units.map(u => [u[0], u[1], u[2], u[3], u[5]])]);
+  const d = JSON.parse(S.save()), t = JSON.stringify([d.phase, d.wave, d.castle, d.wuerfel, d.kills, d.blessings, d.offers, d.chosen, d.banned, d.endless, d.players.map(p => [p.gold, p.shop, p.freeRolls, p.dice, p.bench.map(u => u && [u[0], u[1]])]), d.units.map(u => [u[0], u[1], u[2], u[3], u[5]]).sort((a, b) => a[2] - b[2] || a[3] - b[3])]);
   let h = 2166136261; for (let i = 0; i < t.length; i++) h = G.MATH.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0;
 };
 }

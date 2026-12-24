@@ -41,12 +41,13 @@ function flowField(rng, route) {
 
 
 G.createGame = function (opts = {}) {
-  const seed = opts.seed ?? (Math.random() * 1e9) | 0, rng = G.mulberry(seed);
+  const seed = opts.seed ?? (Math.random() * 1e9) | 0, dice = G.mulberry(seed); let own = null;
+  const rng = () => (own || dice)(); // own: Würfel des Spielers, der gerade handelt (S.as)
   const pick = a => a[(rng() * a.length) | 0];
   const N = G.SIDES, FULL = C.CASTLE_HP + C.KOOP.CASTLE * (N - 1);
   const S = {
     // Gold, Reserve, Laden und Gratiswürfe hat jeder Spieler selbst; S.gold usw. meinen immer den Spieler S.cur (solo der einzige)
-    players: Array.from({ length: N }, () => ({ gold: C.START_GOLD, bench: new Array(C.BENCH).fill(null), shop: [], freeRolls: 0, earned: 0 })), cur: 0,
+    players: Array.from({ length: N }, (_, i) => ({ gold: C.START_GOLD, bench: new Array(C.BENCH).fill(null), shop: [], freeRolls: 0, earned: 0, dice: (seed + 7919 * (i + 1)) | 0 })), cur: 0,
     phase: 'prep', wave: 1, castle: FULL, castleMax: FULL,
     units: [], blessings: [], offers: [],
     enemies: [], allies: [], fx: [], procs: {}, time: 0, sandbox: !!opts.sandbox,
@@ -55,6 +56,8 @@ G.createGame = function (opts = {}) {
   };
   for (const k of ['gold', 'bench', 'shop', 'freeRolls', 'earned']) Object.defineProperty(S, k, { enumerable: true, get: () => S.players[S.cur][k], set: v => { S.players[S.cur][k] = v; } });
   const each = fn => { const was = S.cur; for (let i = 0; i < N; i++) { S.cur = i; fn(i); } S.cur = was; };
+  // Handeln als Spieler p. Im Koop würfelt dabei jeder mit eigenem Würfel: Aktionen verschiedener Spieler stören sich nicht, egal in welcher Reihenfolge sie eintreffen
+  S.as = (p, fn) => { const was = S.cur, w = S.players[p]; S.cur = p; if (N > 1) own = G.mulberry(w.dice); try { return fn(); } finally { if (own) w.dice = own.get(); own = null; S.cur = was; } };
   const benches = () => S.players.flatMap(p => p.bench).filter(Boolean), mineNow = u => u.owner === S.cur;
   // Richtung: Tiefe P (solo x), step geht m Felder zum Wald hinaus
   const P = o => G.prog(o.x, o.z), out = (o, m) => { const [a, b] = G.outward(o.x, o.z); return { x: o.x + a * m, z: o.z + b * m }; };
@@ -447,6 +450,7 @@ G.createGame = function (opts = {}) {
   };
   S.startWave = comp => {
     if (S.phase !== 'prep') return false;
+    if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
     snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0;
     S.units.forEach(u => { u.done = 0; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); });
@@ -703,7 +707,7 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: rng.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
@@ -714,9 +718,9 @@ G.createGame = function (opts = {}) {
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); wall(); // ältere Stände kennen manches nicht oder anders
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });
-    if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
+    if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; if (p.dice !== undefined) S.players[i].dice = p.dice; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
     d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
-    if (d.wuerfel !== undefined) rng.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
+    if (d.wuerfel !== undefined) dice.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;
   };
   each(() => S.rollShop());

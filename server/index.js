@@ -2,7 +2,7 @@
 // Start: npm install && npm start, dann http://localhost:8080. PORT setzt den Anschluss, ORIGINS erlaubt weitere Herkunftsadressen (durch Komma getrennt), MAX_ROOMS begrenzt die Räume (je etwa 8 MB).
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), { Raum } = require('./raum');
 const ROOT = path.join(__dirname, '../prototyp'), PORT = +(process.env.PORT ?? 8080), ORIGINS = (process.env.ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean), MAXROOMS = +(process.env.MAX_ROOMS ?? 30), IDLE = 60 * 60e3;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json' };
 
 // ---------- Dateien ----------
 const packed = new Map();
@@ -26,7 +26,7 @@ const rooms = new Map(), ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // ohne I und O
 const newCode = () => { for (;;) { const c = Array.from({ length: 5 }, () => ABC[crypto.randomInt(ABC.length)]).join(''); if (!rooms.has(c)) return c; } };
 const cleanName = v => String(v ?? '').replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 16) || 'Namenlos';
 const sameHost = req => { const o = req.headers.origin; if (!o || ORIGINS.includes(o)) return true; try { return new URL(o).host === req.headers.host; } catch { return false; } };
-const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048, verifyClient: ({ req }) => sameHost(req) });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 65536, verifyClient: ({ req }) => sameHost(req) });
 wss.on('connection', ws => {
   ws.alive = true; ws.bucket = 60; ws.at = Date.now(); ws.wrong = 0; const no = text => ws.send(JSON.stringify({ t: 'fehler', text }));
   ws.on('pong', () => { ws.alive = true; }); ws.on('error', () => {}); ws.on('close', () => ws.raum && ws.raum.leave(ws));

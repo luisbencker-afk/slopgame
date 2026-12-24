@@ -106,14 +106,14 @@ class Ribbon {
 
 const DUR = { bolt: .55, slash: .22, thrust: .26, dash: .42, zap: .3, swarm: .42, ring: .6, heal: .8, miss: .35, row: .75 };
 const TAPER = [.01, .07, .13, .18, .2, .14, .01]; // Breite der Schattenschlieren
-const MAXFX = 420, MAXP = 1500, MAXTEXT = 10, START = 260;
-const CHIP = 0, DUST = 1, GLOW = 2, WOOD = 3;
+const MAXFX = 420, MAXP = 2600, MAXTEXT = 10, START = 260;
+const CHIP = 0, DUST = 1, GLOW = 2, WOOD = 3, FUNKE = 4;
 
 G.createEffects = function ({ scene, floatLayer, project }) {
   const root = new THREE.Group(); root.name = 'effects'; scene.add(root);
   const lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), glo = tafel(true), dus = tafel(false), eben = new THREE.PlaneGeometry(2, 2);
   const set = (a, b, c, d, r) => ({ chip: new Pool(root, K.GEO.rock, lam, a), wood: new Pool(root, K.GEO.box, lam, b), glow: new Pool(root, eben, glo, c, 5), dust: new Pool(root, eben, dus, d, 4), rib: new Ribbon(root, r, 3) });
-  const E = set(1100, 2400, 600, 700, 9000), Z = set(1600, 64, 1400, 400, 8000);
+  const E = set(1900, 2600, 1700, 1300, 12000), Z = set(1900, 64, 1900, 400, 9000);
   const each = (s, f) => { f(s.chip); f(s.wood); f(s.glow); f(s.dust); f(s.rib); };
   const reset = p => { p.n = 0; }, flush = p => p.flush();
   const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -127,6 +127,8 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     px[i] = x; py[i] = y; pz[i] = z; vx[i] = ax; vy[i] = ay; vz[i] = az; life[i] = full[i] = t; size[i] = s; grav[i] = g; rot[i] = Math.random() * 6; spin[i] = calm ? 0 : rnd(-9, 9); light[i] = rnd(.82, 1.12); kind[i] = k; pcol[i] = c;
   }
   const burst = (k, n, x, y, z, sp, up, t, s, g, c) => { if (calm) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * rnd(.4, 1); part(k, x + Math.cos(a) * .08, y, z + Math.sin(a) * .08, Math.cos(a) * v, up * rnd(.5, 1.1), Math.sin(a) * v, t * rnd(.7, 1.15), s * rnd(.6, 1.2), g, c); } };
+  // Einmalige Rahmen für effects-neu.js: Explosionen, Fallen, Flöte, Licht
+  let kick = 0; const X = { E, Z, C, soft, P, gy, mid: e => mid(e), part, burst, bug: (...a) => bug(...a), kick: v => { if (!calm) kick = Math.max(kick, v); }, go: f => start(f), live: (f, dur) => { if (f.t !== 'fleck' || live.length < 200) begin(f, dur); }, fight: true, get calm() { return calm; }, get T() { return T; }, get voll() { return np / MAXP; } }, N = G.FX_NEU ? G.FX_NEU(X) : null;
   function particles(dt) {
     const drag = Math.exp(-dt * 3.2), light0 = Math.exp(-dt * .5);
     for (let i = np - 1; i >= 0; i--) {
@@ -138,7 +140,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     for (let i = 0; i < np; i++) {
       const q = life[i] / full[i], k = kind[i], r = rot[i];
       if (k === DUST) { const s = size[i] * Math.min(1, .45 + (1 - q) * 2.2) * Math.min(1, q * 1.8); E.dust.put(px[i], py[i], pz[i], s, s * .8, s, r * .15, r * .1, pcol[i], light[i]); }
-      else { const s = size[i] * Math.min(1, q * 3); if (k === CHIP) E.chip.put(px[i], py[i], pz[i], s, s * .75, s, r, r * .7, pcol[i], light[i]); else if (k === GLOW) E.glow.put(px[i], py[i], pz[i], s, s, s, r, r, pcol[i], light[i]); else E.wood.put(px[i], py[i], pz[i], s * .28, s * .22, s * 1.7, r, r * .7, pcol[i], light[i]); }
+      else { const s = size[i] * Math.min(1, q * 3); if (k === CHIP) E.chip.put(px[i], py[i], pz[i], s, s * .75, s, r, r * .7, pcol[i], light[i]); else if (k === FUNKE) { const h = Math.min(.1, .55 / (Math.hypot(vx[i], vy[i], vz[i]) || 1)); E.rib.line(px[i] - vx[i] * h, py[i] - vy[i] * h, pz[i] - vz[i] * h, px[i], py[i], pz[i], .004, size[i], pcol[i], 0, Math.min(1, q * 2.2)); } else if (k === GLOW) E.glow.put(px[i], py[i], pz[i], s, s, s, r, r, pcol[i], light[i]); else E.wood.put(px[i], py[i], pz[i], s * .28, s * .22, s * 1.7, r, r * .7, pcol[i], light[i]); }
     }
   }
 
@@ -178,32 +180,40 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     switch (f.t) {
       case 'proc': return text(x, z, f.text);
       case 'midnight': nightT = 1.3; return;
-      case 'castle': {
+      case 'castle': { kick = .9;
         const cx = G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1, cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
         burst(DUST, 13, cx, cy + .35, z, 2.4, 1.5, 1.1, .55, 0, C(P.stone)); burst(CHIP, 8, cx, cy + .9, z, 2.2, 3.2, 1, .17, 9, C(P.stoneDark)); burst(WOOD, 6, cx, cy + .8, z, 2, 3, 1, .22, 9, C(P.wood)); return;
       }
       case 'puff': burst(DUST, 9, x, y + .3, z, 1.5, 1, .75, .38, 0, soft(c ?? P.stone)); burst(CHIP, 3, x, y + .3, z, 1.3, 1.8, .6, .08, 8, soft(c ?? P.stone)); return;
-      case 'death': { const s = Math.sqrt(f.scale || 1); burst(DUST, 7 + 5 * s, x, y + .15, z, 1.9 * s, .7, .95, .42 * s, 0, C(P.path)); burst(CHIP, 5 + 4 * s, x, y + .25, z, 1.5 * s, 2.4 * s, .85, .13 * s, 9, C(P.mud)); return; }
+      case 'death': { const s = Math.sqrt(f.scale || 1); burst(DUST, 7 + 5 * s, x, y + .15, z, 1.9 * s, .7, .95, .42 * s, 0, C(P.path)); burst(CHIP, 5 + 4 * s, x, y + .25, z, 1.5 * s, 2.4 * s, .85, .13 * s, 9, C(P.mud)); burst(WOOD, 3 + 2 * s, x, y + .5, z, 1.6 * s, 2.8, .9, .16, 9, C(P.leather)); if (N && s > 1.3) { N.boom(x, z, 1.2 * s, P.path, { dirt: 1, big: 1 }); } return; }
     }
+    if (N && N.start(f)) return;
     if (!DUR[f.t] && f.t !== 'shot') return;
-    const o = free.pop(); if (!o) return;
-    o.t = f.t; o.k = 0; o.dur = f.t === 'shot' ? Math.max(.05, f.dur) : DUR[f.t]; o.x = x; o.z = z; o.y = y; o.x2 = f.x2; o.z2 = f.z2; o.tgt = f.tgt || null; o.seed = Math.random() * 100; o.arc = f.arc || 0; o.r = f.r || f.len || 0; o.flag = !!(f.foe || f.moth); o.c = null;
+    // Feuer- und Bodentreffer sind Explosionen
+    if (N && f.t === 'ring') { if (c === 0xe2642a) return N.boom(x, z, f.r, c, f); if ((c === 0x8a7a5a || c === 0xc9b48a) && f.r > 1.2) return N.boom(x, z, f.r, P.path, { dirt: 1 }); }
+    begin(f);
+  }
+  function begin(f, dauer) {
+    const { x, z } = f, c = f.color === undefined ? null : f.color, y = x === undefined ? 0 : gy(x, z), o = free.pop(); if (!o) return;
+    o.t = f.t; o.k = 0; o.dur = f.t === 'shot' ? Math.max(.05, f.dur) : dauer || DUR[f.t]; o.x = x; o.z = z; o.y = y; o.x2 = f.x2; o.z2 = f.z2; o.tgt = f.tgt || null; o.seed = Math.random() * 100; o.arc = f.arc || 0; o.r = f.r || f.len || 0; o.flag = !!(f.foe || f.moth || f.flag); o.n = f.n || 1; o.glut = !!f.glow; o.c = dauer && c !== null ? C(c) : null;
     if (o.x2 !== undefined) o.y2 = o.tgt ? mid(o.tgt) : gy(o.x2, o.z2) + .6;
     if (f.t === 'shot') { o.y += G.squadSize ? .42 : .8; o.flag = isArrow(c); o.c = o.flag ? soft(c) : C(c);
       // Salve: ein Ereignis, mehrere Geschosse. Das erste trifft genau nach dur, die übrigen bis 0,16 s später. Kurze Querschläger bleiben einzeln
       o.n = o.dur < .13 || !G.squadSize ? 1 : live.length > 160 ? 3 : o.flag ? 8 + (o.seed % 4 | 0) : 4; o.hits = 0; o.k0 = o.dur; o.dur += o.n > 1 ? .17 : 0; }
     else if (f.t === 'ring') { o.c = soft(c ?? P.linen); if (o.r > 3) o.dur = .8; const n = calm ? 0 : Math.min(14, 4 + o.r * 4 | 0); for (let i = 0; i < n; i++) { const a = (i + Math.random()) / n * TAU, ca = Math.cos(a), sa = Math.sin(a), d = o.r * .55, qx = x + ca * d, qz = z + sa * d; part(i % 3 ? DUST : CHIP, qx, gy(qx, qz) + .1, qz, ca * o.r * 1.2, i % 3 ? .35 : 1.6, sa * o.r * 1.2, .55, i % 3 ? .3 : .09, i % 3 ? 0 : 8, i % 3 ? C(P.path) : o.c); } }
-    else if (f.t === 'dash') { burst(DUST, 4, x, y + .3, z, .8, .5, .5, .42, 0, C(P.black)); burst(DUST, 3, o.x2, gy(o.x2, o.z2) + .15, o.z2, 1, .4, .45, .3, 0, C(P.path)); }
+    else if (f.t === 'dash') { burst(DUST, 4, x, y + .3, z, .8, .5, .5, .42, 0, C(P.black)); burst(DUST, 3, o.x2, gy(o.x2, o.z2) + .15, o.z2, 1, .4, .45, .3, 0, C(P.path)); if (N) N.start({ t: 'dig', x: o.x2, z: o.z2 }); }
     else if (f.t === 'bolt') burst(DUST, 4, x, y + .6, z, .9, .4, .5, .3, 0, C(P.stone));
-    else if (f.t === 'slash') { if (!calm && np < MAXP * .55 && Math.random() < .5) { const u = Math.random(), a = x + (o.x2 - x) * u, b = z + (o.z2 - z) * u; part(DUST, a + rnd(-.3, .3), gy(a, b) + .12, b + rnd(-.3, .3), rnd(-.4, .4), .35, rnd(-.4, .4), 1.1, .4, 0, C(P.path)); } if (!calm) burst(CHIP, 2, o.x2, o.y2, o.z2, 1.4, 1.4, .35, .06, 7, C(o.flag ? P.leather : P.iron)); }
-    else if (f.t === 'zap') burst(GLOW, 3, o.x2, o.y2, o.z2, 1.6, 1.2, .3, .06, 5, C(P.lantern));
+    else if (f.t === 'slash') { if (!calm && np < MAXP * .55 && Math.random() < .5) { const u = Math.random(), a = x + (o.x2 - x) * u, b = z + (o.z2 - z) * u; part(DUST, a + rnd(-.3, .3), gy(a, b) + .12, b + rnd(-.3, .3), rnd(-.4, .4), .35, rnd(-.4, .4), 1.1, .4, 0, C(P.path)); } if (!calm) burst(CHIP, 2, o.x2, o.y2, o.z2, 1.4, 1.4, .35, .06, 7, C(o.flag ? P.leather : P.iron)); if (N) { const u = o.flag ? .55 : .5, a = o.x + (o.x2 - o.x) * u, b = o.z + (o.z2 - o.z) * u, h = gy(a, b) + .5; for (let i = 0; i < 2; i++) { const w = rnd(-.6, .6); N.funken(o.flag ? 3 : 5, a + w * .3, h + rnd(-.1, .2), b + w, 2.8, C(0xffd9a0), .3, .018, .7); part(GLOW, a + w * .3, h, b + w, 0, 0, 0, .1, .26, 0, C(0xffd9a0)); } } }
+    else if (f.t === 'thrust') { if (N && !calm) { const d = Math.hypot(o.x2 - o.x, o.z2 - o.z) || 1; N.funken(6, o.x2, gy(o.x2, o.z2) + .55, o.z2, 2.8, C(0xffd9a0), .32, .018, .6); burst(DUST, 2, o.x + (o.x2 - o.x) / d * .5, y + .1, o.z + (o.z2 - o.z) / d * .5, .8, .3, .6, .3, 0, C(P.path)); } }
+    else if (f.t === 'heal') { if (!calm) burst(GLOW, 3, x, y + .3, z, .35, .8, .9, .07, -.5, C(0xd8e08a)); }
+    else if (f.t === 'zap') { burst(GLOW, 3, o.x2, o.y2, o.z2, 1.6, 1.2, .3, .06, 5, C(P.lantern)); if (N) { N.funken(9, o.x2, o.y2, o.z2, 3.4, C(0xdfeaff), .35, .02, .4); part(GLOW, o.x2, o.y2, o.z2, 0, 0, 0, .16, .38, 0, C(0xbcd4ff)); kick = Math.max(kick, .06); } }
     live.push(o);
   }
 
   const v0 = { x: 0, y: 0, z: 0 }, v1 = { x: 0, y: 0, z: 0 }, off = { ax: 0, az: 0, bx: 0, by: 0, bz: 0, arc: 0 }; // off: Versatz des einzelnen Geschosses einer Salve
   const impact = (o, i) => {
-    const x = o.x2 + off.bx, y = o.y2 + off.by, z = o.z2 + off.bz; if (o.flag) { if (!calm) burst(CHIP, i ? 1 : 2, x, y, z, 1, 1.2, .35, .055, 7, C(P.straw)); return; }
-    burst(GLOW, i ? 2 : 4, x, y, z, 1.7, 1.6, .35, .08, 6, o.c); burst(DUST, i ? 1 : 2, x, y, z, .6, .5, .45, .35, 0, o.c);
+    const x = o.x2 + off.bx, y = o.y2 + off.by, z = o.z2 + off.bz; if (o.flag) { if (!calm) burst(CHIP, i ? 1 : 2, x, y, z, 1, 1.2, .35, .055, 7, C(P.straw)); if (N && !i) { N.funken(3, x, y, z, 1.8, C(0xffe2b0), .22, .014, .4); part(DUST, x, y, z, 0, .3, 0, .5, .24, 0, C(P.path)); } return; }
+    burst(GLOW, i ? 3 : 7, x, y, z, 1.9, 1.7, .45, i ? .12 : .2, 1.5, o.c); burst(DUST, i ? 1 : 3, x, y, z, .7, .6, .7, .4, -.1, o.c); if (N && !calm) { N.funken(i ? 3 : 9, x, y, z, 2.8, o.c, .4, .02, .5); if (!i) part(GLOW, x, y, z, 0, 0, 0, .16, .4, 0, o.c); }
   };
   const path = (o, k, v) => { k = clamp(k, 0, 1); const j = 1 - k; v.x = (o.x + off.ax) * j + (o.x2 + off.bx) * k; v.z = (o.z + off.az) * j + (o.z2 + off.bz) * k; v.y = o.y * j + (o.y2 + off.by) * k + Math.sin(k * PI) * off.arc; return v; };
   const DRAW = {
@@ -259,11 +269,11 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     },
     swarm(o, k) {
       const ya = o.y + .85, n = o.flag ? 8 : 12;
-      for (let i = 0; i < n; i++) { const q = clamp(k * 1.35 - i / n * .35, 0, 1), s = o.seed + i * 2.4, w = .1 + .22 * Math.sin(q * PI), t = calm ? 0 : T * 14, x = o.x + (o.x2 - o.x) * q + Math.sin(s + t) * w, z = o.z + (o.z2 - o.z) * q + Math.cos(s * 1.7 + t) * w, y = Math.max(ya + (o.y2 - ya) * q + Math.sin(q * PI) * .4, gy(x, z) + .3) + Math.sin(s * 2.3 + t * .8) * w; bug(E, x, y, z, i, o.flag, t + s); }
+      for (let i = 0; i < n; i++) { const q = clamp(k * 1.35 - i / n * .35, 0, 1), s = o.seed + i * 2.4, w = .1 + .22 * Math.sin(q * PI), t = calm ? 0 : T * 14, x = o.x + (o.x2 - o.x) * q + Math.sin(s + t) * w, z = o.z + (o.z2 - o.z) * q + Math.cos(s * 1.7 + t) * w, y = Math.max(ya + (o.y2 - ya) * q + Math.sin(q * PI) * .4, gy(x, z) + .3) + Math.sin(s * 2.3 + t * .8) * w; if (o.glut) E.glow.put(x, y, z, .1, .1, .1, 0, 0, C(0xd6e27a), 1.1); else bug(E, x, y, z, i, o.flag, t + s); }
     },
     ring(o, k) {
       const R = E.rib, r = o.r * (calm ? 1 : out(Math.min(1, k * 1.9))), f = k < .4 ? 1 : (1 - k) / .6, busy = ring0.n > 40, n = clamp(12 + o.r * 9 | 0, 14, busy ? 18 : 44), w = Math.min(.42, .16 + o.r * .1);
-      R.ground(o.x, o.z, Math.max(0, r - w), r, o.c, 0, .85 * f, n); R.ground(o.x, o.z, r, r + .05, o.c, .95 * f, .5 * f, n); if (!busy) R.ground(o.x, o.z, 0, Math.max(0, r - w * .4), o.c, .05 * f, .22 * f, n);
+      R.ground(o.x, o.z, Math.max(0, r - w), r, o.c, 0, .85 * f, n); R.ground(o.x, o.z, r, r + .05, o.c, .95 * f, .5 * f, n); if (!busy && o.r > 2 && !calm) for (const v of [.72, .46]) { const q = o.r * out(clamp(k * 1.9 - (1 - v) * .5, 0, 1)) * v; if (q > .1) R.ground(o.x, o.z, Math.max(0, q - .1), q, o.c, 0, .5 * f * v, n); } if (!busy) R.ground(o.x, o.z, 0, Math.max(0, r - w * .4), o.c, .05 * f, .22 * f, n);
     },
     heal(o, k) {
       const f = Math.min(1, (1 - k) * 2.5), c = C(0x9db56a);
@@ -287,12 +297,12 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     if (!calm && dt > 0 && !e.fly && e.alive !== false && moved > dt * .35 && moved < 1 && np < MAXP * .45 && Math.random() < dt * (mob ? 2.6 : 1.5)) { const a = x + rnd(-.45, .45), b = z + rnd(-.45, .45); if (!G.inWater(a, b)) part(DUST, a, gy(a, b) + .08, b, rnd(-.2, .2), .3, rnd(-.2, .2), 1.3, rnd(.26, .42), 0, C(P.path)); } // Marschstaub
     s.x = x; s.y = y; s.z = z; s.h = h; s.f = frame;
     if (e.alive === false || e.down > 0) return;
-    const bees = e.bees ? e.bees.length : 0; if (!(e.burn || e.poison || bees || e.stun > 0 || e.slow > 0 || e.mark > 0 || e.conf > 0 || e.inv > 0 || e.haste > 0)) return;
-    fresh(); const t = (calm ? 0 : T) + s.p, w = mob ? .4 : clamp(h * .24, .2, .7), R = Z.rib, feet = mob ? .58 : clamp(h * .36, .32, 1.1), big = clamp(Math.sqrt(h), .9, 1.6); let top = y + h + .1;
+    const bees = e.bees ? e.bees.length : 0; let neu = 0; if (N) neu = N.status(e, x, y, z, h, (calm ? 0 : T) + s.p, mob ? .4 : clamp(h * .24, .2, .7), mob ? .58 : clamp(h * .36, .32, 1.1), mob, fresh); if (!(e.burn || e.poison || bees || e.stun > 0 || e.slow > 0 || e.mark > 0 || e.conf > 0 || e.inv > 0 || e.haste > 0)) return;
+    fresh(); const t = (calm ? 0 : T) + s.p, w = mob ? .4 : clamp(h * .24, .2, .7), R = Z.rib, feet = mob ? .58 : clamp(h * .36, .32, 1.1), big = clamp(Math.sqrt(h), .9, 1.6); let top = y + h + .1 + neu;
     if (e.burn) for (let i = 0; i < 8; i++) { const q = (t * 1.5 + i * .37) % 1, a = i * 2.4 + s.p, m = (1 - q * .85) * .19 * big; Z.glow.put(x + Math.cos(a) * w * (1 - q * .5), y + h * (.25 + q * .75), z + Math.sin(a) * w * (1 - q * .5), m, m * 1.7, m, a + q * 2, 0, C(i % 3 ? P.ember : P.lantern)); }
     if (e.burn && !calm) for (let i = 0; i < 3; i++) { const q = (t * .45 + i / 3 + s.p) % 1, m = (.12 + q * .3) * big * Math.min(1, (1 - q) * 3); Z.dust.put(x + Math.sin(i * 2.1 + s.p + q) * w * .5 + q * .25, y + h * (.8 + q * 1.5), z, m, m, m, 0, 0, C(P.black), 1.6); }
     if (e.poison) for (let i = 0; i < 4; i++) { const q = (t * .7 + i * .29) % 1, a = i * 1.9 + s.p + 1, m = Math.sin(q * PI) * .12 * big; Z.glow.put(x + Math.cos(a) * w * 1.15, y + h * (.8 - q * .6), z + Math.sin(a) * w * 1.15, m, m * 1.25, m, a, 0, C(P.poison)); if (i < 2) { const g = .32 * big; Z.dust.put(x + Math.cos(a + t * .5) * w, y + .12 + i * .1, z + Math.sin(a + t * .5) * w, g, g * .6, g, a, 0, C(P.poison)); } }
-    for (let i = 0; i < bees; i++) { const a = t * (3 + i % 3 * .7) + i * TAU / bees, r = w + .14 + i % 2 * .07; bug(Z, x + Math.cos(a) * r, y + h * .6 + Math.sin(a * 1.6 + i) * .2 * h, z + Math.sin(a) * r, i, e.bees[i].moth, t * 4 + i); }
+    for (let i = 0; i < bees; i++) { const a = t * (3 + i % 3 * .7) + i * TAU / bees, r = w + .14 + i % 2 * .07; if (N && e.bees[i].moth === 2) { const b = a * .6, u = x + Math.cos(b) * feet, v = z + Math.sin(b) * feet; N.ratte(u, gy(u, v), v, -Math.sin(b), Math.cos(b), .95, t * 22 + i, Z); continue; } bug(Z, x + Math.cos(a) * r, y + h * .6 + Math.sin(a * 1.6 + i) * .2 * h, z + Math.sin(a) * r, i, e.bees[i].moth, t * 4 + i); }
     if (e.slow > 0) for (let i = 0; i < 4; i++) R.ground(x, z, feet, feet + .07, C(0x8fa9b5), .85, .85, 4, i * PI / 2 + .25 + t * .15, 1.05);
     if (e.mark > 0) { const c = C(P.ember), r = feet + .13; R.ground(x, z, r, r + .05, c, .9, .9, 18); for (let i = 0; i < 4; i++) { const a = i * PI / 2 + PI / 4; R.ground(x, z, r - .12, r + .2, c, .95, .95, 1, a - .07, .14); } }
     if (e.stun > 0) { for (let i = 0; i < 3; i++) { const a = t * 4 + i * TAU / 3, m = .1 * big; Z.glow.put(x + Math.cos(a) * w * .9, top, z + Math.sin(a) * w * .9, m, m * 1.3, m, a, .6, C(P.lantern)); } R.hoop(x, top - .02, z, w * .9, .03, C(P.straw), .7, 12); top += .2; }
@@ -323,14 +333,14 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     update(dt) {
       dt = clamp(dt || 0, 0, .25); calm = mq.matches; T += dt; frame++; each(E, reset);
       ring0.n = 0; for (const o of live) if (o.t === 'ring') ring0.n++;
-      for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.k >= 1) { if (o.t === 'shot') DRAW.shot(o, 1); live[i] = live[live.length - 1]; live.pop(); drop(o); continue; } DRAW[o.t](o, o.k); o.k += dt / o.dur; }
+      for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.k >= 1) { if (o.t === 'shot') DRAW.shot(o, 1); live[i] = live[live.length - 1]; live.pop(); drop(o); continue; } (DRAW[o.t] || N.DRAW[o.t])(o, o.k); o.k += dt / o.dur; }
       particles(dt); each(E, flush);
       if (stale) each(Z, reset); each(Z, flush); stale = true;
       const td = Math.min(dt, .04); textT += td; for (const o of texts) { if (!o.on) continue; o.t -= td; if (o.t <= 0) hide(o); else place(o); } // Texte laufen auch bei 4× lesbar langsam
       if (nightT > 0) { nightT = Math.max(0, nightT - td); const q = 1 - nightT / 1.3, a = calm ? Math.sin(q * PI) * .4 : Math.min(1, q * 7) * Math.min(1, (1 - q) * 1.7) * .72; night.style.visibility = nightT ? 'visible' : 'hidden'; night.style.opacity = a.toFixed(3); }
     },
     clear() { while (live.length) drop(live.pop()); np = 0; each(E, reset); each(E, flush); each(Z, reset); each(Z, flush); stale = true; texts.forEach(hide); nightT = 0; night.style.opacity = '0'; night.style.visibility = 'hidden'; },
-    status, links,
+    status, links, get kick() { const k = kick; kick = 0; return k; }, set fight(v) { X.fight = v; },
     get stats() { return { live: live.length, particles: np, quads: E.rib.n, statusQuads: Z.rib.n }; },
   };
 };

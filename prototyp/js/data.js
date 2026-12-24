@@ -38,8 +38,9 @@ G.CFG = {
   income: w => 7 + Math.floor(w / 2),
 };
 
-// Tageszeit je Welle, nur Stimmung (Licht dazu in view.js: DAY)
+// Tageszeit je Welle (Licht dazu in view.js: DAY)
 G.DAYTIME = ['Heller Tag', 'Goldener Abend', 'Blaue Stunde', 'Tiefe Nacht', 'Morgengrauen', 'Vormittag'];
+G.isNight = w => { const i = (w - 1) % 6; return i === 2 || i === 3; }; // Wellen 3, 4, 9, 10 …: dann wirkt alles Licht doppelt (acts-neu.js)
 
 // kind: melee | ranged | leap | support
 G.CLASSES = {
@@ -51,7 +52,12 @@ G.CLASSES = {
   glocke:  { name: 'Glöckner',     color: 0xa08a5c, kind: 'support', hp: 100, dmg: 10, int: 3.0, range: 3.6, armor: 1, block: 1, desc: 'Jeder Glockenschlag heilt die Trupps ringsum und lässt sie schneller angreifen.' },
   imker:   { name: 'Imker',        color: 0xb8923a, kind: 'ranged',  hp: 80,  dmg: 9,  int: 2.4, range: 7.5,   armor: 0, block: 1, desc: 'Hetzt Bienen auf Gegner. Stirbt das Opfer, sucht sich der Schwarm ein neues.' },
   toten:   { name: 'Totengräber',  color: 0x59625a, kind: 'melee',   hp: 150, dmg: 17, int: 1.3, range: 2.3, armor: 1, block: 1, desc: 'Erweckt Gegner, die in seiner Nähe fallen, als Wiedergänger. Bis zu 3 zugleich.' },
+  // Neue immer hinten anhängen: fuseKey richtet sich nach der Reihenfolge. Verhalten in acts-neu.js
+  falle:   { name: 'Fallensteller',  color: 0x3f7a72, kind: 'support', hp: 110, dmg: 25, int: 2.8, range: 6.5, armor: 0, block: 1, desc: 'Legt Fangeisen auf den Weg. Wer hineintritt, sitzt kurz fest und nimmt Schaden.' },
+  floete:  { name: 'Rattenfänger',   color: 0x9a3348, kind: 'support', hp: 105, dmg: 13, int: 3.9, range: 6.5, armor: 0, block: 1, desc: 'Sein Flötenspiel lässt Gegner umkehren und ihm wehrlos nachlaufen, während seine Ratten sie beißen. Große beeindruckt das nicht.' },
+  licht:   { name: 'Laternenträger', color: 0x40609c, kind: 'support', hp: 115, dmg: 5, int: 1.5, range: 5, armor: 1, block: 1, desc: 'Gegner in seinem Licht nehmen 14 % mehr Schaden, je Stufe 4 % mehr. Nachts wirkt es doppelt.' },
 };
+G.ROSTER = 8; // so viele Klassen zieht jeder Run als Aufgebot
 G.CLASS_KEYS = Object.keys(G.CLASSES);
 G.fuseKey = (a, b) => G.CLASS_KEYS.indexOf(a) < G.CLASS_KEYS.indexOf(b) ? a + '+' + b : b + '+' + a;
 
@@ -85,6 +91,34 @@ G.FUSIONS = {
   'glocke+imker':  F('Schwarmdirigent', 'support', 270, 13, 2.2, 8.5, 0, 1, 'Schickt drei Schwärme zugleich. Alle Bienen und Beschworenen kämpfen stärker.'),
   'glocke+toten':  F('Totengeläut', 'support', 450, 28, 2.6, 4.2, 1, 1, 'Heilt im Takt. Alle 12 Sekunden ruft das Geläut die Gefallenen für 8 Sekunden zurück.'),
   'imker+toten':   F('Mottenkönigin', 'ranged', 320, 15, 1.7, 8, 0, 1, 'Ihre Motten fressen Seelen. Jeder Tod in der Nähe vergrößert den Schwarm.'),
+
+  'wache+falle':   F('Grubenwächter', 'melee', 1080, 56, 1.25, 2.2, 5, 2, 'Bei jedem vierten Hieb bricht der Boden vor ihm ein. Wer in der Grube steckt, kommt kurz nicht heraus.'),
+  'bogen+falle':   F('Selbstschussbauer', 'ranged', 240, 34, 1.1, 9.5, 0, 1, 'Spannt Stolperdrähte mit Armbrüsten. Wer hineinläuft, löst eine Salve aus, und die Armbrust spannt sich neu.'),
+  'assa+falle':    F('Schlingenleger', 'leap', 310, 42, 0.8, 8.5, 0, 1, 'Zieht sein Opfer in einer Schlinge hoch. Der erste Hieb auf Hängende trifft dreifach.'),
+  'speer+falle':   F('Pfahlgräber', 'melee', 720, 58, 1.35, 3.2, 2, 1, 'Rammt Spitzpfähle in den Weg. Sie verletzen und bremsen alle, die hindurchlaufen, und sind verheerend gegen Große.'),
+  'alch+falle':    F('Minenleger', 'support', 300, 74, 2.4, 7, 0, 1, 'Vergräbt Pulverfässer. Explodiert eines, zündet es alle Fässer in der Nähe.'),
+  'glocke+falle':  F('Schellenleger', 'support', 360, 52, 2.4, 7, 0, 1, 'Hängt Schellen an alle Fallen. Jede ausgelöste Falle treibt eure Trupps an und heilt sie etwas.'),
+  'imker+falle':   F('Erdwespenhüter', 'support', 300, 21, 3.0, 7, 0, 1, 'Vergräbt Wespennester. Wer drauftritt, weckt den Schwarm, der über alle ringsum herfällt.'),
+  'toten+falle':   F('Grabräuber', 'melee', 820, 62, 1.3, 2.4, 1, 1, 'Wer in seiner Nähe fällt, hinterlässt ein offenes Grab. Hände greifen heraus und halten Gegner fest.'),
+  'wache+floete':  F('Hofnarr', 'melee', 1120, 46, 1.1, 2.2, 4, 3, 'Verspottet alle Gegner ringsum, bis sie nur noch ihn angreifen. Dabei steckt er die Hälfte des Schadens weg.'),
+  'bogen+floete':  F('Pfeifschütze', 'ranged', 220, 47, 1.35, 9.5, 0, 1, 'Seine Pfeile pfeifen und locken Gegner am Einschlag auf einen Haufen.'),
+  'assa+floete':   F('Schlangenbeschwörer', 'leap', 310, 31, 0.7, 8.5, 0, 1, 'Seine Schlangen beißen mit. Ihr Gift staut sich, jeder dritte Biss lähmt das Opfer.'),
+  'speer+floete':  F('Reigenführer', 'melee', 780, 62, 1.3, 3.4, 2, 1, 'Spielt zum Tanz auf: Gegner tanzen hintereinander in seine Speere und nehmen dabei 60 % mehr Schaden.'),
+  'alch+floete':   F('Mohnbrauer', 'ranged', 320, 54, 2.3, 8, 0, 1, 'Sein Mohnrauch schläfert ein. Der erste Treffer auf Schlafende zählt doppelt. Große bleiben wach.'),
+  'glocke+floete': F('Kapellmeister', 'support', 360, 24, 1.8, 5.5, 0, 1, 'Je länger er ungestört spielt, desto schneller kämpfen eure Trupps ringsum. Ein Treffer bringt ihn aus dem Takt.'),
+  'imker+floete':  F('Rattenkönig', 'ranged', 300, 18, 1.65, 8.5, 0, 1, 'Schickt eine Rattenflut. Sie nagt Rüstungen weg, bis nichts mehr schützt.'),
+  'toten+floete':  F('Totentänzer', 'melee', 840, 60, 1.25, 2.4, 1, 1, 'Wer in seiner Nähe fällt, tanzt weiter und reißt die Lebenden in den Reigen.'),
+  'wache+licht':   F('Leuchtturmwärter', 'melee', 1010, 45, 1.2, 2.2, 5, 2, 'Sein Lichtstrahl kreist über das Feld. Wen er streift, den blendet er. Nachts blendet er doppelt so lange.'),
+  'bogen+licht':   F('Sternenschütze', 'ranged', 220, 40, 1.15, 10, 0, 1, 'Jeder sechste Schuss holt eine Sternschnuppe vom Himmel, nachts jeder dritte.'),
+  'assa+licht':    F('Irrlicht', 'leap', 300, 38, 0.8, 9, 0, 1, 'Springt nach jedem Hieb zum nächsten Gegner und lässt ein Licht zurück. Beleuchtete trifft es doppelt.'),
+  'speer+licht':   F('Lichtlanzer', 'ranged', 420, 44, 1.6, 8.5, 1, 1, 'Sein gebündelter Strahl brennt durch eine ganze Reihe. Nachts brennt er doppelt so heiß.'),
+  'alch+licht':    F('Feuerwerker', 'ranged', 270, 44, 2.1, 9.5, 0, 1, 'Raketen, die über den Gegnern in vier weitere Ladungen zerplatzen.'),
+  'glocke+licht':  F('Nachtwächter', 'support', 400, 28, 6.2, 6, 1, 1, 'Ruft die Stunde aus: Alle Trupps auf dem Feld nehmen 3 Sekunden nur halben Schaden, nachts gar keinen.'),
+  'imker+licht':   F('Glühwürmchenhüter', 'ranged', 260, 31, 0.9, 8.5, 0, 1, 'Glühwürmchen setzen sich auf Gegner. Beim fünften, oder wenn das Opfer fällt, platzen alle.'),
+  'toten+licht':   F('Seelenlotse', 'support', 430, 26, 2.0, 7, 1, 1, 'Führt die Lichter der Gefallenen: Jeder Tod in seiner Nähe heilt eure drei schwächsten Trupps.'),
+  'falle+floete':  F('Puppenspieler', 'ranged', 360, 50, 2.5, 8, 0, 1, 'Nimmt Gegner an die Fäden. Sie kämpfen kurz für euch. Große reißen sich los.'),
+  'falle+licht':   F('Lichtkäfig', 'ranged', 320, 64, 2.5, 8, 0, 1, 'Sperrt Gegner in einen Käfig aus Licht. Gefangene sind wehrlos und nehmen mehr Schaden.'),
+  'floete+licht':  F('Traumwandler', 'support', 380, 52, 3.0, 8, 0, 1, 'Lässt Gegner schlafwandeln: Sie laufen zurück in den Wald. Wer dabei getroffen wird, leidet doppelt.'),
 };
 G.def = key => G.CLASSES[key] || G.FUSIONS[key];
 G.parts = key => key.split('+');
@@ -113,7 +147,7 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koloss: 2, pluen: 5, schuetz: 3, wieder: 3 },
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
-G.waveScale = w => (1 + 0.7 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
+G.waveScale = w => (1 + 0.74 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
 G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * Math.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
 
 // tier: a = alle Trupps, k = eine Klassenlinie, u = ultimativ (braucht 1 früheren Segen desselben Geists), d = Duo

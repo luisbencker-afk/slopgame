@@ -218,7 +218,7 @@ G.createView = function (canvas, floatLayer) {
   let life = null; try { if (G.M && G.M.life) { life = G.M.life(); scene.add(life.group); } } catch (e) { console.error('Leben auf der Karte fehlt:', e); life = null; }
   let magic = null; try { if (G.M && G.M.magic) { magic = G.M.magic(); scene.add(magic.group); } } catch (e) { console.error('Zauber fehlt:', e); magic = null; }
   const project = (x, y, z) => { _v.set(x, y, z).project(cam); return { x: (_v.x + 1) / 2 * w, y: (1 - _v.y) / 2 * h, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 }; };
-  const FX = G.createEffects ? G.createEffects({ scene: fxRoot, floatLayer, project }) : plainFx();
+  const FX = G.createEffects ? G.createEffects({ scene: fxRoot, floatLayer, project }) : plainFx(), traps = G.createTraps && G.F ? G.createTraps({ scene }) : null;
   const CW = G.createCrowd ? G.createCrowd({ scene }) : null, squad = o => !!CW && CW.isSquad(o); // Trupps; ohne crowd.js Einzelfiguren
   const tex = atlas(), Qg = new Quads(scene, tex, 5000, true, 1), Qo = new Quads(scene, tex, 1500, false, 8);
   Qg.mesh.layers.set(1); Qg.tone = K.show; Qo.mesh.layers.set(2); fxRoot.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) o.layers.set(1); }); scene.traverse(o => { if (o.isLight) o.layers.enable(1); });
@@ -410,7 +410,7 @@ G.createView = function (canvas, floatLayer) {
 
   function clear() {
     for (const v of views.values()) { give(v.r); dropTomb(v); } views.clear(); for (const v of corpses) give(v.r); corpses.length = 0; if (ghost) { give(ghost); ghost = null; ghostId = ''; }
-    sel = drag = null; omenKey = ''; shake = 0; FX.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
+    sel = drag = null; omenKey = ''; shake = 0; FX.clear(); if (traps) traps.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
   }
   function frame(dt) {
     const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (camDirty) fitCam();
@@ -421,7 +421,7 @@ G.createView = function (canvas, floatLayer) {
     shake = Math.max(0, shake - dt * 2.4); const ox = calm ? 0 : Math.sin(T * 61) * shake * .1, oy = calm ? 0 : Math.cos(T * 53) * shake * .08; cam.position.x += ox; cam.position.y += oy; cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(CR, CU, CF);
     if (S) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
-      sweep(fdt); FX.play(S.fx); S.fx.length = 0; FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
+      sweep(fdt); FX.fight = S.phase === 'fight'; FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
     recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(_v.set(MX, 0, -3)) + 4); post.finish(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; cam.position.x -= ox; cam.position.y -= oy; if (real < .5) quality(real);
   }
@@ -461,7 +461,7 @@ G.createView = function (canvas, floatLayer) {
   return {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); },
-    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
+    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; share = 1; setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, pickCell, pickUnit, portrait,
     setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { if (zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },

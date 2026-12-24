@@ -2,7 +2,7 @@
 // Startet alle Logiktests parallel. Einzeln geht auch: node prototyp/test/segen.test.js -v
 const { spawn } = require('child_process'), path = require('path'), t0 = Date.now();
 const flag = process.argv.includes('-v') ? ['-v'] : [], PARTS = 4;
-const jobs = [['klassen'], ['segen', 0, 2], ['segen', 1, 2], ['regeln'], ['belohnungen'], ['endlos'], ['laden'], ...Array.from({ length: PARTS }, (_, i) => ['bot', i, PARTS])];
+const jobs = [['klassen'], ['segen', 0, 2], ['segen', 1, 2], ['regeln'], ['belohnungen'], ['endlos'], ['laden'], ['neu'], ...Array.from({ length: PARTS }, (_, i) => ['bot', i, PARTS])];
 const start = ([name, ...args]) => new Promise(res => { let out = ''; const p = spawn(process.execPath, [path.join(__dirname, name + '.test.js'), ...args, ...flag]); p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('exit', code => res({ code, out })); });
 Promise.all(jobs.map(start)).then(all => {
   const runs = []; let bad = 0;

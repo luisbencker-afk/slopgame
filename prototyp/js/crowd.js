@@ -20,7 +20,7 @@ const FOE = { pluen: 24, schild: 22, wieder: 23, schuetz: 20, wolf: 20 }, ALLY =
 const typeOf = e => e.kind && !e.key ? 'ally' : G.ENEMIES[e.key] ? 'enemy' : 'unit';
 const kindOf = k => (G.def(k) || {}).kind;
 G.squadSize = e => { const t = typeOf(e); if (t !== 'unit') return (t === 'ally' ? ALLY[e.kind] : FOE[e.key]) || 1; const l = clamp(e.lvl || 1, 1, 3) - 1, p = G.parts(e.key); return Math.max(p.length > 1 ? 6 : 1, Math.round(p.reduce((a, c) => a + (MEN[c] || MEN.wache)[l], 0) / p.length)); };
-const MEN = { wache: [20, 22, 25], speer: [20, 22, 25], bogen: [18, 20, 22], assa: [10, 12, 14], toten: [10, 12, 14], alch: [8, 10, 12], imker: [8, 10, 12], glocke: [5, 6, 7] }; // je Stufe; Fusionen nehmen die Mitte
+const MEN = { wache: [20, 22, 25], speer: [20, 22, 25], bogen: [18, 20, 22], assa: [10, 12, 14], toten: [10, 12, 14], alch: [8, 10, 12], imker: [8, 10, 12], glocke: [5, 6, 7], falle: [9, 11, 13], floete: [8, 10, 12], licht: [7, 8, 9] }; // je Stufe; Fusionen nehmen die Mitte
 
 // ---------- Einfache Männer: gleiche Körper und Farben wie die Hauptleute, aber schlichte Ausrüstung ----------
 const UP = new THREE.Vector3(0, 1, 0), A = K.add;
@@ -37,6 +37,8 @@ const arms = {
   bow: g => Z.at(g, [0, 0, 0], [0, 0, 0], .84, h => Z.bow(h)), dagger: g => Z.dagger(g, .28), flask: g => Z.flask(g, [0, .05, .02], .85, P.ember, false), bell: g => Z.bell(g, [0, .02, .02], .16),
   smoker: g => { A(g, K.lathe([[0, -.03], [.05, -.03], [.052, .08], [.03, .13], [.012, .17], [0, .17]], { seg: 14 }), P.bronze, [0, .02, .05]); }, shovel: g => Z.shovel(g, .5), lantern: g => Z.lantern(g, [0, 0, 0], .85),
   staff: g => { Z.shaft(g, -.45, .56, .018); Z.bell(g, [0, .72, 0], .13); }, axe: g => Z.axe(g, .4), flail: g => Z.flail(g),
+  haken: g => Z.hakenstab(g, .56), eisen: g => { Z.chain(g, [[0, .02, 0], [0, -.1, .01]], .011, P.ironDark); Z.at(g, [0, -.32, .02], [PI / 2, 0, PI / 2], .85, h => Z.eisen(h, 0)); }, lampe: g => Z.lampe(g, { up: .62, s: 1.5, licht: P.warm }),
+  schelle: g => { A(g, K.lathe([[.1, -.018], [.108, -.016], [.108, .016], [.1, .018]], { seg: 20 }), P.wood, [0, .1, 0], [1, 1, 1], [PI / 2, 0, 0]); A(g, 'cyl', P.bone, [0, .1, 0], [.2, .008, .2], [PI / 2, 0, 0]); for (let i = 0; i < 6; i++) A(g, 'ball', P.bronze, [Math.cos(i * TAU / 6) * .108, .1 + Math.sin(i * TAU / 6) * .108, 0], [.03, .03, .034]); }, kerzen: g => { Z.shaft(g, -.3, .3, .015); A(g, K.tube([[-.1, .36, 0], [-.07, .3, 0], [0, .29, 0], [.07, .3, 0], [.1, .36, 0]], .009, { seg: 6 }), P.ironDark); for (const x of [-.1, 0, .1]) Z.kerze(g, [x, x ? .35 : .3, 0], 1.1, .08); },
   fork: g => { Z.shaft(g, -.4, .64, .017); A(g, K.tube([[-.07, .88, 0], [-.066, .7, 0], [0, .64, 0], [.066, .7, 0], [.07, .88, 0]], [.004, .011, .013, .011, .004], { seg: 7 }), P.iron); A(g, K.tube([[0, .62, 0], [0, .9, 0]], [.012, .003], { seg: 6 }), P.iron); },
 };
 const H = Z.hats, Bu = 1.08;
@@ -49,6 +51,9 @@ const SOLDIER = {
   glocke: { style: 'ring', robe: 1, hat: (h, c) => H.hood(h, c), R: ['staff', [-.85, 0, -.16], [.05, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .42, b); Z.tabard(T, P.leatherDark, b, .3, .12); Z.bell(T, [0, .13, .16], .08); }, rare: { hat: h => H.tonsure(h), R: ['bell', [-1.3, 0, -.3], [0, 0, 0]] } },
   imker:  { style: 'throw', robe: 1, hat: h => H.straw(h), beard: 0x9a8560, R: ['fork', [-.8, 0, -.16], [.1, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.strap(T, 1, b); }, rare: { beard: null, hat: h => H.wicker(h), R: ['smoker', [-1.1, 0, -.2], [0, 0, 0]] } },
   toten:  { style: 'swing', hunch: .1, robe: 1, hat: h => H.broad(h), beard: 0x77746c, R: ['shovel', [-.8, 0, -.18], [.22, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.skull(T, [0, .03, .15], .7); }, rare: { L: ['lantern', [-1, 0, .3], [0, 0, 0]], hat: (h, c) => H.hood(h, c) } },
+  falle:  { style: 'set', body: 'gambeson', hat: h => H.fell(h), beard: 0x5a4632, R: ['haken', [-.8, 0, -.18], [.08, 0, 0]], L: ['eisen', [-.5, 0, .35], [0, .5, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.strap(T, 1, b); Z.rolle(T, [.1, .1, -.18], .9, [0, .2, .2]); }, rare: { beard: null, hat: (h, c) => H.hood(h, c), wear: (T, c, b) => { Z.tabard(T, c, b, .22, .17); Z.fur(T, 0x5a4632, b, .9); Z.at(T, [0, .2, -.18], [PI / 2, 0, .3], .9, g => Z.eisen(g, 1)); } } },
+  floete: { style: 'flute', hat: (h, c) => H.feder(h, c), rest: { armR: [-1.5, 0, .5], armL: [-1.42, 0, -.56] }, kopf: h => Z.spiel(h), wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.tabard(T, 0x9a7a34, b, .24, .18); Z.ratte(T, [.17 * b, .37, -.01], .85, .5); }, rare: { kopf: null, rest: null, style: 'ring', hat: (h, c) => H.cap(h, c), R: ['schelle', [-1.3, 0, -.25], [0, 0, 0]], beard: 0x6b5138 } },
+  licht:  { style: 'lift', robe: 1, hat: (h, c) => H.hood(h, c), R: ['lampe', [-1.0, 0, -.22], [.03, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .42, b); Z.strap(T, -1, b); Z.lantern(T, [.13, -.01, .15], .7, P.warm); }, rare: { L: ['lantern', [-1.1, 0, .3], [0, 0, 0]], R: ['kerzen', [-1.0, 0, -.3], [0, 0, 0]], beard: 0x9a948a } },
 };
 // Kleidung: Wolle, Leinen und Leder in eigenen Tönen; die Klassenfarbe sitzt nur als Akzent auf Wappenrock, Hut und Schild
 const WEAR = {
@@ -60,12 +65,16 @@ const WEAR = {
   glocke: { coat: 0x8f8878, acc: 0xc2b594, sleeves: 0x7a7365, legs: 0x4f4a42 },
   imker:  { coat: 0xa39668, acc: 0xb8a35c, sleeves: 0xb5ab8e, legs: 0x6a5a3e },
   toten:  { coat: 0x565a52, acc: 0x7d917e, sleeves: 0x6b6d64, legs: 0x3f3b34 },
+  falle:  { coat: 0x6b5a42, acc: 0x3f7a72, sleeves: 0x7d6f56, legs: 0x463c2f },
+  floete: { coat: 0x8a6d3c, acc: 0x9a3348, sleeves: 0x8f7f5e, legs: 0x5c2f38 },
+  licht:  { coat: 0x5d6680, acc: 0x40609c, sleeves: 0x737a8c, legs: 0x3c4150 },
 };
 for (const c in WEAR) for (const k in WEAR[c]) WEAR[c][k] = K.tint(WEAR[c][k], k === 'acc' ? .22 : k === 'legs' ? .2 : .25); // view.js hellt Figuren auf, deshalb hier dunkler
 const soldier = (cls, rare) => {
   const d = rare ? { ...SOLDIER[cls], ...SOLDIER[cls].rare } : SOLDIER[cls], w = WEAR[cls], b = d.bulk || Bu, o = K.human({ coat: w.coat, sleeves: d.body === 'mail' ? null : w.sleeves, trousers: w.legs, belt: P.leatherDark, bulk: b, hunch: d.hunch || 0, headSize: 1.1, body: d.body || 'coat', beard: d.beard ?? null, wrap: cls === 'bogen' || cls === 'speer' ? w.sleeves : false }), r = K.rig(o);
   d.hat(r.head, w.acc); if (d.robe) Z.robe(r.torso, w.coat, .26, .38, b); d.wear(r.torso, w.acc, b); if (d.back) d.back(r.torso);
   const rest = {}; for (const s of ['R', 'L']) { const g = d[s]; if (!g) { rest['arm' + s] = [-.3, 0, s === 'L' ? .15 : -.12]; continue; } rest['arm' + s] = g[1]; if (g[0]) hold(r['hand' + s], g[1], g[2], h => arms[g[0]](h, w.acc)); }
+  if (d.rest) Object.assign(rest, d.rest); if (d.kopf) d.kopf(r.head);
   o.userData.rest = rest; K.bake(K.fine ? o : K.thin(o)); o.userData = { rig: K.rig(o), rest, style: d.style, height: 1.1 }; return o;
 };
 
@@ -143,7 +152,7 @@ function form(role, n) {
 // Feldzeichen: oben Klassenfarbe, unten Zweitfarbe; bei Fusionen je eine Hälfte pro Klasse. Kräftiger als die Kleidung, weil sie aus der Ferne trennen müssen.
 // Alchemist (Glut) und Imker (Honig mit Schwarz) tragen fast dieselbe Kleidung und bekommen deshalb eigene Farben
 const FLAG = {}; for (const c of G.CLASS_KEYS) { const k = new THREE.Color(G.CLASSES[c].color); FLAG[c] = [k.clone().multiplyScalar(1.35).getHex(), k.clone().multiplyScalar(.8).getHex()]; }
-Object.assign(FLAG, { alch: [0xc4552a, P.leatherDark], imker: [0xe0b040, P.black], glocke: [P.linen, P.bronze], assa: [0x6d5a86, P.black], toten: [P.bone, 0x4a5a50] });
+Object.assign(FLAG, { alch: [0xc4552a, P.leatherDark], imker: [0xe0b040, P.black], glocke: [P.linen, P.bronze], assa: [0x6d5a86, P.black], toten: [P.bone, 0x4a5a50], falle: [0x3f9a8c, P.leatherDark], floete: [0xc03a58, 0xd0a040], licht: [0x5078d0, 0xffdc90] });
 for (const k in FLAG) FLAG[k] = FLAG[k].map(h => K.lin(h));
 const JIT = { line: .022, order: .022, loose: .03, bund: .04, karren: .02, mob: .06, scatter: .035, wand: 0 };
 const ROLE = { ranged: 'loose', leap: 'scatter', support: 'bund', melee: 'line' };

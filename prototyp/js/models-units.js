@@ -1,4 +1,4 @@
-// Eigene Krieger: 8 Klassen und 28 Fusionen aus gemeinsamen Ausrüstungsteilen. Formen, Farben und Zierrat aus figures.js (G.F).
+// Eigene Krieger: 11 Klassen und 55 Fusionen (die neuen stehen in models-neu.js) aus gemeinsamen Ausrüstungsteilen. Formen, Farben und Zierrat aus figures.js (G.F).
 G.M = G.M || {};
 {
 const K = G.F, Z = K.gear, P = K.PAL, V3 = THREE.Vector3, A = K.add, UP = new V3(0, 1, 0), PI = Math.PI;
@@ -76,7 +76,7 @@ const W = {
   hive:   { side: 'L', rest: [-.9, 0, .45], r: [0, .75, 0], put: g => { A(g, 'cyl', P.ironDark, [0, 0, .03], [.56, .05, .56], [PI / 2, .39, 0]); A(g, 'cyl', old(P.straw, .25), [0, 0, .05], [.49, .05, .49], [PI / 2, .39, 0]); for (const [x, y, l] of [[0, 0, 1], [.13, .075, 0], [-.13, .075, 0], [.13, -.075, 1], [-.13, -.075, 0], [0, .15, 0], [0, -.15, 0]]) { A(g, 'cyl', P.leatherDark, [x, y, .075], [.13, .03, .13], [PI / 2, 0, 0]); A(g, 'cyl', l ? P.honey : P.black, [x, y, .085], [.09, .03, .09], [PI / 2, 0, 0]); } } },
   cauldron: { side: 'L', rest: [-1.1, 0, .1], r: [0, 0, 0], put: g => { const y = -.17, z = .13, x = -.1; A(g, 'ball', P.ironDark, [x, y, z], [.4, .34, .4]); A(g, 'cyl', P.iron, [x, y + .13, z], [.38, .045, .38]); A(g, 'cyl', P.black, [x, y + .15, z], [.32, .03, .32]); for (const [a, b, s] of [[.06, .04, .11], [-.08, -.03, .08], [0, -.1, .06]]) A(g, 'cyl', K.glow(P.ember), [x + a, y + .162, z + b], [s, .02, s]); seg(g, P.ironDark, [x - .19, y + .13, z], [x, y + .3, z], .025); seg(g, P.ironDark, [x + .19, y + .13, z], [x, y + .3, z], .025); for (const a of [-.17, .02, .2]) A(g, 'cone', P.black, [x + a, y + .04, z + .16 - Math.abs(a) * .5], [.07, .2, .05], [PI, 0, 0]); [[.0, .4, .12], [.06, .52, .15], [-.02, .67, .11]].forEach(([a, h, s]) => A(g, 'rock', P.cloth, [x + a, y + h, z], [s, s, s])); } },
   ladle:  { side: 'R', rest: [-.8, 0, -.3], r: [.25, 0, 0], put: g => { A(g, 'cyl', P.woodDark, [0, .2, 0], [.036, .75, .036]); A(g, 'cyl', P.ironDark, [0, .6, .04], [.17, .1, .17]); A(g, 'cyl', K.glow(P.ember), [0, .652, .04], [.12, .02, .12]); } },
-  xbow:   { side: 'R', rest: [-1.2, 0, .25], also: [-1.45, 0, -.35], style: 'bolt', put: g => { const x = .05, y = .02; A(g, 'box', P.woodDark, [x, y, .16], [.09, .11, .8]); A(g, 'box', P.wood, [x, y - .03, -.22], [.08, .19, .16]); A(g, 'box', P.ironDark, [x, y, .5], [.13, .14, .1]); for (const s of [-1, 1]) { seg(g, P.iron, [x, y + .02, .53], [x + s * .28, y + .04, .46], .06); seg(g, P.iron, [x + s * .28, y + .04, .46], [x + s * .47, y + .05, .3], .045); seg(g, P.linen, [x + s * .47, y + .05, .3], [x, y + .07, .02], .022); A(g, 'cyl', P.ironDark, [x + s * .08, y - .01, -.06], [.12, .03, .12], [0, 0, PI / 2]); } seg(g, P.wood, [x, y + .08, .02], [x, y + .08, .72], .036); A(g, 'cone', P.iron, [x, y + .08, .8], [.1, .24, .1], [PI / 2, 0, 0]); } },
+  xbow:   { side: 'R', rest: [-1.2, 0, .25], also: [-1.45, 0, -.35], style: 'bolt', put: g => part(g, [.05, .02, .02], [0, 0, 0], 1.12, h => Z.armbrust(h)) },
   sting:  { side: 'R', rest: [-1.2, 0, -.3], r: [1.35, 0, .12], put: g => { A(g, 'cyl', P.leatherDark, [0, 0, 0], [.05, .13, .05]); A(g, 'ball', P.honey, [0, .09, 0], [.1, .09, .1]); A(g, 'cone', P.black, [0, .38, 0], [.055, .56, .055]); } },
   stingL: { side: 'L', rest: [-.8, 0, .45], r: [1.45, 0, -.2], put: g => W.sting.put(g) },
   handLong: { side: 'R', rest: [-1.0, 0, -.35], r: [.8, 0, .15], put: g => { A(g, 'cyl', P.leatherDark, [0, 0, 0], [.04, .13, .04]); A(g, 'ring', P.bronze, [0, .1, 0], [.12, .12, .4]); A(g, 'box', P.iron, [0, .38, 0], [.045, .44, .026]); A(g, 'cone', P.iron, [0, .64, 0], [.13, .16, .03]); } },
@@ -160,6 +160,8 @@ const FU = {
   'imker+toten': { R: 'scythe', L: 'lantern', hat: 'broad', hatCol: old(P.linen, .3), drop: ['smoker', 'shovel'], noWear: ['imker', 'toten'], noBack: ['imker'], noCape: 1, opt: { light: P.ghost }, body: { coat: old(P.linen, .3), coat2: old(P.boneDark, .35), skin: P.skinDead }, extra: j => { const T = j.torso, H = j.head, v = old(P.linen, .08), w = old(P.linen, .25); robe(T, w, .38, .46); A(T, 'cyl', old(P.wicker, .3), [0, .06, 0], [.27 * B, .06, .24]); A(H, 'taper', v, [0, -.02, -.02], [.42, .3, .4]); A(H, 'taper', v, [0, -.32, -.1], [.52, .4, .36]); tatter(H, v, -.54, .5, -.18); tatter(H, v, -.2, .38, .12); eyes(H, P.ghost, .165); Z.ribs(T, B * 1.1, P.iron, P.rust); Z.strips(T, B * 1.2, .4, { gap: .3 }); Z.wings(T, .95); for (const s of [-1, 1]) Z.tiers(T, s, B, { c: P.ironDark, top: 'spike' }); swarm(T, 9, P.boneDark, P.bone, .46, .95); } },
 };
 
+{ const N = G.M_NEU({ part, hold, robe, cape, mantle, strap, pouch, vambraces, greaves, swarm, B: () => B }); Object.assign(W, N.W); Object.assign(CL, N.CL); Object.assign(FU, N.FU); } // Falle, Flöte, Licht: models-neu.js
+
 // ---------- Zusammenbau ----------
 // Regeln: höhere Handpriorität gewinnt, der Bogen belegt beide Hände, höhere hatP trägt den Helm. FU darf alles überschreiben.
 const plan = key => {
@@ -179,7 +181,7 @@ const build = (key, lvl) => {
   const main = (cl.find(([k]) => !(f.noWear || []).includes(k)) || [])[0];
   for (const [k, c] of cl) { const col = tint(k, c.dark); if (!(f.noWear || []).includes(k)) c.wear(j, col, k === main); if (c.back && !(f.noBack || []).includes(k)) c.back(j, col); }
   const used = [p.R, p.L];
-  for (const n of used) if (n) { const w = W[n]; hold(j, w.side, w.rest, g => w.put(g, cols, o), w.r); }
+  for (const n of used) if (n) { const w = W[n]; hold(j, w.side, w.rest, g => w.put(g, cols, o), w.r); if (w.kopf) w.kopf(j.head); }
   for (const [, c] of cl) for (const n of [c.R, c.L]) if (n && !used.includes(n) && c.stow[n] && !(f.drop || []).includes(n)) c.stow[n](j, cols);
   if (p.hat !== 'none') HAT[p.hat](j.head, f.hatCol ?? (p.hat === 'cap' ? tint('bogen', .45) : p.hat === 'hood' ? tint('assa', .5) : undefined));
   // Stufen: Schulterplatten, Umhang, Arm- und Beinschienen

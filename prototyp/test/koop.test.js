@@ -5,7 +5,7 @@ if (!n) {
   Promise.all([2, 3, 4, 6].map(k => new Promise(res => { const p = spawn(process.execPath, [__filename, String(k), k > 3 ? '3' : '8', ...extra]); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('exit', c => { process.stdout.write(o); res(c); }); }))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; });
 } else {
   globalThis.G = { KOOP: n };
-  for (const f of ['data', 'terrain', 'terrain-koop', 'sim']) require('../js/' + f + '.js');
+  for (const f of ['data', 'terrain', 'terrain-koop', 'acts-neu', 'sim']) require('../js/' + f + '.js');
   const C = G.CFG, RUNS = +process.argv[3] || 6, verbose = process.argv.includes('-v'); let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
   const seen = {};
   const fight = S => { let t = 0; while (S.phase === 'fight' && t < 200) { S.step(1 / 30); for (const f of S.fx) if (f.t === 'castle') seen[f.side] = 1; S.fx.length = 0; t += 1 / 30; for (const e of S.enemies) { if (!Number.isFinite(e.x + e.z + e.hp)) throw Error('NaN ' + e.key); e.pX === undefined && (e.pX = 1, ok(!G.blocked(e.x | 0, e.z | 0), 'Gegner erscheint auf gesperrtem Feld')); } } return t; };

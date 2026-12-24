@@ -13,6 +13,6 @@ for (const key of [...Object.keys(G.CLASSES), ...Object.keys(G.FUSIONS)]) {
   if (G.FUSIONS[key]) ok(procs > 0, key + ' Mechanik nie ausgelöst');
 }
 if (verbose) console.table(rows);
-ok(Object.keys(G.FUSIONS).length === 28, '28 Fusionen');
-for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) ok(G.FUSIONS[G.fuseKey(G.CLASS_KEYS[j], G.CLASS_KEYS[i])], 'Fusion fehlt');
+ok(Object.keys(G.FUSIONS).length === 55, '55 Fusionen');
+for (let i = 0; i < G.CLASS_KEYS.length; i++) for (let j = i + 1; j < G.CLASS_KEYS.length; j++) ok(G.FUSIONS[G.fuseKey(G.CLASS_KEYS[j], G.CLASS_KEYS[i])], 'Fusion fehlt');
 done('Klassen und Fusionen');

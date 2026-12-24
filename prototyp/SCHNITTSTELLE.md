@@ -261,3 +261,26 @@ Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) 
 ## Ladebild und Auswahl
 - `js/load.js` läuft vor allen anderen Skripten: `LOADVIEW.set(0..1)`, `LOADVIEW.done()`. Das Bild ist eine Aufnahme aus dem Spiel (`assets/ui/burg-nacht.jpg`), bewegt wird nur `transform` und `opacity`.
 - Die Ahnen (`ghostCard` in `js/ui.js`) stehen als Geister über dem sichtbaren Schlachtfeld, `BODY` nennt ihre Figur; solange sie da sind, trägt `body` die Klasse `haunted`. Beute und Handel nutzen die Karte `boonCard` mit einer Figur aus `V.portrait`. Welche Figur zu welcher Beute gehört, steht in `BRINGS`. Neue Einträge dort ergänzen, sonst erscheint nur ein Symbol.
+
+## Köpfe und Hände
+`F.human(o)` ruft für jeden Menschen `F.gesicht(head, c)`, `F.haar(head, c)` und `F.hand(hand, side, c)` auf. `c.look` = `F.LOOK` (Vorgaben) + `o.look`; `head.userData.look` ist dasselbe Objekt, damit auch Kopfbedeckungen es lesen können. `F.lookOf(key)` liefert die Eigenheiten je Klasse, Fusion oder Ahne.
+
+| Datei | Inhalt |
+|---|---|
+| `js/figures-gesicht.js` | Schädel, Hals, Ohren, Augen, Lider, Nase, Mund, Falten, Narben. `F.punkt(look, x, y)` → `[x, y, z, nx, ny, nz]` auf der Haut vorn (z > 0), für alles, was auf dem Gesicht liegt |
+| `js/figures-haar.js` | Haupthaar, Brauen, Bärte |
+| `js/figures-hand.js` | Hände und Griffe |
+| `js/figures-looks.js` | `F.LOOK`, `F.looks` (reine Daten) |
+
+- Kopf örtlich: Blick +z, x nach links der Figur. Schädelmitte `[0, .08, .005]`, halbe Maße `.0625 × .085 × .0725`. Marken beim Standardkopf: Augen `±.024, .083`, Brauen `y .101`, Nasenspitze `0, .058, .088`, Mund `y .03`, Kinn `y -.004`, Ohren `±.063, .075, -.002`. Formwerte verschieben Marken höchstens um .008, sonst passen Helme nicht.
+- Hand örtlich: Gelenk in der Faustmitte, Unterarm kommt von +y, Griffachse der Waffe legt `hold` fest.
+- `look`-Felder, alle freiwillig. Zahlen −1..1, 0 = Durchschnitt, wenn nicht anders genannt:
+  `frau` 0..1 · `alter` 0..1 (Falten, eingefallene Wangen, Tränensäcke) · `haut` Farbe · `breite` Schädelbreite · `lang` Gesichtslänge · `kiefer` schmal/kantig · `kinn` fliehend/vorspringend · `wangen` hohl/rund · `jochbein` · `stirn` Brauenwulst
+  `nase: { lang, breit, hoecker, spitz, krumm }` (krumm seitlich) · `ohren` Größe
+  `augen: { farbe, gross, abstand, schraeg, offen 0..1, blick:[x,y] }` · `mund: { breit, voll, winkel, offen 0..1 }` · `brauen: { dick, hoehe, zorn }`
+  `narben: [{ von:[x,y], nach:[x,y], tief 0..1 }]` · `schmutz` 0..1 · `roete` 0..1 (Nase, Wangen) · `sommersprossen` 0..1 · `schminke: { farbe, art }`
+  `haar: { form, farbe }` form: `glatze kranz kurz zottel lang zopf geflochten strubbel tonsur dutt knoten` · `bart: { form, farbe }` form: `keiner stoppel schnauz voll lang geflochten gabel ziegen backen` · `asym` 0..1
+  `griff` wird von `js/figures-hand.js` gelesen: `{ R, L }` je `faust stab dolch zeige offen flach floete spann`
+- Stufen: `F.fine` false = Schatten und schwache Rechner; `F.mq < 1` = Mannschaft; `F.rich()` = Hauptleute, Porträts, Ahnen. Rahmen je Figur in voller Güte: Kopf samt Haar 15.000 Dreiecke, Hand 2.500. Mannschaft: Kopf samt Haar 820, Hand 120. Darunter: Kopf 160, Hand 24.
+- Prüfung: `test/figuren.html` baut alles in jeder Güte und meldet NaN, fehlende Gelenke, gesprengte Rahmen und veränderte Grundformen. Geometrien aus `F.GEO` nie direkt ändern, immer klonen.
+- Bilder: `test/koepfe.html` (Nahaufnahmen, Schalter stehen in der Datei).

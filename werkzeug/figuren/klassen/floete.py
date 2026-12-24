@@ -2,13 +2,12 @@
 exec(open(os.path.join(os.path.dirname(_k),"toten.py")).read().split("T={'maske'")[0]) # gemeinsame Helfer: bahn, zacken, zotteln, hand, gesicht, web, narbung ...
 KO=np.array([0,-.22,2.10]); MU=np.array([.12,-.64,1.88]); FA=norm((-1,-.04,-.20)) # Mund, Flötenachse
 HA=(MU+FA*1.02,MU+FA*.46); EB=(np.array([-.98,-.10,1.22]),np.array([.74,-.52,1.34])); SC=(np.array([-.50,.02,1.68]),np.array([.50,.02,1.68]))
-def kopf_(x,y,z): # Eisenmaske mit Hakennase, Kratzern und genieteter Stirn
-    X,Y,W=x/1.10,(y-KO[1])/1.10,(z-KO[2])/1.10; d=gesicht(X,Y,W,.17,.22,.86); d=su(d,cap(X,Y,W,(0,-.40,-.02),(0,-.60,-.17),.040,.008),.03); a=np.abs(X); d=su(d,cap(a,Y,W,(.12,-.20,-.07),(.27,-.20,.02),.030,.006),.02); d=su(d,np.maximum(np.maximum(d-.026,np.abs(W-.165)-.030),-(-Y-.02)),.006)
-    for u in(.05,.13,.20): d=np.minimum(d,np.maximum(np.hypot(a-u,W-.165)-.018,np.abs(d-.03)-.02))
-    return d*1.05+hammer(x,y,z,.004)+narben(x,y,z,18,12,[(-.25,.25),(-.6,-.35),(1.8,2.3)],.15,.008,.012)
+def kopf_(x,y,z): # Eisenmaske: wenige große Flächen, Hakennase, tiefe Augenhöhlen
+    X,Y,W=x,y-KO[1],z-KO[2]; a=np.abs(X); e=np.maximum(np.maximum(a*.60-Y*.80-.290+.10*W*(W<0),a-.285+.42*cl(-W-.04,0,.4)),np.maximum(-Y*.86+W*.51-.375,-Y*.90-W*.44-.370)); d=np.maximum(np.maximum(e,W-.36),Y-.06); d=np.minimum(np.maximum(d,-W-.36),ell(X,Y-.03,W-.06,(.255,.28,.29)))
+    b,w=rot(a-.13,W-.125,-.34); d=su(d,np.maximum(np.maximum(np.abs(w)-.034,np.abs(b)-.165),np.maximum(e-.050,Y))*.9,.008); d=ss(d,np.maximum(np.maximum(np.abs(w+.085)-.048,np.abs(b+.005)-.092),np.maximum(Y+.05,-e-.13)),.008)
+    n=su(cap(X,Y,W,(0,-.32,.09),(0,-.47,-.03),.050,.055),cap(X,Y,W,(0,-.47,-.03),(0,-.56,-.23),.055,.008),.02); d=su(d,n,.012); return d+hammer(x,y,z,.004)
 def augen_(x,y,z):
-    a=np.abs(x)-.100; w=z-KO[2]-.002; a,w=rot(a,w,-.28); d=box(a,y+.440,w,(.050,.030,.017),.006)
-    for p,wi,k in RA: X,Y=rot(x-p[0],y-p[1],wi); d=np.minimum(d,ell(np.abs(X)/k-.072,Y/k+.225,(z-p[2])/k-.235,(.026,.022,.013))*k)
+    a,w=rot(np.abs(x)-.13,z-KO[2]-.125,-.34); d=box(a+.005,y+.425-.55*np.abs(x),w+.085,(.086,.035,.040),.008)
     return d
 def haar(x,y,z): # strähniges Haar und dünner Schnauzbart
     d=leer(x)+8; a=np.abs(x)
@@ -47,15 +46,13 @@ def ratte(X,Y,W): # sitzt auf allen vieren, Blick nach -Y, Länge 0,55
 def rohr(X,Y,W): # Ohren und Schnauze
     a=np.abs(X); d=ell(*((lambda u,v:(u,Y+.115+.3*u,v))(*rot(a-.090,W-.325,.35))),(.050,.020,.085)); return np.minimum(ss(d,ell(a-.095,Y+.15,W-.325,(.028,.026,.056)),.006),ell(X,Y+.365,W-.155,(.024,.022,.020)))
 RA=((np.array([.62,.0,1.93]),.35,1.12),(np.array([.74,-.56,.0]),-.55,1.12))
-def _r(f,x,y,z):
-    d=leer(x)+8
-    for p,w,k in RA: X,Y=rot(x-p[0],y-p[1],w); d=np.minimum(d,f(X/k,Y/k,(z-p[2])/k)*k)
-    return d
-def ratten(x,y,z): return _r(ratte,x,y,z)
-SW=[[(.56,.30,2.08),(.76,.66,2.02),(1.16,.42,1.60),(1.12,.04,1.20)],[(.94,-.26,.10),(1.10,.0,.04),(.96,.24,.05),(.72,.36,.05)]]+[[(.42*np.sin(w),.02-.41*np.cos(w),1.16),(.60*np.sin(w),.02-.60*np.cos(w),1.0),(.56*np.sin(w-.5*g),.02-.60*np.cos(w-.5*g),.74),(.76*np.sin(w+.55*g),.02-.76*np.cos(w+.55*g),.40)] for w,g in((-1.25,1),(-.62,-1),(.50,1),(1.05,-1),(1.75,1))]
+def _r(i,x,y,z,P): p,w,k=RA[i]; X,Y=rot(x-p[0],y-p[1],w); W=(z-p[2])/k; q,t=tube(x,y,z,bez(P,80),lambda t:.050*(1-t)**.8+.018); return np.minimum(np.minimum(ratte(X/k,Y/k,W),rohr(X/k,Y/k,W))*k,q)
+def ratten(x,y,z): return _r(0,x,y,z,[(.56,.30,2.08),(.76,.66,2.02),(1.16,.42,1.60),(1.12,.04,1.20)])
+def bodenratte(x,y,z): return _r(1,x,y,z,[(.94,-.26,.10),(1.10,.0,.06),(.96,.24,.07),(.72,.36,.07)])
+SW=[[(.42*np.sin(w),.02-.41*np.cos(w),1.16),(.60*np.sin(w),.02-.60*np.cos(w),1.0),(.56*np.sin(w-.5*g),.02-.60*np.cos(w-.5*g),.74),(.76*np.sin(w+.55*g),.02-.76*np.cos(w+.55*g),.40)] for w,g in((-1.25,1),(-.62,-1),(.50,1),(1.05,-1),(1.75,1))]
 def schwaenze(x,y,z):
-    d=_r(rohr,x,y,z)
-    for i,P in enumerate(SW): q,t=tube(x,y,z,bez(P,80 if i<2 else 64),lambda t:.050*(1-t)**.8+.018); d=np.minimum(d,q-.006*np.abs(s(t*60)))
+    d=leer(x)+8
+    for i,P in enumerate(SW): q,t=tube(x,y,z,bez(P,64),lambda t:.050*(1-t)**.8+.018); d=np.minimum(d,q-.006*np.abs(s(t*60)))
     return d
 def mantel_(x,y,z): # langer, schmaler Mantel in zwei Lagen
     d,th,e=bahn(x,y,z,.03,1.20,.08,.38,.72,.36,.70,81,13,.11,lambda th:zacken(th,82,13,.10,.32,.12)+.10*c(th),.034,1.1); d=np.maximum(d,-np.maximum(np.abs(x-.03)-(.05+.24*(1.2-z)),y)*.7); d=brandloch(d,x,z+(y>0)*9,[(-.42,.42,.06),(.46,.30,.05)]); return np.minimum(d,beine(x,y,z))+web(x,y,z)
@@ -68,7 +65,7 @@ def aermel_(x,y,z):
     return d+narbung(x,y,z,.6)
 def stulpen(x,y,z): return np.minimum(*[stulpe(x,y,z,E,H+np.array([0,.12,-.03]),.50,1.0,.12,.17,.026) for E,H in zip(EB,HA)])+hammer(x,y,z,.005)
 def schultern_(x,y,z): # spitze, verbeulte Eisenschultern
-    a=np.abs(x); X=a+.13; d=np.minimum(schulterf(X,y,z-.04,.80,3,68),9.)
+    a=np.abs(x); X=a+.13; d=np.minimum(schulterf(X,y,z-.04,.74,3,68),9.)
     for p,q in(((.60,-.16,1.90),(.74,-.40,2.12)),((.68,.06,1.92),(1.00,.10,2.22))): d=su(d,np.where(x<0,cap(a,y,z,p,q,.070,.008),1.),.02)
     return d+hammer(x,y,z,.006)
 def taschen(x,y,z): return beintaschen(x,y,z,.03,1.14,.46,.44,.33,1.25,.50)+hammer(x,y,z,.006)+narben(x,y,z,30,16,[(-.8,.8),(-.6,.3),(.6,1.1)],.16,.009,.014)
@@ -78,14 +75,17 @@ def faeuste(x,y,z): return np.minimum(hand(x,y,z,HA[0],FA,(0,.75,-.66),1,.92) if
 def beine(x,y,z): a=np.abs(x)-.26; return np.minimum(cap(a,y,z,(.04,.0,.10),(0,-.02,.56),.095,.115),cap(a,y,z,(0,-.02,.56),(0,.02,1.1),.115,.15))-.014*np.abs(s(z*26))
 def faeuste_z(x,y,z): return np.minimum(faeuste(x,y,z),ringe(x,y,z)) # ein Teil spart Dreiecke
 def rumpf_z(x,y,z): return np.minimum(rumpf_(x,y,z),schultern_(x,y,z)) # ein Teil spart Dreiecke
-T={'kopf':(kopf_,[(-0.36,0.36),(-1.05,0.16),(1.62,2.59)],.0082,'silber'),'haar':(haar,[(-0.42,0.42),(-0.58,0.4),(1.58,2.45)],.0095,'fell'),'hut':(hut_,[(-.78,.78),(-1.06,.46),(2.20,3.46)],.0095,'stoff'),'augen':(augen_,[(-.18,.86),(-.86,-.10),(.18,2.34)],.008,'glut'),'band':(band,[(-.52,.50),(-.72,.36),(2.30,2.76)],.0085,'silber'),'feder':(feder,[(.10,1.62),(-.34,.40),(1.98,3.40)],.009,'rot'),
-'floete':(floete_,[(-1.78,0.42),(-1.07,-0.36),(1.24,2.1)],.0085,'knochen'),'ratten':(ratten,[(.32,1.02),(-1.02,.44),(-.02,2.46)],.0095,'fell'),'schwaenze':(schwaenze,[(-1.06,1.22),(-1.06,.70),(-.02,2.46)],.0105,'leder'),
-'mantel':(mantel_,[(-.94,.94),(-.92,.98),(.0,1.22)],.0105,'stoff'),'rumpf':(rumpf_z,[(-1.1,1.1),(-0.5,0.5),(0.96,2.28)],.0105,'silber'),'umhang':(umhang_,[(-.80,.80),(-.70,.72),(1.12,2.02)],.0100,'rot'),'gurt':(gurt,[(-.52,.52),(-.50,.50),(1.04,1.30)],.0092,'dunkel'),
-'aermel':(aermel_,[(-1.16,.92),(-.76,.34),(1.06,2.02)],.0100,'leder'),'stulpen':(stulpen,[(-1.20,.96),(-.86,.12),(1.02,2.0)],.0095,'silber'),'faeuste':(faeuste_z,[(-1.46,0.16),(-0.88,-0.34),(1.37,2.06)],.0082,'dunkel'),'schuhe':(stiefel2,[(-.72,.72),(-.76,.34),(-.01,.74)],.0095,'leder'),'eisenfuss':(eisenfuss,[(-.76,.76),(-1.06,.34),(.0,.74)],.0095,'silber'),'taschen':(taschen,[(-1.0,1.0),(-.86,.90),(.50,1.16)],.0095,'silber'),'sockel':T['sockel']}
+T={'kopf':(kopf_,[(-0.36,0.36),(-1.05,0.16),(1.62,2.59)],.0082,'silber'),'haar':(haar,[(-0.42,0.42),(-0.58,0.4),(1.58,2.45)],.0095,'fell'),'hut':(hut_,[(-.78,.78),(-1.06,.46),(2.20,3.46)],.0095,'stoff'),'augen':(augen_,[(-.26,.26),(-.70,-.30),(2.02,2.34)],.008,'glut'),'band':(band,[(-.52,.50),(-.72,.36),(2.30,2.76)],.0085,'silber'),'feder':(feder,[(.10,1.62),(-.34,.40),(1.98,3.40)],.009,'violett'),
+'floete':(floete_,[(-1.78,0.42),(-1.07,-0.36),(1.24,2.1)],.0085,'knochen'),'ratten':(ratten,[(.32,1.26),(-.60,.72),(1.12,2.46)],.0100,'fell'),'bodenratte':(bodenratte,[(.40,1.18),(-1.06,.46),(-.02,.62)],.0100,'fell'),'schwaenze':(schwaenze,[(-1.06,1.06),(-1.06,.60),(.28,1.28)],.0105,'leder'),
+'mantel':(mantel_,[(-.94,.94),(-.92,.98),(.0,1.22)],.0105,'stoff'),'rumpf':(rumpf_z,[(-1.1,1.1),(-0.5,0.5),(0.96,2.28)],.0105,'silber'),'umhang':(umhang_,[(-.80,.80),(-.70,.72),(1.12,2.02)],.0100,'violett'),
+'aermel':(aermel_,[(-1.16,.92),(-.76,.34),(1.06,2.02)],.0100,'leder'),'stulpen':(stulpen,[(-1.20,.96),(-.86,.12),(1.02,2.0)],.0095,'silber'),'faeuste':(faeuste_z,[(-1.46,0.16),(-0.88,-0.34),(1.37,2.06)],.0082,'dunkel'),'schuhe':(stiefel2,[(-.72,.72),(-.76,.34),(-.01,.74)],.0095,'leder'),'eisenfuss':(eisenfuss,[(-.76,.76),(-1.06,.34),(.0,.74)],.0095,'silber'),'taschen':(eint(taschen,gurt),[(-1.0,1.0),(-0.86,0.9),(0.5,1.3)],.0095,'silber'),'sockel':T['sockel']}
 # --- BLENDER ---
-KNOCHEN=dict(griff=((0,-.05,1.70),'rumpf'),ratte=((.58,.05,1.76),'rumpf'))
-AN=dict(augen='kopf',eisenfuss='bein',taschen='huefte',kopf='kopf',haar='kopf',hut='kopf',band='kopf',feder='kopf',floete='griff',ratten='rumpf',schwaenze='huefte',mantel='huefte',rumpf='rumpf',umhang='rumpf',gurt='huefte',aermel='griff',stulpen='griff',faeuste='griff',schuhe='bein')
-GEW=dict(augen=.1,eisenfuss=.5,taschen=.9,kopf=.9,haar=.6,hut=1.8,band=.4,feder=1.2,floete=1.4,ratten=1.2,schwaenze=1.2,mantel=1.7,rumpf=1.4,umhang=1.3,gurt=.4,aermel=.9,stulpen=.5,faeuste=1.3,schuhe=.6)
+KNOCHEN=dict(griff=((0,-.05,1.70),'rumpf'),ratte=((.74,-.56,0),None))
+AN=dict(bodenratte='ratte',augen='kopf',eisenfuss='bein',taschen='huefte',kopf='kopf',haar='kopf',hut='kopf',band='kopf',feder='kopf',floete='griff',ratten='rumpf',schwaenze='huefte',mantel='huefte',rumpf='rumpf',umhang='rumpf',aermel='griff',stulpen='griff',faeuste='griff',schuhe='bein')
+GEW=dict(bodenratte=.7,augen=.15,eisenfuss=.5,taschen=.9,kopf=1.1,haar=.6,hut=1.8,band=.4,feder=1.2,floete=1.4,ratten=.8,schwaenze=.6,mantel=1.7,rumpf=1.4,umhang=1.3,aermel=.9,stulpen=.5,faeuste=1.3,schuhe=.6)
 KLEIN=('eisenfuss',)
 def HIEB(t): # spielt: wiegt sich mit der Flöte hin und her
     a=S(tau*t); b=S(2*tau*t); h=e(0,.2,t)-e(.8,1,t); return {'huefte':((0,3*a*h,6*a*h),(0,0,.03*abs(b)*h)),'rumpf':((-7*h+3*b*h,0,9*a*h),o3),'kopf':((-3*h,0,2*a*h),o3),'griff':((-3*h+2*b*h,0,2*a*h),o3),'beinR':((5*b*h,0,0),o3),'beinL':((-5*b*h,0,0),o3)}
+def _lauf(t): # kurze, schwere Schritte; der Fuß wird so weit gehoben, dass die Spitze nicht in den Boden taucht
+    a=S(tau*t); q=S(2*tau*t); k=math.cos(tau*t); h=.21*abs(a); return {'huefte':((4,3*a,5*a),(0,0,.03*abs(a))),'rumpf':((3,-2.5*a,-8*a),o3),'kopf':((-5,0,5*a),o3),'beinR':((14*a,0,0),(0,0,h+.06*max(0,k))),'beinL':((-14*a,0,0),(0,0,h+.06*max(0,-k))),'griff':((3*q,0,-2*a),(0,0,.03*abs(a))),'ratte':((0,0,6*a),(.34,-.10,.09*abs(q)))}
+CLIPS=dict(Laufen=(30,_lauf))

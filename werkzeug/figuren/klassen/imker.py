@@ -54,7 +54,9 @@ def kettenzug(x,y,z,P,g=.062,r=.028): # große Glieder entlang einer Punktfolge
     return d
 def glieder(P,l): # Kurve in gleich lange Glieder teilen
     P=np.array(P,float); s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; n=max(2,int(round(s_[-1]/l))); q=np.linspace(0,s_[-1],n+1); return np.c_[[np.interp(q,s_,P[:,i]) for i in range(3)]].T
-def totenkopf(x,y,z,p,k,w=0.): X,Y=rot(x-p[0],y-p[1],w); return schaedel(X/k,Y/k,(z-p[2])/k)*k
+def totenkopf(x,y,z,p,k,w=0.): # Schädel mit großen Höhlen und schmalem Kiefer
+    X,Y=rot(x-p[0],y-p[1],w); X,Y,W=X/k,Y/k,(z-p[2])/k; a=np.abs(X); d=ell(X,Y-.015,W-.035,(.108,.118,.098)); d=su(d,cap(a,Y,W,(.050,-.080,-.030),(.092,-.035,-.028),.024,.018),.015); d=su(d,box(X,Y+.055,W+.070,(.040,.042,.040),.02),.02); d=su(d,cap(a,Y,W,(.015,-.100,.034),(.085,-.072,.052),.020,.016),.010)
+    d=ss(d,ell(a-.047,Y+.098,W-.002,(.036,.062,.033)),.006); d=ss(d,np.maximum(np.maximum(a-.016+.25*(W+.045),np.abs(W+.045)-.020),Y+.06),.005); d=np.minimum(d,np.maximum(box(X,Y+.045,W+.135,(.034,.045,.020),.012),-9)); return np.maximum(d,-np.maximum(np.maximum(np.abs(np.abs(X)-.014)-.0045,np.abs(W+.100)-.022),Y+.07))*k
 def brand(x,z,L): # >0 außerhalb der Brandlöcher
     k=np.full(x.shape,9.,np.float32)
     for px,pz,q in L: k=np.minimum(k,np.hypot(x-px,(z-pz)*.8)-q+.018*s((x*1.3+z)*60)+.012*s((x-z)*85))
@@ -144,7 +146,7 @@ def kette2(x,y,z): # wenige große Glieder
     for i in range(6):
         W=z-1.345-i*.125; a,b=(X,Y) if i%2 else (Y,X); d=np.minimum(d,np.hypot(np.hypot(a,np.maximum(np.abs(W)-.035,0))-.052,b)-.025)
     d=np.minimum(d,np.minimum(cap(X,Y,z,(0,0,1.45),(0,0,2.06),.045),np.hypot(np.hypot(X,z-2.10)-.075,Y)-.032)); return d
-BI=((V(1.14,-.56,1.70),V(-.50,-.82,.22),1.25),(V(-.84,.10,3.00),V(-.35,-.90,.20),1.45)) # Ort, Blickrichtung, Größe
+BI=((V(1.14,-.56,1.70),V(-.50,-.82,.22),1.25),(V(-1.08,.10,3.00),V(-.35,-.90,.20),1.45)) # Ort, Blickrichtung, Größe
 def hornisse(x,y,z,i): p,ax,k=BI[i]; X,Y,W=lok(x,y,z,p,ax); return X/k,Y/k,W/k,k # W vorn, Y oben
 def hleib(X,Y,W): q=cl(-W-.05,0,1); Y2=Y+.10*q+.95*q*q; X2=X*1.0; r=np.hypot(X2,Y2)*np.cos(np.arctan2(Y2,X2)%(pi/4)-pi/8); return poly(r,W,[(-.3,-.56),(.03,-.56),(.095,-.44),(.150,-.30),(.140,-.18),(.05,-.08),(-.3,-.08)])*.8
 def hornissen(x,y,z,art): # 0 Leib, Stachel, Flügel; 1 Glutstreifen und Augen
@@ -157,7 +159,7 @@ def hornissen(x,y,z,art): # 0 Leib, Stachel, Flügel; 1 Glutstreifen und Augen
             th_=ell(X,Y-.02,W-.05,(.135,.130,.150)); th_=np.maximum(th_,.6*a+.8*Y-.115); q=np.minimum(q,th_); q=np.minimum(q,np.maximum(ell(X,Y-.01,W-.26,(.120,.110,.085)),.75*a+.66*(W-.26)-.085)); q=np.minimum(q,tube(a,Y,W,bez([(.05,-.06,.31),(.13,-.12,.38),(.02,-.17,.44)],14),lambda t:.032*(1-t)+.006)[0]); q=np.minimum(q,tube(a,Y,W,bez([(.04,.09,.30),(.09,.24,.36),(.17,.20,.52)],14),lambda t:.022*(1-t*.5))[0])
             for w0 in(-.06,.05,.15): K_=(.25,.06,w0*2.0); q=np.minimum(q,np.minimum(cap(a,Y,W,(.09,-.05,w0),K_,.030,.026),cap(a,Y,W,K_,(.31,-.24,w0*2.9),.028,.006)))
             for w,l,b in((1.02,.66,.13),(1.70,.46,.095)):
-                U,H=a-.05,W-.02; A,B=U*np.sin(w)-H*np.cos(w),U*np.cos(w)+H*np.sin(w); t=cl(A/l,0,1); br=b*(1.55*t**.55*(1-t)**.45+.02)-.022*np.abs(s(A*30))*t; fl=Y-.10-1.15*A+.65*A*A; ad=np.minimum(np.minimum(np.abs(B),np.abs(B-.45*b*t)),np.abs(br-np.abs(B))); q=np.minimum(q,np.maximum(np.maximum(np.abs(B)-br,np.abs(fl)*.72-.013-.012*step(.030,.010,ad)),np.maximum(-A,A-l))*.75)
+                U,H=a-.05,W-.02; A,B=U*np.sin(w)-H*np.cos(w),U*np.cos(w)+H*np.sin(w); t=cl(A/l,0,1); br=b*(1.75*t**.55*(1-t)**.75+.004)-.022*np.abs(s(A*30))*t; fl=Y-.10-1.15*A+.65*A*A; ad=np.minimum(np.minimum(np.abs(B),np.abs(B-.45*b*t)),np.abs(br-np.abs(B))); q=np.minimum(q,np.maximum(np.maximum(np.abs(B)-br,np.abs(fl)*.72-.013-.012*step(.030,.010,ad)),np.maximum(-A,A-l))*.75)
         d=np.minimum(d,q*k)
     return d*.9
 leiber=lambda x,y,z:hornissen(x,y,z,0)
@@ -165,16 +167,16 @@ streifen=lambda x,y,z:hornissen(x,y,z,1)
 def schloss(x,y,z): # Wabenschnalle
     X,Y,W=x+.04,y+.61,z-1.10; h=np.maximum(np.abs(W),.5*np.abs(W)+.866*np.abs(X)); d=np.maximum(np.abs(Y)-.045,h-.165); d=ss(d,np.maximum(np.maximum(hexa(X,W,.125)*-1+.018,h-.135),Y+.012),.005); return d
 E_,G_=bund((panzer,[(-1.62,1.56),(-.70,.60),(.92,2.46)]),(brustplatte,[(-.50,.50),(-.66,-.10),(1.06,1.74)]),(reifen,[(-.92,.92),(-.04,1.78),(1.00,2.12)]))
-T={'hut':(hut,[(-1.10,1.10),(-1.10,1.06),(Z-.16,Z+.86)],.0100,'stroh'),'hutreif':(hutreif,[(-.92,.92),(-.92,.90),(Z+.0,Z+.78)],.0095,'silber'),'band':(band,[(-.76,.76),(-.94,.66),(.30,1.24)],.0100,'rot'),'schleier':(schleier,[(-.64,.64),(-.66,.62),(Z-.60,Z+.27)],.0085,'silber'),'kopf':(kopfd,[(-.36,.36),(-.50,.36),(Z-.56,Z+.26)],.0100,'holz'),'augen':(augen,[(-.30,.30),(-.48,-.26),(Z-.26,Z-.02)],.0080,'glut'),'honig':(honig,[(.10,1.26),(-.10,.94),(1.36,3.34)],.0100,'glut'),
-'cape':(cape,[(-1.18,1.18),(-1.0,1.04),(.36,1.80)],.0105,'stoff'),'kittel':(kittel,[(-.96,.96),(-.92,.92),(.10,1.92)],.0110,'leder'),'panzer':(E_,G_,.0100,'silber'),'schaedel':(schaedelchen,[(-.60,.76),(-.96,-.40),(.74,1.20)],.0080,'knochen'),'aermel':(aermel,[(-1.44,1.30),(-.44,.32),(1.04,1.84)],.0110,'leder'),'handschuh':(handschuh,[(-1.52,1.36),(-.86,.42),(.84,2.06)],.0090,'stoff'),'stiefel':(stiefel,[(-.74,.74),(-.80,.34),(-.01,.70)],.0100,'stoff'),
+T={'hut':(hut,[(-1.10,1.10),(-1.10,1.06),(Z-.16,Z+.86)],.0100,'stroh'),'hutreif':(hutreif,[(-.92,.92),(-.92,.90),(Z+.0,Z+.78)],.0095,'silber'),'band':(band,[(-.76,.76),(-.94,.66),(.30,1.24)],.0100,'gruen'),'schleier':(schleier,[(-.64,.64),(-.66,.62),(Z-.60,Z+.27)],.0085,'silber'),'kopf':(kopfd,[(-.36,.36),(-.50,.36),(Z-.56,Z+.26)],.0100,'holz'),'augen':(augen,[(-.30,.30),(-.48,-.26),(Z-.26,Z-.02)],.0080,'glut'),'honig':(honig,[(.10,1.26),(-.10,.94),(1.36,3.34)],.0100,'glut'),
+'cape':(cape,[(-1.18,1.18),(-1.0,1.04),(.36,1.80)],.0105,'stoff'),'kittel':(kittel,[(-.96,.96),(-.92,.92),(.10,1.92)],.0110,'leder'),'panzer':(E_,G_,.0100,'silber'),'schaedel':(schaedelchen,[(-.60,.76),(-.98,-.38),(.70,1.22)],.0080,'knochen'),'aermel':(aermel,[(-1.44,1.30),(-.44,.32),(1.04,1.84)],.0110,'leder'),'handschuh':(handschuh,[(-1.52,1.36),(-.86,.42),(.84,2.06)],.0090,'stoff'),'stiefel':(stiefel,[(-.74,.74),(-.80,.34),(-.01,.70)],.0100,'stoff'),
 'korb':(korb,[(-.86,.86),(.02,1.72),(.74,3.24)],.0110,'stroh'),'waben':(waben,[(.04,1.34),(.0,1.0),(2.06,3.42)],.0095,'bronze'),'fass':(fass,[(-1.58,-.90),(-.78,-.10),(.32,1.40)],.0085,'bronze'),'feuer':(feuer,[(-1.50,-.98),(-.70,-.18),(.60,.96)],.0100,'glut'),'kette':(*bund((kette2,[(-1.38,-1.10),(-.58,-.30),(1.24,2.24)]),(armschienen,[(-1.62,1.62),(-.74,.50),(.92,2.10)])),.0090,'silber'),
-'leiber':(leiber,[(-2.05,2.20),(-1.50,1.30),(.60,3.95)],.0105,'dunkel'),'streifen':(streifen,[(-1.40,1.70),(-1.20,1.2),(1.00,3.50)],.0105,'glut'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.013,'fels')}
+'leiber':(leiber,[(-2.30,2.20),(-1.50,1.30),(.60,3.95)],.0105,'dunkel'),'streifen':(streifen,[(-1.50,1.70),(-1.20,1.2),(1.00,3.50)],.0105,'glut'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.013,'fels')}
 # --- BLENDER ---
 AN=dict(hut='kopf',band='rumpf',schleier='kopf',kopf='kopf',augen='kopf',honig='rumpf',feuer='fass',cape='rumpf',kittel='huefte',aermel='arm',handschuh='arm',stiefel='bein',schaedel='huefte',panzer='rumpf',hutreif='kopf',korb='rumpf',waben='rumpf',fass='fass',kette='arm',leiber='hand',streifen='hand')
 GEW=dict(hut=2.2,band=.8,schleier=1.8,kopf=.3,augen=.1,honig=.7,feuer=.2,cape=1.4,kittel=1.0,aermel=.4,handschuh=1.2,stiefel=.5,schaedel=.6,panzer=2.6,hutreif=1.4,korb=2.0,waben=1.4,fass=1.0,kette=.7,leiber=1.4,streifen=.6)
 KLEIN=('kopf',)
 # handR trägt hier die fliegende Biene (x<0), die andere sitzt auf dem linken Arm
-KNOCHEN=dict(handR=((-.80,.16,2.98),'rumpf'),armR=((-.62,.02,1.60),'rumpf'),fass=((-1.24,-.44,1.74),'armR'))
+KNOCHEN=dict(handR=((-1.08,.10,3.00),'rumpf'),armR=((-.62,.02,1.60),'rumpf'),fass=((-1.24,-.44,1.74),'armR'))
 def HIEB(t): # Rauchfass zurückschwingen und nach vorn schleudern
     a=e(0,.36,t)-e(.36,.54,t); w=e(.36,.54,t)-e(.68,1,t)
     return {'huefte':((0,0,10*a-12*w),(0,0,-.02*w)),'rumpf':((-6*a+9*w,0,10*a-14*w),o3),'kopf':((4*a-5*w,0,-8*a+10*w),o3),'armR':((28*a-34*w,0,0),o3),'fass':((30*a-48*w,0,0),o3),'armL':((-8*a+10*w,0,0),o3),'handR':((14*w,0,0),(0,-.45*w,-.12*w))}

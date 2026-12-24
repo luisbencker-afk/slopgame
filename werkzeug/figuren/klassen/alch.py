@@ -171,12 +171,11 @@ def korb(x,y,z): # Bronzekorb und Schädelplakette
     d=np.minimum(d,np.maximum(np.abs(e-.016)-.026,np.abs(W-.285)-.030)); d=np.minimum(d,np.maximum(dreh(r,W,FP)-.022+.010*step(-.2,.2,s(phi*12)),np.abs(W-.51)-.060)); d=np.minimum(d,np.maximum(np.abs(e-.012)-.020,np.abs(W-.395)-.016)); d=np.minimum(d,niete(r,W,phi,14,.325,.09,.017)); U,O,A=lok(X,Y,W,(-.02,-.318,.045),(-.06,-1,.05)); q=np.hypot(U,O); d=np.minimum(d,np.maximum(q-.128+.010*step(-.2,.2,s(np.arctan2(O,U)*10)),np.abs(A)-.030)); d=ss(d,np.maximum(q-.098,-A+.012),.005); d=np.minimum(d,schaedel(U/.86,-(A-.030)/.86,(O-.016)/.86)*.86); return d+hammer(x,y,z,.002)
 def lunte(x,y,z): # Lappen im Hals, hängt über
     X,Y,W,r,phi=fl(x,y,z); d=np.maximum(r-.088-.020*np.abs(s(phi*4+W*20)),np.abs(W-.58)-.075); P=bez([(.02,-.05,.62),(.16,-.12,.70),(.20,-.15,.45),(.16,-.18,.30)],26); q,t=tube(X,Y,W,P,lambda t:.050+.030*t); d=su(d,q+.016*np.abs(s(np.arctan2(Y-P[-1][1],X-P[-1][0])*3+t*14)),.02); return np.maximum(d,.31+.03*s(X*70)-W)*.8
-def flamme(x,y,z): # verdrehter Kern mit tiefen Furchen, Zungen lösen sich entlang des Dralls
-    X,Y,W,_,_=fl(x,y,z); X,Y,W=X/1.42,Y/1.42,(W-.56)/1.20+.56; u=cl((W-.53)/.74,0,1); X0=X-.075*s(u*6.0)*u**.6; Y0=Y-.03*s(u*5+1)*u; r=np.hypot(X0,Y0); phi=np.arctan2(Y0,X0); g=1-np.abs(s(phi*3-u*7.5+.6*s(u*7)))**.7; g2=1-np.abs(s(phi*5-u*12+1))**.8
-    R=.70*u**.55*(1-u)**1.55*(.30+.62*g+.14*g2)+.003; d=np.maximum((r-R)*.50,np.maximum(.535-W,W-1.268)*.8)
-    for w,h,l,a in((-2.7,.58,.46,.125),(-1.7,.56,.34,.105),(-.8,.60,.42,.120),(.2,.57,.52,.135),(1.2,.60,.40,.120),(2.4,.58,.50,.125),(-2.2,.74,.30,.085),(-.2,.78,.32,.080)):
-        l=l*1.25; tt=np.linspace(0,1,70); w2=w+1.5*tt; ab=(.045+(a+.03)*np.sin(np.minimum(tt*2.6,pi/2))+.05*tt**3-.055*np.sin(tt*pi)**2*(tt>.5))*1.0; B=np.c_[ab*np.cos(w2),ab*np.sin(w2),h+l*tt]; e,T=tube(X,Y,W,B,lambda t:.050*(1-t)**1.05+.002); q=np.clip((T*69).astype(int),0,69); quer=np.abs(-(X-B[q,0])*np.sin(w2[q])+(Y-B[q,1])*np.cos(w2[q])); d=su(d,e+.75*quer-.004,.008)
-    return d*1.05
+def flamme(x,y,z): # wenige große Zungen, zu einem Drall verschmolzen, mit scharfen Graten und langen Spitzen
+    X,Y,W,_,phi=fl(x,y,z); X,Y,W=X/1.42,Y/1.42,(W-.56)/1.20+.56; r=np.hypot(X,Y); d=np.full(x.shape,9.,np.float32)
+    for P,k in(([(0,0,.52),(.17,-.03,.76),(-.21,.02,.92),(.09,.0,1.33)],.135),([(-.03,-.02,.54),(-.22,-.06,.72),(-.10,-.05,.86),(-.24,-.03,1.14)],.100),([(.03,-.03,.54),(.23,-.06,.68),(.12,-.07,.82),(.25,-.03,1.04)],.094),([(.01,.04,.54),(.05,.21,.74),(-.05,.11,.86),(.04,.24,1.12)],.080),([(0,-.04,.54),(-.05,-.20,.70),(.09,-.12,.80),(-.02,-.22,1.02)],.070)):
+        B=bez(P,90); q,T=tube(X,Y,W,B,lambda t:k*(1-t)**1.15*(.45+2.0*t**.6*(1-t)+.35*(1-t))+.002); d=su(d,q,.016)
+    ri=np.abs(s(phi*2.5+W*12+1.1*s(W*8))); return (d+.050*(1-ri)**1.1*step(1.2,.80,W)*step(.02,.08,r)*step(.21,.13,r)-.008)*.9
 # --- linke Hand: Kolben, kopfüber am Hals gehalten
 def kolben(x,y,z):
     X,Y,W=x-GL[0],y-GL[1],z-GL[2]; r=np.hypot(X,Y); phi=np.arctan2(Y,X); n=7; return dreh(r*np.cos((phi%(2*pi/n))-pi/n)*1.06,W,[(.190,-.56),(.215,-.53),(.210,-.48),(.095,-.23),(.075,-.16),(.075,.22),(.10,.23),(.10,.265)])-.006
@@ -262,7 +261,7 @@ T['aermel']=(*bund((aermel,[(-1.46,1.26),(-.50,.34),(.96,2.02)])),0.011,'stoff')
 T['stulpen']=(*bund((stulpen,[(-1.52,1.30),(-.58,.36),(.90,2.02)]),(handL,[(.70,1.24),(-.78,-.26),(.86,1.36)])),0.0095,'leder')
 T['armreif']=(*bund((reif,[(-1.52,1.34),(-.60,.38),(.98,2.02)]),(kolbenband,[(.68,1.24),(-.78,-.22),(.56,1.50)]),(knoechel,[(.70,1.10),(-.82,-.40),(.90,1.36)])),0.0085,'bronze')
 T['handR']=(*bund((handR,[(-1.84,-.92),(-.66,.26),(1.80,2.50)])),0.0085,'leder')
-T['flasche']=(*bund((flasche,[(-1.74,-1.00),(-.62,.16),(2.00,2.92)]),(flamme,[(-2.02,-1.00),(-.72,.28),(2.74,3.78)])),0.0085,'glut')
+T['flasche']=(*bund((flasche,[(-1.74,-1.00),(-.62,.16),(2.00,2.92)]),(flamme,[(-2.02,-1.00),(-.76,.34),(2.70,3.86)])),0.0085,'glut')
 T['korb']=(*bund((korb,[(-1.76,-.98),(-.66,.18),(2.00,2.96)]),(knoechel,[(-1.86,-.90),(-.70,.24),(1.80,2.50)])),0.008,'bronze')
 T['lunte']=(*bund((lunte,[(-1.72,-1.02),(-.56,.10),(2.54,3.08)])),0.0085,'stoff')
 T['kolben']=(*bund((kolben,[(.70,1.22),(-.76,-.24),(.50,1.42)])),0.0085,'glas')

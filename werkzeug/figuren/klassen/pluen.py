@@ -8,7 +8,7 @@ def kr(v): Y,W=rot(v[1],v[2],KW); return V(v[0],Y,W)
 def kopfform(a,y,z): # kantige Grundform aus Ebenen
     d=ell(a,y,z,(.37,.40,.44)); d=np.maximum(d,a*.80-y*.60-.375); d=np.maximum(d,a*.90+.0*y-z*.30-.375); d=np.maximum(d,a*.42-y*.86-.345); return np.maximum(d,-y*.80+z*.60-.375)
 def auge(a,z): ez=z-(-.050+a*.42); u=a-.180; return np.maximum(np.maximum(ez-.050,-(ez+.085-.30*np.abs(u))),np.abs(u)-.138)
-def glutaugen(x,y,z): x,y,z=kl(x,y,z); a=np.abs(x); g=kopfform(a,y,z); return np.maximum(np.maximum(auge(a,z)-.004,g+.075+.25*np.abs(z+.05-a*.42)),-g-.19)
+def glutaugen(x,y,z): x,y,z=kl(x,y,z); a=np.abs(x); g=kopfform(a,y,z); return np.maximum(np.maximum(auge(a,z)-.004,g+.050+.20*np.abs(z+.05-a*.42)),-g-.19)
 def maske(x,y,z): # Eisenschädel: Brauenbalken, Nasenloch, Reißzähne
     x,y,z=kl(x,y,z); a=np.abs(x); g=kopfform(a,y,z); g=np.maximum(g,a*.62-y*.62-z*.48-.455) ; g=g+.030*step(.0,.05,np.maximum(np.abs(z+.02)-.10,0)*0+cl(.31-a,0,.05)*0)
     d=np.maximum(g,y-.02); zack=.045*np.abs(((a/.13+.5)%1)-.5)*2; d=np.maximum(d,-(z+.40-a*.42+zack)); d=np.maximum(d,z-.27+.10*np.abs(((x/.17+.3)%1)-.5))

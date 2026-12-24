@@ -6,16 +6,16 @@ GS=einh(V(-.10,-.05,1)); GL=einh(V(.35,.10,.94)) # Spießachse, Griff am Schild
 def _gl(x,y,z): # Glocke mit Nackenschirm
     a=np.abs(x); zz=z-Z; d=ell(a+.02,y-.02,zz-.03,(.385,.43,.44)); d=su(d,box(a*.92,y+.06,zz+.20,(.325,.34,.26),.12),.08); n=ell(x,y-.16,zz+.36,(.40,.42,.16)); return su(d,n,.08)
 def _schl(x,z): # T-förmiger Sehschlitz, innen < 0
-    a=np.abs(x); zz=z-Z; au=np.maximum(np.abs(zz+.020-(a-.17)*.32)-.070*(1-.55*cl(np.abs(a-.16)/.17,0,1)**2),np.abs(a-.165)-.145); sp=np.maximum(a-(.030+.075*step(-.12,-.50,zz)),zz+.05); return np.minimum(au,sp)
+    a=np.abs(x); zz=z-Z; au=np.maximum(np.abs(zz+.020-(a-.17)*.32)-.088*(1-.55*cl(np.abs(a-.16)/.18,0,1)**2),np.abs(a-.170)-.155); sp=np.maximum(a-(.030+.075*step(-.12,-.50,zz)),zz+.05); return np.minimum(au,sp)
 def helm(x,y,z):
     a=np.abs(x); zz=z-Z; d=_gl(x,y,z); vorn=step(.05,-.15,y); d=np.maximum(d,-(zz+.40+vorn*(.16*step(.30,.06,a)-.04))); e=_schl(x,z)
     d=su(d,np.maximum(np.maximum(d-.032,np.abs(e-.030)-.026),y+.05),.008) # Wulstrand um die Augen
     nas=np.maximum(np.maximum(a-(.034+.03*step(-.05,.25,zz)),d-.055),np.maximum(y,-(zz+.18))); 
     d=np.maximum(d,-np.maximum(e,y+.10)); d=su(d,nas,.012); br=np.abs(zz-.125-.42*np.maximum(a-.05,0)*step(.34,.1,a))-.026; d=su(d,np.maximum(np.maximum(d-.040,br),y-.0),.010)
     o=np.minimum(9,np.abs(np.hypot(y-.10,zz+.02)-.17)-.012); d=d+.016*step(.012,0,o)*(a>.25)+.016*step(.012,0,np.abs(np.hypot(y-.10,zz+.02)-.09)-.012)*(a>.25)
-    d=np.maximum(d,-ell(x,y-.02,zz+.05,(.31,.35,.40))); return d+.030*np.maximum(0,noise(x,y,z,8,41)-.25)+hammer(x,y,z,.005)+narben(x,y,z,34,5,[(-.42,.42),(-.5,.1),(-.35+Z,.45+Z)],.2,.010,.013)
+    d=np.maximum(d,-ell(x,y-.02,zz+.05,(.31,.35,.40))); return d+.030*np.maximum(0,noise(x,y,z,8,41)-.25)+hammer(x,y,z,.002)+narben(x,y,z,20,5,[(-.42,.42),(-.5,.1),(-.35+Z,.45+Z)],.2,.010,.013)
 def gesicht(x,y,z): return ell(x,y-.04,z-Z+.04,(.27,.27,.36))
-def augen(x,y,z): a=np.abs(x); return ell(a-.135,y+.235,z-Z+.022-(a-.135)*.35,(.062,.035,.022))
+def augen(x,y,z): a=np.abs(x); return ell(a-.150,y+.225,z-Z+.018-(a-.15)*.40,(.092,.050,.040))
 def _kamm(y,zz): # Kamm um die Glocke: Winkel (Stirn 2.35 bis Nacken -.75), Abstand, Außenrand
     th=np.arctan2(zz-.02,y-.06); return th,np.hypot(y-.06,zz-.02),np.interp(th,[-.75,.1,.9,1.6,2.1,2.35],[.98,1.02,1.08,1.02,.88,.74]),-.75,2.35
 def kamm(x,y,z): # Rosshaar: fächerförmige Büschel mit gezacktem Rand
@@ -34,7 +34,7 @@ def _leib(x,y,z): t=cl((z-1.1)/.6,0,1); return (np.sqrt((x/(.44+.10*t))**2+((y+.
 def brust(x,y,z): # Bronzepanzer mit scharfem Grat und Bauchschienen
     a=np.abs(x); e=_leib(x,y,z); e=su(e,np.maximum(ell(a-.19,y+.24,z-1.56,(.25,.20,.20)),-1),.06); d=np.maximum(e,np.abs(z-1.45)-.40); d=np.maximum(d,-(z-1.86+.0)-9)
     for i in range(3): zi=1.36-.10*i-.10*a; b=np.maximum(np.maximum(e-.040+.030*cl((zi-z)/.10,0,1)*-1,np.abs(z-zi+.045)-.050),-9); d=su(d,b,.004); d=d+.014*step(.012,0,np.abs(z-zi-.006))
-    d=su(d,np.maximum(np.maximum(e-.050,a-.030),np.maximum(y,np.abs(z-1.53)-.24)),.014); u=np.abs(np.hypot(a-.20,(z-1.585))-.105)-.014; d=np.where(y<0,d+.018*step(.014,0,u),d); return d+hammer(x,y,z,.004)+narben(x,y,z,18,4,[(-.45,.45),(-.55,-.2),(1.1,1.8)],.2,.010,.013)
+    d=su(d,np.maximum(np.maximum(e-.050,a-.030),np.maximum(y,np.abs(z-1.53)-.24)),.014); u=np.abs(np.hypot(a-.20,(z-1.585))-.105)-.014; d=np.where(y<0,d+.018*step(.014,0,u),d); return d+hammer(x,y,z,.0015)+narben(x,y,z,14,4,[(-.45,.45),(-.55,-.2),(1.1,1.8)],.2,.010,.013)
 def kragen(x,y,z): # grober Fellkragen in breiten Spitzen
     d=leer(x)
     for i,(n,z0,R,L,w) in enumerate(((11,1.80,.36,.40,.17),(9,1.88,.30,.34,.16))):
@@ -60,7 +60,7 @@ def schulter(x,y,z): # drei breite Bronzeschienen, jede mit Grat und Spitze
     for i in range(3):
         X,W=rot(a-.62-.085*i,z-1.70+.135*i,.28); R=(.300-.004*i,.335-.008*i,.290-.01*i); e=ell(X,y,W,R); ph=np.arctan2(y,X+.10); fl=.115*cl((.10-W)/.22,0,1.3)**2; sp=-.02+.10*step(.55,0,np.abs(ph)); k=W+sp; e=e-fl+.026*step(.16,.04,np.abs(((ph*2.6+.5)%1)-.5))*step(.02,.06,k); q=np.maximum(np.maximum(np.abs(e)-.024,-k*.85),-(X+.16)); q=su(q,np.maximum(np.maximum(np.abs(e-.012)-.030,np.abs(k-.024)-.022),-(X+.16)),.010); q=su(q,np.maximum(np.maximum(np.abs(e-.018)-.030,np.abs(y)-.020),np.maximum(-k*.85,-(X+.05))),.014); d=np.minimum(d,q)
     for yy,zz,L in((0,2.0,.34),(-.20,1.92,.24),(.20,1.92,.24)): d=su(d,cap(a,y,z,(.70,yy,zz-.06),(.80+.4*L,yy*1.5,zz+L*.8),.070,.004),.025)
-    return d+hammer(x,y,z,.006)+narben(a,y,z,26,9,[(.6,1.2),(-.4,.1),(1.3,2.0)],.2,.010,.014)
+    return d+hammer(x,y,z,.002)+narben(a,y,z,16,9,[(.6,1.2),(-.4,.1),(1.3,2.0)],.2,.010,.014)
 # --- Arme
 def _arme():
     for S_,H in((V(-.68,.0,1.60),HR),(V(.68,.0,1.60),HL)): yield S_,V(H[0]*1.04,.10,1.28),H+V(0,.11,.0),H
@@ -111,17 +111,17 @@ def schild(x,y,z): # Holzbohlen mit Kerben
 def beschlag(x,y,z): # Rand, Speichen, spitzer Buckel
     X,Y,W,r=sk(x,y,z); w=np.arctan2(W,X); d=np.maximum(np.abs(Y)-.058,np.abs(r-.430)-.048); d=su(d,np.maximum(np.abs(Y+.02)-.060,np.abs(np.abs(r-.430)-.034)-.014),.008); d=d+.016*step(.10,.03,np.abs(((w/(2*np.pi)*12)%1)-.5))*(np.abs(r-.43)<.024)
     q=np.abs((((w/(2*np.pi)*4+.5)%1)-.5)*2*np.pi/4*r); sp=np.maximum(np.maximum(q-.028-.10*(r-.20)*(r-.2)*4,np.abs(Y+.02)-.042),np.abs(r-.27)-.17); d=su(d,sp,.012); bu=np.maximum(np.abs(Y+.03)-.045,r-.185); h=cl(1-r/.16,0,1); bu=su(bu,np.maximum(-Y-.05-.24*h**1.25-.02*np.abs(s(w*4))*(h<.9),np.maximum(r-.16,Y))*.6,.012); return np.minimum(d,bu)
-T={'helm':(helm,[(-.56,.56),(-.62,.68),(Z-.62,Z+.62)],.009,'bronze'),'gesicht':(gesicht,[(-.3,.3),(-.3,.36),(1.72,2.5)],.012,'dunkel'),'augen':(augen,[(-.22,.22),(-.30,-.18),(2.08,2.22)],.008,'glut'),'kamm':(kamm,[(-.18,.18),(-.90,1.24),(1.30,3.36)],.009,'rot'),'kammschiene':(kammschiene,[(-.18,.18),(-.60,.72),(1.70,2.80)],.009,'silber'),
-'bart':(bart,[(-.60,.60),(-.92,-.1),(1.02,2.10)],.0085,'fell'),'brust':(brust,[(-.62,.62),(-.58,.52),(1.02,1.88)],.009,'dunkel'),'kragen':(kragen,[(-1.0,1.0),(-.86,.86),(1.34,2.10)],.010,'fell'),'rock':(rock,[(-.86,.86),(-.82,.82),(.42,1.14)],.009,'silber'),'unterrock':(unterrock,[(-.90,.90),(-1.0,.86),(.26,1.12)],.010,'rot'),
+T={'helm':(helm,[(-.56,.56),(-.62,.68),(Z-.62,Z+.62)],.009,'bronze'),'gesicht':(gesicht,[(-.3,.3),(-.3,.36),(1.72,2.5)],.012,'dunkel'),'augen':(augen,[(-.27,.27),(-.32,-.14),(2.06,2.26)],.008,'glut'),'kamm':(kamm,[(-.18,.18),(-.90,1.24),(1.30,3.36)],.009,'blau'),'kammschiene':(kammschiene,[(-.18,.18),(-.60,.72),(1.70,2.80)],.009,'silber'),
+'bart':(bart,[(-.60,.60),(-.92,-.1),(1.02,2.10)],.0085,'fell'),'brust':(brust,[(-.62,.62),(-.58,.52),(1.02,1.88)],.009,'dunkel'),'kragen':(kragen,[(-1.0,1.0),(-.86,.86),(1.34,2.10)],.010,'fell'),'rock':(rock,[(-.86,.86),(-.82,.82),(.42,1.14)],.009,'silber'),'unterrock':(unterrock,[(-.90,.90),(-1.0,.86),(.26,1.12)],.010,'blau'),
 'guertel':(guertel,[(-.62,.62),(-.56,.56),(1.0,1.24)],.0085,'leder'),'schnalle':(schnalle,[(-.24,.24),(-.74,-.42),(.90,1.32)],.008,'bronze'),'schulter':(schulter,[(-1.36,1.36),(-.60,.60),(1.10,2.36)],.0095,'dunkel'),'aermel':(aermel,[(-1.32,1.24),(-.60,.36),(1.0,1.86)],.010,'stoff'),'schiene':(schiene,[(-1.42,1.30),(-.60,.50),(.98,1.60)],.0085,'dunkel'),'haende':(haende,[(-1.32,1.20),(-.76,-.24),(.98,1.50)],.0085,'leder'),
 'bein':(bein,[(-.56,.56),(-.3,.3),(.24,1.26)],.012,'stoff'),'stiefel':(stiefel,[(-.70,.70),(-.76,.34),(-.01,.68)],.009,'leder'),'beinschiene':(beinschiene,[(-.76,.76),(-.86,.10),(-.01,.96)],.0085,'dunkel'),
-'schaft':(schaft,[(-1.34,-.80),(-.66,-.22),(.02,2.98)],.0085,'eiche'),'spiess':(spiess,[(-1.78,-.62),(-.72,-.24),(-.10,3.92)],.0085,'silber'),'wimpel':(wimpel,[(-2.0,-.90),(-.90,-.20),(1.80,2.80)],.009,'rot'),'schild':(schild,[(.42,1.60),(-1.2,-.30),(.70,1.74)],.009,'eiche'),'beschlag':(beschlag,[(.40,1.64),(-1.32,-.30),(.66,1.78)],.0085,'silber'),'sockel':T['sockel']}
+'schaft':(schaft,[(-1.34,-.80),(-.66,-.22),(.02,2.98)],.0085,'eiche'),'spiess':(spiess,[(-1.78,-.62),(-.72,-.24),(-.10,3.92)],.0085,'silber'),'wimpel':(wimpel,[(-2.0,-.90),(-.90,-.20),(1.80,2.80)],.009,'blau'),'schild':(schild,[(.42,1.60),(-1.2,-.30),(.70,1.74)],.009,'eiche'),'beschlag':(beschlag,[(.40,1.64),(-1.32,-.30),(.66,1.78)],.0085,'silber'),'sockel':T['sockel']}
 T['gesicht']=(T['gesicht'][0],T['gesicht'][1],.012,'dunkel'); T['kammschiene']=(*T['kammschiene'][:3],'dunkel')
 zus('brust','schulter'); zus('kammschiene','gesicht')
 # --- BLENDER ---
 AN=dict(augen='kopf',kamm='kopf',kammschiene='kopf',bart='kopf',kragen='rumpf',rock='huefte',unterrock='huefte',aermel='arm',beinschiene='bein',schaft='handR',spiess='handR',wimpel='handR')
 KNOCHEN=dict(handR=((-1.04,-.34,1.24),'armR'))
-GEW=dict(helm=1.8,augen=.1,kamm=1.4,kammschiene=.5,bart=.7,brust=2.8,kragen=1.3,rock=2.2,unterrock=.8,guertel=.4,schnalle=.4,aermel=.4,schiene=1.1,haende=1.0,stiefel=.9,beinschiene=.8,schaft=.4,spiess=1.0,wimpel=.6,schild=.6,beschlag=1.4)
+GEW=dict(helm=3.92,augen=0.19,kamm=2.29,bart=0.79,kragen=1.57,rock=3.27,unterrock=1.54,guertel=0.83,schnalle=0.58,aermel=0.88,schiene=1.35,haende=1.22,bein=0.69,stiefel=1.88,beinschiene=1.09,schaft=0.71,spiess=1.79,wimpel=0.67,schild=0.6,beschlag=1.59,brust=4.5,kammschiene=0.88)
 KLEIN=('bein','schnalle')
 def HIEB(t): # ausholen, weiter Stich nach vorn
     z_=e(0,.35,t)-e(.45,.60,t); h=e(.42,.58,t)-e(.75,1,t); return {'huefte':((0,0,0),(0,.10*z_-.28*h,0)),'rumpf':((6*h,0,-16*z_+14*h),(0,0,0)),'armR':((0,0,0),(0,.22*z_-.35*h,.12*h)),'handR':((78*h+30*z_,0,0),(0,0,0))}

@@ -54,7 +54,9 @@ def kettenzug(x,y,z,P,g=.062,r=.028): # große Glieder entlang einer Punktfolge
     return d
 def glieder(P,l): # Kurve in gleich lange Glieder teilen
     P=np.array(P,float); s_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; n=max(2,int(round(s_[-1]/l))); q=np.linspace(0,s_[-1],n+1); return np.c_[[np.interp(q,s_,P[:,i]) for i in range(3)]].T
-def totenkopf(x,y,z,p,k,w=0.): X,Y=rot(x-p[0],y-p[1],w); return schaedel(X/k,Y/k,(z-p[2])/k)*k
+def totenkopf(x,y,z,p,k,w=0.): # Schädel mit großen Höhlen und schmalem Kiefer
+    X,Y=rot(x-p[0],y-p[1],w); X,Y,W=X/k,Y/k,(z-p[2])/k; a=np.abs(X); d=ell(X,Y-.015,W-.035,(.108,.118,.098)); d=su(d,cap(a,Y,W,(.050,-.080,-.030),(.092,-.035,-.028),.024,.018),.015); d=su(d,box(X,Y+.055,W+.070,(.040,.042,.040),.02),.02); d=su(d,cap(a,Y,W,(.015,-.100,.034),(.085,-.072,.052),.020,.016),.010)
+    d=ss(d,ell(a-.047,Y+.098,W-.002,(.036,.062,.033)),.006); d=ss(d,np.maximum(np.maximum(a-.016+.25*(W+.045),np.abs(W+.045)-.020),Y+.06),.005); d=np.minimum(d,np.maximum(box(X,Y+.045,W+.135,(.034,.045,.020),.012),-9)); return np.maximum(d,-np.maximum(np.maximum(np.abs(np.abs(X)-.014)-.0045,np.abs(W+.100)-.022),Y+.07))*k
 def brand(x,z,L): # >0 außerhalb der Brandlöcher
     k=np.full(x.shape,9.,np.float32)
     for px,pz,q in L: k=np.minimum(k,np.hypot(x-px,(z-pz)*.8)-q+.018*s((x*1.3+z)*60)+.012*s((x-z)*85))
@@ -72,7 +74,7 @@ def bart(x,y,z): # dünne, verfilzte Strähnen unter dem Gitter
     for i,(px,l,w) in enumerate(((-.21,.34,.050),(-.12,.56,.062),(-.02,.44,.055),(.07,.68,.066),(.17,.40,.052),(.24,.26,.042))):
         yy=-.40+px*px*2.5; P=bez([(px*.9,yy+.08,-.32),(px*1.15,yy-.34,-.36-l*.2),(px*.8+.05*(-1)**i,yy-.46,-.40-l*.6),(px*.9-.05*(-1)**i,yy-.36,-.36-l)],30); q,T=tube(x,y,zz,P,lambda t:w*(1-t)**.55*min(1,.7+t)+.004); d=su(d,q+.016*np.abs(s(np.arctan2(y-yy+.2,x-px)*3+T*16))*(1-T),.006)
     return d
-def augen(x,y,z): a=np.abs(x); zz=z-Z; return ell(a-.130,y+.290,zz+.030-(a-.13)*.35,(.062,.050,.036))
+def augen(x,y,z): a=np.abs(x); zz=z-Z; return ell(a-.130,y+.290,zz+.030-(a-.13)*.35,(.076,.052,.046))
 def eisen(x,y,z): # Nagelkrone, Riemen und Maulkorb
     a=np.abs(x); zz=z-Z; e=ell(x,y+.02,zz-.06,(.335,.36,.36)); b=np.abs(zz-.235+.10*(y+.02))-.055; d=np.maximum(np.abs(e-.020)-.040,b)
     for i in range(9):
@@ -150,11 +152,11 @@ def schuhe(x,y,z): # Sandalenstiefel
     for yy in(-.44,-.26): d=su(d,np.maximum(ell(a,y+.20,z-.09,(.225,.43,.205)),np.abs(y-yy)-.045),.006)
     return np.minimum(np.maximum(d,.05-z),e)-leder(x,y,z,.005)
 E_,G_=bund((panzer,[(-1.72,1.72),(-.74,.60),(.92,2.56)]),(bauch,[(-.60,.60),(-.82,-.20),(1.06,1.66)]))
-T={'kopf':(kopf,[(-.42,.42),(-.56,.42),(Z-.62,Z+.46)],.0080,'haut'),'augen':(augen,[(-.24,.24),(-.40,-.20),(Z-.10,Z+.06)],.0080,'glut'),'bart':(bart,[(-.40,.40),(-.98,-.20),(Z-1.10,Z-.24)],.0080,'holz'),'korb':(eisen,[(-.62,.62),(-.70,.62),(Z-.50,Z+.58)],.0085,'silber'),
-'kutte':(kutte,[(-1.0,1.0),(-.96,.96),(.04,1.94)],.0110,'leder'),'kragen':(kragen,[(-1.06,1.06),(-1.02,.88),(1.10,1.98)],.0100,'stoff'),'riemen':(strick,[(-.76,.76),(-.74,.70),(.94,1.20)],.0090,'holz'),'ketten':(gliederkette,[(-.80,1.40),(-.98,.94),(.44,3.80)],.0100,'silber'),'schaedel':(schaedelchen,[(-.68,.72),(-.98,-.48),(.62,1.08)],.0080,'knochen'),
+T={'kopf':(kopf,[(-.42,.42),(-.56,.42),(Z-.62,Z+.46)],.0080,'haut'),'augen':(augen,[(-.26,.26),(-.40,-.20),(Z-.10,Z+.06)],.0080,'glut'),'bart':(bart,[(-.40,.40),(-.98,-.20),(Z-1.10,Z-.24)],.0080,'holz'),'korb':(eisen,[(-.62,.62),(-.70,.62),(Z-.50,Z+.58)],.0085,'silber'),
+'kutte':(kutte,[(-1.0,1.0),(-.96,.96),(.04,1.94)],.0110,'leder'),'kragen':(kragen,[(-1.06,1.06),(-1.02,.88),(1.10,1.98)],.0100,'stoff'),'riemen':(strick,[(-.76,.76),(-.74,.70),(.94,1.20)],.0090,'holz'),'ketten':(gliederkette,[(-.80,1.40),(-.98,.94),(.44,3.80)],.0100,'silber'),'schaedel':(schaedelchen,[(-.68,.76),(-1.0,-.46),(.58,1.10)],.0080,'knochen'),
 'panzer':(E_,G_,.0100,'silber'),'aermel':(aermel,[(-1.46,1.46),(-.44,.46),(.96,1.92)],.0110,'leder'),'haende':(haende,[(-1.50,1.46),(-.80,.30),(.80,1.76)],.0085,'haut'),
 'glocke':(glocke,[(-.96,.96),(-.26,1.66),(1.84,3.40)],.0110,'dunkel'),'glockenzier':(glzier,[(-.98,.98),(-.28,1.68),(1.84,3.58)],.0105,'bronze'),'joch':(joch,[(-1.32,1.32),(.30,.88),(1.12,3.74)],.0110,'eiche'),'beschlag':(beschlag2,[(-1.44,1.44),(.32,.88),(1.44,4.14)],.0100,'silber'),'stiel':(stiel,[(-1.60,-.86),(-.70,-.28),(.24,2.28)],.0090,'eiche'),'kloeppel':(*bund((kloeppel,[(-2.06,-.84),(-1.10,-.10),(.26,2.86)]),(armschienen,[(-1.72,1.72),(-.74,.50),(.92,1.70)])),.0100,'silber'),
-'latz':(latz2,[(-.28,.38),(-1.02,-.40),(.18,1.14)],.0085,'rot'),'schuhe':(schuhe,[(-.74,.74),(-.82,.34),(-.01,.60)],.0095,'stoff'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.013,'fels')}
+'latz':(latz2,[(-.28,.38),(-1.02,-.40),(.18,1.14)],.0085,'violett'),'schuhe':(schuhe,[(-.74,.74),(-.82,.34),(-.01,.60)],.0095,'stoff'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.013,'fels')}
 # --- BLENDER ---
 AN=dict(kopf='kopf',augen='kopf',bart='kopf',korb='kopf',kutte='huefte',kragen='rumpf',riemen='huefte',ketten='rumpf',schaedel='huefte',panzer='rumpf',aermel='arm',haende='arm',glocke='glocke',glockenzier='glocke',joch='rumpf',beschlag='rumpf',stiel='armR',kloeppel='arm',latz='huefte',schuhe='bein')
 GEW=dict(kopf=1.3,augen=.1,bart=.7,korb=1.6,kutte=1.5,kragen=.8,riemen=.3,ketten=1.2,schaedel=.6,panzer=2.6,aermel=.5,haende=1.0,glocke=1.6,glockenzier=1.6,joch=.6,beschlag=.9,stiel=.2,kloeppel=1.4,latz=.4,schuhe=.5)

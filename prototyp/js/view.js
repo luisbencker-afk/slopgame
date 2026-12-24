@@ -592,6 +592,9 @@ G.createView = function (canvas, floatLayer) {
   // Vorrat: die Klassen des Ladens, dann die Ahnen, sonst stockt der erste Segen
   if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
 
+  // Große Kartenmodelle kommen erst, wenn das Spiel läuft; danach werden große Bilder der Figur neu gemalt
+  if (G.GLB && G.GLB.nachladen) { const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.nachladen(id => { const key = id.split(':')[1]; for (const k in cache) if (k.startsWith(key) && +k.slice(key.length) >= 256) delete cache[k]; for (const k in pool) if (k === 'unit' + key + 1 || k === 'unit' + key + 2 || k === 'unit' + key + 3 || k.startsWith('enemy' + key)) delete pool[k]; }); }, 500); }
+
   if (KO) setSide(0, true);
   if (CW && CW.warm) CW.warm(); setLevel(start); const todo0 = Math.max(1, CW ? CW.warming : 1);
   return {

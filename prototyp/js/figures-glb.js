@@ -10,15 +10,21 @@ const teilen = g => { const da = {}, T = g.parser.json.textures || [], M = g.par
 // Kleine Dateien speichern Ecken als ganze Zahlen; three r128 rechnet sie nur auf der Grafikkarte zurück, wir brauchen sie auch hier
 const TEILER = { Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 };
 const echt = g => { const da = new Map(); g.scene.traverse(m => { if (m.isMesh) for (const [n, a] of Object.entries(m.geometry.attributes)) { const t = a.normalized && TEILER[a.array.constructor.name]; if (!t) continue; let b = da.get(a); if (!b) { const k = a.itemSize, F = new Float32Array(a.count * k), W = [a.getX, a.getY, a.getZ, a.getW]; for (let i = 0; i < a.count; i++) for (let j = 0; j < k; j++) F[i * k + j] = Math.max(-1, W[j].call(a, i) / t); da.set(a, b = new THREE.BufferAttribute(F, k)); } m.geometry.setAttribute(n, b); } }); };
-const datei = f => files[f] || (files[f] = new Promise((ok, no) => new THREE.GLTFLoader().load(DIR + f, g => { teilen(g); echt(g); ok(g); }, undefined, e => no(Error(f + ': ' + (e.message || 'nicht lesbar'))))));
+const glut = g => g.scene.traverse(m => { if (m.isMesh && m.material.name === 'mini-glut') { m.material.emissive = new THREE.Color(1, 1, 1); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 1.6; } }); // Augen, Flammen und Laternen leuchten selbst
+const datei = f => files[f] || (files[f] = new Promise((ok, no) => new THREE.GLTFLoader().load(DIR + f, g => { teilen(g); echt(g); glut(g); ok(g); }, undefined, e => no(Error(f + ': ' + (e.message || 'nicht lesbar'))))));
 
 // Kopie samt Skelett; clone() allein ließe alle Kopien am selben Skelett hängen
 const kopie = src => { const map = new Map(), o = src.clone(true), a = [], b = []; src.traverse(x => a.push(x)); o.traverse(x => b.push(x)); a.forEach((x, i) => map.set(x, b[i])); a.forEach((x, i) => { if (x.isSkinnedMesh) b[i].bind(new THREE.Skeleton(x.skeleton.bones.map(k => map.get(k)), x.skeleton.boneInverses), x.bindMatrix); b[i].frustumCulled = false; }); return o; };
 // Läuft ein Clip von der Stelle, bleibt die Figur trotzdem stehen: gleichmäßigen Vortrieb abziehen
 const amOrt = (clip, scene) => { const c = clip.clone(); for (const t of c.tracks) { if (!/\.position$/.test(t.name)) continue; const n = t.times.length, v = t.values, d = [0, 1, 2].map(k => v[(n - 1) * 3 + k] - v[k]), T = t.times[n - 1] - t.times[0] || 1; if (Math.hypot(...d) < 1e-3) continue; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) v[i * 3 + k] -= d[k] * (t.times[i] - t.times[0]) / T; } return c; };
 
-async function eintrag(id, e) {
+const nach = []; // große Kartenmodelle, die erst nach dem Start geladen werden; bis dahin vertritt sie die Feldfassung
+async function eintrag(id, e, gleich) {
   if (typeof e === 'string') e = { datei: e };
+  if (e.feld && !gleich) {
+    for (const k of ['feld', 'fern']) if (e[k]) await eintrag(id + '|' + k, Object.assign({}, e, { datei: e[k], feld: null, fern: null })).catch(x => console.warn(id + ', Fassung ' + k + ':', x.message)); // eigene Fassungen fürs Schlachtfeld
+    if (Q[id + '|feld']) { Q[id] = Q[id + '|feld']; nach.push([id, e]); return; }
+  }
   const g = await datei(e.datei), scene = kopie(g.scene), clips = {}, w = e.clips || {};
   for (const k in NAMEN) { // Name im Modell, eigene Datei (Unreal legt jede Animation in eine eigene) oder am üblichen Namen erkannt
     const v = w[k]; let c = null; if (v && /\.glb$/i.test(v)) c = (await datei(v)).animations[0]; else if (v) { c = g.animations.find(a => a.name === v); if (!c) console.warn(`${id}: Clip „${v}“ gibt es nicht. Vorhanden: ${g.animations.map(a => a.name).join(', ') || 'keiner'}`); } else c = g.animations.find(a => NAMEN[k].test(a.name));
@@ -28,7 +34,7 @@ async function eintrag(id, e) {
     const b = scene.getObjectByName(t.knochen); if (!b) { console.warn(`${id}: Knochen „${t.knochen}“ gibt es nicht`); continue; }
     const p = (await datei(t.datei)).scene.clone(true), s = new THREE.Vector3(); scene.updateMatrixWorld(true); b.getWorldScale(s); p.scale.multiplyScalar((t.mass || 1) / (s.x || 1)); if (t.ort) p.position.set(...t.ort).divideScalar(s.x || 1); if (t.drehen) p.rotation.set(...t.drehen.map(a => a * Math.PI / 180)); b.add(p);
   }
-  for (const k of ['feld', 'fern']) if (e[k]) await eintrag(id + '|' + k, Object.assign({}, e, { datei: e[k], feld: null, fern: null })).catch(x => console.warn(id + ', Fassung ' + k + ':', x.message)); // eigene Fassungen fürs Schlachtfeld
+  if (e.fern && !e.feld) await eintrag(id + '|fern', Object.assign({}, e, { datei: e.fern, feld: null, fern: null })).catch(x => console.warn(id + ', Fassung fern:', x.message));
   Q[id] = { scene, clips, e };
   // Maß nehmen: stehende Figur auf `hoehe`, Füße auf den Boden, Mitte über den Ursprung
   const o = figur(id), v = new THREE.Vector3(), box = new THREE.Box3(); o.userData.animate(o, {}); o.updateMatrixWorld(true);
@@ -64,13 +70,13 @@ function netz(o, B, ziel) {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i); if (I) v.applyMatrix4(m.bindMatrix); else v.applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(NN, i); if (!I) v.applyMatrix3(n3); v.normalize(); nor.push(v.x, v.y, v.z);
       const c = M.color || { r: 1, g: 1, b: 1 }, u = U ? U.getX(i) : 0, w = U ? U.getY(i) : 0; for (const [k, f] of [[0, c.r], [1, c.g], [2, c.b]]) col.push(f * (karte && !mitBild ? lin(tex(karte, u, w, k)) : 1) * (C && M.vertexColors ? wert(C, i, k) / gross : 1));
-      const met = (M.metalness || 0) * (rau ? tex(rau, u, w, 2) : 1); sf.push(met > .5 ? 1 : 0, 0, 0); if (mitBild) uv.push(u, w);
+      const met = (M.metalness || 0) * (rau ? tex(rau, u, w, 2) : 1); sf.push(met > .5 ? 1 : 0, M.name === 'mini-glut' ? 1 : 0, 0); if (mitBild) uv.push(u, w);
       if (I) { const j = gelenk(I, W, i); glied.push(knochen(m.skeleton.bones[j], m.skeleton.boneInverses[j])); } else glied.push(knochen(m, Z.copy(m.matrixWorld).invert().clone()));
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) ix.push(at + g.index.getX(i)); else for (let i = 0; i < P.count; i++) ix.push(at + i);
   });
   const r = G.K.simplify({ index: ix, pos, nor, rest: [[col, 3], [glied, 1, true], [sf, 3, true]], part: i => glied[i] }, ziel), gl = r.rest[1][0]; let b0 = B.bones.length; for (const l of lager) { B.bones.push(l.b); l.n = new THREE.Matrix3().getNormalMatrix(l.inv); }
-  for (let i = 0; i < gl.length; i++) { const l = lager[gl[i]]; v.set(r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]).applyMatrix4(l.inv); B.pos.push(v.x, v.y, v.z); v.set(r.nor[i * 3], r.nor[i * 3 + 1], r.nor[i * 3 + 2]).applyMatrix3(l.n).normalize(); B.nor.push(v.x, v.y, v.z); B.bi.push(b0 + gl[i], 0); }
+  for (let i = 0; i < gl.length; i++) { const l = lager[gl[i]]; v.set(r.pos[i * 3], r.pos[i * 3 + 1], r.pos[i * 3 + 2]).applyMatrix4(l.inv); B.pos.push(v.x, v.y, v.z); v.set(r.nor[i * 3], r.nor[i * 3 + 1], r.nor[i * 3 + 2]).applyMatrix3(l.n).normalize(); B.nor.push(v.x, v.y, v.z); B.bi.push(b0 + gl[i], r.rest[2][0][i * 3 + 1] > .5 ? 1 : 0); }
   for (const x of r.rest[0][0]) B.col.push(x); for (const x of r.rest[2][0]) B.sf.push(x); for (const x of r.index) B.ix.push(x); B.uv = mitBild ? uv : null;
 }
 
@@ -78,7 +84,9 @@ const alt = { unit: G.M.unit, enemy: G.M.enemy, ally: G.M.ally };
 G.M.unit = (key, lvl = 1) => figur(`unit:${key}:${lvl}`) || figur('unit:' + key) || alt.unit(key, lvl);
 G.M.enemy = (key, v) => figur('foe:' + key) || alt.enemy(key, v);
 G.M.ally = kind => figur('ally:' + kind) || alt.ally(kind);
-G.GLB = { figur, geladen: Q, laden: (async () => {
+// Kartenmodelle nacheinander im Hintergrund; `neu(id)` sagt der Ansicht, dass sie große Bilder neu malen kann
+const nachladen = async neu => { while (nach.length) { const [id, e] = nach.shift(); try { await eintrag(id, e, true); neu(id); } catch (x) { console.warn('Kartenmodell ' + id + ':', x.message); } await new Promise(r => setTimeout(r, 250)); } };
+G.GLB = { figur, geladen: Q, nachladen, laden: (async () => {
   if (typeof THREE === 'undefined' || location.protocol === 'file:') return; // über file:// darf der Browser nichts nachladen
   try { const a = await fetch(DIR + 'liste.json'); if (!a.ok) return; const l = Object.entries((await a.json()).figuren || {}); if (!l.length) return; await script('js/lib/GLTFLoader.js'); await Promise.all(l.map(([id, e]) => eintrag(id, e).catch(x => { delete Q[id]; console.warn('Figur ' + id + ' bleibt die alte:', x.message); }))); } catch (e) { console.warn('Figuren aus assets/figuren:', e.message); }
 })() };

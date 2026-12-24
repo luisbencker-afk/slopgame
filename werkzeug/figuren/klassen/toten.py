@@ -1,4 +1,5 @@
 # Totengräber: gebeugter Klotz mit Schlapphut und Schädelmaske, geschliffene Grabschaufel zweihändig, Sargdeckel an Ketten auf dem Rücken
+hammer=lambda x,y,z,a=.0035: .3*a*(noise(x,y,z,24,3)+.5*noise(x,y,z,60,4)) # ruhige Flächen: Hammerschlag überlebt das Verkleinern nicht
 KO=np.array([0,-.34,2.04]) # Kopfmitte
 SR,SL=np.array([-.68,-.66,1.44]),np.array([-.16,-.92,.72]) # Hände am Stiel: rechts oben, links unten
 def norm(v): v=np.array(v,float); return v/np.linalg.norm(v)
@@ -35,7 +36,7 @@ def totenkopf(x,y,z): # hageres Gesicht, Höhe etwa 0,62, Blick nach -y
     na=np.abs(x+.012*s(z*95)+.008*s(z*41+y*60)); d=d+.012*step(.010,.0,na)*(z>.12)*(y>-.16); d=d+.012*step(.009,.0,np.abs(y+.02+.010*s(x*90)+.10*a))*(z>.08) # Schädelnähte
     d=ss(d,np.hypot(np.hypot(x-.13,y+.12),z-.27)-.040-.010*s(x*110+y*80),.008); g_=noise(x,y,z,48,34); return d+.010*step(.30,.62,g_)+.004*noise(x,y,z,34,31)+.0035*noise(x,y,z,75,32)
 def maske(x,y,z): return totenkopf(x/1.04,(y-KO[1]-.02)/1.04,(z-KO[2]+.06)/1.04)*1.04+narben(x,y,z,12,15,[(-.25,.25),(-.65,-.5),(1.75,2.2)],.14,.006,.010)
-def augen(x,y,z): a=np.abs(x)-.122; w=z-KO[2]+.050; a,w=rot(a,w,-.30); return box(a,y-KO[1]+.150,w,(.034,.030,.015),.006)+.004*noise(x,y,z,60,38) # Glut tief in den Höhlen
+def augen(x,y,z): a=np.abs(x)-.122; w=z-KO[2]+.050; a,w=rot(a,w,-.30); return box(a,y-KO[1]+.158,w,(.056,.045,.027),.006) # Glut tief in den Höhlen
 def hutform(x,y): # Krempenhöhe, Rand
     X,Y=x,y-KO[1]-.04; th=np.arctan2(X,-Y); r=np.hypot(X,Y); q=cl((r-.30)/.5,0,1.4); h=2.235-.10*q**1.6*np.abs(s(th))**1.5+.10*q*c(th)*(c(th)>0)-.10*q*cl(-c(th),0,1)+.045*q*s(th*3+.6)+.025*q*s(th*7+1.2); return th,r,h,q
 def hut(x,y,z):
@@ -152,7 +153,7 @@ def sargband(x,y,z): # Eisenbänder, Nägel, Kreuz auf beiden Seiten
     n=np.maximum(np.maximum(n,Y-.116),-k); return np.minimum(d,n)+hammer(x,y,z,.006)
 def auflegen(f,P,off): # Punkte von außen auf die Fläche f schieben (waagrecht vom Leib weg)
     P=np.array(P,float); v=P-np.c_[0*P[:,0],0*P[:,1],P[:,2]]; v=v/np.linalg.norm(v,axis=1)[:,None]; r=np.linspace(.25,1.25,200)[:,None,None]; Q=np.array([0,0,1])*P+0; Q=Q+v*r; d=f(Q[...,0],Q[...,1],Q[...,2]); m=(d<off); i=np.where(m.any(0),199-m[::-1].argmax(0),0); return np.where(m.any(0)[:,None],Q[i,np.arange(len(P))],P)
-def glieder(d,x,y,z,P,n0,l=.058,b=.036,w=.0165): # Kette aus echten Gliedern entlang P, n0 = Flächennormale je Punkt
+def glieder(d,x,y,z,P,n0,l=.076,b=.050,w=.023): # Kette aus echten Gliedern entlang P, n0 = Flächennormale je Punkt
     L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; m=int(L[-1]/(l*1.62))
     for i in range(m):
         q=np.array([np.interp(L[-1]*(i+.5)/m,L,P[:,j]) for j in range(3)]); q2=np.array([np.interp(L[-1]*(i+.7)/m,L,P[:,j]) for j in range(3)]); T_=norm(q2-q); N=np.array([np.interp(L[-1]*(i+.5)/m,L,n0[:,j]) for j in range(3)]); N=norm(N-T_*(N@T_)); B_=np.cross(T_,N); C=norm(N+B_*.45) if i%2 else norm(B_*.9-N*.5); D_=np.cross(T_,C)
@@ -238,18 +239,21 @@ def beintaschen(x,y,z,cy,zo,a0,b0,gr,th0,br,n=3,h=.23): # Eisenlamellen über de
 def brandloch(d,x,z,P): # ausgefranste Löcher von vorn
     for u,w,q in P: d=np.maximum(d,q+.35*q*s(np.arctan2(x-u,z-w)*5+u*40)-np.hypot((x-u)*1.3,z-w))
     return d
-T={'maske':(maske,[(-0.32,0.32),(-0.77,0.12),(1.52,2.43)],.0062,'knochen'),'augen':(augen,[(-.2,.2),(-.56,-.42),(1.90,2.08)],.005,'glut'),'hut':(hut,[(-1.0,1.0),(-1.24,.66),(1.90,3.02)],.0088,'leder'),'hutband':(hutband,[(-0.46,0.46),(-0.81,0.2),(2.22,2.46)],.0065,'kupfer'),
-'kragen':(kragen,[(-1.02,1.02),(-.78,.76),(1.04,2.0)],.010,'stoff'),'rock':(rock,[(-1.10,1.10),(-.98,1.08),(.02,1.18)],.0105,'stoff'),'schuerze':(schuerze,[(-.34,.34),(-.78,-.2),(.2,1.12)],.008,'rot'),
-'leib':(leib,[(-.62,.62),(-.56,.62),(1.0,2.24)],.013,'stoff'),'bein':(bein2,[(-.52,.52),(-.3,.3),(.2,1.3)],.015,'dunkel'),'aermel':(aermel,[(-1.28,1.22),(-0.8,0.34),(0.65,1.9)],.0105,'stoff'),
-'platten':(platten,[(-1.20,1.36),(-.56,.56),(1.10,2.24)],.0092,'silber'),'naegel':(naegel,[(.70,1.40),(-.60,.62),(1.70,2.44)],.0075,'dunkel'),'armzeug':(armzeug,[(-1.42,1.36),(-1.09,0.36),(0.49,1.62)],.009,'silber'),'haende':(haende2,[(-.98,.14),(-1.18,-.42),(.48,1.70)],.0072,'leder'),
+T={'maske':(maske,[(-0.32,0.32),(-0.77,0.12),(1.52,2.43)],.0062,'knochen'),'augen':(augen,[(-.24,.24),(-.60,-.40),(1.88,2.10)],.005,'glut'),'hut':(hut,[(-1.0,1.0),(-1.24,.66),(1.90,3.02)],.0088,'leder'),
+'kragen':(eint(kragen,leib),[(-1.02,1.02),(-0.78,0.76),(1.0,2.24)],.010,'stoff'),'rock':(rock,[(-1.10,1.10),(-.98,1.08),(.02,1.18)],.0105,'stoff'),'schuerze':(schuerze,[(-.34,.34),(-.78,-.2),(.2,1.12)],.008,'gruen'),
+'bein':(bein2,[(-.52,.52),(-.3,.3),(.2,1.3)],.015,'dunkel'),'aermel':(aermel,[(-1.28,1.22),(-0.8,0.34),(0.65,1.9)],.0105,'stoff'),
+'ketten':(ketten,[(-1.0,1.16),(-1.0,.80),(.66,2.20)],.0092,'silber'),'platten':(eint(platten,naegel),[(-1.20,1.44),(-.62,.66),(1.10,2.46)],.0092,'silber'),'armzeug':(armzeug,[(-1.42,1.36),(-1.09,0.36),(0.49,1.62)],.009,'silber'),'haende':(haende2,[(-.98,.14),(-1.18,-.42),(.48,1.70)],.0072,'leder'),
 'guertel':(guertel2,[(-.64,.64),(-.62,.62),(.96,1.28)],.0085,'leder'),'schliesse':(schliesse,[(-0.16,0.26),(-0.72,-0.37),(0.92,1.32)],.0052,'silber'),'gebein':(gebein,[(-.96,1.08),(-1.0,-.08),(.26,1.10)],.0066,'knochen'),
-'sarg':(sarg,[(-0.72,1.4),(0.31,1.02),(0.72,3.22)],.0095,'holz'),'sargband':(sargband,[(-0.74,1.42),(0.27,1.04),(0.7,3.24)],.0088,'silber'),'ketten':(ketten,[(-.90,1.12),(-.92,.72),(.72,2.16)],.0068,'silber'),
+'sarg':(sarg,[(-0.72,1.4),(0.31,1.02),(0.72,3.22)],.0095,'holz'),'sargband':(sargband,[(-0.74,1.42),(0.27,1.04),(0.7,3.24)],.0088,'silber'),
 'stiefel':(stiefel2,[(-.72,.72),(-.76,.34),(-.01,.74)],.0095,'leder'),'stiefeleisen':(stiefeleisen,[(-.72,.72),(-.78,.34),(.0,.74)],.0085,'silber'),
 'blatt':(blatt,[(-2.02,-0.52),(-0.8,-0.0),(1.41,3.08)],.0072,'silber'),'tuelle':(tuelle,[(-1.36,.36),(-1.32,-.24),(.14,2.40)],.0082,'bronze'),'stiel':(stiel,[(-1.06,.30),(-1.26,-.36),(.20,1.96)],.0085,'holz'),'sockel':T['sockel']}
 # --- BLENDER ---
 KNOCHEN=dict(griff=((0,0,1.60),'rumpf'),sarg=((.1,.5,1.75),'rumpf')) # Arme und Schaufel drehen gemeinsam um die Schulterachse
-AN=dict(maske='kopf',augen='kopf',hut='kopf',hutband='kopf',kragen='rumpf',rock='huefte',schuerze='huefte',leib='rumpf',aermel='griff',platten='rumpf',naegel='rumpf',armzeug='griff',haende='griff',guertel='huefte',schliesse='huefte',gebein='huefte',sarg='sarg',sargband='sarg',ketten='rumpf',stiefel='bein',stiefeleisen='bein',blatt='griff',tuelle='griff',stiel='griff')
-GEW=dict(maske=1.8,augen=.06,hut=2.2,hutband=.7,kragen=2.0,rock=2.8,schuerze=.6,leib=.2,bein=.1,aermel=.9,platten=1.7,naegel=.3,armzeug=1.4,haende=1.4,guertel=.4,schliesse=.6,gebein=1.9,sarg=.8,sargband=1.6,ketten=1.8,stiefel=.7,stiefeleisen=.6,blatt=1.3,tuelle=.8,stiel=.3)
+AN=dict(ketten='rumpf',maske='kopf',augen='kopf',hut='kopf',kragen='rumpf',rock='huefte',schuerze='huefte',aermel='griff',platten='rumpf',armzeug='griff',haende='griff',guertel='huefte',schliesse='huefte',gebein='huefte',sarg='sarg',sargband='sarg',stiefel='bein',stiefeleisen='bein',blatt='griff',tuelle='griff',stiel='griff')
+GEW=dict(ketten=1.0,maske=1.8,augen=.06,hut=2.2,kragen=2.0,rock=2.8,schuerze=.6,bein=.1,aermel=.9,platten=1.7,armzeug=1.4,haende=1.4,guertel=.4,schliesse=.6,gebein=1.9,sarg=.8,sargband=1.6,stiefel=.7,stiefeleisen=.6,blatt=1.3,tuelle=.8,stiel=.3)
 KLEIN=('bein','ketten','schliesse','stiefeleisen')
 def HIEB(t): # Schaufel über die rechte Schulter ausholen, dann mit beiden Händen quer durchziehen
-    a=e(0,.36,t)-e(.36,.52,t); s_=e(.36,.52,t)-e(.68,1,t); return {'huefte':((0,0,16*a-20*s_),(0,-.10*s_,-.05*s_)),'rumpf':((-10*a+16*s_,0,16*a-24*s_),o3),'kopf':((6*a-8*s_,0,-22*a+26*s_),o3),'griff':((-34*a+58*s_,0,10*a-22*s_),o3),'sarg':((3*a-5*s_,0,0),o3),'beinR':((-10*a+12*s_,0,0),o3),'beinL':((6*a-12*s_,0,0),o3)}
+    a=e(0,.36,t)-e(.36,.52,t); s_=e(.36,.52,t)-e(.68,1,t); return {'huefte':((0,0,16*a-20*s_),(0,-.10*s_,-.05*s_)),'rumpf':((-10*a+16*s_,0,16*a-24*s_),o3),'kopf':((6*a-8*s_,0,-22*a+26*s_),o3),'griff':((-34*a+50*s_,0,10*a-22*s_),(0,-.06*s_,.26*s_)),'sarg':((3*a-5*s_,0,0),o3),'beinR':((-10*a+12*s_,0,0),o3),'beinL':((6*a-12*s_,0,0),o3)}
+def _lauf(t): # kurze, schwere Schritte; der Fuß wird so weit gehoben, dass die Spitze nicht in den Boden taucht
+    a=S(tau*t); q=S(2*tau*t); k=math.cos(tau*t); h=.10*abs(a); return {'huefte':((4,3*a,5*a),(0,0,.03*abs(a))),'rumpf':((3,-2.5*a,-8*a),o3),'kopf':((-5,0,5*a),o3),'beinR':((14*a,0,0),(0,0,h+.06*max(0,k))),'beinL':((-14*a,0,0),(0,0,h+.06*max(0,-k))),'griff':((3*q,0,-2*a),(0,0,.03*abs(a))),'sarg':((1.5*q,0,0),o3)}
+CLIPS=dict(Laufen=(30,_lauf))

@@ -12,9 +12,9 @@ def lauf(U,W,P): # vorzeichenbehafteter Abstand zu einer Linie, Lage 0..1, Über
     v=einh(P[-1]-P[-2]); u=einh(P[1]-P[0]); e=np.where(T_>.9,(U-P[-1][0])*v[0]+(W-P[-1][1])*v[1],-9); e=np.maximum(e,np.where(T_<.1,(P[0][0]-U)*u[0]+(P[0][1]-W)*u[1],-9)); return d*S_,T_,e
 # --- Kopf
 def kopf(x,y,z):
-    X,Y,W=kopfl(x,y,z); a=np.abs(X); d=ell(a+.02,Y-.02,W,(.27,.29,.32)); d=su(d,cap(a,Y,W,(.02,-.265,.035),(.20,-.19,.110),.048,.014),.02); d=ss(d,ell(a-.105,Y+.265,W-.005,(.070,.065,.036)),.015); d=su(d,box(a-.27,Y-.02,W+.03,(.03,.055,.075),.02),.02)
+    X,Y,W=kopfl(x,y,z); a=np.abs(X); d=ell(a+.02,Y-.02,W,(.27,.29,.32)); d=su(d,cap(a,Y,W,(.02,-.265,.035),(.20,-.19,.110),.048,.014),.02); d=ss(d,ell(a-.105,Y+.265,W-.005,(.100,.070,.058)),.015); d=su(d,box(a-.27,Y-.02,W+.03,(.03,.055,.075),.02),.02)
     return su(d,cap(X,Y,W,(0,.05,-.2),(0,.16,-.42),.15),.05)*HS
-def augen(x,y,z): X,Y,W=kopfl(x,y,z); a=np.abs(X); return ell(a-.105,Y+.225,W-.005-(a-.1)*.35,(.058,.035,.018))*HS
+def augen(x,y,z): X,Y,W=kopfl(x,y,z); a=np.abs(X); return ell(a-.105,Y+.225,W-.004-(a-.1)*.42,(.082,.045,.032))*HS
 def maske(x,y,z): # Knochenkiefer mit Zahnreihe und Wangendornen
     X,Y,W=kopfl(x,y,z); a=np.abs(X); d=ell(a+.045,Y-.0,W+.05,(.335,.345,.36)); d=su(d,cap(a,Y,W,(0,-.30,-.27),(.10,-.24,-.29),.06),.05); d=su(d,cap(a*1.5,Y,W,(0,-.325,.05),(0,-.345,-.05),.022),.03); o=np.where(a<.075,.045-1.35*a,-.056+.22*(a-.075)); d=np.maximum(np.maximum(d,W-o),np.maximum(-(W+.34),Y-.08)); d=np.maximum(d,-ell(X,Y-.02,W+.03,(.275,.30,.33)))
     m=np.abs(W+.185+a*a*2.2); d=ss(d,np.maximum(np.maximum(m-.012,a-.17),Y+.1),.006); z_=np.abs(((a/.072+.5)%1)-.5)*.072; d=ss(d,np.maximum(np.maximum(z_-.010,m-.055),np.maximum(a-.17,Y+.1)),.010); d=ss(d,np.maximum(linie(a,W,[(.020,-.045),(.050,-.110)])-.021,Y+.22),.008)
@@ -107,16 +107,22 @@ def griffe(x,y,z):
     for H,G,Q in((HR,GR,QR),(HL,GL,QL)):
         U,N,W=achsen(H,G,x,y,z,Q); d=np.minimum(d,cap(U,N,W,(0,0,-.24),(0,0,.16),.050)-.010*np.abs(s(W*42+np.arctan2(N,U)))); d=np.minimum(d,box(U,N,W-.17,(.115,.060,.035),.012)); d=np.minimum(d,cap(U,N,W,(0,0,-.22),(.03,0,-.42),.070,.005))
     return d
-T={'kopf':(kopf,[(-.44,.44),(-.80,.24),(1.38,2.40)],.009,'haut'),'augen':(augen,[(-.24,.24),(-.68,-.46),(1.8,2.02)],.008,'glut'),'maske':(maske,[(-.56,.56),(-.90,-.1),(1.42,1.98)],.008,'knochen'),'haar':(haar,[(-1.0,.60),(-.74,1.20),(1.30,3.10)],.010,'stoff'),
-'ring':(ring,[(-.24,.24),(-.36,.12),(2.18,2.52)],.008,'bronze'),'schal':(schal,[(-1.80,1.66),(-.76,1.36),(.92,2.34)],.0110,'rot'),'brust':(brust,[(-.52,.52),(-.56,.36),(.92,1.62)],.009,'dunkel'),'gurt':(gurt,[(-.50,.50),(-.56,.36),(.86,1.60)],.0085,'dunkel'),'klein':(klein,[(-.42,.42),(-.60,-.2),(.70,1.56)],.008,'silber'),'tuecher':(tuecher,[(-.46,.46),(-.70,.70),(.12,1.02)],.010,'stoff'),
+T={'kopf':(kopf,[(-.44,.44),(-.80,.24),(1.38,2.40)],.009,'haut'),'augen':(augen,[(-.28,.28),(-.70,-.44),(1.78,2.06)],.008,'glut'),'maske':(maske,[(-.56,.56),(-.90,-.1),(1.42,1.98)],.008,'knochen'),'haar':(haar,[(-1.0,.60),(-.74,1.20),(1.30,3.10)],.010,'stoff'),
+'ring':(ring,[(-.24,.24),(-.36,.12),(2.18,2.52)],.008,'bronze'),'schal':(schal,[(-1.80,1.66),(-.76,1.36),(.92,2.34)],.0110,'violett'),'brust':(brust,[(-.52,.52),(-.56,.36),(.92,1.62)],.009,'dunkel'),'gurt':(gurt,[(-.50,.50),(-.56,.36),(.86,1.60)],.0085,'dunkel'),'klein':(klein,[(-.42,.42),(-.60,-.2),(.70,1.56)],.008,'silber'),'tuecher':(tuecher,[(-.46,.46),(-.70,.70),(.12,1.02)],.010,'stoff'),
 'schulter':(schulter,[(-.92,.92),(-.56,.36),(1.0,1.92)],.009,'dunkel'),'arm':(arm,[(-1.12,1.12),(-.72,.20),(.80,1.72)],.011,'haut'),'schiene':(schiene,[(-1.26,1.26),(-.72,.36),(.76,1.60)],.0085,'silber'),'haende':(haende,[(-1.24,1.24),(-.96,-.20),(.66,1.76)],.0085,'leder'),
 'bein':(bein,[(-.74,.80),(-.66,.50),(.12,1.18)],.011,'stoff'),'stiefel':(stiefel,[(-.86,.96),(-.66,.60),(-.01,.60)],.0085,'leder'),'beinschiene':(beinschiene,[(-.90,.90),(-.94,.44),(.10,1.24)],.0085,'dunkel'),
 'klingen':(klingen,[(-1.94,2.20),(-1.0,-.2),(.50,3.24)],.0095,'silber'),'griffe':(griffe,[(-1.2,1.24),(-.84,-.24),(.76,1.76)],.0085,'bronze'),'sockel':T['sockel']}
 zus('brust','gurt','schulter')
 # --- BLENDER ---
 AN=dict(kopf='kopf',augen='kopf',maske='kopf',haar='kopf',ring='kopf',schal='rumpf',brust='rumpf',klein='rumpf',tuecher='huefte',beinschiene='bein',klingen='hand',griffe='hand')
-KNOCHEN=dict(kopf=((0,-.22,1.62),'rumpf'),armR=((-.40,-.10,1.52),'rumpf'),handR=((-.96,-.32,1.44),'armR'),armL=((.40,-.12,1.50),'rumpf'),handL=((.94,-.54,.95),'armL'))
-GEW=dict(kopf=.9,augen=.1,maske=1.0,haar=1.6,schal=2.2,brust=2.4,klein=.5,tuecher=.9,arm=.6,schiene=1.2,haende=1.1,bein=.7,stiefel=1.0,beinschiene=.7,klingen=1.7,griffe=.5)
+KNOCHEN=dict(kopf=((0,-.22,1.62),'rumpf'),armR=((-.40,-.10,1.52),'rumpf'),handR=((-.96,-.32,1.44),'armR'),armL=((.40,-.12,1.50),'rumpf'))
+GEW=dict(kopf=1.37,augen=0.23,maske=2.0,haar=3.08,ring=0.38,schal=2.33,klein=0.38,tuecher=0.92,arm=0.79,schiene=1.31,haende=1.24,bein=1.25,stiefel=1.51,beinschiene=1.55,klingen=2.86,griffe=0.4,brust=2.77)
 KLEIN=('klein','augen')
-def HIEB(t): # Sprung, dann beide Sicheln über Kreuz
-    s_=e(0,.35,t)-e(.45,.62,t); h=e(.40,.60,t)-e(.75,1,t); return {'huefte':((0,0,0),(0,-.15*h,.55*S(math.pi*min(1,t/.6)))),'rumpf':((18*h-14*s_,0,0),(0,0,0)),'armR':((60*h-45*s_,0,-40*h),(0,0,0)),'armL':((-55*h+20*s_,0,40*h),(0,0,0))}
+def HIEB(t): # ducken, abspringen, dann beide Sicheln über Kreuz nach vorn
+    a=e(0,.30,t)-e(.34,.50,t); h=e(.36,.52,t)-e(.72,1,t); hoch=S(math.pi*min(1,max(0,(t-.20)/.36)))
+    return {'huefte':((0,0,-10*a+8*h),(0,-.22*h,.40*hoch)),'rumpf':((-10*a+16*h,0,-14*a+10*h),(0,0,0)),'kopf':((8*a-14*h,0,10*a-8*h),(0,0,0)),
+     'armR':((-48*a+34*h,0,-14*a+38*h),(0,-.10*h,0)),'handR':((-18*a+52*h,0,0),(0,0,0)),'armL':((-22*a+48*h,0,16*a-34*h),(0,-.10*h,.12*h)),
+     'beinR':((-14*hoch,0,0),(0,0,0)),'beinL':((16*hoch,0,0),(0,0,0))}
+def lauf_(t): # geduckter Lauf, etwas angehoben, damit die gespreizten Füße nicht in den Boden schlagen
+    w=S(tau*t); q=math.cos(tau*t); return {'huefte':((5,2.5*w,6*w),(0,0,.045+.075*abs(w))),'rumpf':((6,-2*w,-10*w),o3),'kopf':((-10,0,5*w),o3),'beinR':((17*w,0,0),(0,0,.07*max(0,q))),'beinL':((-17*w,0,0),(0,0,.07*max(0,-q))),'armR':((-12*w,0,0),o3),'armL':((12*w,0,0),o3)}
+CLIPS=dict(Laufen=(24,lauf_))

@@ -114,7 +114,8 @@ const patch = (mat, U, depth) => {
 };
 const sc = { walk: 0, t: 0, attack: 0, style: 'swing' };
 // Fertige Modelle mit eigenem Bild: Schwärze, Kerben und Kanten stecken schon darin, hier kommen nur Metall und Bodenschatten dazu
-const BILD = f => f.replace('#include <color_fragment>', '#include <color_fragment>\n float offen = 1.; diffuseColor.rgb *= mix(vec3(.6), vec3(1.25), smoothstep(.0, .5, vUp));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vSurf.x > .5 ? .40 : .8;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vSurf.x > .5 ? .6 : 0.;');
+// Blankes Metall dunkler und kontrastreicher, sonst überstrahlt es in der Sonne
+const BILD = f => f.replace('#include <color_fragment>', '#include <color_fragment>\n float offen = 1.; float blank = step(.5, vSurf.x); diffuseColor.rgb = mix(diffuseColor.rgb * 1.12, pow(diffuseColor.rgb, vec3(1.35)) * .62, blank) * mix(.55, 1., smoothstep(.0, .5, vUp));').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = vSurf.x > .5 ? .40 : .8;').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = vSurf.x > .5 ? .7 : 0.;');
 function template(id, o, ziel) {
   if (o.userData.glb) o = o.userData.glb.fassung(ziel);
   const u = o.userData, bones = [], teile = [], kopf = u.rig && u.rig.head, az = kopf && kopf.userData.antlitz, mischt = !!az && az.mix.length > 0; let nv = 0, ni = 0;

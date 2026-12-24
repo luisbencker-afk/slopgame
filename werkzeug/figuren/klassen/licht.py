@@ -13,11 +13,13 @@ def glas(X,Y,W): # leuchtendes Glas mit Flammenzungen
     X,Y=rot(X,Y,.26); r=sechs(X,Y); an=np.arctan2(Y,X); u=((an/(np.pi/3)+.5)%1-.5)*np.pi/3*.22; fl=np.maximum(np.abs(u)-.070*cl((.22-W)/.40,0,1)**.8*cl((W+.32)/.10,0,1),-W-.30); return np.maximum(r-.200-.024*step(.012,-.012,fl),np.abs(W)-.31)
 def laternen(x,y,z): d=laterne(x-LA[0],y-LA[1],z-LA[2]); k=.62; return np.minimum(d,laterne((x-LK[0])/k,(y-LK[1])/k,(z-LK[2])/k)*k)+hammer(x,y,z,.005)
 KER=[(.70,-.24,2.00,.080,.24),(.60,.02,2.06,.090,.36),(.86,.04,1.94,.075,.20),(.68,.26,2.00,.080,.27)]
-def glut_(x,y,z):
-    d=glas(x-LA[0],y-LA[1],z-LA[2]); k=.62; d=np.minimum(d,glas((x-LK[0])/k,(y-LK[1])/k,(z-LK[2])/k)*k)
+def glut_(x,y,z): d=glas(x-LA[0],y-LA[1],z-LA[2]); k=.62; return np.minimum(d,glas((x-LK[0])/k,(y-LK[1])/k,(z-LK[2])/k)*k)
+def flammen(x,y,z):
+    d=leer(x)+8
     for i,(u,v,w,r,h) in enumerate(KER):
-        for sg in(-1,1): h_=h*(1. if sg>0 else .8); d=np.minimum(d,tube(x-sg*u,y-v,z,[(.03*np.sin(j*.45+i),0,w+h_+.03+j*.020) for j in range(10)],lambda t:.054*np.sin(np.pi*min(1,t*.8+.2))**.8*(1-t*.75)+.004)[0])
-    return np.minimum(d,box(np.abs(x)-.105,y-KO[1]+.235,z-KO[2]-.030-.22*(np.abs(x)-.1),(.085,.03,.030),.01))
+        for sg in(-1,1): h_=h*(1. if sg>0 else .8); d=np.minimum(d,tube(x-sg*u,y-v,z,[(.03*np.sin(j*.45+i),0,w+h_+.03+j*.022) for j in range(10)],lambda t:.064*np.sin(np.pi*min(1,t*.8+.2))**.8*(1-t*.75)+.004)[0])
+    return d
+def augen_(x,y,z): return box(np.abs(x)-.115,y-KO[1]+.255-.35*(np.abs(x)-.1),z-KO[2]-.030-.22*(np.abs(x)-.1),(.092,.045,.040),.01)
 def kerzen(x,y,z):
     d=leer(x)+8
     for i,(u,v,w,r,h) in enumerate(KER):
@@ -26,14 +28,14 @@ def kerzen(x,y,z):
     return d+.004*noise(x,y,z,30,51)
 def visier(x,y,z): # kantiges Eisenvisier mit Sehschlitz, Grat und Atemlöchern
     X,Y,W=x,y-KO[1],z-KO[2]; a=np.abs(X); e_=np.maximum(a*.62-Y*.79-.262-.06*W,a-.245+.22*cl(-W-.05,0,.4)); e_=np.maximum(e_,(-Y)*.80+W*.60-.355); e_=np.maximum(e_,-Y*.93-W*.36-.330); d=np.maximum(np.maximum(e_,-e_-.055),np.maximum(-W-.40+.42*a,np.maximum(W-.36,Y+.02)))
-    d=su(d,np.maximum(np.maximum(e_-.028,-e_-.03),np.maximum(a-.030,np.maximum(-W-.38,W-.33))),.008); d=su(d,np.maximum(np.maximum(e_-.028,-e_-.03),np.maximum(np.abs(W-.095-.22*(a-.1))-.026,np.maximum(a-.24,Y))),.006); sl=np.maximum(np.maximum(np.abs(W-.030-.22*(a-.1))-.033,np.abs(a-.115)-.080),Y); d=ss(d,sl,.008)
+    d=su(d,np.maximum(np.maximum(e_-.028,-e_-.03),np.maximum(a-.030,np.maximum(-W-.38,W-.33))),.008); d=su(d,np.maximum(np.maximum(e_-.028,-e_-.03),np.maximum(np.abs(W-.095-.22*(a-.1))-.026,np.maximum(a-.24,Y))),.006); sl=np.maximum(np.maximum(np.abs(W-.030-.22*(a-.1))-.040,np.abs(a-.115)-.086),Y); d=ss(d,sl,.008)
     for i in range(3): d=ss(d,np.maximum(np.maximum(np.abs(a-.060-.050*i)-.013,np.abs(W+.17-.025*i)-.085+.016*i),Y),.006)
     d=su(d,np.maximum(np.maximum(np.abs(W-.285-.10*a)-.034,np.abs(e_-.014)-.034),Y+.02),.006)
     for u in(.07,.17): d=np.minimum(d,np.maximum(np.hypot(a-u,W-.285-.10*a)-.024,np.maximum(np.abs(e_-.04)-.024,Y))) # genietetes Stirnband
     return d+hammer(x,y,z,.005)+narben(x,y,z,16,52,[(-.25,.25),(-.65,-.4),(1.75,2.35)],.16,.008,.013)
 def haube_(x,y,z): # tiefe Kapuze mit Zipfel, dicker Saum
     X,Y,W=x,y-KO[1]-.10,z-KO[2]-.04; a=np.abs(X); w=np.arctan2(X,W+1e-6); fa=.035*(1-np.abs(s(Y*8+1.2*s(w*2)+.8*a*4)))**1.5; o=ell(X,Y,W,(.36,.42,.45)); o=su(o,cap(X,Y,W,(0,.08,.34),(-.05,.44,.50),.16,.03),.14)-fa; o=su(o,ell(X,Y-.02,W+.42,(.44,.42,.26)),.10); inn=ell(X,Y+.10,W+.02,(.275,.42,.40)); kante=Y+.36-.10*W-.35*a; d=np.maximum(ss(o,inn,.02),-(kante)); 
-    d=np.maximum(d,-np.maximum(a-.24+.25*cl(-W-.1,0,.5),np.maximum(Y+.05,W-.37+.9*a))); sa=np.maximum(np.maximum(o-.030,-(kante)),kante-.085); sa=np.maximum(sa,-np.maximum(np.maximum(a-.25,Y+.05),W-.37+.9*a)); return su(d,sa,.012)*.85+web(x,y,z)
+    d=np.maximum(d,-np.maximum(a-.24+.25*cl(-W-.1,0,.5),np.maximum(Y+.05,W-.37+.9*a))); sa=np.maximum(np.maximum(o-.030,-(kante)),kante-.085); sa=np.maximum(sa,-np.maximum(np.maximum(a-.25,Y+.05),W-.37+.9*a)); return su(d,sa,.012)*.85+narbung(x,y,z,.7)
 def umhang_(x,y,z): return np.minimum(bahn(x,y,z,.03,1.86,1.10,.36,.82,.34,.62,91,13,.095,lambda th:zacken(th,92,13,1.0,1.22,.08)-.08*np.abs(c(th)),.034)[0],bahn(x,y,z,-.02,1.86,1.48,.32,.58,.32,.52,93,11,.08,lambda th:zacken(th,94,11,1.38,1.52,.05),.032)[0])+web(x,y,z)
 def robe(x,y,z): d,th,e=bahn(x,y,z,.04,1.24,.03,.42,.80,.40,.76,95,15,.12,lambda th:zacken(th,96,15,.03,.20,.16),.036,.95); d=brandloch(d,x,z+(y>0)*9,[(-.50,.34,.07),(-.34,.62,.045),(.44,.26,.06),(.60,.50,.045)]); return np.maximum(d,-z)+web(x,y,z)+narben(x,y,z,20,54,[(-.8,.8),(-.8,-.4),(.1,1.)],.24,.010,.018)
 def leib_(x,y,z): d=su(ell(x,y-.02,z-1.46,(.46,.38,.50)),cap(x,y,z,(0,.0,1.8),(0,-.12,2.05),.20,.17),.08); return np.maximum(d,1.0-z)+web(x,y,z)
@@ -60,14 +62,17 @@ def haken(x,y,z): # geschmiedeter Haken mit Dornen, Tülle, Spitze
     P2=P[-1]; d=su(d,cap(X,Y,z,P2,P2+np.array([.16,.02,.03]),.040,.010),.02); r=np.maximum(np.maximum(np.abs(X),np.abs(Y)),(np.abs(X)+np.abs(Y))*.7071); d=np.minimum(d,np.maximum(r-.088,np.abs(z-2.52)-.13))
     for h in(2.41,2.62,1.02): d=np.minimum(d,np.maximum(r-.108,np.abs(z-h)-.034))
     d=np.minimum(d,np.maximum(r-.085*cl((z+.06)/.28,0,1),np.maximum(-z,z-.26))); K=np.array([LK[0],LK[1],LK[2]+.62*.83]); d=np.minimum(d,cap(x,y,z,K+[0,0,.06],HL_-[0,0,.03],.032)); return np.minimum(d,cap(x,y,z,HL_-[.17,0,0],HL_+[.17,0,0],.045))+hammer(x,y,z,.005)
-T={'visier':(visier,[(-.40,.40),(-.78,.0),(1.58,2.50)],.0082,'silber'),'haube':(haube_,[(-0.56,0.56),(-0.66,0.52),(1.41,2.8)],.0100,'stoff'),'umhang':(umhang_,[(-1.0,1.0),(-.82,.84),(.86,1.88)],.0105,'stoff'),'robe':(robe,[(-1.02,1.02),(-.96,1.02),(-.01,1.26)],.0110,'stoff'),'leib':(leib_,[(-.56,.56),(-.50,.50),(.96,2.26)],.013,'stoff'),
-'latz':(latz_,[(-0.36,0.36),(-0.96,-0.25),(0.18,1.24)],.0092,'leder'),'zeichen':(zeichen,[(-.28,.28),(-1.02,-.54),(.46,1.02)],.008,'bronze'),'taschen':(taschen,[(-1.02,1.02),(-.92,.96),(.48,1.22)],.0095,'silber'),'gurt':(gurt,[(-.60,.60),(-.58,.62),(1.04,1.32)],.0100,'leder'),'platten':(platten_,[(-1.32,1.32),(-.60,.60),(1.24,2.20)],.0095,'silber'),'kerzen':(kerzen,[(-1.0,1.0),(-.38,.40),(1.76,2.50)],.0088,'knochen'),
+T={'visier':(visier,[(-.40,.40),(-.78,.0),(1.58,2.50)],.0082,'silber'),'haube':(haube_,[(-0.56,0.56),(-0.66,0.52),(1.41,2.8)],.0100,'leder'),'umhang':(umhang_,[(-1.0,1.0),(-.82,.84),(.86,1.88)],.0105,'blau'),'robe':(robe,[(-1.02,1.02),(-.96,1.02),(-.01,1.26)],.0110,'stoff'),'leib':(leib_,[(-.56,.56),(-.50,.50),(.96,2.26)],.013,'stoff'),
+'latz':(eint(latz_,gurt),[(-0.6,0.6),(-0.96,0.62),(0.18,1.32)],.0092,'leder'),'zeichen':(zeichen,[(-.28,.28),(-1.02,-.54),(.46,1.02)],.008,'bronze'),'taschen':(taschen,[(-1.02,1.02),(-.92,.96),(.48,1.22)],.0095,'silber'),'platten':(platten_,[(-1.32,1.32),(-.60,.60),(1.24,2.20)],.0095,'silber'),'kerzen':(kerzen,[(-1.0,1.0),(-.38,.40),(1.76,2.50)],.0088,'knochen'),
 'aermel':(aermel_,[(-1.28,1.26),(-.72,.34),(.88,1.90)],.0105,'stoff'),'stulpen':(stulpen,[(-1.28,1.24),(-.62,.18),(.90,1.60)],.0095,'silber'),'faeuste':(faeuste,[(-1.12,1.19),(-0.8,-0.28),(1.06,1.6)],.0085,'leder'),'stab':(stab,[(-1.02,-.78),(-.64,-.40),(.14,2.66)],.0088,'holz'),'haken':(haken,[(-1.66,1.19),(-0.72,-0.36),(-0.01,3.61)],.0105,'dunkel'),
-'laternen':(laternen,[(-1.80,1.18),(-1.12,-.14),(.32,2.98)],.0100,'silber'),'glut':(glut_,[(-1.56,1.13),(-0.88,0.36),(0.4,2.71)],.0100,'glut'),'sockel':T['sockel']}
+'laternen':(laternen,[(-1.80,1.18),(-1.12,-.14),(.32,2.98)],.0100,'silber'),'glut':(glut_,[(-1.60,1.18),(-.90,-.36),(.40,2.36)],.0100,'glut'),'flammen':(flammen,[(-1.0,1.0),(-.36,.38),(2.0,2.66)],.0090,'glut'),'augen':(augen_,[(-.26,.26),(-.62,-.40),(1.98,2.20)],.0085,'glut'),'sockel':T['sockel']}
 # --- BLENDER ---
 KNOCHEN=dict(lampe=((-1.38,-.62,2.90),'armR'))
-AN=dict(taschen='huefte',visier='kopf',haube='kopf',umhang='rumpf',robe='huefte',leib='rumpf',latz='huefte',zeichen='huefte',gurt='huefte',platten='rumpf',kerzen='rumpf',aermel='arm',stulpen='arm',faeuste='arm',stab='armR',haken='arm',laternen='arm',glut='arm')
-GEW=dict(taschen=.9,visier=1.1,haube=1.1,umhang=1.3,robe=1.4,leib=.2,latz=.5,zeichen=.4,gurt=.3,platten=.9,kerzen=.9,aermel=.6,stulpen=.5,faeuste=.9,stab=.3,haken=.9,laternen=2.2,glut=1.2)
+AN=dict(flammen='rumpf',augen='kopf',taschen='huefte',visier='kopf',haube='kopf',umhang='rumpf',robe='huefte',leib='rumpf',latz='huefte',zeichen='huefte',platten='rumpf',kerzen='rumpf',aermel='arm',stulpen='arm',faeuste='arm',stab='armR',haken='arm',laternen='arm',glut='arm')
+GEW=dict(flammen=.5,augen=.12,taschen=.9,visier=1.1,haube=1.1,umhang=1.3,robe=1.4,leib=.2,latz=.5,zeichen=.4,platten=.9,kerzen=.9,aermel=.6,stulpen=.5,faeuste=.9,stab=.3,haken=.9,laternen=2.2,glut=.8)
 KLEIN=()
 def HIEB(t): # Stab anheben, Laterne nach vorn schwenken und leuchten lassen
     a=e(0,.35,t)-e(.65,1,t); return {'rumpf':((-5*a,0,-10*a),o3),'kopf':((-4*a,0,-6*a),o3),'armR':((-16*a,0,-8*a),(0,-.04*a,.16*a)),'armL':((-20*a,0,6*a),o3)}
+def _lauf(t): # kurze, schwere Schritte; der Fuß wird so weit gehoben, dass die Spitze nicht in den Boden taucht
+    a=S(tau*t); q=S(2*tau*t); k=math.cos(tau*t); h=.08*abs(a); return {'huefte':((4,3*a,5*a),(0,0,.03*abs(a))),'rumpf':((3,-2.5*a,-8*a),o3),'kopf':((-5,0,5*a),o3),'beinR':((14*a,0,0),(0,0,h+.06*max(0,k))),'beinL':((-14*a,0,0),(0,0,h+.06*max(0,-k))),'armR':((-7*a,0,0),(0,0,.05+.05*abs(a))),'armL':((7*a,0,0),(0,0,.02))}
+CLIPS=dict(Laufen=(30,_lauf))

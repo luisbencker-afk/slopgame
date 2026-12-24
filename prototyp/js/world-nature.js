@@ -314,6 +314,7 @@ G.buildNature = ctx => {
   };
   const wood1 = (x, z, edge, out) => { const a = rng(), s0 = rng(), patch = noise(x * .22 + 70, z * .22), s = (edge ? .66 + s0 * .46 : .84 + s0 * .56) * (out > 8 ? 1.3 : 1), gold = (edge ? .3 : .13) + (patch > .62 ? .3 : 0);
     if (a < .035) return plant('dead', x, z, s * 1.05); if (a < gold) return plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22)); const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); };
+  if (KO) for (const [x, z, s] of G.yardTrees()) plant('birch', x, z, s);
   if (KO) { // Wald rundum und auf den unbenutzten Seiten; der Rand franst aus, Wege und Wasser bleiben frei
     for (let gz = -26; gz < H + 26; gz += 1.12) for (let gx = -26; gx < W + 26; gx += 1.12) { const x = gx + rr(-.48, .48), z = gz + rr(-.48, .48), p = G.prog(x, z), e = noise(x * .5 + 11, z * .5) * 1.4 - .7, q = Math.min(p + .9 - e, 99), side = G.reach(x, z) + .3 - e; if (p > 22.3 || q > 0 && side > 0 || stream(x, z) < 1.05 || pathDist(x, z) < .85) continue;
       const deep = Math.max(-q, -side), out = Math.max(0, -p - 14); if (rng() < .1 + Math.min(.6, out * .05)) continue; wood1(x, z, deep < 1.6, out); }

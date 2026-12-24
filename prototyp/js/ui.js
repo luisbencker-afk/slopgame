@@ -522,12 +522,17 @@ function tierText(b) {
 }
 const splitCurse = b => { const [a, c] = b.desc.split(/\s*Fluch:\s*/); return [a, c]; };
 const curseEl = c => c && h('span', { class: 'curse' }, 'Fluch: ' + c);
-function spiritCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b);
-  return h('button', { type: 'button', class: 'spirit' + (id === 'ahne' ? ' kin' : ''), style: `--i:${i}`, onclick: pick }, h('span', { class: 'sig' }, icon(b.g)), h('h3', {}, b.ghost.name), h('span', { class: 'death' }, b.ghost.death),
-    h('span', { class: 'gift' }, b.name), h('span', {}, good), curseEl(curse), h('span', { class: 'tier' }, rankTag(b), tierText(b)));
+// Wer den Segen bringt: die Ahnen erscheinen als Geister der Klasse, der sie zu Lebzeiten angehörten
+const SHAPE = { balduin: 'wache', isolde: 'bogen', knut: 'assa', mechthild: 'alch', kunibert: 'speer', zwilling: 'glocke', walburga: 'toten', namenlos: 'assa+toten' };
+// Beute und Händel: wer sie bringt, oder welcher Gegner davon stärker wird
+const BRINGS = { b_gold: 'assa', b_leben: 'imker', b_schaden: 'speer', b_ruestung: 'wache', b_burg: 'toten', b_wurf: 'glocke', b_trupp: 'bogen', s_gold: 'wache+assa', s_reichweite: 'bogen+speer', s_burg: 'wache+toten', s_drill: 'wache+speer', s_sold: 'alch', s_tempo: 'glocke',
+  f_eile: 'wolf', f_blut: 'schild', f_klauen: 'leitwolf', f_schar: 'pluen', f_rinde: 'koloss', f_tor: 'hauptmann', f_ahnen: 'koenig' };
+function boonCard(id, b, pick, i) {
+  const [good, curse] = splitCurse(b), cls = id.split(':')[1], key = b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  return h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}`, style: `--i:${i}`, onclick: pick },
+    h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (G.def(key) || G.ENEMIES[key]) ? face(key, 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
+    h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
 }
-const lootCard = (b, pick) => h('button', { type: 'button', class: 'loot ' + rankOf(b), onclick: pick }, h('span', { class: 'from' }, rankTag(b), b.source), h('b', {}, b.name), h('span', {}, splitCurse(b)[0]), curseEl(splitCurse(b)[1]));
 // Glutfunken, während die Geister sprechen
 const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2.5 + Math.random() * 3).toFixed(1)}px;--d:${(5 + Math.random() * 6).toFixed(1)}s;--w:${(-Math.random() * 10).toFixed(1)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px` })));
 function openBless() {
@@ -540,9 +545,9 @@ function openBless() {
     hideHint(); mem.hints = 1; changed();
   };
   const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => b.ghost ? spiritCard(id, b, () => done(id), i) : lootCard(b, () => done(id)))),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => boonCard(id, b, () => done(id), i))),
     btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
-  d.classList.add(ghosts ? 'visit' : 'spoils'); if (ghosts) d.prepend(embers(34));
+  if (ghosts || deal) d.prepend(embers(26));
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
 function byRank(ids) {
@@ -746,15 +751,13 @@ function loop(t) {
 // Ladebild: verschwindet, sobald Fotos und Vorlagen da sind, spätestens nach 15 Sekunden
 function loading() {
   const el = $('#load'); if (!el) return;
-  const bar = el.querySelector('i'), text = el.querySelector('p'), t0 = performance.now(); let photos = !(G.SURF && G.SURF.ready), top = 0;
+  const L = window.LOADVIEW, t0 = performance.now(); let photos = !(G.SURF && G.SURF.ready); if (!L) return el.remove();
   if (!photos) Promise.resolve(G.SURF.ready).catch(() => {}).then(() => { photos = true; });
   const tick = () => {
     if (!el.isConnected) return;
     const drawn = V.ready !== false, over = performance.now() - t0 > 15000;
-    top = Math.max(top, .6 * (photos ? 1 : G.SURF.progress || 0) + .4 * (drawn ? 1 : V.progress || 0));
-    bar.style.transform = `scaleX(${top})`; el.setAttribute('aria-valuenow', Math.round(top * 100));
-    text.textContent = top < .35 ? 'Die Burg wird errichtet …' : top < .7 ? 'Der Wald wächst …' : 'Die Krieger sammeln sich …';
-    if ((photos && drawn) || over) { el.classList.add('done'); setTimeout(() => el.remove(), 700); } else setTimeout(tick, 80);
+    L.set(L.SCRIPTS + (1 - L.SCRIPTS) * (.6 * (photos ? 1 : G.SURF.progress || 0) + .4 * (drawn ? 1 : V.progress || 0)));
+    if ((photos && drawn) || over) L.done(); else setTimeout(tick, 80);
   };
   tick();
 }

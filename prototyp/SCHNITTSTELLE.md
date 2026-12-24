@@ -48,7 +48,7 @@ Startet alles, besitzt die Schleife (requestAnimationFrame, fester Sim-Schritt, 
 
 Gestaltung (`style.css`, Farben und Flächen als Variablen am Anfang der Datei):
 - Fantasy wie in großen Rollenspielen: geschmiedete Rahmen, Eichenbohlen, Pergament, roter Lack. Kein flacher Look, keine Leuchtränder. Abschnitt „Werkstoffe“ in `style.css` bestimmt das Material, der Teil davor die Anordnung.
-- Rahmen, Münzen, Holz und Lack in `assets/ui/*.webp` sind gerendertes Relief aus `werkzeug/schmiede.py` (Python mit numpy, scipy, pillow; Holz und Putz aus den Poly-Haven-Texturen). Würfel und Horn sind eigene 3D-Bilder.
+- Rahmen, Münzen, Holz und Lack in `assets/ui/*.webp` sind gerendertes Relief aus `werkzeug/schmiede.py` (Python mit numpy, scipy, pillow; Holz und Putz aus den Poly-Haven-Texturen). Würfel, Horn und die Gegenstände der Werte (`w-*.webp`) sind eigene 3D-Bilder aus `werkzeug/werte.html`.
 - Gold = Auswahl, Fusion. Roter Lack = Hauptknopf. Grüne Edelsteine = passt zusammen. Eisen = leer oder zu teuer. Rot = Gefahr oder zu teuer. Weißer Ring = Tastaturfokus.
 - Kleinste Schrift 14px, Kontrast mindestens 4,5:1.
 - Bilder für Metall (`--t-iron`, `--t-bronze`, `--t-silver`, `--t-altgold`) und die Runen der Geisterauswahl (`--t-runes-lit`) erzeugt `js/ui-art.js`.

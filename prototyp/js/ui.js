@@ -292,7 +292,7 @@ const men = u => {
   if (n < 2) return '';
   return S.phase === 'fight' && u.c >= 0 ? `${u.alive ? Math.min(n, Math.ceil(u.hp / u.maxHp * n)) : 0} von ${n} stehen` : `${n} Mann`;
 };
-const statList = (s, lvl) => h('dl', { class: 'stats' }, [['Leben', num(s.hp)], ['Schaden', num(s.dmg)], ['Angriff alle', dec(s.int) + ' s'], ['Reichweite', dec(s.range)], ['Rüstung', num(s.armor)], ['Hält auf', num(s.block)]].map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b))));
+const statList = (s, lvl) => h('dl', { class: 'stats' }, [['leben', 'Leben', num(s.hp)], ['schaden', 'Schaden', num(s.dmg)], ['tempo', 'je Angriff', dec(s.int) + ' s'], ['reichweite', 'Reichweite', dec(s.range)], ['ruestung', 'Rüstung', num(s.armor)], ['haelt', 'Hält auf', num(s.block)]].map(([w, a, b]) => h('div', { class: 'w-' + w }, h('dt', {}, a), h('dd', {}, b))));
 const levels = n => h('p', { class: 'lvl' }, `Stufe ${n}`, [1, 2, 3].map(i => h('i', { class: i > n ? 'off' : '' })));
 function unitCard(u) {
   const prep = S.phase === 'prep', base = !!G.CLASSES[u.key], mates = owned();

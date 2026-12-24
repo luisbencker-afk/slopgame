@@ -391,7 +391,11 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 .pips i, .lvl i { background: linear-gradient(135deg, #fffbe0, #f0b93a 55%, #9a6512); }
 /* Karte, Boni, Fusionsbuch */
 .head > img, .info-head img, #demo > img { border: 6px solid #6b4a22; border-image: var(--r-bronze) 36 / 22px round; border-radius: 0; background: radial-gradient(circle at 50% 42%, #9a7648, #2b1a0d 78%); }
-.stats { border: 2px solid #8a6430; border-radius: 0; background: #8a6430; } .stats div { background: #1b110a; } #card .more .stats { border-color: #7d6238; background: #7d6238; } #card .more .stats div { background: #dccaa0; } .fus { border-top-color: #c8964a4d; } .fus.ready { border-image-source: var(--r-gold); background: #12453a var(--m-gruen) padding-box; } .fus.ready img { background: radial-gradient(#7fb8a8, #0d2a24 72%); }
+/* Werte: Gegenstand, große Zahl, Name. Keine Kästen */
+.stats { grid-template-columns: 1fr 1fr; gap: 8px 10px; border: 0; border-radius: 0; background: none; overflow: visible; padding: 4px 0 8px; } .stats div { display: grid; grid-template-columns: 44px 1fr; column-gap: 9px; align-content: center; padding: 0; background: none; }
+.stats div::before { content: ""; grid-row: 1 / 3; width: 44px; height: 44px; align-self: center; background: var(--w) center / contain no-repeat; filter: drop-shadow(0 2px 2px #0009); } .stats dd { order: -1; font-size: 23px; line-height: 1; align-self: end; } .stats div::before { order: -2; } .stats dt { font-size: 15px; line-height: 1.15; }
+.w-leben { --w: url(assets/ui/w-leben.webp); } .w-schaden { --w: url(assets/ui/w-schaden.webp); } .w-tempo { --w: url(assets/ui/w-tempo.webp); } .w-reichweite { --w: url(assets/ui/w-reichweite.webp); } .w-ruestung { --w: url(assets/ui/w-ruestung.webp); } .w-haelt { --w: url(assets/ui/w-haelt.webp); }
+.fus { border-top-color: #c8964a4d; } .fus.ready { border-image-source: var(--r-gold); background: #12453a var(--m-gruen) padding-box; } .fus.ready img { background: radial-gradient(#7fb8a8, #0d2a24 72%); }
 #card .more .fus small, #card .more small { color: var(--ink2); }
 .toast { padding: 3px 14px; } .toast.bad, #tip.no { border-image-source: var(--r-rot); background: #6e1a10 var(--m-rot) padding-box; } .toast.boo { border-image-source: var(--r-gold); background: #12453a var(--m-gruen) padding-box; } #tip { padding: 1px 8px 3px; } #tip.join { border-image-source: var(--r-gold); }
 .bar, .gauge { border-radius: 2px; background: #0c0603; box-shadow: 0 0 0 1px #1a0f06, 0 0 0 2px #b98a43; }

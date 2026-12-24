@@ -206,11 +206,17 @@ T={ # Teil: (Feld, Grenzen, Schrittweite, Werkstoff)
 'klinge':(klinge,[(-1.36,-.60),(-.46,-.26),(1.34,3.00)],.0062,'silber'),'heft':(heft,[(-1.36,-.60),(-.62,-.22),(.56,1.60)],.0072,'bronze'),'schild':(schild,[(.12,1.52),(-1.10,-.38),(.06,1.92)],.0095,'holz'),'beschlag':(beschlag,[(.12,1.52),(-1.12,-.38),(.06,1.92)],.0078,'silber'),'buckel':(buckel,[(.38,1.26),(-1.12,-.5),(.80,1.62)],.0062,'bronze'),'sockel':(sockel,[(-1.2,1.2),(-1.2,1.2),(-.38,.06)],.012,'fels'),'umhang':(umhang,[(-1.0,1.0),(-.4,1.1),(.04,1.88)],.012,'stoff')}
 # Andere Figuren: klassen/<name>.py läuft in diesem Namensraum, darf alle Teile benutzen und setzt T neu
 import os; _k=os.path.join(os.path.dirname(os.path.abspath(__file__)),'klassen',os.environ.get('FIGUR','schildwache')+'.py')
+for _h in(os.path.join(os.path.dirname(_k),'_helfer.py'),): exec(compile(open(_h).read(),_h,'exec'))
 if os.path.exists(_k): exec(compile(open(_k).read(),_k,'exec'))
+def sauber(v,t,h): # lose Splitter und eingeschlossene Hohlräume weg, sie kosten nur Dreiecke
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    k,l=connected_components(coo_matrix((np.ones(len(t)*2),(np.r_[t[:,0],t[:,1]],np.r_[t[:,1],t[:,2]])),shape=(len(v),)*2),directed=False); lt=l[t[:,0]]
+    vol=np.bincount(lt,np.einsum('ij,ij->i',v[t[:,0]],np.cross(v[t[:,1]],v[t[:,2]])),k); lo=np.full((k,3),1e9); hi=-lo; np.minimum.at(lo,l,v); np.maximum.at(hi,l,v); gr=(hi-lo).max(1)*h
+    gut=(np.sign(vol)==np.sign(vol[np.argmax(np.abs(vol))]))&(gr>.035); t=t[gut[lt]]; u,i=np.unique(t,return_inverse=True); return v[u],i.reshape(-1,3).astype(t.dtype)
 def bau(n):
     f,g,h,m=T[n]; h*=F; t=time.time(); ax=[np.arange(a,b+h,h,dtype=np.float32) for a,b in g]; X,Y,W=np.meshgrid(*ax,indexing='ij'); d=np.asarray(f(X,Y,W),np.float32); d=np.pad(d,1,constant_values=.5)
     if not(d.min()<0): return n,None,None,m,'LEER'
-    v,t3,_,_=marching_cubes(d,0); from scipy.ndimage import map_coordinates as mc
+    v,t3,_,_=marching_cubes(d,0); v,t3=sauber(v,t3,h); from scipy.ndimage import map_coordinates as mc
     G=np.stack([mc(d,(v+e).T,order=1,mode='nearest')-mc(d,(v-e).T,order=1,mode='nearest') for e in np.eye(3)],1); l=np.linalg.norm(G,axis=1)+1e-6; N=G/l[:,None]; l=np.maximum(l/(2*h),.35); f=lambda q:mc(d,(v+N*q/h).T,order=1,mode='nearest')/l/abs(q)
     tief=np.minimum(cl(f(.028),0,1),.25+.75*cl(f(.075),0,1)); kante=cl(1+f(-.022),0,1) # Vertiefung dunkel, Kante blank
     a=np.stack([tief,kante],1).astype(np.float32); v=(v-1)*h+np.array([a for a,_ in g]); return n,(v.astype(np.float32),a),t3[:,::-1].astype(np.int32),m,f'{len(t3)//1000}k {time.time()-t:.1f}s'

@@ -499,7 +499,16 @@ function bindInput(canvas) {
   canvas.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
   addEventListener('keydown', key);
 }
+// Bildrate: F blendet sie ein und aus, V schaltet zwischen gespeicherter Landschaft und altem Weg um
+let meter = null;
+function messung(an) {
+  if (!an) { if (meter) { clearInterval(meter.t); meter.el.remove(); } meter = null; return; }
+  if (meter) return; const el = h('div', { class: 'messung', 'aria-hidden': 'true' }); document.body.append(el); let n = 0, worst = 0, last = performance.now(), from = last; const m = meter = { el, t: 0 };
+  const tick = t => { if (meter !== m) return; n++; worst = Math.max(worst, t - last); last = t; requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+  m.t = setInterval(() => { const t = performance.now(), s = V.stats, fps = n / (t - from) * 1000; el.textContent = `${Math.round(fps)} Bilder/s · langsamstes ${Math.round(worst)} ms\n${V.fest ? 'NEU' : 'ALT'} · Stufe ${s.stufe} · ${s.px.join('×')} · Karte ${s.gpuMs == null ? '?' : s.gpuMs + ' ms'} · Rechner ${s.cpuMs} ms\n${(s.tris / 1e6).toFixed(1)} Mio. Dreiecke · ${s.gpu.replace(/ANGLE \(|Direct3D.*|\)$/g, '').slice(0, 60)}\nF: Anzeige aus · V: alt/neu`; n = 0; worst = 0; from = t; }, 1000);
+}
 function key(e) {
+  if (/^[fv]$/i.test(e.key) && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA/.test(e.target.tagName)) { if (/f/i.test(e.key)) messung(!meter); else { V.fest = !V.fest; messung(true); } return; }
   if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const onBtn = e.target.tagName === 'BUTTON';
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }

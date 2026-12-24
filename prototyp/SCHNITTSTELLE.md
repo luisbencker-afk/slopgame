@@ -317,3 +317,8 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - Stufen: `F.fine` false = Schatten und schwache Rechner; `F.mq < 1` = Mannschaft; `F.rich()` = Hauptleute, Porträts, Ahnen. Rahmen je Figur in voller Güte: Kopf samt Haar 15.000 Dreiecke, Hand 2.500. Mannschaft: Kopf samt Haar 820, Hand 120. Darunter: Kopf 160, Hand 24.
 - Prüfung: `test/figuren.html` baut alles in jeder Güte und meldet NaN, fehlende Gelenke, gesprengte Rahmen und veränderte Grundformen. Geometrien aus `F.GEO` nie direkt ändern, immer klonen.
 - Bilder: `test/koepfe.html` (Nahaufnahmen, Schalter stehen in der Datei).
+
+## Gespeicherte Landschaft (js/view.js, Klasse Post)
+- Ebene 3 = Stehendes (Gelände, Bäume, Bauten), Ebene 0 = Bewegtes. `post.land()` zeichnet Ebene 3 in ein Bild mit Tiefe, mittelt mehrere Durchgänge (Stufenwert `still`) und verwendet es, bis Kamera, Licht oder Aufstellung sich ändern (`post.stale = true` verlangt ein neues). Neue bewegte Teile der Welt brauchen den Namen `regung…`, sonst frieren sie ein.
+- Truppenschatten: `CW.cast()` zeichnet die sparsamen Fassungen in eine eigene Schattenkarte (Stufenwert `cast`), `post.shadows()` legt sie auf das Bild.
+- Tasten: F Bildrate, V alter und neuer Weg im Vergleich.

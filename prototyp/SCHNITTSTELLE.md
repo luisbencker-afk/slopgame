@@ -42,7 +42,7 @@ shot(x,z,tgt,x2,z2,dur,color,arc) · bolt(x,z,x2,z2) · slash(x,z,x2,z2) · thru
 - `V.setDrag(null | {key,lvl,cell:{c,r}|null,valid,combine})`: Geisterfigur und Feldmarkierung
 - `V.showGrid(bool)`
 - `V.portrait(key, px)` → dataURL der Figur (gecacht), für Karten in der Bedienung
-- `V.orbit(dx,dy)`, `V.zoom(factor)`: leichte, begrenzte Kamerabewegung; `V.setInsets({top,right,bottom,left})`: Pixel, die die Bedienung verdeckt, damit das Feld im freien Bereich liegt
+- `V.orbit(dx,dy)`, `V.zoom(factor)`: leichte, begrenzte Kamerabewegung, im Solo und im Koop gleich: in der Gesamtansicht dreht und kippt sie, näher dran (und auf schmalen Bildschirmen) verschiebt sie innerhalb des Feldes; `V.setInsets({top,right,bottom,left})`: Pixel, die die Bedienung verdeckt, damit das Feld im freien Bereich liegt
 
 ## Bedienung (js/ui.js)
 Startet alles, besitzt die Schleife (requestAnimationFrame, fester Sim-Schritt, Tempo Pause/1×/2×/4×) und alle Eingaben.

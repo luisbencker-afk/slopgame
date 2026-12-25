@@ -611,7 +611,7 @@ function openMenu() {
     SOLOKARTE && h('p', { class: 'dim' }, G.kartenName(G.MAPSEED)), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
-  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen und kippen, nah dran verschieben'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];

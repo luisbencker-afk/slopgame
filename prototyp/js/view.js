@@ -318,7 +318,7 @@ G.createView = function (canvas, floatLayer) {
       placeCam(hi); measure(); if (part || flat >= .18 || box[2] - box[0] > fw * .985) break;
     }
     placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = Math.min(.8, (1 - Math.min(1, zoomF)) * 1.6);
-    if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = KO ? 14 : Math.max(reach, CU0 * lim), rz = KO ? 16 : CV0 * lim; // erster Blick auf die Burgseite
+    if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim), rz = KO ? Math.max(5, 14 * lim) : CV0 * lim; // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
@@ -650,8 +650,8 @@ G.createView = function (canvas, floatLayer) {
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
     setSide, zumTor, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
-    orbit(dx, dy) { selbst(); if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
-    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
+    orbit(dx, dy) { selbst(); if (zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
+    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, 1.15); if (f > 1 && zoomF >= 1) panZ = 0; camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, ratio, degraded, views: views.size }),
   };
 };

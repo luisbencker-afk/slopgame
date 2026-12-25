@@ -2,7 +2,7 @@
 // Start: npm install && npm start, dann http://localhost:8080. PORT setzt den Anschluss, ORIGINS erlaubt weitere Herkunftsadressen (durch Komma getrennt), MAX_ROOMS begrenzt die Räume (je etwa 8 MB).
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), { Raum } = require('./raum');
 const ROOT = path.join(__dirname, '../prototyp'), PORT = +(process.env.PORT ?? 8080), ORIGINS = (process.env.ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean), MAXROOMS = +(process.env.MAX_ROOMS ?? 30), IDLE = 60 * 60e3;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json', '.mp3': 'audio/mpeg' };
 
 // ---------- Dateien ----------
 const packed = new Map();
@@ -14,9 +14,14 @@ const server = http.createServer((req, res) => {
   if (p.endsWith('/')) p += 'index.html'; const file = path.normalize(path.join(ROOT, p)); if (!file.startsWith(ROOT + path.sep) || p.includes('\0')) return end(404);
   fs.stat(file, (e, st) => {
     if (e || !st.isFile()) return end(404, { 'Content-Type': 'text/plain' }, 'Nicht gefunden');
-    const ext = path.extname(file), text = /\.(html|js|css|gltf)$/.test(ext), tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': text ? 'no-cache' : 'public, max-age=86400' };
+    const ext = path.extname(file), text = /\.(html|js|css|gltf|json)$/.test(ext), tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': text ? 'no-cache' : 'public, max-age=3600', 'Accept-Ranges': 'bytes' };
     if (req.headers['if-none-match'] === tag) return end(304, head);
     if (text && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { let b = packed.get(file); if (!b || b.tag !== tag) packed.set(file, b = { tag, body: zlib.gzipSync(fs.readFileSync(file)) }); return end(200, { ...head, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' }, b.body); }
+    const m = !text && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''); // Safari spielt Musik nur mit Teilabrufen
+    if (m) {
+      const a = +m[1], b = Math.min(m[2] ? +m[2] : st.size - 1, st.size - 1); if (a > b) return end(416, { 'Content-Range': `bytes */${st.size}` });
+      res.writeHead(206, { ...head, 'Content-Length': b - a + 1, 'Content-Range': `bytes ${a}-${b}/${st.size}`, 'X-Content-Type-Options': 'nosniff' }); if (req.method === 'HEAD') return res.end(); return void fs.createReadStream(file, { start: a, end: b }).on('error', () => res.destroy()).pipe(res);
+    }
     res.writeHead(200, { ...head, 'Content-Length': st.size, 'X-Content-Type-Options': 'nosniff' }); if (req.method === 'HEAD') return res.end(); fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   });
 });

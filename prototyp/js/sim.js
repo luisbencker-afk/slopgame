@@ -620,7 +620,7 @@ G.createGame = function (opts = {}) {
     if (e.root > 0) { e.bump = null; return; }
     let dx = p.x - e.x, dz = p.z - e.z; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m;
     const up = (G.height(e.x + dx * .3, e.z + dz * .3) - G.height(e.x, e.z)) / .3;
-    const s = Math.min(m, e.spd * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? S.weg === 'w_flut' ? G.WEG.FLUT.WASSER : .55 : S.weg === 'w_flut' && G.height(e.x, e.z) < T.HILL ? G.WEG.FLUT.TAL : 1));
+    const s = Math.min(m, e.spd * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? S.weg === 'w_flut' ? G.WEG.FLUT.WASSER : G.WASSER || .55 : S.weg === 'w_flut' && G.height(e.x, e.z) < T.HILL ? G.WEG.FLUT.TAL : 1));
     const nx = e.x + dx * s, nz = clamp(e.z + dz * s, .2, C.H - .2);
     e.face = Math.atan2(dx, dz); e.bump = null;
     if (step(e, nx, nz) || e.bump) return;

@@ -839,6 +839,9 @@ function connect(code) {
     tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k); if (f === true) { net.asked.delete(m.k); return; } if (net.sync) return; const r = G.TAT(S, m.p, m.n, m.a); if (r.err) return resync(); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
     welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
     takt(m) { net.aim = m.tick; speed = m.speed; paused = m.paused; showSpeed(); if (m.by !== undefined && m.by !== net.you) say(paused ? `${net.room.players[m.by].name} hält die Zeit an.` : `${net.room.players[m.by].name}: Tempo ${speed}×.`); },
+    ruf(m) { // gilt bei allen ab demselben Schritt; kommt er hier zu spät an, holt resync() den Kampf samt aller Befehle neu
+      const f = m.p === net.you && net.asked.get(m.k); if (f) net.asked.delete(m.k); if (!net.live || net.sync || S.phase !== 'fight') return; const r = S.wirken(m.p, m.n, m.x, m.z, m.at); if (r.err) return resync(); if (f) f(r); else say(`${who(m.p)}: ${G.BEFEHLE[m.n].name}!`);
+    },
     ende(m) { if (!net.live || net.sync) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); resync(); } },
     segen(m) { // Der Stand gilt sofort, das Bild darf noch ausklingen
       if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
@@ -861,7 +864,7 @@ function onRoom(m) {
 // Ganzer Spielstand vom Server: beim Einstieg, nach einem Abbruch oder falls etwas auseinanderlief
 function onState(m) {
   const first = !net.live, g = G.createGame({ seed: m.seed }); if (!g.load(m.save)) return say('Der Spielstand ließ sich nicht laden. Ladet die Seite neu.', 'bad');
-  g.cur = net.you; if (m.fight) g.startWave(); net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = net.sync = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
+  g.cur = net.you; if (m.fight) { g.startWave(); for (const a of m.rufe || []) g.wirken(a.p, a.k, a.x, a.z, a.at); } net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = net.sync = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
   if (first) V.setSide(net.you); enter('run', g); prevCastle = g.castle;
   if (g.phase === 'won') netEnd(true); else if (g.phase === 'bless') openBless(); else if (openSchwur()) return; else if (first && g.wave === 1 && !g.units.length) { if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); hint(0); }
 }
@@ -873,7 +876,8 @@ function netStep(dt) {
   acc += (paused ? Math.max(0, Math.min(gap, 60 * dt * speed)) : dt * 60 * speed * (gap > 8 * speed ? 1.2 : gap < -4 * speed ? .5 : 1));
   while (acc >= 1 && S.phase === 'fight' && net.tick < net.aim) { S.step(1 / 60); net.tick++; acc--; } if (acc > 1) acc = 1; finished();
 }
-function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save() }); }
+function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true, rufe: gerufen() } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save(), rufe: gerufen() }); }
+const gerufen = () => S.auftraege.filter(a => a.at < net.tick).length; // Befehle, die in dieser Welle bei uns gewirkt haben
 function openLobby() {
   const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
   const nr = boss && h('input', { id: 'oKarte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig', value: keep || '' }), link = G.NETZ.link(m.code);

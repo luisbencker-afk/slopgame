@@ -1,11 +1,12 @@
 // Gleichlauf im Online-Koop: Ein Spiel läuft durch, eine Kopie wird vor jeder Welle aus dem Spielstand neu geladen, wie nach einem Wiedereinstieg.
-// Beide bekommen dieselben Aktionen und müssen Schritt für Schritt denselben Stand haben. Aufruf: node netz.test.js [Spielerzahl] [Runs]
+// Beide bekommen dieselben Aktionen und müssen Schritt für Schritt denselben Stand haben. Befehle der Kommandanten kommen mitten in der Welle dazu,
+// bei der Kopie mit schwankender Verzögerung. Ein Dritter steigt am Ende ein und rechnet die Welle mit der Liste der Befehle nach. Aufruf: node netz.test.js [Spielerzahl] [Runs]
 const n = +process.argv[2];
 if (!n) { const { spawn } = require('child_process'); Promise.all([2, 3, 6].map(k => new Promise(res => spawn(process.execPath, [__filename, String(k), k > 3 ? '1' : '4'], { stdio: 'inherit' }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
 else {
   globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
-  const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0; const used = new Set();
-  const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp]), S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist])]);
+  const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0, rufe = 0, phasen = 0; const used = new Set();
+  const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp, e.wall, e.ruf]), S.zonen, S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist])]);
   for (let seed = 1; seed <= RUNS && !bad; seed++) {
     const S = G.createGame({ seed, heer: true }), R = G.mulberry(seed + 5), all = [S, G.createGame({ seed, heer: true })];
     const act = (p, name, args) => { const l = all.map(s => G.TAT(s, p, name, args)); if (JSON.stringify(l[0].err) !== JSON.stringify(l[1].err)) { bad++; console.log('FEHLER Aktion', name, l.map(x => x.err)); } return l[0]; };
@@ -19,11 +20,18 @@ else {
         if (i >= 0 && S.units.filter(u => u.owner === p).length < S.cap()) { const [x, z] = G.toWorld(p, 12 + R() * 9, 2 + R() * 9), s = S.snap({ id: -1 }, Math.round(x - 1), Math.round(z - 1)); if (s) act(p, 'move', [['b', i], s]); continue; }
         const j = P.shop.findIndex(x => x && S.offer(x).cost <= P.gold); if (j >= 0 && P.bench.includes(null)) act(p, 'buy', [j]); else if (P.gold > 4) act(p, 'reroll', []); else break;
       }
-      for (const s of all) { s.units.forEach(u => used.add(u.key)); s.startWave(); } let t = 0;
-      while (S.phase === 'fight' && t < 12000) { for (const s of all) { s.step(1 / 60); s.fx.length = 0; } if (++t % 60 === 0 && live(S) !== live(T)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}, Welle ${w}: auseinander nach ${t} Schritten`); break; } }
+      const vorher = S.save(); for (const s of all) { s.units.forEach(u => used.add(u.key)); s.startWave(); } let t = 0, post = [];
+      while (S.phase === 'fight' && t < 12000) {
+        if (R() < .02) { // Befehl: gilt ab Schritt t + 12 * Tempo, trifft bei der Kopie erst kurz vorher ein; dieselbe Prüfung gilt für alle
+          const v = [1, 2, 4][R() * 3 | 0], e = S.enemies[R() * S.enemies.length | 0], a = [R() * n | 0, R() < .5 ? 'pfeile' : 'schild', e ? e.x : 5, e ? e.z : 5, t + 12 * v]; if (e && S.wirken(...a).ok) { rufe++; post.push([t + (R() * 12 * v | 0), a]); }
+        }
+        for (const [, a] of post.filter(q => q[0] <= t)) if (T.wirken(...a).err) { bad++; console.log('FEHLER Befehl bei der Kopie abgelehnt'); } post = post.filter(q => q[0] > t);
+        for (const s of all) { s.step(1 / 60); phasen += s.fx.some(f => f.t === 'bossRuf'); s.fx.length = 0; } if (++t % 60 === 0 && live(S) !== live(T)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}, Welle ${w}: auseinander nach ${t} Schritten`); break; } }
+      const D = G.createGame({ seed }); D.load(vorher); D.startWave(); for (const a of S.auftraege) if (D.wirken(a.p, a.k, a.x, a.z, a.at).err) { bad++; console.log('FEHLER Befehl beim Wiedereinstieg abgelehnt'); } while (D.phase === 'fight' && D.schritt < 12000) { D.step(1 / 60); D.fx.length = 0; }
+      if (!bad && (G.fingerprint(S) !== G.fingerprint(D) || S.schritt !== D.schritt)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}, Welle ${w}: Wiedereinstieg mit ${S.auftraege.length} Befehlen`); }
       if (!bad && G.fingerprint(S) !== G.fingerprint(T)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}: Fingerabdruck nach Welle ${w}`); } waves++;
       if (S.phase === 'lost') break; if (S.phase === 'won') for (const s of all) s.goOn(); const id = S.offers[(R() * S.offers.length) | 0]; for (const s of all) s.chooseBlessing(id);
     }
   }
-  console.log(`netz ${n} Spieler: ${bad ? bad + ' Fehler' : 'bestanden'} (${waves} Wellen, ${used.size} Truppenarten)`); process.exitCode = bad ? 1 : 0;
+  console.log(`netz ${n} Spieler: ${bad ? bad + ' Fehler' : 'bestanden'} (${waves} Wellen, ${used.size} Truppenarten, ${rufe} Befehle, ${phasen / 2} Bossphasen)`); process.exitCode = bad ? 1 : 0;
 }

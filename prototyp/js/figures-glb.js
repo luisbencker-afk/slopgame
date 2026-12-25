@@ -29,6 +29,7 @@ async function eintrag(id, e, gleich) {
     if (Q[id + '|feld']) { Q[id] = Q[id + '|feld']; return; }
   }
   const g = await datei(e.datei), scene = kopie(g.scene), clips = {}, w = e.clips || {};
+  if (e.hell) scene.traverse(m => { const q = m.isMesh && m.material; if (q && q.map && !q.emissiveMap) { q.emissive = new THREE.Color(e.hell, e.hell, e.hell); q.emissiveMap = q.map; } }); // hell: 0..1, dunkle Figuren bleiben auch nachts lesbar
   for (const k in NAMEN) { // Name im Modell, eigene Datei (Unreal legt jede Animation in eine eigene) oder am üblichen Namen erkannt
     const v = w[k]; let c = null; if (v && /\.glb$/i.test(v)) c = (await datei(v)).animations[0]; else if (v) { c = g.animations.find(a => a.name === v); if (!c) console.warn(`${id}: Clip „${v}“ gibt es nicht. Vorhanden: ${g.animations.map(a => a.name).join(', ') || 'keiner'}`); } else c = g.animations.find(a => NAMEN[k].test(a.name));
     if (c) clips[k] = k === 'laufen' ? amOrt(c) : c;

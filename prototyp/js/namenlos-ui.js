@@ -12,7 +12,7 @@ G.UI_NAME = ({ h, btn, num }) => {
     },
     tat: () => h('li', { class: 'gekratzt' }, h('span', { class: 'sym', 'aria-hidden': 'true' }), h('span', {}, h('b', {}, 'Ausgekratzt'), h('span', {}, 'Diese Zeile kann niemand mehr lesen.'))),
     sieg: g => g.nacht && !g.endless ? 'Der Name ist gerufen' : '',
-    text: (g, won) => !g.nacht || g.endless ? '' : won ? `Eberhart hat die Axt niedergelegt. Elf Nächte, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.` : 'Die elfte Nacht war länger als ihr. Euer Sieg über zehn Wellen bleibt bestehen.',
+    text: (g, won) => !g.nacht || g.endless ? '' : won ? `Eberhart hat die Axt niedergelegt. Elf Nächte, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.` : 'Der Schatten steht im Burghof, und niemand ruft ihn mehr. Euer Sieg über zehn Wellen bleibt bestehen.',
     // Siegesdialog: Wer den ganzen Namen kennt, wird gefragt. Danach steht dort das Übliche
     frage(g, d, los, stapel) {
       if (stapel) d.append(stapel); if (!los || g.phase !== 'won' || g.nacht || g.endless || !g.heer || !g.bosse || !N().voll) return d;

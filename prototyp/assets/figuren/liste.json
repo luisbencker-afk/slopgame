@@ -152,8 +152,8 @@
     "foe:brocken": {"datei": "brocken.glb", "feld": "brocken-trupp.glb", "fern": "brocken-fern.glb", "hoehe": 0.81},
     "foe:priester": {"datei": "priester.glb", "feld": "priester-trupp.glb", "fern": "priester-fern.glb", "hoehe": 1.49},
     "foe:mauerlos": {"datei": "mauerlos.glb", "feld": "mauerlos-hauptmann.glb", "fern": "mauerlos-fern.glb", "hoehe": 1.58},
-    "foe:schemen": {"datei": "schemen.glb", "feld": "schemen-hauptmann.glb", "fern": "schemen-fern.glb", "hoehe": 1.84},
-    "foe:eberhart": {"datei": "eberhart.glb", "feld": "eberhart-hauptmann.glb", "fern": "eberhart-fern.glb", "hoehe": 2.09},
+    "foe:schemen": {"datei": "schemen.glb", "feld": "schemen-hauptmann.glb", "fern": "schemen-fern.glb", "hoehe": 1.84, "hell": 0.6},
+    "foe:eberhart": {"datei": "eberhart.glb", "feld": "eberhart-hauptmann.glb", "fern": "eberhart-fern.glb", "hoehe": 2.09, "hell": 0.6},
     "foe:nachhall": {"datei": "schildwache.glb", "feld": "schildwache-trupp.glb", "fern": "schildwache-fern.glb", "hoehe": 1.3}
   }
 }

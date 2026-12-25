@@ -64,7 +64,7 @@ def mantel(x,y,z): #  Schattenmantel, breiter als der ganze Mann, unten in lange
     t=cl((2.86-z)/2.8,0,1.1); yy=.62+.56*t**1.15-(np.abs(x)/2.0)**2*.50; return lappen(x,(y-yy)*.92,z,1.24+.86*t**.8,2.86,-.12,9,1.3,((1.5,1.05,.17),(-1.45,.92,.18),(.15,1.25,.10),(-.55,1.72,.10),(.65,1.85,.09),(1.95,.62,.14),(-1.95,.50,.13),(1.35,1.9,.10)))*.9+9*(z<.02)
 def futter(x,y,z): t=cl((2.70-z)/2.4,0,1.1); yy=.54+.50*t**1.15-(np.abs(x)/2.0)**2*.50; return lappen(x,(y-yy)*.92,z,1.06+.62*t,2.70,.06,7,3.1,((.7,.90,.12),(-.72,1.10,.12)))*.9
 R_=np.random.RandomState(4)
-PE=[straehne(R_,V(.62*s(w),-.40*c(w)+.10,2.50),V(s(w),-c(w),-.50),V(s(w)*.4,-c(w)*.4,1),.60+.10*(i%2),.24,.45) for i,w in enumerate(np.linspace(.62,2*pi-.62,17))]+[straehne(R_,V(.46*s(w),-.30*c(w)+.06,2.66),V(s(w),-c(w),-.14),V(s(w)*.4,-c(w)*.4,1),.46,.21,.4) for w in np.linspace(.70,2*pi-.70,11)]
+PE=[straehne(R_,V(.62*s(w),-.40*c(w)+.10-.26*min(c(w),0),2.62),V(s(w),-c(w),-.50),V(s(w)*.4,-c(w)*.4,1),.60+.10*(i%2),.24,.45) for i,w in enumerate(np.linspace(.62,2*pi-.62,17))]+[straehne(R_,V(.46*s(w),-.30*c(w)+.06-.30*min(c(w),0),2.78),V(s(w),-c(w),-.14),V(s(w)*.4,-c(w)*.4,1),.46,.21,.4) for w in np.linspace(.70,2*pi-.70,11)]
 def pelz(x,y,z): return np.minimum(zotten(x,y,z,PE),su(np.hypot(np.hypot(x*.80,y-.04)-.40,z-2.52)-.17,cap(x,y,z,(0,.10,2.4),(0,-.34,2.64),.30,.22),.05))
 def beine(x,y,z): # Eisenstiefel mit Kniebuckeln
     d=np.full(x.shape,9.,np.float32)
@@ -75,7 +75,7 @@ def beine(x,y,z): # Eisenstiefel mit Kniebuckeln
     return np.maximum(d,-z)+hammer(x,y,z,.006)
 def ketten(x,y,z): return kettenzug(x,y,z,glieder(bez([(-.86,-.44,2.34),(-.60,-1.06,1.74),(.30,-1.04,1.50),(.62,-.66,1.42)],50),.215),.088,.042)
 T={'helm':(helm_,[(-.50,.50),(-1.28,-.08),(2.04,3.20)],.0085,'silber'),'augen':(augen,[(-.30,.30),(-1.12,-.86),(2.58,2.84)],.008,'glut'),'krone':(krone,[(-.60,.60),(-1.20,.04),(2.76,3.72)],.0090,'bronze'),'geweih':(geweih,[(-2.32,2.32),(-1.26,.30),(2.84,5.14)],.0110,'knochen'),
-'pelz':(pelz,[(-1.46,1.46),(-1.14,1.30),(1.60,3.0)],.0110,'fell'),'brust':(brust,[(-.96,.96),(-.80,.74),(1.18,2.52)],.0105,'dunkel'),'schulter':(schulter,[(-2.30,-.36),(-1.0,1.0),(1.70,3.86)],.0110,'dunkel'),'holzleib':(holzleib,[(.0,2.16),(-1.0,.80),(1.40,3.60)],.0110,'holz'),
+'pelz':(pelz,[(-1.46,1.46),(-1.14,1.30),(1.60,3.0)],.0110,'fell'),'brust':(brust,[(-.96,.96),(-.80,.74),(1.18,2.52)],.0105,'silber'),'schulter':(schulter,[(-2.30,-.36),(-1.0,1.0),(1.70,3.86)],.0110,'silber'),'holzleib':(holzleib,[(.0,2.16),(-1.0,.80),(1.40,3.60)],.0110,'holz'),
 'holzarm':(holzarm,[(.66,2.36),(-1.66,.50),(.52,2.66)],.0105,'holz'),'armr':(armR,[(-1.98,-.62),(-.94,.40),(1.20,2.66)],.0115,'dunkel'),'schiene':(schiene,[(-2.24,-1.28),(-1.06,.50),(1.16,2.20)],.0100,'silber'),'hand':(hand,[(-2.02,-1.20),(-1.20,-.24),(1.0,1.80)],.0095,'silber'),
 'schaft':(schaft,[(-2.40,-1.10),(-1.40,-.30),(-.02,4.42)],.0105,'eiche'),'blatt':(blatt,[(-3.10,-1.04),(-1.16,-.56),(1.80,4.30)],.0105,'silber'),'fassung':(fassung,[(-2.10,-1.50),(-1.30,-.44),(2.60,3.60)],.0095,'bronze'),
 'guertel':(guertel,[(-.90,.90),(-1.10,.76),(.84,1.62)],.0095,'bronze'),'schluessel':(schluessel,[(.30,.86),(-.90,-.70),(.40,1.30)],.0085,'kupfer'),'rock':(rock,[(-1.12,1.12),(-1.08,1.08),(.08,1.32)],.0120,'stoff'),'bahn':(bahn,[(-.52,.32),(-1.24,-.56),(.06,1.24)],.0100,'rot'),

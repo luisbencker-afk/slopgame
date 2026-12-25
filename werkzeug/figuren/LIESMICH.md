@@ -20,4 +20,4 @@ Winter `witwe frostg luchs`, Sumpf `hydra leiche unke`, Ruinen `mauerlos steinw 
 Anführer mit `spiel.py … 11500 1024` und Hauptmann-Fassung, die übrigen mit Mannschaft; dann `klein.py` mit `896 384` (Karte), `512 256` (Feld), `256 128` (Ferne), damit jede Figur unter 1,5 MB bleibt.
 
 ## Der letzte Gegner
-`klassen/eberhart.py` ist Eberhart mit Geweih (zweite Gestalt), `klassen/schemen.py` dieselbe Figur ohne Geweih (erste Gestalt). Gebaut wie die Anführer oben; verdeckt sind `armr,futter`, in der Ferne dazu `schluessel,ketten,bahn`.
+`klassen/eberhart.py` ist Eberhart mit Geweih (zweite Gestalt), `klassen/schemen.py` dieselbe Figur ohne Geweih (erste Gestalt). Gebaut wie die Anführer oben; verdeckt sind `armr,futter`, in der Ferne dazu `schluessel,ketten,bahn`. Nach `einbau.py` in `liste.json` bei beiden wieder `"hell": 0.6` eintragen, sonst sind sie nachts nur ein schwarzer Fleck.

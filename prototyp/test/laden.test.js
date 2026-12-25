@@ -1,5 +1,5 @@
 // Laden: wächst die Ware mit den Wellen, stimmen Preis und Lieferung?
-const { ok, done, C } = require('./common.js'), M = C.MARKET;
+const { ok, done, C } = require('./common.js'), M = C.MARKET; require('../js/netz-regeln.js');
 const kind = (S, x) => { const o = S.offer(x); return G.CLASSES[o.key] ? (o.lvl > 1 ? 'lvl2' : 'eins') : o.lvl > 1 ? 'fuse2' : 'fuse'; };
 const share = w => { const n = { eins: 0, lvl2: 0, fuse: 0, fuse2: 0 }; for (let s = 1; s <= 300; s++) { const S = G.createGame({ seed: s }); S.wave = w; S.rollShop(); for (const x of S.shop) n[kind(S, x)] += 1 / 1500; } return n; };
 const a = share(3), b = share(7), c = share(12), d = share(20);
@@ -12,4 +12,13 @@ for (const [x, key, lvl, cost] of [['imker', 'imker', 1, 3], ['imker:2', 'imker'
   const u = S.bench[0]; ok(u.key === key && u.lvl === lvl && S.value(u) <= cost, 'Lieferung ' + x); const T = G.createGame({ seed: 7 }); S.shop[1] = x; ok(T.load(S.save()) && T.shop[1] === x, 'Speichern ' + x);
 }
 { const S = G.createGame({ seed: 4 }); S.wave = 20; S.banned = 'imker'; for (let i = 0; i < 200; i++) { S.rollShop(); ok(!S.shop.some(x => G.parts(S.offer(x).key).includes('imker')), 'verbannte Klasse im Laden'); } }
+// Einfrieren: hält genau einen Wellenwechsel, füllt Lücken, übersteht Speichern, Verbanntes fliegt raus
+{ const neu = s => { const S = G.createGame({ seed: s }); S.wave = 5; S.rollShop(); return S; }, welle = S => { S.phase = 'won'; S.goOn(); };
+  for (let s = 1; s <= 30; s++) {
+    const S = neu(s); S.gold = 99; ok(!G.TAT(S, 0, 'eis', [true]).err && S.eis, 'einfrieren'); ok(S.gold === 99, 'kostenlos'); S.buy(2); const vor = S.shop.slice(); ok(S.eis, 'Kauf taut nicht auf');
+    const T = G.createGame({ seed: s }); ok(T.load(S.save()) && T.eis, 'Eis gespeichert'); welle(S); ok(S.shop.every((x, i) => i === 2 ? !!x : x === vor[i]), 'Angebote bleiben'); const nach = S.shop.join(); S.chooseBlessing(null); ok(!S.eis && S.shop.join() === nach, 'taut danach auf'); welle(S); ok(S.shop.join() !== nach, 'nächste Welle neu');
+  }
+  { const S = neu(3); S.frieren(true); S.gold = 9; S.reroll(); ok(!S.eis, 'Würfeln taut auf'); S.shop.fill(null); ok(G.TAT(S, 0, 'eis', [true]).err && !S.eis, 'leerer Laden'); ok(G.TAT(S, 0, 'eis', ['x']).err, 'Unsinn abgelehnt'); }
+  { const S = neu(4); S.frieren(true); const alt = S.shop.slice(); welle(S); S.addBlessing('namenlos_k'); ok(S.banned && S.shop.every((x, i) => G.parts(S.offer(x).key).includes(S.banned) ? false : x === alt[i] || G.parts(S.offer(alt[i]).key).includes(S.banned)), 'Verbanntes ersetzt, Rest bleibt'); }
+}
 done('Laden');

@@ -21,6 +21,7 @@ else {
         if (i >= 0 && S.units.filter(u => u.owner === p).length < S.cap()) { const [x, z] = G.toWorld(p, 12 + R() * 9, 2 + R() * 9), s = S.snap({ id: -1 }, Math.round(x - 1), Math.round(z - 1)); if (s) act(p, 'move', [['b', i], s]); continue; }
         const j = P.shop.findIndex(x => x && S.offer(x).cost <= P.gold); if (j >= 0 && P.bench.includes(null)) act(p, 'buy', [j]); else if (P.gold > 4) act(p, 'reroll', []); else break;
       }
+      for (let p = 0; p < n; p++) if (R() < .4 && S.players[p].shop.some(Boolean)) act(p, 'eis', [true]);
       const vorher = S.save(); for (const s of all) { s.units.forEach(u => used.add(u.key)); s.startWave(); } let t = 0, post = [];
       while (S.phase === 'fight' && t < 12000) {
         if (R() < .02) { // Befehl: gilt ab Schritt t + 12 * Tempo, trifft bei der Kopie erst kurz vorher ein; dieselbe Prüfung gilt für alle

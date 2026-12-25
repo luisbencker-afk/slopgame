@@ -1,5 +1,5 @@
 // Welt: Boden, Bach, Felsen, Licht, Himmel, Nebel und Zusammenbau. Bäume und Bauten kommen aus world-nature.js und world-buildings.js.
-// G.M.world({ renderer }) → { group, sun, hemi, env, fog:{color,near,far}, sky, update(t,{crows,sway}), setGrid(false | true | 'stark'), setQuality(k) }
+// G.M.world({ renderer }) → { group, sun, hemi, env, fog:{color,near,far}, sky, update(t,{crows,sway}), setGrid(false | true | 'stark'), gridAt([x,z,stärke],[x,z,stärke]), setQuality(k) }
 //  - Höhen, Bach, Felsen und Wege kommen aus js/terrain.js, Oberflächen aus js/surfaces.js
 //  - env: Umgebungslicht für scene.environment (nur mit renderer) · sun.target und hemi liegen in group · fog.color und sky sind lineare THREE.Color
 //  - crows: Anzahl oder true (= 14), sway: 0..1 oder true (= 1); beide werden weich eingeblendet
@@ -22,7 +22,7 @@ const LOOK = {
   shafts: .17,                          // Lichtbahnen am Waldrand
   mistSheets: .2, smoke: .2,            // Deckkraft der ziehenden Nebelschwaden und der Rauchsäulen
   ghostLight: 1.4,                      // fahles Licht vor dem Kapellenfenster
-  grid: .6, gridStrong: .9,           // Raster: Ruhezustand, beim Ziehen
+  grid: .6, gridStrong: .9, gridDim: .2, gridNear: 1.6, gridFar: 6.5, // Raster: Ruhezustand; bei Auswahl und Ziehen volle Linien, überall gedimmt (gridDim), um Trupp und Zeiger kräftig (Felder: voll bis Near, gedimmt ab Far)
 };
 const BI = G.BILD || null; if (BI) Object.assign(LOOK, BI.look); // Schauplatz: js/orte-bild.js
 const TOSUN = new THREE.Vector3(...LOOK.sunFrom).normalize();
@@ -230,6 +230,10 @@ G.M.world = ({ renderer } = {}) => {
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.visible = false; m.renderOrder = 1; group.add(m); return m;
   };
   const gridSoft = gridMesh(mix(P.linen, P.straw, .4), LOOK.grid, .22), gridHard = gridMesh(P.bone, LOOK.gridStrong, .5);
+  const spots = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() } }; // je Lichtfleck x, z, Stärke
+  gridHard.material.onBeforeCompile = s => { Object.assign(s.uniforms, spots);
+    s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vGrid;\nvoid main() { vGrid = position.xz;');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 uA, uB; varying vec2 vGrid; float fleck(vec3 s) { return s.z * (1. - smoothstep(${LOOK.gridNear.toFixed(2)}, ${LOOK.gridFar.toFixed(2)}, distance(vGrid, s.xy))); }\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.a *= mix(${LOOK.gridDim.toFixed(2)}, 1., max(fleck(uA), fleck(uB)));`); };
 
 
 
@@ -542,6 +546,6 @@ G.M.world = ({ renderer } = {}) => {
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst
   const setQuality = k => { const n = { ultra: 4096, hoch: 2048, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k === 'ultra' || k === 'hoch'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
-  return Object.assign(out, { flut, mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
+  return Object.assign(out, { flut, mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; }, gridAt: (a, b) => { spots.uA.value.fromArray(a); spots.uB.value.fromArray(b); } });
 };
 }

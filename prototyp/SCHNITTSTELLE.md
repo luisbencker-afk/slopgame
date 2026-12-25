@@ -42,7 +42,7 @@ shot(x,z,tgt,x2,z2,dur,color,arc) · bolt(x,z,x2,z2) · slash(x,z,x2,z2) · thru
 - `V.setDrag(null | {key,lvl,cell:{c,r}|null,valid,combine})`: Geisterfigur und Feldmarkierung
 - `V.showGrid(bool)`
 - `V.portrait(key, px)` → dataURL der Figur (gecacht), für Karten in der Bedienung
-- `V.orbit(dx,dy)`, `V.zoom(factor)`: leichte, begrenzte Kamerabewegung, im Solo und im Koop gleich: in der Gesamtansicht dreht und kippt sie, näher dran (und auf schmalen Bildschirmen) verschiebt sie innerhalb des Feldes; `V.setInsets({top,right,bottom,left})`: Pixel, die die Bedienung verdeckt, damit das Feld im freien Bereich liegt
+- `V.schwenk(dx,dy)` (Mausrad gedrückt) dreht und kippt bei festem Abstand, `V.schieb(dx,dy)` (rechte Maustaste) verschiebt nur, `V.orbit(dx,dy)` (zwei Finger) wählt nah dran und auf schmalen Bildschirmen das Verschieben, sonst das Drehen; `V.zoom(factor)`. Alles begrenzt, im Solo und im Koop gleich; `V.setInsets({top,right,bottom,left})`: Pixel, die die Bedienung verdeckt, damit das Feld im freien Bereich liegt
 
 ## Bedienung (js/ui.js)
 Startet alles, besitzt die Schleife (requestAnimationFrame, fester Sim-Schritt, Tempo Pause/1×/2×/4×) und alle Eingaben.
@@ -117,7 +117,7 @@ Schnittstelle: weiterhin `S.offers` (ids), `S.chooseBlessing(id)`, `S.blessings`
 - Neue Datei **js/terrain.js** (geladen nach data.js, vor sim.js; gehört dem Welt-Agenten) ist einzige Quelle für: `G.height, G.streamX, G.inWater, G.ROCKS, G.isRock, G.isSteep(c,r), G.canBuild, G.terrain`. sim.js und data.js definieren davon nichts mehr. `G.blocked(c,r)` = für Gegner unpassierbar (Fels oder Steilwand), für Wegsuche und Bewegung. `G.GATE = {x, z}` = Burgtor, dorthin laufen die Gegner.
 - Gelände natürlich statt Kuppeln: zusammenhängender, unregelmäßiger Höhenzug mit Sattel, sanften Auf- und steilen Abhängen, eine Terrasse, ein Hohlweg, eine flache Aue am Bach mit Furt und Holzbrücke, langer Anstieg zur Burg. Höhen etwa −0.5 bis 2.6.
 - Neue Geländeart `furt`/`ufer` am Bach (Gegner im Wasser langsamer), sonst wie bisher.
-- Raster ist kein Kasten mehr: nur beim Ziehen deutlich, sonst kaum sichtbar, am Rand weich ausgeblendet.
+- Raster ist kein Kasten mehr: sonst kaum sichtbar, am Rand weich ausgeblendet. Ist ein Trupp gewählt oder wird gezogen, liegt es überall gedimmt und ist um den Trupp und den Zeiger kräftig (`world.gridAt`, Werte `gridDim`, `gridNear`, `gridFar` in `LOOK`).
 
 ## Leben auf der Karte (js/life.js, geladen nach models-world.js)
 `G.M.life()` → `{group, update(t, {phase, threat}), clear()}`; view.js hängt group in die Szene. Reine Stimmung ohne Einfluss auf Regeln.
@@ -225,7 +225,8 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 
 ## Laden
 - `S.shop[i]` ist `null`, `'klasse'` (Stufe 1) oder `'schlüssel:stufe'`. `S.offer(ware)` liefert `{ key, lvl, cost }`.
-- `CFG.MARKET` steuert, ab welcher Welle Stufe 2, Fusionen und Fusionen auf Stufe 2 ausliegen und wie oft. In der ersten Welle liegt die neue Ware sicher einmal aus.
+- `CFG.MARKET` steuert, ab welcher Welle Stufe 2, Fusionen und Fusionen auf Stufe 2 ausliegen und wie oft. In der ersten Welle liegt die neue Ware sicher einmal aus, außer der Laden war eingefroren.
+- `S.frieren(an)` (Aktion `eis`, je Spieler `S.eis`): kostenlos. Beim nächsten Wellenwechsel bleiben die Angebote liegen, leere Plätze und verbannte Klassen werden nachgefüllt; danach taut der Laden von selbst auf. `reroll()` taut sofort auf.
 - Preise in `CFG.CLASS_COST` und `CFG.FUSION_COST`, nie unter dem Verkaufswert (`S.value`) und nie billiger als selbst kombiniert (Wunsch der Nutzer: Kaufen soll nicht zu schnell stark machen). Beim Nachstellen prüfen, dass ein Bot, der starke Ware bevorzugt, nicht öfter gewinnt als einer ohne sie.
 
 ## Tag und Nacht, Zauber (Wunsch der Nutzer)
@@ -279,7 +280,7 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Darstellung** darf den Spielstand nur lesen.
 - **Prüfen:** `node test/netz.test.js` nach jeder Änderung an den Regeln. Der Test lädt vor jeder Welle eine Kopie neu und vergleicht jede Sekunde.
 
-**Aktionen:** `G.TAT(S, spieler, name, argumente)` für `buy`, `reroll`, `sell`, `combine`, `move`; Trupps heißen `['b', platz]` oder `['f', c, r]` (`G.refOf`). `ui.js` ruft nur `act(name, argumente, danach)`, das offline sofort und online nach Bestätigung wirkt.
+**Aktionen:** `G.TAT(S, spieler, name, argumente)` für `buy`, `reroll`, `eis`, `sell`, `combine`, `move`; Trupps heißen `['b', platz]` oder `['f', c, r]` (`G.refOf`). `ui.js` ruft nur `act(name, argumente, danach)`, das offline sofort und online nach Bestätigung wirkt.
 
 **Nachrichten zum Server:** `neu`, `rein` (Code, Name, Token), `raus`, `los`, `lobby`, `da` (Karte geladen), `stand`, `tat`, `bereit`, `wahl`, `weiter`, `tempo`. **Vom Server:** `platz`, `raum`, `stand` (Samen, Spielstand, Schritt), `tat`, `nein`, `welle`, `takt`, `ende` (Schrittzahl und Fingerabdruck), `segen`, `weiter`, `fehler`, `ersetzt`. Weicht der Fingerabdruck ab, holt sich der Mitspieler den ganzen Stand neu.
 

@@ -215,7 +215,7 @@
     if (!hoerbar || !w.an || steht || !S.fx.length) return;
     sammle(S.fx, Math.max(.5, tempo)); lasse(project, breite, tempo);
   }
-  const TATEN = { buy: 'gold', sell: 'gold', reroll: 'wuerfel', move: 'setzen', combine: 'verschmelzen', schwur: 'schwur' };
+  const TATEN = { buy: 'gold', sell: 'gold', reroll: 'wuerfel', eis: 'setzen', move: 'setzen', combine: 'verschmelzen', schwur: 'schwur' };
   function tat(name, args, r) { if (!r || r.err) return; const q = r.res; signal(q ? q.type === 'fuse' ? 'verschmelzen' : 'aufstieg' : TATEN[name]); }
 
   let probe = 0;

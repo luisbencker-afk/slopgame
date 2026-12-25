@@ -312,13 +312,13 @@ G.createView = function (canvas, floatLayer) {
     fitP.length = 0; if (part) { for (const s of [-.5, .5]) addFit(CU0 + s * span, CV0, 0); addFit(CU0, V0, 1.6); addFit(CU0, V1 + .15, 0); }
     else { for (const x of [.6, VW - .6]) addFit(x, V0, 1); for (const x of KO ? [2.1, CU0, 22.5] : [G.CFG.BUILD_MIN - .9, CU0, G.CFG.BUILD_MAX + 1.5]) addFit(x, V1 + .15, 0); addFit(CU0, V0, 1); addFit(23.5, 6.5, 2.4); }
     cam.aspect = w / h; cam.clearViewOffset(); cam.updateProjectionMatrix();
-    const px = panX, pz = panZ; panX = panZ = 0; let hi = 0;
+    const px = panX, pz = panZ, gier = yaw, nick = pitch; panX = panZ = yaw = pitch = 0; let hi = 0; // eingepasst wird immer die gerade Ansicht: beim Drehen und Kippen bleiben Abstand und Bildmitte fest
     for (flat = 0; ; flat += .04) { // so steil wie möglich, solange die Breite gefüllt bleibt
       let lo = 8; hi = 160; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; placeCam(m); measure(); if (box[2] - box[0] > fw || box[3] - box[1] > fh) lo = m; else hi = m; }
       placeCam(hi); measure(); if (part || flat >= .18 || box[2] - box[0] > fw * .985) break;
     }
     placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = Math.min(.8, (1 - Math.min(1, zoomF)) * 1.6);
-    if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim), rz = KO ? Math.max(5, 14 * lim) : CV0 * lim; // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
+    yaw = gier; pitch = nick; if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim, 6), rz = KO ? Math.max(8, 14 * lim) : Math.max(4, CV0 * lim); // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
@@ -444,9 +444,18 @@ G.createView = function (canvas, floatLayer) {
   // Lichtstimmung, solange ein Anführer ruft: Mondgrau, Geistergrün oder Glut
   const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34], ...(G.HEERE_BILD || {}).STIMMUNG }; let stimm = 0, stimmKey = 'leitwolf';
   function stimmung(dt) { const e = S && S.phase === 'fight' && S.bosse && S.enemies.find(o => o.boss && o.alive && (o.ruf > 0 || o.wall > 0)); if (e) stimmKey = e.key; stimm += ((e ? 1 : 0) - stimm) * Math.min(1, dt * 3); if (stimm < .01) return; const m = STIMMUNG[stimmKey]; now.mul.x *= 1 + (m[0] - 1) * stimm; now.mul.y *= 1 + (m[1] - 1) * stimm; now.mul.z *= 1 + (m[2] - 1) * stimm; }
+  // Raster: überall gedimmt, kräftig um den gewählten Trupp (A) und um Zeiger oder Ziehziel (B). Beide gleiten weich nach
+  const fleckA = [0, 0, 0], fleckB = [0, 0, 0]; let maus = null;
+  canvas.addEventListener('pointermove', e => { maus = e.pointerType === 'touch' ? null : [e.clientX, e.clientY]; }); canvas.addEventListener('pointerleave', () => { maus = null; });
+  function flecken(dt) {
+    const zu = (f, x, z) => { const k = calm ? 1 : Math.min(1, dt * 18); if (x === undefined) { f[2] = Math.max(0, f[2] - (calm ? 1 : dt * 6)); return; } if (f[2] <= 0) { f[0] = x; f[1] = z; } f[0] += (x - f[0]) * k; f[1] += (z - f[1]) * k; f[2] = Math.min(1, f[2] + (calm ? 1 : dt * 6)); };
+    const s = sel && sel.c >= 0 ? sel : null; zu(fleckA, s ? s.c + HALF : undefined, s ? s.r + HALF : 0);
+    const c = drag ? drag.cell : null, p = !drag && maus ? pickCell(...maus) : null; zu(fleckB, c ? c.c + HALF : p ? p.x : undefined, c ? c.r + HALF : p ? p.z : 0);
+    if (world.gridAt) world.gridAt(fleckA, fleckB);
+  }
   function overlays(dt) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
-    const show = drag ? 'stark' : gridOn; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
+    const show = drag || gridOn && sel ? 'stark' : gridOn; if (show !== gridWas) { gridWas = show; world.setGrid(show); } if (show === 'stark') flecken(dt); else fleckA[2] = fleckB[2] = 0;
     if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
     const c = drag && drag.cell;
@@ -649,9 +658,11 @@ G.createView = function (canvas, floatLayer) {
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return tausch.length + wait.length + still.length + (CW && CW.waiting || 0); },
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
     setSide, zumTor, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
-    // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
-    orbit(dx, dy) { selbst(); if (zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
-    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, 1.15); if (f > 1 && zoomF >= 1) panZ = 0; camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
+    // schwenk: drehen und kippen bei festem Abstand. schieb: nur verschieben, der Boden bleibt unter dem Zeiger, auch bei gedrehter Kamera. orbit: zwei Finger, nah dran schieben, sonst schwenken
+    schwenk(dx, dy) { selbst(); yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); camDirty = true; },
+    schieb(dx, dy) { selbst(); const s = Math.sin(yaw), c = Math.cos(yaw), a = dx / ppu, b = dy / ppu / Math.max(.4, -cam.getWorldDirection(_v).y); panX -= a * c + b * s; panZ -= b * c - a * s; camDirty = true; },
+    orbit(dx, dy) { zoomF < .95 || reach ? this.schieb(dx, dy) : this.schwenk(dx, dy); },
+    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, ratio, degraded, views: views.size }),
   };
 };

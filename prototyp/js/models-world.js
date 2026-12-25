@@ -312,6 +312,9 @@ G.M.world = ({ renderer } = {}) => {
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (wet(i, j) || wet(i + 1, j) || wet(i, j + 1) || wet(i + 1, j + 1)) { const a = get(i, j), b = get(i + 1, j), c = get(i, j + 1), d = get(i + 1, j + 1); idx.push(a, c, d, a, d, b); }
     } else for (let z = -42; z < 36; z += z > -8 && z < 20 ? .12 : .6) ls.push(z);
     ls.forEach((z, j) => { const x0 = G.streamX(z), y = G.waterY(z); for (let i = 0; i <= ac; i++) { const x = x0 + (i / ac - .5) * BW; pos.push(x, y, z); dep.push(y - ground(x, z), (i / ac - .5) * BW, Math.exp(-(((z - G.FORD.z) / 1.1) ** 2)) + .5 * Math.exp(-(((z - G.BRIDGE.z) / .8) ** 2)), z); if (j && i) { const k = j * (ac + 1) + i; idx.push(k - ac - 2, k - 1, k, k - ac - 2, k, k - ac - 1); } } });
+    if (weit) for (const R of TRACKS) { let weg = 0, n = 0; for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i]; weg += Math.hypot(bx - ax, bz - az); if (weg < 1.5) continue; weg = 0; n++; // Lachen in den Wegen: folgen dem Boden, tauchen mit dem Spiegel auf
+      const q = noise(bx * 1.7 + n, bz * 1.7), x0 = bx + (q - .5) * 1.1, z0 = bz + (noise(bx * 2.3, bz + n) - .5) * 1.1, r0 = .55 + q * .75, p = G.prog(x0, z0); if (q < .3 || p < -2 || p > 21.5 || stream(x0, z0) < 2.2 || KO && G.reach(x0, z0) < 0) continue;
+      const m = 10, o = pos.length / 3; for (let b = 0; b <= m; b++) for (let a = 0; a <= m; a++) { const x = x0 + (a / m - .5) * 2.6 * r0, z = z0 + (b / m - .5) * 2.6 * r0, e = 1 - Math.hypot(x - x0, (z - z0) * 1.25) / r0 + (noise(x * 2.6, z * 2.6) - .5) * .9; pos.push(x, ground(x, z) + .035 - LIFT, z); dep.push(clamp(e, -.4, .6) * .3 - LIFT, 0, 0, z); if (a && b) { const k = o + b * (m + 1) + a; idx.push(k - m - 2, k - 1, k, k - m - 2, k, k - m - 1); } } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 4)); g.setIndex(idx); g.computeVertexNormals(); return g; }, uFlut = { value: 0 };
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: 0, transparent: true, envMapIntensity: .4, depthWrite: false });
     m.onBeforeCompile = s => {
@@ -321,7 +324,7 @@ G.M.world = ({ renderer } = {}) => {
       ` + s.fragmentShader.replace('#include <color_fragment>', `
         vec2 q = ${KO ? 'vP.xz * .8' : 'vec2(vD.y, vD.w)'}; float w0 = wv(q); vec2 wn = vec2(wv(q + vec2(.03, 0.)) - w0, wv(q + vec2(0., .03)) - w0) / .03; float d = vD.x + uFlut * ${fl(LIFT)} + (w0 - .5) * .03;
         float fo = sN(vec2(vP.x * 9., vP.z * 4. - uT * 1.4)) * .6 + sN(vec2(vP.x * 23., vP.z * 13. - uT * 2.1)) * .4;
-        float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9);
+        float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9) * (1. - .8 * uFlut);
         diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .105, .07) * (.7 + .7 * w0), uFlut * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
         diffuseColor.a = smoothstep(0., .05, d) * mix(.5, .9, smoothstep(.03, .3, d)); diffuseColor.a = max(diffuseColor.a, foam * .8 * smoothstep(-.02, .01, d));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .8, clamp(foam, 0., 1.));')

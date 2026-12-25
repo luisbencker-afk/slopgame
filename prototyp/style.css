@@ -504,3 +504,4 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 .erbe { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; margin: 14px auto 0; text-shadow: 0 1px 3px #000; } .erbe b { font-size: 18px; color: #f3dfb6; } .erbe .btn { min-height: 44px; } .erbe .btn[aria-pressed="true"] { filter: brightness(1.45); box-shadow: 0 0 0 2px #e2b765; } .erbe > span:last-child { flex-basis: 100%; text-align: center; font-size: 16px; color: #d8d0c0; }
 #dBless.schwur:has(.erbe) .boon.malt { min-height: min(430px, 47vh); } @media (max-width: 760px) { #dBless.schwur:has(.erbe) .boon.malt { min-height: 168px; } }
 .taten img.ding { width: 46px; height: 46px; object-fit: contain; border: 0; }
+.boon.weg .txt { background: linear-gradient(#0000, #06080ccc 45%, #06080cf0); padding-top: 26px; } @media (max-width: 760px) { .boon.weg .txt { background: none; padding-top: 7px; } }

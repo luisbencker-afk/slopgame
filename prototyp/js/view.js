@@ -267,12 +267,12 @@ G.createView = function (canvas, floatLayer) {
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
-  let fogC = null;
+  let fogC = null, dunst = 0; const wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
   function fog() { // Nebel hängt vom Kameraabstand ab: Feld bleibt klar, die Ferne versinkt
     const f = world.fog; if (!f) { scene.background = scene.background || new THREE.Color(0x7d8284); return; }
     if (f.isFog || f.isFogExp2) { scene.fog = f; scene.background = f.color; return; }
     const c = f.color && f.color.isColor ? f.color : fogC || (fogC = K.lin(f.color ?? 0x7d8284)); scene.background = c; scene.fog = scene.fog || new THREE.Fog(c, 1, 2);
-    const d = cam.position.distanceTo(_v.set(MX, 0, MZ)), ref = f.ref ?? 32; scene.fog.near = Math.max(1, d + (f.near ?? 30) - ref); scene.fog.far = d + (f.far ?? 80) - ref;
+    const d = cam.position.distanceTo(_v.set(MX, 0, MZ)), ref = f.ref ?? 32; const n = wegbild ? wegbild.nebel : 0; scene.fog.near = Math.max(1, d + (f.near ?? 30) - ref - 8 * n); scene.fog.far = d + (f.far ?? 80) - ref - 14 * n;
   }
 
   // ----- Kamera: das Feld füllt die Breite, Waldrand und Burg werden vorn angeschnitten. Reicht die Höhe nicht, wird der Blick flacher.
@@ -467,13 +467,12 @@ G.createView = function (canvas, floatLayer) {
     tag(0xffdaa4, 1.38, 0xa8c4ec, .95, 0x8f9ca4, [1.09, 1.07, 1.05], [.94, .985, 1.08], [1.04, 1.01, .945], .024, .1, 0),   // Vormittag
   ], ALT = DAY.slice(); // ALT: Licht vor dem Umbau, zum Vergleichen (Taste V)
   ALT[0] = tag(0xffe6c4, 1.12, 0xb4cbe6, 1.25, 0xa9b1b4, [1.06, 1.06, 1.06], [.96, .995, 1.05], [1.02, 1.01, .97], .022, .05, 0); ALT[1] = tag(0xffc582, 1.12, 0xa9bdd6, 1, 0xa79c8c, [1.02, 1, .97], [.95, .985, 1.07], [1.05, 1.01, .92], .032, .25, 0); ALT[5] = tag(0xffe0b4, 1.1, 0xb4cbe6, 1.15, 0xa8aca8, [1.05, 1.04, 1.02], [.955, .99, 1.055], [1.03, 1.01, .955], .026, .1, 0);
-  const wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
   const now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0), sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0; let hour = -1, lichtUhr = -1;
   function daylight(dt) {
     const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
     const D = post.fest ? DAY : ALT, mix = (at, vs, ns) => { const a = D[Math.floor(at) % 6], b = D[(Math.floor(at) + 1) % 6], q = at % 1, k = q * q * (3 - 2 * q); for (const c of vs) now[c].copy(a[c]).lerp(b[c], k); for (const c of ns) now[c] = a[c] + (b[c] - a[c]) * k; };
     // Sonne, Himmel und Dunst stehen während der Welle still, damit die gespeicherte Landschaft gültig bleibt; die Farbstimmung wandert weiter, sie kostet nichts
-    const kampf = post.fest && S && S.phase === 'fight'; if (!kampf || lichtUhr < 0) lichtUhr = lichtUhr < 0 || !post.fest || Math.abs(hour - lichtUhr) > 1.3 ? hour : lichtUhr + clamp(hour - lichtUhr, -dt * .4, dt * .4); mix(lichtUhr, ['sun', 'hemi', 'fog'], ['si', 'hi']); mix(hour, ['mul', 'lo', 'top'], ['air', 'mag', 'night']); if (wegbild) wegbild.licht(now, dt, G.CFG_VIEW.weg ?? (S && S.weg));
+    const kampf = post.fest && S && S.phase === 'fight'; if (!kampf || lichtUhr < 0) lichtUhr = lichtUhr < 0 || !post.fest || Math.abs(hour - lichtUhr) > 1.3 ? hour : lichtUhr + clamp(hour - lichtUhr, -dt * .4, dt * .4); mix(lichtUhr, ['sun', 'hemi', 'fog'], ['si', 'hi']); mix(hour, ['mul', 'lo', 'top'], ['air', 'mag', 'night']); if (wegbild) { wegbild.licht(now, dt, G.CFG_VIEW.weg ?? (S && S.weg)); if (wegbild.nebel !== dunst) { dunst = wegbild.nebel; fog(); } }
     if (sun) { sun.color.copy(now.sun); sun.intensity = sun1 * now.si; } if (world.hemi) { world.hemi.color.copy(now.hemi); world.hemi.intensity = hemi1 * now.hi; } if (world.mood) world.mood(now.night);
     if (scene.fog) { scene.fog.color.copy(now.fog); if (scene.background && scene.background.isColor) scene.background.copy(now.fog); }
   }

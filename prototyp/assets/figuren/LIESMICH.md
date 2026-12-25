@@ -61,6 +61,6 @@ Der Schlüssel ist `a+b` in der Reihenfolge von `G.CLASS_KEYS` (`js/data.js`), D
 - **Vor dem Start:** Feldfassungen der Startansicht, des Aufgebots im gespeicherten Run und der Gegner der nächsten zwei Wellen.
 - **Danach im Hintergrund, eine Figur nach der anderen:** erst was auf dem Feld oder in der Reserve steht, dann Aufgebot und nächste Gegner, mögliche Fusionen, große Kartenfassungen des Aufgebots, zuletzt die übrigen Klassen und Gegner.
 - **Fusionen:** sobald ein Spieler Trupps beider Klassen besitzt oder die Fusion schon da ist. Das Fusionsbuch lädt die Figur, die es gerade groß zeigt.
-- Während einer Schlacht lädt höchstens noch die nächste Datei herunter. Ausgepackt und getauscht wird danach, bis dahin steht die bisherige Figur. Fehlt eine Datei, bleibt es dabei, und in der Konsole steht eine Warnung.
+- Während einer Schlacht wird nur ausgepackt und getauscht, was gerade auf dem Feld steht (Rang 0). Alles andere wartet bis danach. Fehlt eine Datei, bleibt es dabei, und in der Konsole steht eine Warnung.
 
 Die Reihenfolge steht in `bedarf()` in `js/view.js`.

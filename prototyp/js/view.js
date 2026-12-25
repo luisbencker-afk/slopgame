@@ -585,8 +585,9 @@ G.createView = function (canvas, floatLayer) {
   function wuensche() { const want = (k, l) => G.GLB && G.GLB.kommt(k) || CW.want(k, l), l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) want(f.key, f.lvl || 1); } }
   function nebenher() {
     if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
-    if (ruhig && tausch.length) tauschen(...tausch.shift());
-    else if (ruhig && CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
+    const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k))); // in der Schlacht nur, was gerade auf dem Feld steht
+    if (tausch.length && i >= 0) tauschen(...tausch.splice(i, 1)[0]);
+    else if (CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
     else if (wait.length) bildSchritt(wait);
     else if (!ruhig) return;
     else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
@@ -596,7 +597,7 @@ G.createView = function (canvas, floatLayer) {
   if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) if (!(G.GLB && G.GLB.kommt(k))) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
 
   // ----- Fertige Modelle nach Bedarf (figures-glb.js). Liest den Spielstand nur, Regeln und Netz merken davon nichts -----
-  // Ein Modell ist angekommen: Vorlagen, einzelne Figuren und Bilder dieser Figur erneuern. Nur außerhalb der Schlacht
+  // Ein Modell ist angekommen: Vorlagen, einzelne Figuren und Bilder dieser Figur erneuern. In der Schlacht nur für Figuren auf dem Feld
   function tauschen(key, was) {
     const art = artOf(key), feld = was === 'feld'; if (feld && CW) CW.erneuern(key);
     for (const l of [1, 2, 3]) { const id = art + key + l; stand[id] = (stand[id] || 0) + 1; delete pool[id]; }

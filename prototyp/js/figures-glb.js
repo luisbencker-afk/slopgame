@@ -14,7 +14,7 @@ const glut = g => g.scene.traverse(m => { if (m.isMesh && m.material.name === 'm
 // Holen darf man jederzeit, zerlegt wird im Hintergrund nur außerhalb der Schlacht: Das hält das Bild kurz an
 const warte = ms => new Promise(r => setTimeout(r, ms));
 const holen = async (f, noch = 1) => { let a; try { a = await fetch(DIR + f); } catch (x) { a = null; } if (a && a.ok) return a.arrayBuffer(); if (noch && (!a || a.status >= 500)) { await warte(3000); return holen(f, noch - 1); } throw Error(f + (a ? ' fehlt (' + a.status + ')' : ': keine Verbindung')); };
-const datei = f => files[f] || (files[f] = (async () => { const b = await holen(f); while (!G.GLB.ruhe()) await warte(200); const g = await new Promise((ok, no) => new THREE.GLTFLoader().parse(b, DIR, ok, e => no(Error(f + ': ' + (e && e.message || 'nicht lesbar'))))); teilen(g); echt(g); glut(g); return g; })());
+const datei = f => files[f] || (files[f] = (async () => { const b = await holen(f); while (!G.GLB.ruhe() && !eilt()) await warte(200); const g = await new Promise((ok, no) => new THREE.GLTFLoader().parse(b, DIR, ok, e => no(Error(f + ': ' + (e && e.message || 'nicht lesbar'))))); teilen(g); echt(g); glut(g); return g; })());
 
 // Kopie samt Skelett; clone() allein ließe alle Kopien am selben Skelett hängen
 const kopie = src => { const map = new Map(), o = src.clone(true), a = [], b = []; src.traverse(x => a.push(x)); o.traverse(x => b.push(x)); a.forEach((x, i) => map.set(x, b[i])); a.forEach((x, i) => { if (x.isSkinnedMesh) b[i].bind(new THREE.Skeleton(x.skeleton.bones.map(k => map.get(k)), x.skeleton.boneInverses), x.bindMatrix); b[i].frustumCulled = false; }); return o; };
@@ -91,7 +91,9 @@ G.M.ally = kind => figur('ally:' + kind) || alt.ally(kind);
 // ---------- Laden nach Bedarf ----------
 // Je Figur (Schlüssel wie 'wache', 'pluen', 'wache+bogen') zwei Aufträge: 'feld' (alles fürs Schlachtfeld) und 'karte' (großes Modell für die Karten).
 // Vor dem Start kommt nur, was gleich zu sehen ist. Alles andere fordert view.js mit hole() an; abgearbeitet wird einzeln, das Dringendste zuerst.
-const gruppe = {}, fertig = new Set(), offen = new Map(), imGang = new Set(), seit = {}; let melde = null, dran = false;
+const gruppe = {}, fertig = new Set(), offen = new Map(), imGang = new Set(), seit = {}; let melde = null, dran = false, jetzt = 9;
+// Steht die Figur schon auf dem Feld (Rang 0), wird sie auch mitten in der Schlacht ausgepackt: ein kurzer Ruck statt einer Welle mit der alten Figur
+const eilt = () => jetzt === 0 || [...offen.values()].includes(0);
 const TITEL = ['wache', 'speer', 'bogen', 'toten', 'glocke']; // stehen auf der Startansicht
 async function tu(key, was) {
   const j = was + ':' + key; imGang.add(j); let neu = false;
@@ -103,8 +105,8 @@ async function tu(key, was) {
 }
 async function arbeite() {
   if (dran || !melde) return; dran = true;
-  while (offen.size) { let j = null, p = 1e9; for (const [k, v] of offen) if (v < p) { p = v; j = k; } offen.delete(j); const i = j.indexOf(':'); await tu(j.slice(i + 1), j.slice(0, i)); await warte(p < 3 ? 30 : 250); }
-  dran = false;
+  while (offen.size) { let j = null, p = 1e9; for (const [k, v] of offen) if (v < p) { p = v; j = k; } offen.delete(j); jetzt = p; const i = j.indexOf(':'); await tu(j.slice(i + 1), j.slice(0, i)); await warte(p < 3 ? 30 : 250); }
+  dran = false; jetzt = 9;
 }
 // rang: 0 steht schon da … 5 irgendwann. Mehrfach anfordern ist erlaubt, es zählt der dringendste Rang
 function hole(key, rang = 1, karte = false) {

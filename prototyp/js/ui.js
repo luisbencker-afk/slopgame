@@ -541,6 +541,12 @@ function densityRow() {
   const box = h('div', { class: 'opt' }), draw = () => box.replaceChildren(h('span', {}, 'Truppdichte'), segment('Truppdichte', DENSITY, mem.density || V.density || 'voll', v => { mem.density = v; applyDensity(); store.set(); draw(); const b = box.querySelector('[aria-pressed=true]'); b && b.focus(); }), h('p', { class: 'dim' }, 'Weniger Männer, wenn es ruckelt.'));
   draw(); return box;
 }
+function musicRow() {
+  const M = G.MUSIK; if (!M) return null;
+  const zahl = h('output', {}, Math.round(M.laut * 100) + ' %'), regler = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(M.laut * 100)), 'aria-label': 'Lautstärke der Musik', oninput: () => { M.stelle({ laut: regler.value / 100, an: regler.value > 0 }); zahl.textContent = regler.value + ' %'; knopf(); } });
+  const an = h('button', { class: 'btn', type: 'button', onclick: () => { if (!M.an && !M.laut) { regler.value = 35; zahl.textContent = '35 %'; M.stelle({ laut: .35 }); } M.stelle({ an: !M.an }); knopf(); } }), knopf = () => { an.textContent = M.an ? 'Aus' : 'An'; an.setAttribute('aria-label', M.an ? 'Musik ausschalten' : 'Musik einschalten'); };
+  knopf(); return h('div', { class: 'opt musik' }, h('span', {}, 'Musik'), regler, zahl, an);
+}
 function openMenu() {
   if (net) return netMenu();
   const canSave = S.phase !== 'fight';
@@ -548,7 +554,7 @@ function openMenu() {
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    densityRow(), keyList()]);
+    musicRow(), densityRow(), keyList()]);
 }
 function keyList() {
   return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
@@ -779,7 +785,7 @@ function showTitle() {
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())])].filter(Boolean));
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), musicRow()].filter(Boolean));
   layout();
 }
 
@@ -868,7 +874,7 @@ function showVotes() {
 }
 function netMenu() {
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('p', {}, 'Raumcode ', h('b', { class: 'code' }, net.room.code)), h('div', { class: 'stack' }, btn('Weiterspielen', shut, 'main'),
-    net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), densityRow(), keyList()]);
+    net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), musicRow(), densityRow(), keyList()]);
 }
 function netEnd(won) {
   const g = S; dialog('dEnd', won ? [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `Der Hirschkönig liegt vor euren Mauern. Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g))]

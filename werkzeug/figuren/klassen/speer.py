@@ -94,12 +94,12 @@ def beinschiene(x,y,z): # Schienbein mit Kniescheibe, Zehenkappe
     return np.maximum(d,-z)
 # --- Spieß
 WS=1.62 # Beginn des Blatts über der Hand
-def schaft(x,y,z): X,Y,W=achsen(HR,GS,x,y,z); return np.maximum(cap(X,Y,W,(0,0,-1.12),(0,0,WS+.05),.046),-9)-.006*np.abs(s(W*34+np.arctan2(Y,X)))*(np.abs(W)<.34)
+def schaft(x,y,z): X,Y,W=achsen(HR,GS,x,y,z); return np.maximum(cap(X,Y,W,(0,0,-1.04),(0,0,WS+.05),.046),-9)-.006*np.abs(s(W*34+np.arctan2(Y,X)))*(np.abs(W)<.34)
 def _bl(W): t=(W-WS)/.98; return t,.275*step(-.05,.24,t)*(1-cl((t-.22)/.78,0,1)**1.35)
 def spiess(x,y,z): # breites Blatt mit Mittelgrat, Parierhaken und Tülle; unten ein Erdsporn
     X,Y,W=achsen(HR,GS,x,y,z); X,Y=rot(X,Y,-.12); a=np.abs(X); t,b=_bl(W); k=np.minimum((b-a)*.8,(1-t)*.98*.5); dk=.008+.030*step(0,.075,k); d=np.maximum(np.maximum(np.abs(Y)-dk,-k),np.maximum(WS-W,W-WS-.98)); d=d+.014*step(.012,.004,np.abs(a-b*.52)-.006)*(t>.12)*(t<.72); d=su(d,np.maximum(np.abs(Y)*.9+a*.55-.050*(1-.75*cl(t,0,1)),np.abs(t-.42)-.44),.012)
     h=tube(a,Y,W,bez([(.02,0,WS-.03),(.26,0,WS-.14),(.42,0,WS-.02),(.42,0,WS+.22)],24),lambda q:.060*(1-q)**.7+.004)[0]; d=su(d,np.maximum(h,np.abs(Y)-.034),.02); tu=np.maximum(np.hypot(X,Y)-.068-.012*(np.abs(((W/.10)%1)-.5)>.36),np.abs(W-WS+.13)-.17); d=np.minimum(d,tu)
-    return np.minimum(d,cap(X,Y,W,(0,0,-1.02),(0,0,-1.26),.065,.008))
+    return np.minimum(d,cap(X,Y,W,(0,0,-.98),(0,0,-1.17),.065,.008))
 def wimpel(x,y,z): # rote Wicklung mit zwei flatternden Enden unter dem Blatt
     X,Y,W=achsen(HR,GS,x,y,z); w=np.arctan2(Y,X); d=np.maximum(np.hypot(X,Y)-.078-.022*np.abs(s(W*40+w)),np.abs(W-WS+.42)-.10)
     for L,ph,q0 in((.62,0,-.40),(.46,1.8,-.46)): u=-X; f=.06*s(u*9+ph)+.02; c_=WS+q0-.30*u-.25*u*u; hw=.085+.05*u/L; v=(W-c_)/hw; e=u-L+.16*(1-np.abs(np.abs(v)-.5)*2); d=np.minimum(d,np.maximum(np.maximum(np.abs(Y-f)-.024,(np.abs(W-c_)-hw)*.8),np.maximum(-u,e*.6))*.75)
@@ -125,3 +125,6 @@ GEW=dict(helm=3.92,augen=0.19,kamm=2.29,bart=0.79,kragen=1.57,rock=3.27,unterroc
 KLEIN=('bein','schnalle')
 def HIEB(t): # ausholen, weiter Stich nach vorn
     z_=e(0,.35,t)-e(.45,.60,t); h=e(.42,.58,t)-e(.75,1,t); return {'huefte':((0,0,0),(0,.10*z_-.28*h,0)),'rumpf':((6*h,0,-16*z_+14*h),(0,0,0)),'armR':((0,0,0),(0,.22*z_-.35*h,.12*h)),'handR':((78*h+30*z_,0,0),(0,0,0))}
+def lauf_(t): # wie der gemeinsame Lauf, aber angehoben und mit ruhigerem Waffenarm: nichts schlägt in den Boden
+    w=S(tau*t); q=math.cos(tau*t); return {'huefte':((3,3*w,5*w),(0,0,.045+.055*abs(w))),'rumpf':((3,-3*w,-8*w),o3),'kopf':((-5,0,5*w),o3),'beinR':((17*w,0,0),(0,0,.06*max(0,q))),'beinL':((-17*w,0,0),(0,0,.06*max(0,-q))),'armR':((-9-6*w,0,0),(0,0,.03)),'armL':((6*w,0,0),o3),'mantel':((10+5*S(2*tau*t),0,0),o3)}
+CLIPS=dict(Laufen=(30,lauf_))

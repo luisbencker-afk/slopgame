@@ -108,8 +108,8 @@ def tasche(x,y,z): # Gürteltaschen rechts vorn und links hinten
         d=lokal(d,x,y,z,(px-.26,py-.26,.72),(px+.26,py+.26,1.16),f)
     return d
 def rock(x,y,z): # zerfetzter Waffenrock, vorn geschlitzt
-    th=np.arctan2(x,-y); r=np.hypot(x,y*1.08); t=cl((1.10-z)/.6,0,1.3); fa=falte(th*4.7+.7*s(th*2.3)+t*.8)*.10+falte(th*11.3+1.2*s(th*3)-t*1.5,1.8)*.035; R=.40+.24*t**.85+fa*(.2+t); lo=.60-.10*step(-.2,-.7,x)-.20*zack(th*3.5,4)+.02*s(th*47)*s(th*19)
-    d=np.maximum(np.maximum(np.abs(r-R)-.018,lo-z),z-1.10); d=np.maximum(d,-np.maximum(np.abs(x-.05)-(.03+.30*(1.08-z)),y)); return d*.55+leder(x,y,z)+narben(x,y,z,24,15,[(-.8,.8),(-.8,-.2),(.4,1.0)],.2,.006,.010)
+    th=np.arctan2(x,-y); r=np.hypot(x,y*1.08); t=cl((1.10-z)/.6,0,1.3); fa=falte(th*4.7+.7*s(th*2.3)+t*.8)*.10; R=.40+.24*t**.85+fa*(.2+t); lo=.60-.10*step(-.2,-.7,x)-.20*zack(th*3.5,4)+.02*s(th*47)*s(th*19)
+    d=np.maximum(np.maximum(np.abs(r-R)-.034,lo-z),z-1.10); d=np.maximum(d,-np.maximum(np.abs(x-.05)-(.03+.30*(1.08-z)),y)); return d*.55+leder(x,y,z)+narben(x,y,z,24,15,[(-.8,.8),(-.8,-.2),(.4,1.0)],.2,.006,.010)
 def hueft(x,y,z): # Hüftplatten als lange Federn in zwei Lagen
     d=leer(x)
     for i,(z0,R,L,w,W) in enumerate(((1.085,.555,.60,.215,(42,86,130)),)):
@@ -169,7 +169,7 @@ def knoechel(x,y,z): # Metallplättchen auf den Fingern
     return d
 # --- Beine
 def _fuss(x,y): return rot(np.abs(x)-.29,y,-.24)
-def bein(x,y,z): a=np.abs(x); q=cap(a,y,z,(.29,.02,.42),(.19,0,1.02),.165,.20); return q*.8-falte(z*15+.8*s(np.arctan2(y,a-.25)*2)+noise(x,y,z,5,3)*2)*.024
+def bein(x,y,z): a=np.abs(x); q=cap(a,y,z,(.29,.02,.42),(.19,0,1.02),.165,.20); return np.maximum(q*.8-falte(z*15+.8*s(np.arctan2(y,a-.25)*2)+noise(x,y,z,5,3)*2)*.024,.03-a) # Beine getrennt, sonst reißt die Feldfassung bei x=0 auf
 def stiefel(x,y,z):
     a,q=_fuss(x,y); t=cl((q+.60)/.80,0,1); hw=.155*step(-.12,.42,t)**.8*(1-.18*step(.45,.8,t)); H=.085+.23*step(.12,.85,t)**1.1; d=np.maximum(np.abs(a)-hw*(1-.55*cl(z/np.maximum(H,.01),0,1)**2.4),np.maximum(z-H,np.maximum(-z,np.abs(q+.20)-.40)))*.75; d=d+.010*falte((q+.02)*22+a*4)*step(.35,.6,t)*-1
     r=np.hypot(a,q-.05); R=.150+.055*step(.15,.62,z); d=su(d,np.maximum(r-R,np.abs(z-.36)-.26),.05); d=d-.014*falte(z*24+np.arctan2(a,-q)*1.2)*step(.5,.35,z)*(z>.18)
@@ -244,7 +244,7 @@ def schaft(x,y,z):
     X,Y,W=_kk(x,y,z); d=leer(x)
     for a,b,l in PF: d=np.minimum(d,cap(X,Y,W,(a*.8,b*.8,KL_-.3),(a*1.7,b*1.7,KL_+l+.10),.019)); d=np.minimum(d,cap(X,Y,W,(a*1.68,b*1.68,KL_+l+.07),(a*1.72,b*1.72,KL_+l+.12),.030))
     return d
-def pfeil(x,y,z): X,Y,W=achsen(HR,PA,x,y,z); return np.minimum(cap(X,Y,W,(0,0,-.80),(0,0,.66),.030),_fahnen(X,Y,W,.27,.36,.100,.55))
+def pfeil(x,y,z): X,Y,W=achsen(HR,PA,x,y,z); return np.minimum(cap(X,Y,W,(0,0,-.70),(0,0,.66),.030),_fahnen(X,Y,W,.27,.36,.100,.55))
 def _fahnen(X,Y,W,w0,L,H,dr): # drei Federfahnen am Pfeilende, unten schräg, mit Rissen
     d=np.full(X.shape,9.,np.float32); t=(W-w0)/L
     for i in range(3):
@@ -255,7 +255,7 @@ def feder(x,y,z):
     for i,(a,b,l) in enumerate(PF): m=(W-KL_+.3)/(l+.4)*.9+.8; d=np.minimum(d,_fahnen(X-a*m,Y-b*m,W,KL_+l-.30,.36,.092,i*1.3))
     return d
 def pfeilspitze(x,y,z): # breite Spitze mit Widerhaken
-    X,Y,W=achsen(HR,PA,x,y,z); X,Y=rot(X,Y,.25); t=(-W-.72)/.42; a=np.abs(X); b=.135*(1-t)*(t>0)+.0; ob=.72-.13*a/.13; k=np.minimum((.135*cl(1-t,0,1.4)-a)*.9,(-W-.72+.9*a)*.7+.0); hak=np.maximum(k*-1,-(a*.0-W-.60)); d=np.maximum(np.maximum(-k,np.abs(Y)-.006-.026*step(0,.07,k)),-(-W-.60)); d=ss(d,np.maximum(np.abs(a-.052)-.012,np.abs(-W-.80)-.045),.004); return np.minimum(d,np.maximum(np.hypot(X,Y)-.036-.006*np.abs(s(W*90)),np.abs(W+.72)-.08))
+    X,Y,W=achsen(HR,PA,x,y,z); W=W-.11; X,Y=rot(X,Y,.25); t=(-W-.72)/.42; a=np.abs(X); b=.135*(1-t)*(t>0)+.0; ob=.72-.13*a/.13; k=np.minimum((.135*cl(1-t,0,1.4)-a)*.9,(-W-.72+.9*a)*.7+.0); hak=np.maximum(k*-1,-(a*.0-W-.60)); d=np.maximum(np.maximum(-k,np.abs(Y)-.006-.026*step(0,.07,k)),-(-W-.60)); d=ss(d,np.maximum(np.abs(a-.052)-.012,np.abs(-W-.80)-.045),.004); return np.minimum(d,np.maximum(np.hypot(X,Y)-.036-.006*np.abs(s(W*90)),np.abs(W+.72)-.08))
 def umhang(x,y,z): # kurzer, zerrissener Umhang, nach rechts verweht
     t=cl((1.86-z)/1.25,0,1.2); X=x+.22*t**1.6; b=.50+.40*t-.16*t*(X>0); yy=.36+.33*t**1.2-(np.abs(X))**2*.42*(1-.35*t); w=X*9+1.4*s(X*3+z*1.3)+.8*t; f=(falte(w)*.11+falte(w*2.3+1,1.8)*.035)*(.25+t); q=X/.17; lo=.62+.16*X+.7*step(.42,.80,X)-.42*zack(q,6)+.05*s(X*31)*s(X*13+2)
     d=np.maximum(np.maximum((np.abs(y-yy-f)-.026)*.5,np.abs(X)-b+.05*np.abs(s(z*13))*t),np.maximum(z-1.62,(lo-z)*.6))
@@ -282,3 +282,6 @@ def HIEB(t): # seitlich stellen, Sehne bis zur Wange ziehen, halten, lösen
     return {'huefte':((0,0,-34*b),(0,0,0)),'rumpf':((-3*z,0,-52*b),(0,0,0)),'kopf':((3*z,0,80*b),(0,0,0)),'armL':((0,0,-15*b),(0,0,.04*b)),
      'armR':(v((-60.5,-1.9,57.8-34*r),b),(-.036*b+(1-z)*.60*b-.30*r,.053*b-(1-z)*.10*b,-.014*b-(1-z)*.10*b)),'handR':(v((.2,-30.6,7.9),b),(0,0,0)),
      'sehneO':(v((-7.6,36.2,-3.5),z),(0,0,0)),'sehneU':(v((7.,-42.3,-6.3),z),(0,0,0)),'mantel':((6*b+8*r,0,0),(0,0,0))}
+def lauf_(t): # wie der gemeinsame Lauf, aber angehoben und mit ruhigerem Waffenarm: nichts schlägt in den Boden
+    w=S(tau*t); q=math.cos(tau*t); return {'huefte':((3,3*w,5*w),(0,0,.045+.055*abs(w))),'rumpf':((3,-3*w,-8*w),o3),'kopf':((-5,0,5*w),o3),'beinR':((17*w,0,0),(0,0,.06*max(0,q))),'beinL':((-17*w,0,0),(0,0,.06*max(0,-q))),'armR':((-9-6*w,0,0),(0,0,.03)),'armL':((6*w,0,0),o3),'mantel':((10+5*S(2*tau*t),0,0),o3)}
+CLIPS=dict(Laufen=(30,lauf_))

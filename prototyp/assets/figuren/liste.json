@@ -16,6 +16,15 @@
     "unit:floete": {"datei": "floete.glb", "feld": "floete-hauptmann.glb", "fern": "floete-fern.glb", "hoehe": 1.42},
     "man:floete": {"datei": "floete-trupp.glb", "fern": "floete-fern.glb", "hoehe": 1.42},
     "unit:licht": {"datei": "licht.glb", "feld": "licht-hauptmann.glb", "fern": "licht-fern.glb", "hoehe": 1.46},
-    "man:licht": {"datei": "licht-trupp.glb", "fern": "licht-fern.glb", "hoehe": 1.46}
+    "man:licht": {"datei": "licht-trupp.glb", "fern": "licht-fern.glb", "hoehe": 1.46},
+    "unit:alch": {"datei": "alch.glb", "feld": "alch-hauptmann.glb", "fern": "alch-fern.glb", "hoehe": 1.57},
+    "man:alch": {"datei": "alch-trupp.glb", "fern": "alch-fern.glb", "hoehe": 1.57},
+    "unit:glocke": {"datei": "glocke.glb", "feld": "glocke-hauptmann.glb", "fern": "glocke-fern.glb", "hoehe": 1.69},
+    "man:glocke": {"datei": "glocke-trupp.glb", "fern": "glocke-fern.glb", "hoehe": 1.69},
+    "unit:imker": {"datei": "imker.glb", "feld": "imker-hauptmann.glb", "fern": "imker-fern.glb", "hoehe": 1.56},
+    "man:imker": {"datei": "imker-trupp.glb", "fern": "imker-fern.glb", "hoehe": 1.56},
+    "foe:schuetz": {"datei": "schuetz.glb", "feld": "schuetz-trupp.glb", "fern": "schuetz-fern.glb", "hoehe": 1.08},
+    "foe:schild": {"datei": "schild.glb", "feld": "schild-trupp.glb", "fern": "schild-fern.glb", "hoehe": 1.16},
+    "foe:wieder": {"datei": "wieder.glb", "feld": "wieder-trupp.glb", "fern": "wieder-fern.glb", "hoehe": 1.17}
   }
 }

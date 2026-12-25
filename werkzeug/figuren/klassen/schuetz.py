@@ -36,7 +36,7 @@ def schulterblech(x,y,z): # links groß mit Dornen
     d=blech(x,y,z,1,1.05,3)
     for A,B in((V(.80,-.16,1.94),V(.98,-.40,2.28)),(V(.84,.14,1.94),V(1.06,.20,2.32)),(V(1.02,.0,1.72),V(1.40,-.04,1.90))): d=su(d,cap(x,y,z,A-(B-A)*.1,B,.085,.006),.015)
     return d
-def rostblech(x,y,z): return blech(x,y,z,-1,.92,2) # rechts klein, erbeutet und verrostet
+def rostblech(x,y,z): return blech(x,y,z,-1,.92,2) # rechts klein, erbeutet
 # ---- Armbrust: U nach vorn, S quer, T hoch
 AF=nor(V(.10,-1,.13)); AS0=nor(np.cross(AF,V(0,0,1))); AT0=np.cross(AS0,AF); AS=AS0*np.cos(.40)+AT0*np.sin(.40); AT=np.cross(AS,AF); AP=V(-.08,-.70,1.36)
 def ab(u,q,t): return AP+AF*u+AS*q+AT*t
@@ -94,7 +94,7 @@ def je(x,y,z,f): return np.minimum.reduce([f(*rot(x-fx,y-fy,-w),z,sg) for sg,fx,
 def hosen(x,y,z):
     d=np.full(x.shape,9.,np.float32)
     for sg,fx,fy,w in FU: t,r,X,Y,W,L=glied(x,y,z,V(sg*.20,0,1.02),V(fx,fy+.02,.42)); d=np.minimum(d,cap(x,y,z,V(sg*.20,0,1.02),V(fx,fy+.02,.42),.20,.155)-.026*((W/.12+.2*s(np.arctan2(Y,X)*2))%1))
-    return d
+    return np.maximum(d,.02-np.abs(x)) # Beine getrennt lassen: feld.py teilt bei x=0, offene Hüllen stülpt es um
 def stiefel(x,y,z):
     def f(a,Y,z,sg):
         w=.150-.22*cl(-Y-.28,0,.3)**1.3; h=.25+.55*cl(Y+.16,-.30,.0)+.25*cl(Y+.16,0,.2); d=np.maximum(np.maximum(np.abs(a)-w,np.maximum(-Y-.50,Y-.17)),z-h); d=np.maximum(d,np.abs(a)*.7+z*.7-.7*(w+h)+.05); so=np.maximum(np.maximum(np.abs(a)-w-.028,np.maximum(-Y-.53,Y-.20)),np.abs(z-.032)-.034); d=su(d,so,.008); r=np.hypot(a,Y); u=((z/.10+.25*s(np.arctan2(a,-Y)*2+sg))%1); d=su(d,np.maximum(r-.170-.030*u-.04*step(.3,.6,z),np.abs(z-.34)-.26),.02); return d
@@ -104,20 +104,20 @@ def schienen(x,y,z): # Schienbeinplatten mit Kniedorn, Zehenkappe
         g=np.maximum(np.hypot(a,Y)-.255-.04*step(.25,.6,z),np.abs(a)*.62-Y*.78-.235); d=np.maximum(np.maximum(g,-g-.07),np.maximum(Y+.03,np.maximum(z-.66+.5*np.abs(a),.17+.35*np.abs(a)-z))); d=su(d,np.maximum(np.maximum(g-.030,-g-.05),np.maximum(np.abs(a)-.028,np.maximum(np.abs(z-.42)-.24,Y))),.006); d=su(d,cap(a,Y,z,(0,-.24,.60),(0,-.46,.72),.070,.006),.02)
         w=.170-.22*cl(-Y-.28,0,.3)**1.3; h=.275+.55*cl(Y+.16,-.30,.0); k=np.maximum(np.maximum(np.abs(a)-w,np.maximum(-Y-.54,Y+.28)),np.maximum(z-h,.05-z)); return np.minimum(d,np.maximum(k,np.abs(a)*.7+z*.7-.7*(w+h)+.045))
     return je(x,y,z,f)
-T={'haube':(eint(haube),[(-1.0,1.0),(-1.16,.74),(1.08,2.92)],.009,'fell'),'stirn':(stirn,[(-.48,.48),(-1.0,-.10),(1.56,2.56)],.008,'dunkel'),'augen':(augen,[(-.34,.34),(-.66,-.38),(1.82,2.30)],.008,'glut'),'schnur':(schnur,[(-.44,.44),(-.92,.20),(1.30,2.58)],.0085,'leder'),
-'lappen':(lappen,[(-.96,.96),(-.30,1.0),(.24,1.88)],.010,'rot'),'rumpf':(rumpf,[(-.64,.64),(-.56,.56),(.94,1.80)],.010,'leder'),'rostblech':(rostblech,[(-1.16,-.30),(-.56,.52),(1.10,2.12)],.009,'kupfer'),'schulterblech':(schulterblech,[(.30,1.46),(-.68,.58),(.98,2.40)],.0095,'dunkel'),
-'schaft':(schaft,[(-.40,.40),(-1.46,.14),(.96,1.74)],.009,'eiche'),'bogenarm':(bogenarm,[(-1.36,1.36),(-1.70,-.10),(.82,2.0)],.009,'silber'),'sehne':(sehne,[(-1.20,1.20),(-1.16,-.50),(.84,1.96)],.008,'knochen'),'bolzen':(bolzen,[(-.26,.26),(-1.86,-.56),(1.34,1.76)],.008,'dunkel'),
+T={'haube':(eint(haube),[(-1.0,1.0),(-1.16,.74),(1.08,2.92)],.009,'fell'),'stirn':(stirn,[(-.52,.52),(-1.0,-.10),(1.56,2.56)],.008,'dunkel'),'augen':(augen,[(-.34,.34),(-.66,-.38),(1.82,2.30)],.008,'glut'),'schnur':(schnur,[(-.44,.44),(-.92,.20),(1.30,2.58)],.0085,'leder'),
+'lappen':(lappen,[(-.96,.96),(-.30,1.0),(.24,1.88)],.010,'rot'),'rumpf':(rumpf,[(-.64,.64),(-.56,.56),(.94,1.80)],.010,'leder'),'schulterblech':(eint(schulterblech,rostblech),[(-1.16,1.46),(-.68,.58),(.98,2.40)],.0095,'dunkel'),
+'schaft':(schaft,[(-.40,.40),(-1.46,.14),(.96,1.74)],.009,'eiche'),'bogenarm':(eint(bogenarm,bolzen),[(-1.36,1.36),(-1.90,-.10),(.82,2.0)],.009,'silber'),'sehne':(sehne,[(-1.20,1.20),(-1.16,-.50),(.84,1.96)],.008,'knochen'),
 'koecher':(koecher,[(-.90,.64),(-.56,.78),(.90,2.16)],.0095,'leder'),'federn':(federn,[(-1.04,-.30),(.10,.66),(1.76,2.56)],.008,'rot'),
 'aermel':(aermel,[(-1.18,1.12),(-1.06,.26),(.92,1.86)],.010,'stoff'),'stulpen':(stulpen,[(-1.28,1.20),(-.98,.36),(.92,1.64)],.009,'dunkel'),'haende':(haende,[(-.40,.40),(-1.12,-.10),(.90,1.66)],.0085,'leder'),
 'rock':(rock,[(-1.06,1.06),(-1.0,1.0),(.24,1.12)],.010,'stoff'),'schurz':(schurz,[(-.34,.34),(-.96,-.3),(.24,1.10)],.009,'rot'),'beute':(beute,[(-.12,.66),(-.98,-.32),(.60,1.56)],.008,'knochen'),
-'hosen':(hosen,[(-.62,.62),(-.42,.36),(.26,1.24)],.011,'stoff'),'stiefel':(stiefel,[(-.66,.66),(-.80,.42),(-.01,.66)],.0095,'leder'),'schienen':(schienen,[(-.74,.74),(-.90,.34),(.0,.80)],.009,'dunkel'),'sockel':T['sockel']}
+'stiefel':(eint(stiefel,hosen),[(-.66,.66),(-.80,.42),(-.01,1.24)],.0095,'leder'),'schienen':(schienen,[(-.74,.74),(-.90,.34),(.0,.80)],.009,'dunkel'),'sockel':T['sockel']}
 # --- BLENDER ---
-AN=dict(haube='kopf',stirn='kopf',augen='kopf',schnur='kopf',lappen='rumpf',rumpf='rumpf',rostblech='rumpf',schulterblech='rumpf',schaft='arme',bogenarm='arme',sehne='arme',bolzen='arme',koecher='rumpf',federn='rumpf',aermel='arme',stulpen='arme',haende='arme',rock='huefte',schurz='huefte',beute='huefte',hosen='bein',stiefel='bein',schienen='bein')
-GEW=dict(haube=2.4,stirn=1.5,augen=.15,schnur=.6,lappen=1.4,rumpf=.5,rostblech=.7,schulterblech=1.6,schaft=.6,bogenarm=1.5,sehne=.3,bolzen=.3,koecher=.6,federn=.7,aermel=.9,stulpen=1.0,haende=.8,rock=1.0,schurz=.4,beute=.5,hosen=.4,stiefel=.7,schienen=.8)
+AN=dict(haube='kopf',stirn='kopf',augen='kopf',schnur='kopf',lappen='rumpf',rumpf='rumpf',schulterblech='rumpf',schaft='arme',bogenarm='arme',sehne='arme',koecher='rumpf',federn='rumpf',aermel='arme',stulpen='arme',haende='arme',rock='huefte',schurz='huefte',beute='huefte',stiefel='bein',schienen='bein')
+GEW=dict(haube=2.4,stirn=1.5,augen=.15,schnur=.6,lappen=1.4,rumpf=.5,schulterblech=2.1,schaft=.6,bogenarm=1.7,sehne=.3,koecher=.6,federn=.7,aermel=.9,stulpen=1.0,haende=.8,rock=1.0,schurz=.4,beute=.5,stiefel=1.0,schienen=.8)
 KLEIN=()
 KNOCHEN=dict(kopf=((0,-.20,1.80),'rumpf'),arme=((0,-.02,1.60),'rumpf'))
 def STEHEN(t): return {'rumpf':((1.2*S(tau*t),0,2.0*S(tau*t)),(0,0,.010*S(tau*t))),'kopf':((-1*S(tau*t),0,7*S(tau*t+1)),o3),'arme':((1.5*S(tau*t+.5),0,0),o3)}
-def LAUFEN(t): return {'huefte':((5,3*S(tau*t),4*S(tau*t)),(0,0,.045*abs(S(tau*t)))),'rumpf':((5,-3*S(tau*t),-6*S(tau*t)),o3),'kopf':((-8,0,4*S(tau*t)),o3),'beinR':((22*S(tau*t),0,0),(0,0,.05*max(0,math.cos(tau*t)))),'beinL':((-22*S(tau*t),0,0),(0,0,.05*max(0,-math.cos(tau*t)))),'arme':((6+3*S(2*tau*t),0,4*S(tau*t)),o3)}
+def LAUFEN(t): return {'huefte':((5,3*S(tau*t),4*S(tau*t)),(0,0,.045*abs(S(tau*t)))),'rumpf':((5,-3*S(tau*t),-6*S(tau*t)),o3),'kopf':((-8,0,4*S(tau*t)),o3),'beinR':((20*S(tau*t),0,0),(0,0,.10*abs(S(tau*t))+.04*max(0,math.cos(tau*t)))),'beinL':((-20*S(tau*t),0,0),(0,0,.12*abs(S(tau*t))+.04*max(0,-math.cos(tau*t)))),'arme':((6+3*S(2*tau*t),0,4*S(tau*t)),o3)}
 def HIEB(t): # anlegen, zielen, abdrücken: harter Rückstoß, dann absetzen
-    z=e(0,.28,t)-e(.72,1,t); r=e(.44,.48,t)-e(.50,.74,t); return {'huefte':((0,0,-6*z),(0,.10*r,-.04*z)),'rumpf':((4*z-10*r,0,-4*z),o3),'kopf':((3*z-4*r,-8*z,5*z),o3),'arme':((-13*z-16*r,0,2*z),(0,.03*z+.16*r,.06*z)),'beinR':((9*z+4*r,0,0),o3),'beinL':((-7*z,0,0),o3)}
+    z=e(0,.28,t)-e(.72,1,t); r=e(.44,.48,t)-e(.50,.74,t); return {'huefte':((0,0,-6*z),(0,.06*r,-.04*z)),'rumpf':((4*z-5*r,0,-4*z),o3),'kopf':((3*z-2*r,-8*z,5*z),o3),'arme':((-11*z-6*r,0,2*z),(0,.03*z+.10*r,.02*z)),'beinR':((7*z+2*r,0,0),(0,0,.11*z+.02*r)),'beinL':((-6*z,0,0),(0,0,.09*z))}
 CLIPS=dict(Stehen=(72,STEHEN),Laufen=(30,LAUFEN))

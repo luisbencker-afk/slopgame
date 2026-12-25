@@ -72,7 +72,7 @@ class Raum {
   begin(karte, ws) {
     const seats = this.online; if (seats.length < 2) return this.send(ws, { t: 'fehler', text: 'Zum Beginnen braucht es mindestens zwei Spieler.' });
     this.seats = seats; this.koop = seats.length; this.karte = Number.isInteger(karte) && karte > 0 && karte < 1e6 ? karte : crypto.randomInt(1, 1e6); this.seed = crypto.randomInt(1, 1e9);
-    this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
+    this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
   toLobby() { this.stop(); this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
   stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', tick: this.now(), speed: this.speed, paused: this.paused }); }

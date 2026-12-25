@@ -148,6 +148,25 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koloss: 2, pluen: 5, schuetz: 3, wieder: 3 },
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
+// Heere: Jeder Run zieht eines (createGame({ heer: true })), es bringt eigene Wellen und einen eigenen Anführer. Ohne Heer gelten G.WAVES
+G.HEERE = {
+  wolf: { name: 'Das Wolfsrudel', boss: 'leitwolf', desc: 'Schnell und zahlreich, aber leicht verwundet. Haltet die Wege dicht.', fall: 'Die Graue Mutter liegt vor euren Mauern.', waves: [
+    { wolf: 3, pluen: 1 }, { wolf: 4, pluen: 2 }, { wolf: 5, schuetz: 2 }, { wolf: 5, kraehe: 4, pluen: 1 }, { koloss: 1, wolf: 7, pluen: 1 },
+    { wolf: 9, schuetz: 4, pluen: 3 }, { wolf: 12, kraehe: 6 }, { koloss: 1, wolf: 9, kraehe: 6 }, { koloss: 2, wolf: 10, schuetz: 4 }, { leitwolf: 1, wolf: 8, kraehe: 4, schuetz: 2 }] },
+  toten: { name: 'Das Totenheer', boss: 'koenig', calls: 'wieder', desc: 'Wiedergänger stehen noch einmal auf, darüber kreisen Krähen. Ihr braucht Ausdauer und Schützen.', fall: 'Der Hirschkönig liegt vor euren Mauern.', waves: [
+    { wieder: 2, pluen: 1 }, { wieder: 3, kraehe: 1 }, { wieder: 3, kraehe: 3 }, { wieder: 4, kraehe: 3 }, { koloss: 1, wieder: 4 },
+    { wieder: 5, kraehe: 4 }, { wieder: 6, schuetz: 2 }, { koloss: 1, wieder: 5, kraehe: 5 }, { koloss: 2, wieder: 5, kraehe: 3 }, { koenig: 1, wieder: 5, kraehe: 3 }] },
+  legion: { name: 'Die Eiserne Legion', boss: 'hauptmann', desc: 'Wenige, aber schwer gerüstet, dahinter Armbrüste. Viele kleine Treffer prallen ab.', fall: 'Der Eiserne Hauptmann liegt vor euren Mauern.', waves: [
+    { schild: 1, pluen: 1 }, { schild: 1, schuetz: 2, pluen: 1 }, { schild: 2, schuetz: 2 }, { schild: 3, schuetz: 3 }, { koloss: 1, schild: 2, schuetz: 3 },
+    { schild: 5, schuetz: 5 }, { schild: 6, schuetz: 4, pluen: 1 }, { schild: 7, schuetz: 5 }, { koloss: 2, schild: 5, schuetz: 4 }, { hauptmann: 1, schild: 5, schuetz: 5 }] },
+};
+// Schwüre: Jeder Spieler wählt vor der ersten Welle einen Ahnen, dessen Regel für den ganzen Run gilt; dessen Segen kommen öfter (LOCK). Wirkung in sim.js
+G.SCHWUR = { LOCK: 2.5, GEIST: .5, SOLD: { big: 4, boss: 10, schild: 2, wieder: 2, schuetz: 2 }, RIESE: 4, HP: 2, DMG: 2 };
+G.SCHWUERE = {
+  walburga: { name: 'Schwur der Wache', desc: 'Gefallene Trupps kämpfen bis zum Ende der Welle als Geister weiter.', price: 'Geister halten niemanden auf und richten nur halben Schaden an.' },
+  knut: { name: 'Schwur des Geizes', desc: 'Jeder getötete Haufen bringt Gold, starke Gegner bringen mehr.', price: 'Nach den Wellen gibt es keinen Sold mehr.' },
+  kunibert: { name: 'Schwur der Riesen', desc: 'Eure Trupps sind riesig: doppeltes Leben, doppelter Schaden.', price: 'Ihr dürft nur vier Trupps aufstellen.' },
+};
 G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
 G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
 

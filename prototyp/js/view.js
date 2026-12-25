@@ -40,7 +40,7 @@ const plainFx = () => ({ play(l) { l.length = 0; }, update() {}, clear() {}, sta
 // ---------- Zustandsfarben: Varianten des einen Figurenmaterials ----------
 const LIFT = { a: 1.9, f: 1.4 }; // Figuren stehen meist im Gegenlicht, etwas heller als die Landschaft heben sie sich ab
 const TINT = { base: [1, 1, 1, 0, 0, 0], flash: [1.15, 1.1, 1.05, .2, .17, .14], dead: [.5, .48, .47, 0, 0, 0],
-  temp: [.7, 1, .95, .06, .2, .18, .66], dying: [1, .65, .62, .2, .03, .04, .82], shade: [1, 1, 1, .02, .01, .05, .8], ok: [.85, 1, .88, .08, .16, .09, .65], bad: [1, .5, .45, .3, .03, .02, .6], fuse: [1, .95, .75, .22, .17, .06, .75] };
+  spuk: [.45, 1.3, 1.15, .05, .34, .28, .55], temp: [.7, 1, .95, .06, .2, .18, .66], dying: [1, .65, .62, .2, .03, .04, .82], shade: [1, 1, 1, .02, .01, .05, .8], ok: [.85, 1, .88, .08, .16, .09, .65], bad: [1, .5, .45, .3, .03, .02, .6], fuse: [1, .95, .75, .22, .17, .06, .75] };
 // Farbwirkung eines Zustands als { mul, add }: gilt für Einzelmodelle und Trupps gleichermaßen
 const looks = {};
 const look = (st, side = 'a') => looks[st + side] || (looks[st + side] = (() => { const t = TINT[st]; const mul = [t[0] * LIFT[side], t[1] * LIFT[side], t[2] * LIFT[side]], add = st === 'base' ? FILL[side] : [t[3], t[4], t[5]];
@@ -377,16 +377,16 @@ G.createView = function (canvas, floatLayer) {
     const vel = fdt > .0005 ? d * k / fdt : 0; v.mv += (Math.min(1, vel * 1.3) - v.mv) * Math.min(1, fdt * 10); v.t += fdt * (calm && v.mv < .1 ? 0 : .6 + Math.min(1, vel * .3));
     const front = G.faceOut(o.x, o.z), want = fight ? o.face ?? (foe ? front + PI : front) : front; let df = (want - v.face) % (PI * 2); if (df > PI) df -= PI * 2; if (df < -PI) df += PI * 2; v.face += df * Math.min(1, dt * 12);
     if (o.hp < v.hp - o.maxHp * .012) v.fl = .11; v.hp = o.hp; v.fl = Math.max(0, v.fl - dt); v.pop = Math.min(1, v.pop + dt * 5);
-    const lying = foe ? o.down > .45 : unit && !o.alive && !(o.grave > 0); v.lie += ((lying ? 1 : 0) - v.lie) * Math.min(1, dt * 9); if (v.lie < .01) v.lie = 0;
+    const spuk = unit && o.geist && fight, lying = foe ? o.down > .45 : unit && !o.alive && !spuk && !(o.grave > 0); v.lie += ((lying ? 1 : 0) - v.lie) * Math.min(1, dt * 9); if (v.lie < .01) v.lie = 0;
     const fusion = unit && G.parts(key).length > 1, chosen = unit && S.chosen && G.parts(key).includes(S.chosen);
-    const size = sq ? 1 : (r.fixed ? 1.15 : o.big ? o.scale : (o.scale || 1) > 1 ? FIG + (o.scale - 1) * .7 : FIG * (o.scale || 1)) * (unit ? 1 + (o.lvl - 1) * .05 : 1) * (chosen ? 1.25 : 1); v.sc += (size - v.sc) * (v.sc ? Math.min(1, dt * 6) : 1); const sc = v.sc * (.6 + .4 * v.pop);
+    const size = sq ? 1 : (r.fixed ? 1.15 : o.big ? o.scale : (o.scale || 1) > 1 ? FIG + (o.scale - 1) * .7 : FIG * (o.scale || 1)) * (unit ? 1 + (o.lvl - 1) * .05 : 1) * (chosen ? 1.25 : 1) * (o.riese ? 1.35 : 1); v.sc += (size - v.sc) * (v.sc ? Math.min(1, dt * 6) : 1); const sc = v.sc * (.6 + .4 * v.pop);
     v.y = G.height(v.x, v.z) + (d > .6 && !foe && fight ? Math.min(.8, d * .35) : 0); const ui = clamp(30 / ppu, 1, 1.9), tall = sq ? CW.height(o) : r.bar * sc, top = v.y + tall * (lying && !sq ? .5 : 1) + (sq ? .4 : .14);
     if (r) { r.root.position.set(v.x, v.y, v.z); r.root.scale.setScalar(sc); r.root.rotation.y = r.fixed ? 0 : v.face; }
     if (o.grave > 0) { if (r) r.root.visible = false; if (!v.tomb) v.tomb = newTomb(); v.tomb.position.set(v.x, G.height(v.x, v.z), v.z); v.tomb.rotation.set(0, -.5, .06); } else { if (r) r.root.visible = true; dropTomb(v); }
     const up = o.alive || o.grave > 0; let st = 'base';
-    if (unit && !o.alive || o.down > 0) st = 'dead'; else if (v.fl > 0) st = 'flash'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
+    if (spuk) st = 'spuk'; else if (unit && !o.alive || o.down > 0) st = 'dead'; else if (v.fl > 0) st = 'flash'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
     const hitA = fight ? clamp((o.anim || 0) / .3, 0, 1) : 0;
-    if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? G.faceOut(v.x, v.z) + PI / 2 : v.face, v.mv, v.t, hitA, unit && !o.alive || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'));
+    if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? G.faceOut(v.x, v.z) + PI / 2 : v.face, v.mv, v.t, hitA, unit && !o.alive && !spuk || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'), spuk && 2); // 2 = leuchtender Geist, 1 = Vorschau
     else { paint(r, st); pose(r, v.mv, v.t, hitA, v.lie, o.stun > 0 && !calm ? Math.sin(T * 5 + v.t) * .1 : 0); }
     const air = foe && o.fly && !sq ? 1.2 * sc : 0; FX.status(o, v.x, v.y + air, v.z, fdt, air ? .6 * sc : tall); // immer melden: Geschosse und Fäden lesen daraus ihre Lage
     if (!up || o.down > 0) return;

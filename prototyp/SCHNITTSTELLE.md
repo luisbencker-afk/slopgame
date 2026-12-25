@@ -322,3 +322,12 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - Ebene 3 = Stehendes (Gelände, Bäume, Bauten), Ebene 0 = Bewegtes. `post.land()` zeichnet Ebene 3 in ein Bild mit Tiefe, mittelt mehrere Durchgänge (Stufenwert `still`) und verwendet es, bis Kamera, Licht oder Aufstellung sich ändern (`post.stale = true` verlangt ein neues). Neue bewegte Teile der Welt brauchen den Namen `regung…`, sonst frieren sie ein.
 - Truppenschatten: `CW.cast()` zeichnet die sparsamen Fassungen in eine eigene Schattenkarte (Stufenwert `cast`), `post.shadows()` legt sie auf das Bild.
 - Tasten: F Bildrate, V alter und neuer Weg im Vergleich.
+
+## Schwüre und Heere (js/data.js: `G.SCHWUERE`, `G.SCHWUR`, `G.HEERE`)
+
+- **Heer:** `createGame({ heer: true })` zieht je Run eines aus dem Seed (eigener Würfel), `heer: 'wolf'|'toten'|'legion'` legt es fest. `S.heer` bestimmt die Wellen 1–10 und den Anführer in Welle 10. Ohne `heer` gelten weiter `G.WAVES`. Der Endlos-Modus ist für alle gleich.
+- **Schwur:** je Spieler (`S.schwur`, meint wie `S.gold` den Spieler `S.cur`): `null` = noch offen, `'ohne'`, `'walburga'`, `'knut'`, `'kunibert'`. Nur vor der ersten Welle und nur einmal: `S.swear(id)`, online als Aktion `schwur`. Segen des gewählten Ahnen kommen öfter (`LOCK`).
+- **Walburga:** Gefallene haben `u.alive = false` und `u.geist = true`. Sie greifen weiter an, werden aber weder angegriffen noch blockieren sie. Neue Regeln, die nur `u.alive` prüfen, schließen Geister also aus.
+- **Knut:** Nur Gegner aus der Welle (`e.sold`) bringen Gold, von Anführern Gerufene nicht.
+- **Kunibert:** `u.riese` ist nur für die Darstellung; Leben und Schaden stecken in `S.stats`.
+- Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.

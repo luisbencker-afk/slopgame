@@ -39,3 +39,5 @@ Alle Vorlagen sind gemeinfreie Gemälde, entnommen den Titelbildern von [Standar
 | w_blut | Italian Landscape of Ruins in the Moonlight, in 1850 by Joseph Magnus Stäck | bram-stoker_dracula |
 | w_nebel | Riesengebirgslandschaft mit aufsteigendem Nebel, in 1820 by Caspar David Friedrich | arthur-conan-doyle_the-hound-of-the-baskervilles |
 | w_flut | At Sea, in 1870 by Jules Dupré | jack-london_the-sea-wolf |
+
+Die Anführer `witwe`, `hydra` und `mauerlos` sind eigene Bilder der selbst gebauten Figuren (`werkzeug/figuren/klassen`, gerendert mit `bild.py`).

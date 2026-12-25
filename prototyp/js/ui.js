@@ -70,7 +70,7 @@ let screen = 'title', speed = 1, paused = false, sel = null, drag = null, prevPh
 let parked = null;            // laufender Run, solange der Übungsplatz offen ist
 let demo = null, pal = null;  // Vorführung; gewählte Figur auf dem Übungsplatz
 const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...DEMO_MIX } };
-let hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
+let titelZeit = 0, hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
 const ui = {};
 let net = null; // Online-Koop: { room, you, tick, aim, ... }, siehe unten bei „Online“
 const KB = G.UI_KAMPF({ h, say: (...a) => say(...a), S: () => S, V: () => V, layout: () => layout(), aktiv: () => inRun() || inSand() && !demo, wer: () => net ? net.you : S.cur, // Befehle und Anführer, ui-kampf.js
@@ -189,10 +189,10 @@ function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('ar
 function layout() {
   if (!V) return;
   let top = 0, bottom = 0;
-  if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
+  if (screen === 'title') bottom = 0;
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
-    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } KB.oben = top + 6; ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
+    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } KB.oben = top + 6; ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = (S && S.phase === 'fight' ? Math.max(bottom, 122) : bottom) + 10 + 'px';
     const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + KB.hoehe + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
@@ -974,6 +974,7 @@ function loop(t) {
   const run = !net && S.phase === 'fight' && !paused && !modal() && screen !== 'title';
   if (net) netStep(dt); else if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
   dragPulse(dt);
+  if (screen !== 'title') titelZeit = 0; else if (V.ready !== false && ++titelZeit > 90 && titelZeit % 20) return; // hinter dem Gemälde der Startansicht: erst vorwärmen, dann fast nichts mehr zeichnen
   V.frame(dt); // Effekttempo leitet die Darstellung aus S.time ab
   if (screen === 'title') return;
   phaseChange(); tickHud();

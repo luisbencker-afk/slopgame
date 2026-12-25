@@ -9,6 +9,7 @@
     ['wolf', 'Die Graue Mutter', 'Man nahm ihr sieben Junge. Sie kam mit siebenhundert zurück.'],
   ];
   const [bild, name, sage] = SAGEN[Math.floor(Math.random() * SAGEN.length)]; el.querySelector('h2').textContent = name; el.querySelector('q').textContent = sage; img.src = `assets/ui/lade-${bild}.jpg`;
+  const titel = document.getElementById('titelbild'); if (titel) { titel.className = bild; titel.querySelector('img').src = img.src; const f = titel.querySelector('.funken'); for (let i = 0; i < 26; i++) { const e = document.createElement('i'), z = Math.random; e.style.cssText = `left:${(z() * 100).toFixed(1)}%;--w:${(1.5 + z() * 3).toFixed(1)}px;--d:${(9 + z() * 13).toFixed(1)}s;--s:${(-z() * 22).toFixed(1)}s;--x:${(z() * 160 - 60).toFixed(0)}px`; f.append(e); } } // dasselbe Gemälde trägt danach die Startansicht
   const show = () => img.classList.add('da'); if (img.complete) show(); else img.addEventListener('load', show);
   const set = p => {
     if (p < top) return; top = Math.min(1, p); el.setAttribute('aria-valuenow', Math.round(top * 100)); bar.style.transform = `scaleX(${top})`;

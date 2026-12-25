@@ -474,6 +474,7 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 
 /* Musik: Regler und Stummschalter in Menü und Startansicht */
 .opt.musik { flex-wrap: nowrap; } .musik input { flex: 1 1 60px; min-width: 60px; height: 32px; padding: 0; border: 0; background: none; box-shadow: none; accent-color: #d9a94e; cursor: pointer; } .musik output { min-width: 46px; text-align: right; font-weight: 700; } .musik .btn { flex: none; min-height: 42px; padding: 4px 10px; font-size: 16px; }
+.opt.musik + .opt.musik { border-top: 0; margin-top: 0; padding-top: 0; }
 
 /* Karten mit gemaltem Bild: es füllt die ganze Karte, der Text beginnt bei allen auf gleicher Höhe */
 .boon.malt { min-height: min(600px, 70vh); background: #07090d; }
@@ -490,3 +491,17 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 .heer { position: relative; display: flex; align-items: center; justify-content: center; gap: 18px; max-width: 860px; margin: 10px auto clamp(12px, 2.4vh, 24px); color: #e6ddcc; text-shadow: 0 1px 4px #000; } .heer img { width: 92px; height: 92px; flex: none; border-radius: 50%; border: 3px solid #a8743a; box-shadow: 0 0 22px #c8402a99, inset 0 0 0 1px #000; }
 .heer b { display: block; font-size: 25px; color: #ffb49c; } .heer span { font-size: 17px; line-height: 1.35; } #dBless.schwur .boon.malt { min-height: min(520px, 58vh); }
 @media (max-width: 760px) { .heer { gap: 10px; } .heer img { width: 64px; height: 64px; } .heer b { font-size: 20px; } .heer span { font-size: 15px; } #dBless.schwur .boon.malt { min-height: 168px; } }
+/* ---------- Chronik ---------- */
+#dChronik { --w: 980px; } #dChronik h3 { font-size: 25px; margin: 22px 0 10px; color: var(--head); }
+.taten { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 10px; }
+.taten li { display: grid; grid-template-columns: 62px 1fr; gap: 12px; align-items: center; padding: 8px; background: #0b0a09b8; border: 1px solid #8a6a3a59; border-radius: 3px; filter: grayscale(.9) brightness(.62); line-height: 1.25; text-align: left; }
+.taten li.da { filter: none; border-color: #c99a52a6; box-shadow: inset 0 0 22px #c98a3021; }
+.taten img, .taten .sym { width: 62px; height: 72px; object-fit: cover; object-position: 50% 15%; border: 1px solid #8a6a3a; } .taten .sym { display: grid; place-items: center; font-size: 30px; color: #e2b765; background: radial-gradient(#3a2c1a, #100c08 78%); }
+.taten b { display: block; font-size: 18px; color: #f3dfb6; } .taten span > span { display: block; font-size: 15px; color: #d6ccba; } .taten em { display: block; font-style: normal; font-size: 15px; font-weight: 700; color: #8fdcc6; }
+.runs { display: grid; gap: 10px; } .runs li { display: grid; grid-template-columns: 68px 1fr; gap: 14px; align-items: start; padding: 10px 12px; background: #0b0a09b8; border-left: 3px solid #7d3327; line-height: 1.4; } .runs li.won { border-color: #c99a52; } .runs img { width: 68px; height: 68px; object-fit: contain; }
+.runs b { display: block; font-size: 18px; color: #f3dfb6; } .runs span > span { color: #d6ccba; font-size: 16px; }
+.sage { margin: 14px 0 18px; } .sage p { font: italic 19px/1.5 var(--title); color: #e9dcc0; } .sage .taten { margin-top: 14px; grid-template-columns: 1fr; }
+.erbe { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: center; margin: 14px auto 0; text-shadow: 0 1px 3px #000; } .erbe b { font-size: 18px; color: #f3dfb6; } .erbe .btn { min-height: 44px; } .erbe .btn[aria-pressed="true"] { filter: brightness(1.45); box-shadow: 0 0 0 2px #e2b765; } .erbe > span:last-child { flex-basis: 100%; text-align: center; font-size: 16px; color: #d8d0c0; }
+#dBless.schwur:has(.erbe) .boon.malt { min-height: min(430px, 47vh); } @media (max-width: 760px) { #dBless.schwur:has(.erbe) .boon.malt { min-height: 168px; } }
+.taten img.ding { width: 46px; height: 46px; object-fit: contain; border: 0; }
+.boon.weg .txt { background: linear-gradient(#0000, #06080ccc 45%, #06080cf0); padding-top: 26px; } @media (max-width: 760px) { .boon.weg .txt { background: none; padding-top: 7px; } }

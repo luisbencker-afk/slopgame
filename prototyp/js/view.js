@@ -267,12 +267,12 @@ G.createView = function (canvas, floatLayer) {
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
-  let fogC = null;
+  let fogC = null, dunst = 0; const wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
   function fog() { // Nebel hängt vom Kameraabstand ab: Feld bleibt klar, die Ferne versinkt
     const f = world.fog; if (!f) { scene.background = scene.background || new THREE.Color(0x7d8284); return; }
     if (f.isFog || f.isFogExp2) { scene.fog = f; scene.background = f.color; return; }
     const c = f.color && f.color.isColor ? f.color : fogC || (fogC = K.lin(f.color ?? 0x7d8284)); scene.background = c; scene.fog = scene.fog || new THREE.Fog(c, 1, 2);
-    const d = cam.position.distanceTo(_v.set(MX, 0, MZ)), ref = f.ref ?? 32; scene.fog.near = Math.max(1, d + (f.near ?? 30) - ref); scene.fog.far = d + (f.far ?? 80) - ref;
+    const d = cam.position.distanceTo(_v.set(MX, 0, MZ)), ref = f.ref ?? 32; const n = wegbild ? wegbild.nebel : 0; scene.fog.near = Math.max(1, d + (f.near ?? 30) - ref - 8 * n); scene.fog.far = d + (f.far ?? 80) - ref - 14 * n;
   }
 
   // ----- Kamera: das Feld füllt die Breite, Waldrand und Burg werden vorn angeschnitten. Reicht die Höhe nicht, wird der Blick flacher.
@@ -477,7 +477,7 @@ G.createView = function (canvas, floatLayer) {
     const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
     const D = post.fest ? DAY : ALT, mix = (at, vs, ns) => { const a = D[Math.floor(at) % 6], b = D[(Math.floor(at) + 1) % 6], q = at % 1, k = q * q * (3 - 2 * q); for (const c of vs) now[c].copy(a[c]).lerp(b[c], k); for (const c of ns) now[c] = a[c] + (b[c] - a[c]) * k; };
     // Sonne, Himmel und Dunst stehen während der Welle still, damit die gespeicherte Landschaft gültig bleibt; die Farbstimmung wandert weiter, sie kostet nichts
-    const kampf = post.fest && S && S.phase === 'fight'; if (!kampf || lichtUhr < 0) lichtUhr = lichtUhr < 0 || !post.fest || Math.abs(hour - lichtUhr) > 1.3 ? hour : lichtUhr + clamp(hour - lichtUhr, -dt * .4, dt * .4); mix(lichtUhr, ['sun', 'hemi', 'fog'], ['si', 'hi']); mix(hour, ['mul', 'lo', 'top'], ['air', 'mag', 'night']);
+    const kampf = post.fest && S && S.phase === 'fight'; if (!kampf || lichtUhr < 0) lichtUhr = lichtUhr < 0 || !post.fest || Math.abs(hour - lichtUhr) > 1.3 ? hour : lichtUhr + clamp(hour - lichtUhr, -dt * .4, dt * .4); mix(lichtUhr, ['sun', 'hemi', 'fog'], ['si', 'hi']); mix(hour, ['mul', 'lo', 'top'], ['air', 'mag', 'night']); if (wegbild) { wegbild.licht(now, dt, G.CFG_VIEW.weg ?? (S && S.weg)); if (wegbild.nebel !== dunst) { dunst = wegbild.nebel; fog(); } }
     if (sun) { sun.color.copy(now.sun); sun.intensity = sun1 * now.si; } if (world.hemi) { world.hemi.color.copy(now.hemi); world.hemi.intensity = hemi1 * now.hi; } if (world.mood) world.mood(now.night);
     if (scene.fog) { scene.fog.color.copy(now.fog); if (scene.background && scene.background.isColor) scene.background.copy(now.fog); }
   }
@@ -520,7 +520,7 @@ G.createView = function (canvas, floatLayer) {
     shake = Math.max(0, shake - dt * 2.4); const ox = calm ? 0 : Math.sin(T * 61) * shake * .1, oy = calm ? 0 : Math.cos(T * 53) * shake * .08; if (post.fest) post.shake = [ox, oy]; else { cam.position.x += ox; cam.position.y += oy; } cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(CR, CU, CF);
     if (S) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
-      sweep(fdt); FX.fight = S.phase === 'fight'; FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
+      sweep(fdt); FX.fight = S.phase === 'fight'; if (G.KLANG) G.KLANG.bild(S, project, w); FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
     recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); stimmung(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt, S); Qg.flush(); Qo.flush(); if (undo) undo = undo(); landCheck(); if (!post.fest) shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; nebenher(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; if (!post.fest) { cam.position.x -= ox; cam.position.y -= oy; } if (real < .5) quality(real);
   }
@@ -588,12 +588,14 @@ G.createView = function (canvas, floatLayer) {
   }
   // Hauptleute, die als Nächstes auftreten können: höhere Stufe eigener Trupps und Verschmelzungen, die schon möglich sind
   function wuensche() { const want = (k, l) => G.GLB && G.GLB.kommt(k) || CW.want(k, l), l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) want(f.key, f.lvl || 1); } }
+  // Das nächste Bild, dessen Modell da ist, nach vorn holen: Ist ein fertiges Modell unterwegs, wird die alte Figur gar nicht erst gemalt
+  function bereit() { const i = wait.findIndex(w => !(G.GLB && G.GLB.kommt && G.GLB.kommt(w.key))); if (i > 0) wait.unshift(wait.splice(i, 1)[0]); return i >= 0; }
   function nebenher() {
     if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
     const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k))); // in der Schlacht nur, was gerade auf dem Feld steht
     if (tausch.length && i >= 0) tauschen(...tausch.splice(i, 1)[0]);
     else if (CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
-    else if (wait.length) bildSchritt(wait);
+    else if (bereit()) bildSchritt(wait);
     else if (!ruhig) return;
     else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
     const ms = performance.now() - t0; rest = drawn < 6 ? 0 : wait.length ? Math.min(3, ms / 25 | 0) : Math.min(14, 2 + ms / 4 | 0);
@@ -621,6 +623,8 @@ G.createView = function (canvas, floatLayer) {
       for (const e of S.enemies) foe(e.key, 0);
       if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) foe(k, w === S.wave ? 1 : 2); }
     }
+    // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
+    for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }
     if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
     for (const k of L.namen()) if (!k.includes('+')) L.hole(k, 5);
   }

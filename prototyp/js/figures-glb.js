@@ -118,7 +118,7 @@ function hole(key, rang = 1, karte = false) {
 const kommt = key => !!gruppe[key] && !fertig.has('feld:' + key) && !(performance.now() - seit[key] > 8000);
 // Wer beim Start sofort zu sehen ist: Startansicht, Aufgebot des gespeicherten Runs, Gegner der nächsten zwei Wellen
 function anfang() {
-  const l = new Set(TITEL); let w = 1; try { const d = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1' + (G.KOOP ? '.koop' : ''))).run); (d.pool || []).forEach(k => l.add(k)); w = d.wave || 1; } catch { /* kein Run gespeichert */ }
+  const l = new Set(TITEL); let w = 1; try { const d = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1' + (G.KOOP > 1 ? '.koop' : ''))).run); (d.pool || []).forEach(k => l.add(k)); w = d.wave || 1; } catch { /* kein Run gespeichert */ }
   for (const i of [w, w + 1]) for (const k in G.WAVES[(i - 1) % G.WAVES.length]) l.add(k); return [...l].filter(k => gruppe[k]);
 }
 G.GLB = { figur, geladen: Q, hole, kommt, namen: () => Object.keys(gruppe), ruhe: () => true, melden(f) { melde = f; arbeite(); }, laden: (async () => {

@@ -1,7 +1,7 @@
 // Bedienung: Schleife, Eingaben, alle Tafeln und Dialoge. Spielregeln stehen in sim.js.
 {
 const $ = s => document.querySelector(s);
-const KO = G.KOOP || 0, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
+const KO = G.KOOP > 1 ? G.KOOP : 0, SOLOKARTE = G.KOOP === 1, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
 const ACCENT = 0x9fe0cf;
 const DEMO_MIX = { pluen: 5, wolf: 2, schuetz: 2, koloss: 1 };
 const FUSION_KEYS = Object.keys(G.FUSIONS);
@@ -35,6 +35,7 @@ const ICONS = {
   walburga: 'M9 21V11h6v10zM12 11V9M12 2c2 3 2 5 0 6-2-1-2-3 0-6zM6 21h12', namenlos: 'M12 3a9 9 0 100 18 9 9 0 000-18zM5 5l14 14M8 12h2M14 12h2',
   join: 'M5 4c0 6 7 5 7 11M19 4c0 6-7 5-7 11M12 21v-6M9 18l3 3 3-3',
   medal: 'M8 3l4 7 4-7M12 10a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 13.500v4',
+  w_ruhe: 'M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z', w_blut: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 8.500h.01M14.500 11h.01M10 15h.01', w_nebel: 'M3 8c3-2 5 2 9 0s6-2 9 0M3 13c3-2 5 2 9 0s6-2 9 0M6 18c2-1.500 4 1 6 0s4-1 6 0', w_flut: 'M12 3c3 4 5 6 5 9a5 5 0 01-10 0c0-3 2-5 5-9zM3 20c3-2 5 2 9 0s6-2 9 0',
   ahne: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',
 };
 const icon = n => {
@@ -127,6 +128,14 @@ function coopMenu() {
     h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(n => btn([h('b', {}, String(n)), ' Seiten'], () => goto({ koop: n, karte: pick() }), n === (KO || 2) ? 'main' : ''))))], { label: 'Koop' });
 }
 
+// Solo: dieselbe Nummer ergibt immer dieselbe Landschaft
+function mapMenu() {
+  const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), go = e => { e.preventDefault(); const k = parseInt(nr.value, 10); goto({ koop: 1, karte: k > 0 ? k : newMap() }); };
+  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, 'Jeder Run beginnt auf einer neu ausgewürfelten Karte. Mit einer Kartennummer bekommt ihr dieselbe Landschaft noch einmal.'), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, String(G.MAPSEED))),
+    h('form', { class: 'field', onsubmit: go }, h('label', { for: 'karte' }, 'Kartennummer'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn main' }, 'Karte laden')), h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
+    h('div', { class: 'stack' }, btn('Die alte Karte', () => goto({ karte: 'alt' })))], { label: 'Karte wählen' });
+}
+
 // ---------- Kopfzeile ----------
 function buildHud() {
   const hud = $('#hud'); hud.replaceChildren(); report = null; cardOpen = false;
@@ -206,7 +215,7 @@ function ghostLine() {
 const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -240,6 +249,7 @@ function renderDock() {
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
 function act(name, args, then) {
+  if (G.KLANG) { const danach = then; then = r => { G.KLANG.tat(name, args, r); danach(r); }; }
   if (!net) return then(G.TAT(S, S.cur, name, args));
   if (!G.NETZ.up) return say('Keine Verbindung. Einen Moment …', 'bad');
   const p = S.cur, now = net.live && !net.sync && p === net.you, r = now && G.TAT(S, p, name, args); if (now && r.err) return then(r);
@@ -265,7 +275,7 @@ function startWave() {
   else S.startWave();
   marched();
 }
-function marched() { paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
+function marched() { if (inRun()) G.CHRONIK.vor(S); paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
 
 // ---------- Kontexthinweise der ersten Welle ----------
 const HINTS = ['Heuert unten im Laden Krieger an.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
@@ -313,7 +323,7 @@ function unitCard(u) {
     (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
     h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
-    KO && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
+    G.KOOP && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, KO && h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
     g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
     h('div', { class: 'acts' }, prep && mine(u) && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
     list.length > 0 && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), h('div', {}, list)),
@@ -323,7 +333,7 @@ function reportCard() {
   const max = Math.max(1, ...report.rows.map(r => r.done));
   const close = () => { report = null; render(); };
   return [h('div', { class: 'dhead' }, h('h2', {}, report.title), btn(icon('close'), close, 'x', { 'aria-label': 'Bericht schließen' })),
-    report.gold > 0 && h('p', { class: 'earned' }, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
+    report.gold > 0 && h('p', { class: 'earned' }, `Verdient: ${report.gold} Gold`), report.fund && h('p', { class: 'earned' }, `Beute des Blutmonds: ${report.fund.name}. ${report.fund.desc}`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
     h('ul', { class: 'bars' }, report.rows.map(r => h('li', {}, face(r.key, 96), h('span', {}, `${nameOf(r.key)} ${r.lvl}`, r.fell && h('span', { class: 'fell' }, ' gefallen')), h('b', {}, num(r.done)), h('span', { class: 'bar' }, h('i', { style: `width:${r.done / max * 100}%` }))))),
     btn('Weiter', close, '', { style: 'width:100%' })].filter(Boolean);
 }
@@ -424,7 +434,7 @@ function aim() {
     const rg = rangeAt(res ? res.key : drag.key, res ? res.lvl : drag.lvl, cell.c, cell.r), info = boni(g) + (rg ? `. Reichweite ${dec(rg)}` : '');
     if (tip) land = `${g.name}: ${info}`; else tip = [g.name, info[0].toUpperCase() + info.slice(1)];
   }
-  if (KO && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
+  if (G.KOOP && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
   Object.assign(drag, { cell, slot, valid });
   V.setDrag({ key: drag.key, lvl: drag.lvl, cell, valid, combine: res });
   (ui.slots || []).forEach((s, i) => s.classList.toggle('over', i === slot));
@@ -544,12 +554,13 @@ function densityRow() {
   const box = h('div', { class: 'opt' }), draw = () => box.replaceChildren(h('span', {}, 'Truppdichte'), segment('Truppdichte', DENSITY, mem.density || V.density || 'voll', v => { mem.density = v; applyDensity(); store.set(); draw(); const b = box.querySelector('[aria-pressed=true]'); b && b.focus(); }), h('p', { class: 'dim' }, 'Weniger Männer, wenn es ruckelt.'));
   draw(); return box;
 }
-function musicRow() {
-  const M = G.MUSIK; if (!M) return null;
-  const zahl = h('output', {}, Math.round(M.laut * 100) + ' %'), regler = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(M.laut * 100)), 'aria-label': 'Lautstärke der Musik', oninput: () => { M.stelle({ laut: regler.value / 100, an: regler.value > 0 }); zahl.textContent = regler.value + ' %'; knopf(); } });
-  const an = h('button', { class: 'btn', type: 'button', onclick: () => { if (!M.an && !M.laut) { regler.value = 35; zahl.textContent = '35 %'; M.stelle({ laut: .35 }); } M.stelle({ an: !M.an }); knopf(); } }), knopf = () => { an.textContent = M.an ? 'Aus' : 'An'; an.setAttribute('aria-label', M.an ? 'Musik ausschalten' : 'Musik einschalten'); };
-  knopf(); return h('div', { class: 'opt musik' }, h('span', {}, 'Musik'), regler, zahl, an);
+function musicRow(M = G.MUSIK, name = 'Musik', grund = 35) {
+  if (!M) return null;
+  const zahl = h('output', {}, Math.round(M.laut * 100) + ' %'), regler = h('input', { type: 'range', min: '0', max: '100', step: '5', value: String(Math.round(M.laut * 100)), 'aria-label': 'Lautstärke der ' + name, oninput: () => { M.stelle({ laut: regler.value / 100, an: regler.value > 0 }); zahl.textContent = regler.value + ' %'; knopf(); } });
+  const an = h('button', { class: 'btn', type: 'button', onclick: () => { if (!M.an && !M.laut) { regler.value = grund; zahl.textContent = grund + ' %'; M.stelle({ laut: grund / 100 }); } M.stelle({ an: !M.an }); knopf(); } }), knopf = () => { an.textContent = M.an ? 'Aus' : 'An'; an.setAttribute('aria-label', name + (M.an ? ' ausschalten' : ' einschalten')); };
+  knopf(); return h('div', { class: 'opt musik' }, h('span', {}, name), regler, zahl, an);
 }
+const soundRow = () => musicRow(G.KLANG, 'Effekte', 60);
 function openMenu() {
   if (net) return netMenu();
   const canSave = S.phase !== 'fight';
@@ -557,7 +568,7 @@ function openMenu() {
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    musicRow(), densityRow(), keyList()]);
+    SOLOKARTE && h('p', { class: 'dim' }, `Karte ${G.MAPSEED}`), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
   return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
@@ -596,25 +607,40 @@ function boonCard(id, b, pick, i) {
     bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
 }
+// Gabelung: welcher Weg gilt für die nächste Welle (S.weg)? Vorteil oben, Preis darunter
+const wegCard = (id, b, pick, i) => h('button', { type: 'button', class: 'boon geist malt weg', style: `--i:${i}`, onclick: pick }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
+  h('span', { class: 'txt' }, h('span', { class: 'who' }, `Für Welle ${S.wave}`), h('h3', {}, b.name), h('span', { class: 'what' }, b.desc), h('span', { class: 'curse' }, b.price)));
 // Lichtpunkte, die beim Segen und beim Handel aufsteigen
 const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2.5 + Math.random() * 3).toFixed(1)}px;--d:${(5 + Math.random() * 6).toFixed(1)}s;--w:${(-Math.random() * 10).toFixed(1)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px` })));
 // ---------- Schwur ----------
 // Vor der ersten Welle: Welches Heer kommt, und welchem Ahnen schwört ihr? Online schwört jeder für sich
 function openSchwur() {
   if (!inRun() || !S.heer || !S.canSwear() || $('#dBless')) return false; const H = G.HEERE[S.heer];
-  const swear = id => act('schwur', [id], r => {
+  const erbe = G.CHRONIK.erbe(); let stueck = erbe.includes(G.CHRONIK.wahl) ? G.CHRONIK.wahl : null;
+  const swear = id => stueck && !S.players[S.cur].erbe ? act('erbe', [stueck], () => eid(id)) : eid(id), eid = id => act('schwur', [id], r => {
     if (r.err) return say(r.err, 'bad'); const d = $('#dBless'); if (d) { d.close(); d.remove(); }
     if (id !== 'ohne') say(`${G.GHOSTS[id].name} hört euren Schwur.`, 'boo'); if (KO && !net) { if (schwoeren()) return persist(); play(0); } if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); changed(); hint(0);
   });
   const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
-    h('div', { class: 'spirits' }, S.schwuere().map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
+    h('div', { class: 'spirits' }, S.schwuere(G.CHRONIK.schwuere()).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
       h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
-    btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); return true;
+    erbe.length && h('div', { class: 'erbe', role: 'group', 'aria-label': 'Erbstück' }, h('b', {}, 'Euer Erbstück'), erbe.map(k => { const b = btn(G.ERBE[k].name, () => { stueck = stueck === k ? null : k; G.CHRONIK.wahl = stueck; zeig(); }); b.dataset.k = k; return b; }), h('span', {})),
+    btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); zeig(); return true;
+  function zeig() { const e = $('#dBless .erbe'); if (!e) return; for (const b of e.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.k === stueck)); e.lastChild.textContent = stueck ? G.ERBE[stueck].desc : 'Wählt eines, es wirkt nur zum Start.'; }
 }
 const schwurOf = () => G.SCHWUERE[S.schwur];
+// ---------- Chronik ----------
+const lohn = t => { const l = G.TATEN[t].lohn; return !l ? 'Nur der Ruhm zählt.' : l.art === 'schwur' ? `Neu: ${G.SCHWUERE[l.id].name}.` : `Neues Erbstück: ${G.ERBE[l.id].name}.`; };
+const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
+function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { class: 'sage' }, h('p', {}, e.text), e.taten.length ? h('ul', { class: 'taten' }, e.taten.map(tat)) : ''); }
+function openChronik() {
+  const R = G.CHRONIK.runs, n = Object.keys(G.TATEN).filter(t => G.CHRONIK.taten[t]).length;
+  dialog('dChronik', [h('h2', {}, 'Chronik'), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
+    R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.won ? 'Sieg' : 'Gefallen'}, Welle ${r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
+}
 function openBless() {
   if ($('#dBless')) return;
-  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch';
+  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch', weg = S.offerKind === 'weg';
   let fixed = false;
   const done = (id, el) => { // Der Gewählte flammt auf, die anderen verwehen, dann geht es weiter
     if (net) return G.NETZ.send({ t: 'wahl', id }); // online stimmen alle ab, siehe segen bei „Online“
@@ -622,15 +648,15 @@ function openBless() {
     d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && blessed(id), id ? 900 : 450);
   };
   const g = S;
-  const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
-    btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
+  const d = dialog('dBless', [h('h2', {}, weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
+    !weg && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }
 function blessed(id, stay) {
   const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); clearTimeout(wait); if ($('#dBless') && !stay) $('#dBless').close();
-  if (id) say(id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
-  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
+  if (id) say(G.WEGE[id] ? `Euer Weg: ${b.name}.` : id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost || G.WEGE[id] ? 'boo' : '');
+  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked, fund: S.fund && S.blessing(S.fund) };
   hideHint(); mem.hints = 1; changed();
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
@@ -703,7 +729,7 @@ function openSand(save) {
 }
 function leaveSand() { demo = null; pal = null; const p = parked; parked = null; if (p) { enter('run', p); if (p.phase === 'bless') openBless(); } else showTitle(); }
 // Aufstellung ohne feste Feldmaße: Mitte des bebaubaren Bereichs, sonst der nächste freie Platz
-const midfield = () => { const C = G.CFG; if (KO) return G.toWorld(0, 11, 6.5).map(v => Math.round(v - foot() / 2)); return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
+const midfield = () => { const C = G.CFG; if (G.KOOP) return G.toWorld(0, 11, 6.5).map(v => Math.round(v - foot() / 2)); return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
 function putNear(g, key, lvl, c, r) {
   const C = G.CFG, spots = [];
   for (let x = C.BUILD_MIN; x <= C.BUILD_MAX; x++) for (let y = 0; y < C.H; y++) if (canStand(x, y)) spots.push([Math.hypot(x - c, y - r), x, y]);
@@ -762,7 +788,7 @@ function openEnd(won) {
   const g = S; if (net) return netEnd(won);
   if (won) {
     record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
-    return dialog('dEnd', [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g)),
+    return dialog('dEnd', [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
       h('p', { class: 'will' }, 'Doch hinter den Bäumen regt sich mehr. Eure Trupps und Boni bleiben, die Wellen werden härter, und alle drei Wellen kommt ein Anführer.'),
       h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), btn('Neuer Run', () => { shut(); newRun(); }), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' });
   }
@@ -773,7 +799,7 @@ function openEnd(won) {
   const form = h('form', { onsubmit: e => { e.preventDefault(); fallen.name = input.value.trim().slice(0, 40) || fallen.name; store.set(); risen(); } },
     h('label', { for: 'lord' }, 'Wer hat diese Burg gehalten?'), input,
     h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main' }, 'Zu den Ahnen geleiten'));
-  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
+  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
   input.focus(); input.select();
   const risen = () => { d.replaceChildren(h('div', { class: 'risen' }, face(fallen.cls, 256), h('h2', {}, fallen.name), h('p', {}, `spukt nun in diesen Mauern. Ab Welle 3 kann euch dieser Geist erscheinen: ${line} samt Fusionen, +40 % Schaden, +20 % Leben.`)),
     h('div', { class: 'stack' }, btn('Neuer Run', () => { shut(); newRun(); }, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))); d.querySelector('button').focus(); };
@@ -781,12 +807,18 @@ function openEnd(won) {
 const bestOf = g => { const l = [...g.units].sort((a, b) => b.total - a.total).slice(0, 5), m = Math.max(1, ...l.map(u => u.total)); return l.map(u => h('li', {}, face(u.key, 96), h('span', {}, `${nameOf(u.key)} ${u.lvl}`), h('b', {}, num(u.total)), h('span', { class: 'bar' }, h('i', { style: `width:${u.total / m * 100}%` })))); };
 
 // ---------- Ansichten ----------
+let gespielt = false;
 function enter(to, game) {
+  if (to === 'run') gespielt = true;
   screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
   document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
 }
+// Solo merkt sich der Spielstand die Karte, in der Adresse stünde sie nur dem nächsten Run im Weg
+const keepWish = q => { try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', q); else history.replaceState(null, '', q ? '?' + q : location.pathname); } catch { /* aus einer Datei geöffnet */ } };
+const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { return -1; } }; // -1: kein Run
 function newRun(here) {
-  if (KO && here !== true) return goto({ koop: KO, karte: newMap(), los: 1 }); // jeder Koop-Run bekommt eine neue Karte
+  if (here !== true && (G.KOOP || !G.WISH || G.WISH.get('karte') !== 'alt')) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte, außer man blieb bewusst auf der alten
+  if (SOLOKARTE) keepWish('');
   parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor, heer: true }); if (KO) V.setSide(0); enter('run', g); persist();
   if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); schwoeren();
 }
@@ -794,6 +826,8 @@ function newRun(here) {
 function schwoeren() { if (net || !KO) return openSchwur(); const i = S.players.findIndex(p => !p.schwur); if (i >= 0 && S.wave === 1 && S.phase === 'prep') { play(i); return openSchwur(); } return false; }
 function resume() {
   if (KO) try { const d = JSON.parse(mem.run); if (d.karte !== G.MAPSEED || d.koop !== KO) return goto({ koop: d.koop, karte: d.karte, weiter: 1 }); } catch { /* unten gemeldet */ }
+  else if (runMap() >= 0 && runMap() !== (SOLOKARTE ? G.MAPSEED : 0)) return goto(runMap() ? { koop: 1, karte: runMap(), weiter: 1 } : { karte: 'alt', weiter: 1 });
+  if (SOLOKARTE) keepWish('');
   const g = G.createGame({ ancestor: mem.ancestor });
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (schwoeren()) return; else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
@@ -806,7 +840,9 @@ function showTitle() {
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), musicRow()].filter(Boolean));
+  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `Karte ${G.MAPSEED}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
+  const frisch = !!KO || !gespielt && runMap() !== (SOLOKARTE ? G.MAPSEED : 0); // auf dieser Karte lief noch kein Run
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
   layout();
 }
 
@@ -894,16 +930,16 @@ function openLobby() {
 function showVotes() {
   const d = $('#dBless'); if (!d || !net || S.phase !== 'bless') return; const ps = net.room.players, mark = id => ps.map((p, i) => p.on && p.vote === id ? h('span', { class: 'vote', style: `--own:${pCol(i)}` }, h('i'), who(i)) : null).filter(Boolean);
   [...d.querySelector('.spirits').children].forEach((c, i) => { c.querySelectorAll('.votes').forEach(x => x.remove()); c.setAttribute('aria-pressed', String(me().vote === S.offers[i])); const l = mark(S.offers[i]); if (l.length) c.append(h('span', { class: 'votes' }, l)); });
-  const skip = d.querySelector('.skip'); skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l));
+  const skip = d.querySelector('.skip'); if (skip) { skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l)); }
   d.querySelector('.sub').textContent = me().vote === undefined ? 'Stimmt ab: Die Mehrheit entscheidet, bei Gleichstand die frühere Stimme.' : waiting('vote') + '.';
 }
 function netMenu() {
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('p', {}, 'Raumcode ', h('b', { class: 'code' }, net.room.code)), h('div', { class: 'stack' }, btn('Weiterspielen', shut, 'main'),
-    net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), musicRow(), densityRow(), keyList()]);
+    net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function netEnd(won) {
-  const g = S; dialog('dEnd', won ? [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), h('ul', { class: 'bars' }, bestOf(g))]
-    : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' })
+  const g = S; dialog('dEnd', won ? [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g))]
+    : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' })
     .append(h('div', { class: 'stack' }, won && btn('Weiterkämpfen: Endlos', () => G.NETZ.send({ t: 'weiter' }), 'main') || '', btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), won ? '' : 'main'), btn('Raum verlassen', () => leaveNet(true))));
 }
 
@@ -916,6 +952,7 @@ function phaseChange() {
     render(); return;
   }
   persist(); render(); const g = S;
+  if (p !== 'prep' && p !== 'fight') for (const t of G.CHRONIK.nach(g)) say(`Neue Tat: ${G.TATEN[t].name}. ${lohn(t)}`, 'boo');
   if (p === 'bless') wait = setTimeout(() => S === g && g.phase === 'bless' && openBless(), 900);
   if (p === 'won' || p === 'lost') { if (p === 'lost' && !net) mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), 1400); }
 }
@@ -948,6 +985,7 @@ function fail(text) { const el = $('#load'); if (el) el.remove();  $('#titleBtns
 function start(data) {
   const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
   mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null };
+  G.CHRONIK.alt(mem.best || 0);
   if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
   if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');
   const canvas = $('#field');
@@ -956,8 +994,8 @@ function start(data) {
   addEventListener('resize', () => { V.resize(); if (screen !== 'title') render(); else layout(); });
   addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
   V.resize(); showTitle();
-  const q = G.WISH, auto = KO && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
-  if (auto) { q.delete(auto); try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', String(q)); else history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } }
+  const q = G.WISH, auto = q && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
+  if (auto) { q.delete(auto); keepWish(String(q)); }
   if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
   else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);

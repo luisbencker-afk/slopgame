@@ -5,11 +5,12 @@ const n = +process.argv[2];
 if (!n) { const { spawn } = require('child_process'); Promise.all([2, 3, 6].map(k => new Promise(res => spawn(process.execPath, [__filename, String(k), k > 3 ? '1' : '4'], { stdio: 'inherit' }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
 else {
   globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
-  const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0, rufe = 0, phasen = 0; const used = new Set();
+  const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0, rufe = 0, phasen = 0; const used = new Set(), wege = new Set();
   const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp, e.wall, e.ruf]), S.zonen, S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist])]);
   for (let seed = 1; seed <= RUNS && !bad; seed++) {
     const S = G.createGame({ seed, heer: true }), R = G.mulberry(seed + 5), all = [S, G.createGame({ seed, heer: true })];
     const act = (p, name, args) => { const l = all.map(s => G.TAT(s, p, name, args)); if (JSON.stringify(l[0].err) !== JSON.stringify(l[1].err)) { bad++; console.log('FEHLER Aktion', name, l.map(x => x.err)); } return l[0]; };
+    for (let p = 0; p < n; p++) if (act(p, 'erbe', [['beutel', 'becher', 'knappe'][(p + seed) % 3]]).err || !act(p, 'erbe', ['beutel']).err) { bad++; console.log('FEHLER Erbstück'); }
     for (let p = 0; p < n; p++) if (act(p, 'schwur', [['walburga', 'mechthild', 'isolde', 'knut', 'balduin', 'zwilling', 'kunibert', 'namenlos', 'ohne'][(p + seed * n) % 9]]).err || !act(p, 'schwur', ['knut']).err) { bad++; console.log('FEHLER Schwur'); }
     for (let w = 1; w <= 14 && !bad; w++) {
       const T = G.createGame({ seed }); if (!T.load(S.save())) { bad++; console.log('FEHLER Laden, Welle', w); break; } all[1] = T;
@@ -30,8 +31,9 @@ else {
       const D = G.createGame({ seed }); D.load(vorher); D.startWave(); for (const a of S.auftraege) if (D.wirken(a.p, a.k, a.x, a.z, a.at).err) { bad++; console.log('FEHLER Befehl beim Wiedereinstieg abgelehnt'); } while (D.phase === 'fight' && D.schritt < 12000) { D.step(1 / 60); D.fx.length = 0; }
       if (!bad && (G.fingerprint(S) !== G.fingerprint(D) || S.schritt !== D.schritt)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}, Welle ${w}: Wiedereinstieg mit ${S.auftraege.length} Befehlen`); }
       if (!bad && G.fingerprint(S) !== G.fingerprint(T)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}: Fingerabdruck nach Welle ${w}`); } waves++;
-      if (S.phase === 'lost') break; if (S.phase === 'won') for (const s of all) s.goOn(); const id = S.offers[(R() * S.offers.length) | 0]; for (const s of all) s.chooseBlessing(id);
+      if (S.phase === 'lost') break; if (S.phase === 'won') for (const s of all) s.goOn(); const id = S.offerKind === 'weg' && S.offers.find(o => !wege.has(o)) || S.offers[(R() * S.offers.length) | 0]; /* ungeprüfte Wege zuerst */ for (const s of all) s.chooseBlessing(id); if (S.weg) wege.add(S.weg); if (S.weg !== all[1].weg) { bad++; console.log('FEHLER Weg'); }
     }
   }
-  console.log(`netz ${n} Spieler: ${bad ? bad + ' Fehler' : 'bestanden'} (${waves} Wellen, ${used.size} Truppenarten, ${rufe} Befehle, ${phasen / 2} Bossphasen)`); process.exitCode = bad ? 1 : 0;
+  if (!bad && wege.size < (RUNS > 1 ? 4 : 2)) { bad++; console.log('FEHLER zu wenige Wege geprüft:', [...wege]); }
+  console.log(`netz ${n} Spieler: ${bad ? bad + ' Fehler' : 'bestanden'} (${waves} Wellen, ${used.size} Truppenarten, ${rufe} Befehle, ${phasen / 2} Bossphasen, ${wege.size} Wege)`); process.exitCode = bad ? 1 : 0;
 }

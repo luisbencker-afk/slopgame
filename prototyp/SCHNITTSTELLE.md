@@ -235,7 +235,7 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 
 ## Koop-Karte (js/terrain-koop.js)
 
-Aktiv nur mit `G.KOOP` (2 bis 6 Seiten), im Browser `index.html?koop=3&karte=123`. Auf claude.ai kommen Adressparameter nicht an, dort liegt die Wahl in `sessionStorage` (`goto` in `js/ui.js`). Ohne `G.KOOP` bleibt alles bei der Solo-Karte, Solo rechnet Zahl für Zahl wie vorher.
+Aktiv nur mit `G.KOOP` (2 bis 6 Seiten, 1 = Zufallskarte im Solo, siehe unten), im Browser `index.html?koop=3&karte=123`. Auf claude.ai kommen Adressparameter nicht an, dort liegt die Wahl in `sessionStorage` (`goto` in `js/ui.js`). Ohne `G.KOOP` bleibt alles bei der Solo-Karte, Solo rechnet Zahl für Zahl wie vorher.
 
 - **Karte:** 76 × 76 Felder, sechseckige Burg in der Mitte, ringsum eine durchgehende Landschaft. Jede Seite hat ein Sechstel. Unbenutzte Seiten sind Wald. Keine toten Flächen zwischen den Seiten einbauen.
 - **Kartensamen `G.MAPSEED`:** erzeugt Hügel, Wege, Bachring, Nebenarme, Teiche, Zuläufe und Felsen. Gleicher Samen und gleiche Seitenzahl ergeben dieselbe Karte. `G.mapCheck()` verwirft Entwürfe mit ungleichem Platz, zu wenig Anhöhen oder versperrten Wegen.
@@ -339,3 +339,38 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - `S.wirken(p, k, x, z, at = S.schritt)` nimmt einen Befehl an (`{ok}` oder `{err, spaet?}`), er wirkt genau am Beginn von Schritt `at`. `S.abkling(p, k)` = Sekunden bis bereit, `S.auftraege` = alle Befehle der Welle, `S.zonen` = was gerade wirkt.
 - Online: Spieler schickt `{t:'ruf', n, x, z, k}`, der Server prüft, legt `at` fest (`VORLAUF` × Tempo voraus) und schickt es allen. Kommt ein Befehl zu spät, holt sich dieser Spieler den Stand neu. `stand` enthält im Kampf `rufe`, `fertig` die Zahl der gewirkten Befehle; stimmt sie nicht, gilt das Ende nicht.
 - Ereignisse in `S.fx`: `bossRuf{key,x,z,dur,side,text}`, `bossRudel{x,z,n}`, `bossErweckt{x,z}`, `bossWall{x,z,r,dur}`, `bossWallEnde{x,z}`, `befehl{p,k,x,z}`, `pfeilhagel{x,z,r,dur}`, `pfeilsalve{x,z,r}`, `schildwall{x,z,r,dur}`, `schildwallEnde{x,z,r}`.
+
+## Chronik, Taten und Erbstücke
+- `js/chronik.js` liest den Spielstand nur und speichert unter `ahnenwacht.chronik` im Browser (Solo, Koop und Online gemeinsam). `vor(S)` vor jeder Welle, `nach(S)` danach (liefert neue Taten), `ende(S, won)` liefert Sage und Taten des Runs.
+- `G.TATEN`: Bedingung und Lohn. Ein Schwur oder Erbstück ist gesperrt, solange eine Tat ihn als Lohn nennt und nicht erfüllt ist. Gesperrtes fehlt nur in der Auswahl des Spielers (`S.schwuere(liste)`); die Regeln und der Server nehmen jeden Schwur an.
+- `G.ERBE`: Aktion `erbe` mit einer Kennung, einmal je Spieler, nur vor Welle 1 und nur in Runs mit Heer. Wirkt sofort, danach nie wieder. Gespeichert als `players[i].erbe`, Teil des Fingerabdrucks.
+
+## Klänge (js/klang.js: `G.KLANG`)
+
+Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt keine Klangdateien. Ton darf nie auf die Regeln wirken: `klang.js` liest nur `S`.
+
+- **Neues Ereignis vertonen:** eine Zeile in `TABELLE` in `js/klang.js`, oder aus der eigenen Datei nach dem Laden `G.KLANG.TABELLE.meinEreignis = 'beben'`. Der Schlüssel ist das Feld `t` in `S.fx`, der Wert ein Klangname oder eine Funktion `f => Name`. Unbekannte Ereignisse und Namen bleiben still; `heal` und `miss` sind absichtlich still. `f.x, f.z` bestimmen die Seite im Stereobild, `f.r` macht große Wirkungen etwas lauter.
+- **Klangnamen:** `hieb feindhieb stoss pfeil bolzen wurf einschlag wucht huschen` (Waffen) · `tod todgross burg falle graben beben explosion` · `feuer frost blitz schatten licht` · `schwarm getrippel lockruf dong` · `gold wuerfel setzen aufstieg verschmelzen segen schwur horn abzug boss sieg niederlage` (Signale).
+- **Signal ohne Ort** (Oberfläche, neue Bildschirme): `G.KLANG && G.KLANG.signal('schwur')`. Horn, Boss, Wellenende, Segen, Sieg und Niederlage erkennt `bild()` selbst an `S.phase` und `S.enemies`. Käufe, Würfeln, Umstellen und Verschmelzen meldet `act()` in `ui.js` über `G.KLANG.tat`; neue Aktionen kommen in `TATEN`.
+- **Neuer Klang:** ein Eintrag in `KLAENGE`. `n` Fassungen, `s` Länge, `laut` Zielpegel, `abstand` kürzeste Pause bis zum nächsten gleichen, `max` gleichzeitig, `rang` 0 klein bis 3 Signal, `bau(W)` baut ihn aus den Bausteinen der Werkbank.
+- **Große Schlachten:** 16 Stimmen im Kampf, 5 für Signale. Gleiche Klänge eines Bildes werden zu einem, bei 2x und 4x sind Klänge kürzer und seltener. Am Ausgang sitzen Kompressor und weiche Grenze.
+- **Musik:** Die Taverne (`js/musik.js`) läuft auch im Kampf durch, `klang.js` senkt sie nur kurz bei Sieg und Niederlage.
+- **Prüfen:** `test/klang.html` rechnet und misst alle Klänge, ein Klick auf den Namen spielt ihn vor. `G.KLANG.pruefe.messung` zählt im Spiel mit.
+
+## Wege zwischen den Wellen (js/data.js: `G.WEGE`, `G.WEG`; Bild in js/wege.js)
+
+- **Gabelung:** nach Welle 2, 4 und 7 (`G.WEG.NACH`) steht statt der Beute die Wahl zwischen zwei Wegen an: `S.offerKind === 'weg'`, `S.offers = ['w_…', 'w_…']`. Danach kommen erst wieder die Geister, nie zwei Dialoge hintereinander. `S.gabelung(w)` rechnet das Angebot aus `S.trail`, in jedem Run kommt jeder Weg vor.
+- **Wahl:** wie jeder Segen über `S.chooseBlessing(id)`, online also über die Abstimmung (`wahl`, `segen`). `S.weg` gilt für genau eine Welle, `S.fund` nennt danach die Beute des Blutmonds.
+- **Nur neue Runs mit Heer** (`S.wege`), nicht auf dem Übungsplatz. `wege`, `weg` und `fund` stehen im Spielstand, `weg` und `fund` auch im Fingerabdruck.
+- **Bild:** `G.createWegBild` mischt Licht und Dunst, zeichnet Schwaden und Mond und stellt über `world.flut(0..1)` das Wasser höher. Erst wenn der Übergang steht, setzt es einmal `post.stale`, damit die feste Landschaft neu entsteht. Zum Ansehen: `G.CFG_VIEW.weg = 'w_blut'` in der Konsole.
+- **Test:** `test/wege.test.js`, Gleichlauf in `test/netz.test.js`.
+
+## Zufallskarten im Solo
+
+- `G.KOOP = 1` ist die Koop-Karte mit einer einzigen Seite, samt Kommandant und Burghof. `G.KOOP > 1` heißt mehrere Spieler, `G.KOOP` allein nur „gewürfelte Karte“. Die feste Karte aus `js/terrain.js` gilt ohne `G.KOOP`.
+- **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
+- **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
+- **Test:** `test/solokarte.test.js [Anzahl]`.
+
+## Aura der Stufen (js/aura.js)
+- Trupps ab Stufe 2 stehen auf einem Runenkreis: 2 silbern, 3 golden mit Heiligenschein und Funken. Alle Auren sind ein einziger Zeichenaufruf, `crowd.js` meldet jeden Trupp über `aura.trupp`. Die Lichtkante der Männer ist `art` 5 und 6 im Truppen-Shader. Nur Bild, keine Regeln.

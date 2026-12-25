@@ -32,7 +32,7 @@ G.CFG = {
   ENDLESS: { BOSS: 3, HP: 1.13, DMG: 1.08, MAX: 18 },
   PLAYERS: [['Bernstein', 0xffc53d], ['Blau', 0x5cc8ff], ['Rosa', 0xff8fc7], ['Grün', 0x8fe06a], ['Violett', 0xc9a2ff], ['Orange', 0xff9a52]], // Name und Farbe der Seiten im Koop
   // Koop: Kommandant auf der Mauer stärkt die Trupps seines Spielers. Voll bis FULL Felder Abstand, bei REACH ist Schluss
-  COMMAND: { DMG: .25, HP: .15, FULL: 3, REACH: 16 },
+  COMMAND: { DMG: .25, HP: .15, FULL: 3, REACH: 16, SOLO: .2 },
   KOOP: { CASTLE: 50, PRESS: 1.35, CALM: .8, FROM: 3 }, // Burgleben je weiterem Spieler; ab Welle FROM trifft es eine Seite härter (PRESS), die übrigen leichter (CALM)
   RAGE_AT: 36,               // Sekunden, danach drehen Gegner durch (verhindert Patt)
   cap: w => w > 10 ? Math.min(16, 11 + Math.floor((w - 8) / 3)) : Math.min(12, 5 + Math.floor(w / 2) + 1),
@@ -149,6 +149,12 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
 // Heere: Jeder Run zieht eines (createGame({ heer: true })), es bringt eigene Wellen und einen eigenen Anführer. Ohne Heer gelten G.WAVES
+// Erbstücke: dauerhaft freigeschaltet (chronik.js), eines je Run und Spieler, wirken nur einmal zum Start
+G.ERBE = {
+  beutel: { name: 'Alter Beutel', desc: '4 Gold mehr zum Start.', gold: 4 },
+  becher: { name: 'Würfelbecher', desc: 'Der Laden lässt sich viermal kostenlos neu auslegen.', wuerfe: 4 },
+  knappe: { name: 'Treuer Knappe', desc: 'Ein zufälliger Trupp wartet schon in der Reserve.', trupp: 1 },
+};
 G.HEERE = {
   wolf: { name: 'Das Wolfsrudel', boss: 'leitwolf', desc: 'Schnell und zahlreich, aber leicht verwundet. Haltet die Wege dicht.', fall: 'Die Graue Mutter liegt vor euren Mauern.', waves: [
     { wolf: 3, pluen: 1 }, { wolf: 4, pluen: 2 }, { wolf: 5, schuetz: 2 }, { wolf: 5, kraehe: 4, pluen: 1 }, { koloss: 1, wolf: 7, pluen: 1 },
@@ -172,6 +178,14 @@ G.SCHWUERE = {
   balduin: { name: 'Schwur des Steins', desc: 'Wer eure Trupps im Nahkampf trifft, wird selbst verletzt. Hart bedrängte Trupps lassen die Erde beben und betäuben alle ringsum.', price: 'Eure Trupps greifen 15 % langsamer an.' },
   zwilling: { name: 'Schwur des Sturms', desc: 'Jeder vierte Treffer eines Trupps entlädt einen Blitz, der auf drei weitere Gegner überspringt.', price: 'Eure Trupps haben 15 % weniger Leben.' },
   namenlos: { name: 'Schwur der Schatten', desc: 'Von euch getötete Gegner stehen als Schatten auf und kämpfen kurz für euch, höchstens fünf zugleich.', price: 'Die Burg verliert sofort 25 Leben.' },
+};
+// Wege: Nach den Wellen NACH steht statt der Beute eine Gabelung, der gewählte Weg gilt für die nächste Welle. Wirkung in sim.js (S.weg), Bild in js/wege.js
+G.WEG = { NACH: [2, 4, 7], BURG: 18, BLUT: { HP: 1.35, DMG: 1.25, GOLD: 5 }, NEBEL: { SICHT: .8, SPD: .8 }, FLUT: { MEHR: 1.2, WASSER: .35, TAL: .75 } };
+G.WEGE = {
+  w_ruhe:  { name: 'Ruhige Nacht', desc: 'Die Burg erhält sofort 18 Leben zurück.', price: 'Sonst geschieht nichts. Keine Beute.', kurz: 'Alles ist still.' },
+  w_blut:  { name: 'Blutmond', desc: 'Nach dem Sieg: 5 Gold extra und ein Geschenk aus dem Gefolge.', price: 'Gegner haben 35 % mehr Leben und richten 25 % mehr Schaden an.', kurz: 'Gegner sind stärker, dafür winkt reiche Beute.' },
+  w_nebel: { name: 'Nebel', desc: 'Gegner tasten sich voran: Sie kommen 20 % langsamer.', price: 'Alle Fernkämpfer sehen 20 % weniger weit, eure und die der Gegner.', kurz: 'Gegner kommen langsamer, Fernkämpfer sehen weniger weit.' },
+  w_flut:  { name: 'Hochwasser', desc: 'Schlamm und Wasser bremsen Gegner im Tal, in Bächen am stärksten.', price: 'Es kommt ein Fünftel mehr Haufen.', kurz: 'Das Tal bremst Gegner, dafür kommen mehr.' },
 };
 G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
 G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner

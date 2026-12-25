@@ -1,6 +1,6 @@
 # Eisluchs: gedrungene Raubkatze mit Säbelzähnen, Backenbart, Pinselohren, Stummelschwanz und Eisdornen auf dem Rücken. Läufe, Tatzen und Bewegungen stammen vom Kriegswolf
 exec(open(os.path.join(os.path.dirname(_k),'_gestalt.py')).read()); _r=s
-exec(open(os.path.join(os.path.dirname(_k),'wolf.py')).read().split('# --- BLENDER ---')[0])
+exec(open(os.path.join(os.path.dirname(_k),'wolf.py')).read().split('# --- BLEN'+'DER ---')[0])
 K0=V(0,-.94,1.60); KW=.10
 def leibfell(x,y,z):
     d=leib(x,y,z); th=np.arctan2(x,z-1.12); f=np.abs(s(th*7+1.6*s(y*3.2+th*2)+2.2*y)); d=d+.020*(1-f)**2-.012; R=np.random.RandomState(31); Q=[]
@@ -11,18 +11,18 @@ def kopfform(a,X,Y,W):
     d=ell(a,Y-.04,W+.02,(.36,.34,.31)); d=su(d,ell(a-.115,Y+.33,W+.115,(.155,.17,.115)),.05); d=su(d,cap(a,Y,W,(0,-.26,.10),(0,-.44,-.02),.085,.070),.04); return su(d,cap(a,Y,W,(.05,-.28,.125),(.30,-.12,.235),.060,.050),.03)
 def kopf(x,y,z): # runder Katzenschädel, kurze Schnauze mit Zornfalten, breite Pinselohren, eines zerfetzt
     X,Y,W=kl(x,y,z); a=np.abs(X); d=kopfform(a,X,Y,W)-.020*np.abs(s((Y*.8-W*.6+a*.5)*36))*step(-.20,-.32,Y)*step(.02,-.06,W)
-    d=ss(d,np.maximum(ell(a-.170,Y+.285,W-.055,(.105,.12,.070)),W-.10-.45*(a-.17)),.010); d=np.maximum(d,-np.maximum(np.maximum(a-.014,Y+.30),W+.09)); d=su(d,np.maximum(box(X,Y+.47,W+.030,(.075,.045,.045),.02),(a*.8-W-.09)),.01)
-    o=cap(a,Y,W,(.22,.08,.18),(.420,.20,.60),.185,.030); o=np.maximum(o,np.abs(Y-.06-.22*(W-.2))-.070); o=np.maximum(o,-np.maximum(cap(a,Y,W,(.240,.04,.24),(.385,.16,.50),.110,.020),Y-.06-.22*(W-.2)+.010)); o=np.maximum(o,-np.maximum(np.hypot(X+.44,W-.36)-.075,X)); return np.minimum(d,o)
+    d=ss(d,np.maximum(ell(a-.170,Y+.285,W-.055,(.105,.12,.070)),W-.075-.60*(a-.17)),.010); d=np.maximum(d,-np.maximum(np.maximum(a-.014,Y+.30),W+.09)); d=su(d,np.maximum(box(X,Y+.47,W+.030,(.075,.045,.045),.02),(a*.8-W-.09)),.01)
+    o=cap(a,Y,W,(.23,.17,.16),(.420,.24,.60),.175,.030); o=np.maximum(o,np.abs(Y-.13-.22*(W-.2))-.070); o=np.maximum(o,-np.maximum(cap(a,Y,W,(.250,.10,.24),(.385,.19,.50),.105,.020),Y-.13-.22*(W-.2)+.010)); o=np.maximum(o,-np.maximum(np.hypot(X+.44,W-.36)-.075,X)); return np.minimum(d,o)
 def ruff(x,y,z): # Backenbart und Ohrpinsel
     R=np.random.RandomState(32); Q=[]
     for q in(-1,1):
         for i in range(5): Q.append(straehne(R,kp(V(q*(.27+.02*(i%2)),-.02+.05*(i%2),.12-.105*i)),kr(V(q*(1-.16*i),-.10,-.35-.28*i)),kr(V(q*.4,-1,.1)),.56+.05*i,.27,.05))
         Q.append(straehne(R,kp(V(q*.41,.19,.55)),kr(V(q*.30,.25,1)),kr(V(q,-.6,.1)),.42,.13,.0))
     return zotten(x,y,z,Q)
-def augen(x,y,z): X,Y,W=kl(x,y,z); a=np.abs(X); return np.maximum(ell(a-.168,Y+.262,W-.045,(.062,.050,.038)),W-.072-.45*(a-.17))
+def augen(x,y,z): X,Y,W=kl(x,y,z); a=np.abs(X); return np.maximum(ell(a-.168,Y+.262,W-.045,(.060,.046,.034)),W-.058-.60*(a-.17))
 def maske(x,y,z): # Eisenplatte über Stirn und Nase, mit Dornen
-    X,Y,W=kl(x,y,z); a=np.abs(X); g=kopfform(a,X,Y,W); b=np.interp(Y,[-.50,-.38,-.26,-.05,.16],[.07,.085,.20,.30,.12]); r_=np.maximum(np.maximum(a-b,np.maximum(-Y-.47,Y-.16)),.02+.45*a-W-.20*step(-.24,-.36,Y)); d=np.maximum(np.maximum(g-.034,-g-.03),r_); d=su(d,np.maximum(np.maximum(g-.058,-g-.03),np.abs(r_+.026)-.026),.006)
-    d=np.maximum(d,-(ell(a-.170,Y+.285,W-.045,(.110,.14,.062)))); 
+    X,Y,W=kl(x,y,z); a=np.abs(X); g=kopfform(a,X,Y,W); b=np.interp(Y,[-.50,-.38,-.26,-.05,.16],[.07,.095,.26,.37,.16]); r_=np.maximum(np.maximum(a-b,np.maximum(-Y-.47,Y-.16)),.02+.45*a-W-.20*step(-.24,-.36,Y)); d=np.maximum(np.maximum(g-.034,-g-.03),r_); d=su(d,np.maximum(np.maximum(g-.058,-g-.03),np.abs(r_+.026)-.026),.006)
+    d=np.maximum(d,-(ell(a-.170,Y+.285,W-.045,(.110,.14,.050)))); 
     for p,q,k in(((0,-.30,.15),(0,-.42,.40),.060),((0,-.10,.27),(0,-.18,.62),.070),((.17,-.04,.27),(.24,-.10,.52),.055)): d=su(d,cap(a,Y,W,p,q,k,.008),.012)
     return d
 def maul(x,y,z): X,Y,W=kl(x,y,z); a=np.abs(X); d=np.maximum(ell(a,Y+.26,W+.235,(.150,.20,.085)),-9); return d
@@ -54,6 +54,6 @@ T={'leibfell':(leibfell,[(-.70,.70),(-.82,1.20),(.40,1.66)],.0105,'pelz'),'halsf
 'kiefer':(kiefer,[(-.26,.26),(-1.44,-.76),(1.02,1.56)],.0085,'pelz'),'zaehneU':(zaehneU,[(-.18,.18),(-1.50,-1.0),(1.08,1.50)],.008,'knochen'),'eis':(eis,[(-1.02,1.02),(-.62,1.24),(.96,2.52)],.0095,'eis'),'geschirr':(geschirr,[(-.72,.72),(-.36,.24),(.40,1.72)],.0095,'silber'),
 'vorn':(vorn,[(-.72,.72),(-.90,.34),(-.01,1.30)],.010,'pelz'),'hinten':(hinten,[(-.74,.74),(.10,1.46),(-.01,1.32)],.010,'pelz'),'krallenV':(krallenV,[(-.56,.56),(-.98,-.48),(-.01,.14)],.008,'eis'),'krallenH':(krallenH,[(-.56,.56),(.26,.84),(-.01,.14)],.008,'eis'),'stummel':(stummel,[(-.36,.42),(.60,1.66),(.90,1.60)],.010,'stoff'),'sockel':(lambda x,y,z:sockel(x/1.1,y/1.1,z),[(-1.3,1.3),(-1.3,1.3),(-.38,.06)],.013,'fels')}
 # --- BLENDER ---
-import sys as _y,os as _o; exec(open(_o.path.join(_o.path.dirname(_o.path.abspath(_y.argv[0])),'klassen','wolf.py')).read().split('# --- BLENDER ---')[1]) # Knochen und Bewegungen des Wolfs
+import sys as _y,os as _o; exec(open(_o.path.join(_o.path.dirname(_o.path.abspath(_y.argv[0])),'klassen','wolf.py')).read().split('# --- BLEN'+'DER ---')[1]) # Knochen und Bewegungen des Wolfs
 AN=dict(leibfell='huefte',halsfell='rumpf',maehne='rumpf',kopf='kopf',ruff='kopf',augen='kopf',maul='kopf',maske='kopf',zaehneO='kopf',kiefer='kiefer',zaehneU='kiefer',eis='huefte',geschirr='huefte',vorn='arm',hinten='bein',krallenV='arm',krallenH='bein',stummel='schwanz')
 GEW=dict(leibfell=1.4,halsfell=.1,maehne=1.6,kopf=2.0,ruff=1.5,augen=.12,maul=.12,maske=.9,zaehneO=.8,kiefer=.4,zaehneU=.4,eis=1.0,geschirr=.9,vorn=1.3,hinten=1.3,krallenV=.3,krallenH=.3,stummel=.6)

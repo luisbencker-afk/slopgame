@@ -274,6 +274,7 @@ G.buildNature = ctx => {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), p3 = new V3(), s3 = new V3(), c3 = new THREE.Color(), meshes = [];
   // Koop: je Kartenkachel ein eigenes Netz, damit nur gezeichnet wird, was im Bild (oder im Schattenausschnitt) liegt
   const inst = (name, forms, list, o = {}) => {
+    const part = G.BILD && G.BILD.menge[name]; if (part < 1 && name !== 'schilf') list = list.slice(0, Math.round(list.length * part)); // Listen sind zufällig gemischt
     if (!KO) return inst1(name, forms, list, o); const L = 19, tiles = new Map(); for (const a of list) { const k = Math.floor(a.x / L) * 100 + Math.floor(a.z / L); (tiles.get(k) || tiles.set(k, []).get(k)).push(a); }
     for (const l of tiles.values()) { const m = inst1(name, forms, l, o), b = new THREE.Box3(); for (const a of l) b.expandByPoint(p3.set(a.x, ground(a.x, a.z), a.z)); b.min.y -= 1; b.expandByScalar(2); b.max.y += 7; const s = b.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true; tileBounds(m, s); }
   };
@@ -303,6 +304,7 @@ G.buildNature = ctx => {
   const BEECH = { seed: 47, h: 3.7, stem: 2.1, clear: .95, limbs: 7, limb: .95, spread: .7, trunk: .115, crook: .15, cell: C.beech, leaf: .58, wood: [1.15, 1.12, 1.1] };
   const BIRCH = { seed: 58, h: 3.8, stem: 2.6, clear: 1.1, limbs: 8, limb: .72, spread: .55, trunk: .075, crook: .13, cell: C.birch, leaf: .5, bark: 'birchbark' };
   const DEAD = { seed: 64, h: 3.4, stem: 2.4, clear: .9, limbs: 6, limb: .8, spread: .8, trunk: .12, crook: .3, cell: null, wood: [1.25, 1.2, 1.15] };
+  const BI = G.BILD || null; if (BI && BI.formen) BI.formen({ PINE, OAK, BEECH, BIRCH, DEAD }); // Schauplatz: js/orte-bild.js
   const lods = o => [broadleaf({ ...o, sides: 12, woodDepth: 2, cards: 7, leaf: o.leaf * .7, segs: 2 }), broadleaf({ ...o, sides: 8, woodDepth: 2, cards: 3, leaf: o.leaf * .9 }), broadleaf({ ...o, sides: 5, woodDepth: 1, cards: 2, stride: 2, leaf: o.leaf * 1.25 }), broadleaf({ ...o, sides: 4, woodDepth: 0, cards: 1, stride: 2, leaf: o.leaf * 1.6 })];
   const KIND = { spruce, slim, pine: lods(PINE), oak: lods(OAK), beech: lods(BEECH), birch: lods(BIRCH), dead: [10, 7, 4].map((n, i) => broadleaf({ ...DEAD, sides: n, woodDepth: i < 2 ? 2 : 1, cards: 1 })) };
   const trees = Object.fromEntries(Object.keys(KIND).map(k => [k, [[], [], []]])), stand = []; // stand: Stämme am sichtbaren Rand, für Laub und Unterholz
@@ -313,12 +315,14 @@ G.buildNature = ctx => {
     if (KO ? mid : hero || x > -7 && z > -9 && x < 40) stand.push([x, z, s, kind]);
   };
   const wood1 = (x, z, edge, out) => { const a = rng(), s0 = rng(), patch = noise(x * .22 + 70, z * .22), s = (edge ? .66 + s0 * .46 : .84 + s0 * .56) * (out > 8 ? 1.3 : 1), gold = (edge ? .3 : .13) + (patch > .62 ? .3 : 0);
+    if (BI && BI.baum) { const k = BI.baum(a, patch, edge, x, z); return k && plant(k, x, z, s * (NEEDLE[k] || edge ? 1 : 1.15)); }
     if (a < .035) return plant('dead', x, z, s * 1.05); if (a < gold) return plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22)); const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); };
   if (KO) for (const [x, z, s] of G.yardTrees()) plant('birch', x, z, s);
   if (KO) { // Wald rundum und auf den unbenutzten Seiten; der Rand franst aus, Wege und Wasser bleiben frei
     for (let gz = -26; gz < H + 26; gz += 1.12) for (let gx = -26; gx < W + 26; gx += 1.12) { const x = gx + rr(-.48, .48), z = gz + rr(-.48, .48), p = G.prog(x, z), e = noise(x * .5 + 11, z * .5) * 1.4 - .7, q = Math.min(p + .9 - e, 99), side = G.reach(x, z) + .3 - e; if (p > 22.3 || q > 0 && side > 0 || stream(x, z) < 1.05 || pathDist(x, z) < .85) continue;
       const deep = Math.max(-q, -side), out = Math.max(0, -p - 14); if (rng() < .1 + Math.min(.6, out * .05)) continue; wood1(x, z, deep < 1.6, out); }
     for (let i = 0; i < 26 * G.KOOP; i++) { const x = rr(BOX[0], BOX[2]), z = rr(BOX[1], BOX[3]), p = G.prog(x, z); if (p > .5 && p < 2.4 && G.reach(x, z) > 1 && pathDist(x, z) > 1.2 && stream(x, z) > 1.1 && noise(x * .4 + 5, z * .4) > .55) wood1(x, z, true, 0); } // einzelne Bäume vor dem Waldrand
+    if (BI) for (const [c, r] of BI.felsen(1)) plant('dead', c + .5, r + .5, rr(.42, .58));
   } else for (let gz = -40; gz < 28; gz += 1.02) for (let gx = -36; gx < 60; gx += 1.02) {
     const x = gx + rr(-.44, .44), z = gz + rr(-.44, .44), e = Math.sin(z * 1.3) * .3 + Math.sin(z * .47 + 1) * .3, e2 = Math.sin(x * .9) * .35 + Math.sin(x * .37 + 2) * .4, roll = rng(), a = rng(), s0 = rng();
     const left = x < -.75 + e && x < -.75 - Math.max(0, z - H) * .8, back = z < -2.2 + e2 && x < 18.2 - Math.max(0, -3 - z) * .15, far = z < -15 + e2, right = x > 46 + e && z < 14 || z > 25 + e2 * 2;
@@ -348,7 +352,7 @@ G.buildNature = ctx => {
       const dry = clamp(noise(x * .5 + 20, z * .6) * .9 + (rng() - .5) * .5 + ground(x, z) * .12, 0, 1), l = rr(.82, 1.14) * lerp(1, 1.36, inF), c = [l * lerp(.92, 1.22, dry), l * lerp(1.22, 1.24, dry), l * lerp(.95, 1, dry)], kind = noise(x * .6 + 80, z * .6 + 12) + (rng() - .5) * .35, wet = stream(x, z) < 2.2;
       if (w < .8 && (wet ? kind > .4 : kind > .74) && f > .6) return sedge.push(o(x, z, rr(.5, .85), l)); if (kind < .3 && f > .35) return straw.push(o(x, z, rr(.45, .8), l)); if (w > .3 && w < .95 && f > .5) return tall.push({ x, z, ry: rng() * TAU, s: rr(.75, 1.2) * (.7 + patch * .6), c });
       return grass.push({ x, z, ry: rng() * TAU, s: lerp(rr(.85, 1.45), rr(.45, .7), inF) * (.75 + patch * .5), h: lerp(1.05, .66, inF), c }); });
-    fill(260 * A, (x, z, w) => noise(x * .8 + 15, z * .8 + 44) > .5 && free(x, z, .45) && herbs.push(o(x, z, rr(.4, .8), rr(.8, 1.12)))); fill(170 * A, (x, z) => { const s = stream(x, z); return s > .62 && s < 1.05 && noise(x * .9, z * .9) > .43 && pathDist(x, z) > .7 && reeds.push(o(x, z, rr(.5, .95), rr(.8, 1.12))); }); fill(110 * A, (x, z, w) => w < .6 && noise(x * .7 + 60, z * .7 + 11) > .6 && free(x, z, .5) && flowers.push({ x, z, ry: rng() * TAU, s: rr(.45, .8) }));
+    fill(260 * A, (x, z, w) => noise(x * .8 + 15, z * .8 + 44) > .5 && free(x, z, .45) && herbs.push(o(x, z, rr(.4, .8), rr(.8, 1.12)))); fill(170 * A * (BI && BI.menge.schilf || 1), (x, z) => { const s = stream(x, z); return s > .62 && s < 1.05 && noise(x * .9, z * .9) > .43 && pathDist(x, z) > .7 && reeds.push(o(x, z, rr(.5, .95), rr(.8, 1.12))); }); fill(110 * A, (x, z, w) => w < .6 && noise(x * .7 + 60, z * .7 + 11) > .6 && free(x, z, .5) && flowers.push({ x, z, ry: rng() * TAU, s: rr(.45, .8) }));
   } else {
   for (let i = 0; i < 620; i++) { const q = i % 5, x = q < 2 ? rr(-5, .1) : q === 2 ? rr(-1, 18.4) : rr(-4, 40), z = q < 2 ? rr(-3, H + 4) : q === 2 ? rr(-4.6, -1) : H + 1.1 + rng() ** 1.3 * 8; if (!free(x, z, .75)) continue; const w = rr(-.12, .16), l = rr(.8, 1.15); bush.push({ x, z, ry: rng() * TAU, s: rr(.38, .86) * (q > 2 ? .8 : 1), h: rr(.7, 1.05), c: [l * (1 + w), l * (1 - w * .4), l * .95] }); }
   for (let i = 0; i < 900; i++) { const L = i % 2, x = L ? rr(-7, .2) : rr(-2, 18.4), z = L ? rr(-4, H + 4) : rr(-8, -.9); if (noise(x * .8 + 9, z * .8) < .42 || !free(x, z, .62)) continue; const l = rr(.75, 1.15); fern.push({ x, z, ry: rng() * TAU, s: rr(.5, .95), h: rr(.7, 1.1), c: [l * rr(.9, 1.2), l, l * .9] }); }

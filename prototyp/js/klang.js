@@ -185,8 +185,9 @@
   async function rechneAlles() {
     if (gerechnet) return; gerechnet = true; const reihe = [...NAMEN].sort((a, b) => (KLAENGE[b].rang === 2) - (KLAENGE[a].rang === 2));
     try {
-      for (let v = 0; v < 5; v++) for (const k of reihe) if (v < KLAENGE[k].n) { const b = await klang(k, v); if (b) fertig[NR[k]].push(b); else console.warn('Klang misslungen:', k); }
-      for (const k in SCHICHTEN) schichten[k] = await schicht(k);
+      const plan = []; for (let v = 0; v < 5; v++) for (const k of reihe) if (v < KLAENGE[k].n) plan.push([k, v]);
+      for (let i = 0; i < plan.length; i += 8) await Promise.all(plan.slice(i, i + 8).map(async ([k, v]) => { const b = await klang(k, v); if (b) fertig[NR[k]].push(b); else console.warn('Klang misslungen:', k); })); // in Bündeln: Auf langsamen Rechnern kostet jede Rückkehr ein ganzes Bild
+      await Promise.all(Object.keys(SCHICHTEN).map(async k => { schichten[k] = await schicht(k); }));
     } catch (e) { console.warn('Klänge fehlen', e); }
   }
   function wecke() {
@@ -209,12 +210,12 @@
     }
   }
   function lasse(project, breite, tempo) { // gleiche Klänge eines Bildes werden einer: etwas lauter, in der Mitte ihrer Orte
-    const t = ac.currentTime; guthaben = Math.min(PRO_SEKUNDE / 3, guthaben + (t - zuletzt) * PRO_SEKUNDE); zuletzt = t;
+    const t = ac.currentTime; guthaben = Math.min(PRO_SEKUNDE / 3, guthaben + (t - zuletzt) * PRO_SEKUNDE * (tempo > 1.5 ? .7 : 1)); zuletzt = t;
     for (let i = 0; i < zahl.length; i++) {
       const n = zahl[i]; if (!n) continue; const x = sx[i] / n, z = sz[i] / n, l = staerke[i], b = fertig[i], k = KLAENGE[NAMEN[i]]; zahl[i] = 0; sx[i] = sz[i] = staerke[i] = 0;
       if (!b.length || t < nieder[i] || (k.rang === 0 && guthaben < 1)) { messung.verworfen++; continue; }
       const p = project(x, G.height ? G.height(x, z) : 0, z), seite = Math.max(-.8, Math.min(.8, (p.x / breite * 2 - 1) * .8)) || 0, fern = p.visible ? 1 : .55;
-      if (spiele(ac, chorK, i, b[Math.random() * b.length | 0], l * fern * (.85 + Math.random() * .2) * Math.min(1.5, 1 + Math.log2(n) * .14), seite, spaeter[i] ? t + spaeter[i] : 0, tempo > 1.5)) { nieder[i] = t + k.abstand * (.85 + Math.random() * .3); if (k.rang === 0) guthaben--; messung.gespielt++; messung.je[NAMEN[i]] = (messung.je[NAMEN[i]] || 0) + 1; } else messung.verworfen++;
+      if (spiele(ac, chorK, i, b[Math.random() * b.length | 0], l * fern * (.85 + Math.random() * .2) * Math.min(1.5, 1 + Math.log2(n) * .14), seite, spaeter[i] ? t + spaeter[i] : 0, tempo > 1.5)) { nieder[i] = t + k.abstand * (.85 + Math.random() * .3) * (tempo > 1.5 ? 1.6 : 1); if (k.rang === 0) guthaben--; messung.gespielt++; messung.je[NAMEN[i]] = (messung.je[NAMEN[i]] || 0) + 1; } else messung.verworfen++;
     }
     let a = 0; for (const s of chorK) if (s.ende > t) a++; if (a > messung.meiste) messung.meiste = a;
   }

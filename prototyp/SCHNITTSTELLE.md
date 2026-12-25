@@ -333,3 +333,15 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Elemente:** Mechthild (Feuer), Isolde (Frost), Till und Tilda (Blitz) wirken in `element()` bei jedem direkten Treffer, Balduin (Stein) in `hurt()`, der Namenlose (Schatten) in `die()`. Zahlen in `G.SCHWUR`. Für die Darstellung: `e.kalt`, `e.frost` (Sekunden), `a.schwur` an Schatten.
 - **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.
+
+## Klänge und Kampfmusik (js/klang.js: `G.KLANG`)
+
+Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt keine Klangdateien. Ton darf nie auf die Regeln wirken: `klang.js` liest nur `S`.
+
+- **Neues Ereignis vertonen:** eine Zeile in `TABELLE` in `js/klang.js`, oder aus der eigenen Datei nach dem Laden `G.KLANG.TABELLE.meinEreignis = 'beben'`. Der Schlüssel ist das Feld `t` in `S.fx`, der Wert ein Klangname oder eine Funktion `f => Name`. Unbekannte Ereignisse und Namen bleiben still; `heal` und `miss` sind absichtlich still. `f.x, f.z` bestimmen die Seite im Stereobild, `f.r` macht große Wirkungen etwas lauter.
+- **Klangnamen:** `hieb feindhieb stoss pfeil bolzen wurf einschlag wucht huschen` (Waffen) · `tod todgross burg falle graben beben explosion` · `feuer frost blitz schatten licht` · `schwarm getrippel lockruf dong` · `gold wuerfel setzen aufstieg verschmelzen segen schwur horn abzug boss sieg niederlage` (Signale).
+- **Signal ohne Ort** (Oberfläche, neue Bildschirme): `G.KLANG && G.KLANG.signal('schwur')`. Horn, Boss, Wellenende, Segen, Sieg und Niederlage erkennt `bild()` selbst an `S.phase` und `S.enemies`. Käufe, Würfeln, Umstellen und Verschmelzen meldet `act()` in `ui.js` über `G.KLANG.tat`; neue Aktionen kommen in `TATEN`.
+- **Neuer Klang:** ein Eintrag in `KLAENGE`. `n` Fassungen, `s` Länge, `laut` Zielpegel, `abstand` kürzeste Pause bis zum nächsten gleichen, `max` gleichzeitig, `rang` 0 klein bis 3 Signal, `bau(W)` baut ihn aus den Bausteinen der Werkbank.
+- **Große Schlachten:** 16 Stimmen im Kampf, 5 für Signale. Gleiche Klänge eines Bildes werden zu einem, bei 2x und 4x sind Klänge kürzer und seltener. Am Ausgang sitzen Kompressor und weiche Grenze.
+- **Kampfmusik:** zwei Schichten in `SCHICHTEN`, `dicht` kommt bei vielen Gegnern halb und bei Anführern ganz dazu. Lautstärke folgt dem Musikregler, `G.MUSIK.pegel` blendet die Taverne aus und ein.
+- **Prüfen:** `test/klang.html` rechnet und misst alle Klänge, ein Klick auf den Namen spielt ihn vor. `G.KLANG.pruefe.messung` zählt im Spiel mit.

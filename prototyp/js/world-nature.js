@@ -274,7 +274,7 @@ G.buildNature = ctx => {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), E = new THREE.Euler(), p3 = new V3(), s3 = new V3(), c3 = new THREE.Color(), meshes = [];
   // Koop: je Kartenkachel ein eigenes Netz, damit nur gezeichnet wird, was im Bild (oder im Schattenausschnitt) liegt
   const inst = (name, forms, list, o = {}) => {
-    const part = G.BILD && G.BILD.menge[name]; if (part < 1 && name !== 'schilf') list = list.slice(0, Math.round(list.length * part)); // Listen sind zufällig gemischt
+    const part = G.BILD ? G.BILD.menge[name] : 1; if (part < 1 && name !== 'schilf') list = list.slice(0, Math.round(list.length * part)); // Listen sind zufällig gemischt
     if (!KO) return inst1(name, forms, list, o); const L = 19, tiles = new Map(); for (const a of list) { const k = Math.floor(a.x / L) * 100 + Math.floor(a.z / L); (tiles.get(k) || tiles.set(k, []).get(k)).push(a); }
     for (const l of tiles.values()) { const m = inst1(name, forms, l, o), b = new THREE.Box3(); for (const a of l) b.expandByPoint(p3.set(a.x, ground(a.x, a.z), a.z)); b.min.y -= 1; b.expandByScalar(2); b.max.y += 7; const s = b.getBoundingSphere(new THREE.Sphere()); m.frustumCulled = true; tileBounds(m, s); }
   };

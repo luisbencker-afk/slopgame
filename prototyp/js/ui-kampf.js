@@ -32,9 +32,9 @@ G.UI_KAMPF = X => {
     const l = S().phase === 'fight' ? S().enemies.filter(e => e.boss && e.alive).slice(0, 3) : [];
     for (const [e, b] of balken) if (!l.includes(e)) { b.el.remove(); balken.delete(e); }
     for (const e of l) {
-      let b = balken.get(e); if (!b) { const leben = h('i', { class: 'leben' }), spur = h('i', { class: 'spur' }), text = h('p', { role: 'status' }), marke = S().bosse && !S().endless && G.BOSS[e.key]; b = { leben, spur, text, f: -1, ruf: null, el: h('div', { class: 'anfuehrer' }, h('h2', {}, G.ENEMIES[e.key].name), h('div', { class: 'rahmen', role: 'img', 'aria-label': 'Leben von ' + G.ENEMIES[e.key].name }, h('div', { class: 'glas' }, spur, leben, marke && h('u', { style: `left:${G.BOSS.AT * 100}%` }))), text) }; balken.set(e, b); boss.append(b.el); }
+      let b = balken.get(e); if (!b) { const leben = h('i', { class: 'leben' }), spur = h('i', { class: 'spur' }), text = h('p', { role: 'status' }), marke = S().bosse && !S().endless && G.BOSS[e.key] && !G.BOSS[e.key].ohne; b = { leben, spur, text, f: -1, ruf: null, el: h('div', { class: 'anfuehrer' }, h('h2', {}, G.ENEMIES[e.key].name), h('div', { class: 'rahmen', role: 'img', 'aria-label': 'Leben von ' + G.ENEMIES[e.key].name }, h('div', { class: 'glas' }, spur, leben, marke && h('u', { style: `left:${G.BOSS.AT * 100}%` }))), text) }; balken.set(e, b); boss.append(b.el); }
       const f = Math.max(0, e.hp / e.maxHp); if (f !== b.f) { b.f = f; b.leben.style.transform = b.spur.style.transform = `scaleX(${f.toFixed(4)})`; }
-      const ruf = e.ruf > 0 ? G.BOSS[e.key].text : ''; if (ruf !== b.ruf) { b.ruf = ruf; b.text.textContent = ruf; b.el.classList.toggle('ruft', !!ruf); } b.el.classList.toggle('imwall', e.wall > 0);
+      const ruf = e.spruch || (e.ruf > 0 ? G.BOSS[e.key].text : ''); if (ruf !== b.ruf) { b.ruf = ruf; b.text.textContent = ruf; b.el.classList.toggle('ruft', !!ruf); } b.el.classList.toggle('imwall', e.wall > 0);
     }
     if (l.length !== hoch) { hoch = l.length; boss.hidden = !hoch; X.layout(); }
   }

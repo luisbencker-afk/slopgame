@@ -1,7 +1,7 @@
 // Chronik und Freischaltungen. Liest den Spielstand nur, ändert ihn nie; gespeichert wird im Browser des Spielers, für Solo, Koop und Online gemeinsam.
 // Freigeschaltetes wirkt nur über Spieleraktionen ('schwur', 'erbe'), deshalb braucht der Server davon nichts zu wissen.
 {
-const KEY = 'ahnenwacht.chronik', leer = () => ({ taten: {}, runs: [], lauf: null, siege: [] });
+const KEY = 'ahnenwacht.chronik', leer = () => ({ taten: {}, runs: [], lauf: null, siege: [], name: {} }); // name: gefundene Buchstaben, siehe G.NAME in namenlos.js
 let m = leer(); try { m = Object.assign(m, JSON.parse(localStorage.getItem(KEY))); } catch { /* kein Speicher */ }
 const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* gesperrt */ } };
 const schwur = id => ({ art: 'schwur', id }), erbe = id => ({ art: 'erbe', id });
@@ -19,6 +19,7 @@ G.TATEN = {
   heere: { name: 'Herr aller Lande', desc: 'Besiegt jedes der sechs Heere.', ok: () => Object.keys(G.HEERE).every(k => m.taten[k]) },
   mauer: { name: 'Unversehrte Mauern', desc: 'Siegt mit mindestens 90 % der Burgleben.', ok: e => e.won && e.g.castle >= e.g.castleMax * .9 },
   eide: { name: 'Drei Eide', desc: 'Siegt mit drei verschiedenen Schwüren.', ok: () => m.siege.length >= 3 },
+  name: { name: 'Beim Namen gerufen', desc: 'Ruft in der elften Nacht den ersten Burgherrn.', geheim: 1, ok: e => e.won && e.g.nacht === 2 },
   endlos: { name: 'Kein Ende in Sicht', desc: 'Erreicht Welle 15.', ok: e => e.wave >= 15 },
 };
 const offen = (art, id) => Object.entries(G.TATEN).every(([t, d]) => !d.lohn || d.lohn.art !== art || d.lohn.id !== id || m.taten[t]);
@@ -27,6 +28,7 @@ const pruefen = e => { const neu = []; for (const [t, d] of Object.entries(G.TAT
 const name = k => G.def(k).name, num = n => Math.round(n).toLocaleString('de-DE');
 // Eine kurze Sage aus dem, was im Run wirklich passiert ist
 function sage(g, l, won) {
+  if (g.nacht) return won ? 'In der elften Nacht kam der, den keine Chronik nennt. Ihr rieft Eberhart, den ersten Burgherrn, und er ließ die Axt sinken. Einmal hatte ihn jemand gerufen. Mehr hatte er nie gewollt.' : 'Zehn Wellen hieltet ihr stand. In der elften Nacht kam der Schatten selbst, und der Name blieb euch im Hals stecken. Er wartet. Er hat immer gewartet.';
   const r = G.mulberry(g.trail + 17), eins = a => a[(r() * a.length) | 0], s = [], H = G.HEERE[g.heer], eide = [...new Set(g.players.map(p => p.schwur).filter(x => G.SCHWUERE[x]))];
   s.push(`${H ? H.name : 'Der Wald'} ${eins(H && H.kam || ['zog gegen eure Mauern', 'kam mit dem ersten Nebel', 'brach aus den Bäumen'])}${eide.length ? `, und ihr standet unter dem ${eide.map(x => G.SCHWUERE[x].name).join(' und dem ')}` : ', und ihr standet ohne Schwur'}.`);
   const f = l.wellen.find(w => w.neu); if (f) s.push(`${eins(['In', 'Vor'])} Welle ${f.w} trat zum ersten Mal ${eins(['eine Fusion', 'etwas Neues'])} an: ${name(f.neu)}.`);
@@ -34,20 +36,28 @@ function sage(g, l, won) {
   const x = [...l.wellen].sort((a, c) => c.burg - a.burg)[0]; if (x && x.burg >= 1 && (won || x.w !== g.wave)) s.push(`Am schwersten wog Welle ${x.w}. Sie kostete die Burg ${num(x.burg)} Leben${x.tot > 1 ? ` und warf ${x.tot} Trupps nieder` : ''}.`);
   s.push(won ? eins(['Dann schwieg der Wald.', 'Am Morgen stand die Burg noch.', 'Die Ahnen löschten ihre Lichter und schliefen.']) : `In Welle ${g.wave} ${eins(['brach das Tor', 'fielen die Mauern', 'erlosch das Feuer auf dem Bergfried'])}.`); return s.join(' ');
 }
+// ---------- Der Name ----------
+const NA = G.NAME, fehlt = k => !!NA[k] && !m.name[k], dran = k => fehlt(k) && (k !== 'namenlos' || NA.AHNEN.every(x => x === k || m.name[x])); // seinen eigenen gibt er zuletzt
+// Wer mit einem Schwur Welle NA.AB übersteht, hört von diesem Ahnen einen Buchstaben, höchstens einen je Run. eigen: Platz des Spielers im Online-Spiel
+const lausche = (g, l, w, eigen) => { if (l.wort || w < NA.AB || g.phase === 'lost') return; const p = (eigen === undefined ? g.players : [g.players[eigen]]).find(p => dran(p.schwur)); if (p) { l.wort = p.schwur; m.name[p.schwur] = 1; } };
 G.CHRONIK = {
+  // Der Name, soweit er bekannt ist: reihe = acht Plätze { ahne, wort, da }, voll = man kann ihn rufen, gerufen = er ist begraben
+  name: { get reihe() { const g = !!m.taten.name; return NA.AHNEN.map(k => ({ ahne: k, wort: NA.WORT[NA[k].platz], da: g || !fehlt(k), satz: fehlt(k) ? '' : NA[k].satz })); }, get voll() { return !!m.taten.name || !NA.AHNEN.some(fehlt); }, get gerufen() { return !!m.taten.name; } },
+  // Drei Schwüre zur Wahl. Ahnen, die noch schweigen, stehen vorn: zwei von drei Plätzen, solange es sie gibt. Bleibt beim Neuladen gleich
+  angebot(g) { const frei = this.schwuere(), o = g.schwuere(frei), l = frei.filter(dran), r = G.mulberry(g.trail * 29 + g.cur * 977 + 11), neu = []; while (neu.length < 2 && l.length) neu.push(l.splice((r() * l.length) | 0, 1)[0]); for (const k of o) if (neu.length < 3 && !neu.includes(k)) neu.push(k); return neu; },
   get taten() { return m.taten; }, get runs() { return m.runs; },
   // Rekorde von vor der Chronik zählen mit
   alt(best) { if (best >= 5 && !m.taten.welle5) m.taten.welle5 = 1; if (best > 10 && !m.taten.sieg) m.taten.sieg = 1; if (best >= 15) m.taten.endlos = 1; sichern(); },
   schwuere: () => Object.keys(G.SCHWUERE).filter(k => offen('schwur', k)), erbe: () => Object.keys(G.ERBE).filter(k => offen('erbe', k)), get wahl() { return m.erbe || null; }, set wahl(v) { m.erbe = v; sichern(); },
   vor(g) { const l = lauf(g); l.burg = g.castle; const neu = g.units.map(u => u.key).find(k => k.includes('+')); l.fusion = !l.seen.length && neu ? neu : null; if (neu) l.seen = [1]; },
-  nach(g) { // nach jeder Welle, auch nach der letzten: liefert neue Taten
-    const l = lauf(g), w = g.phase === 'bless' ? g.wave - 1 : g.wave; if (!l.wellen.some(x => x.w === w)) l.wellen.push({ w, burg: Math.max(0, (l.burg === undefined ? g.castle : l.burg) - g.castle), tot: g.lastReport.filter(x => x.fell).length, neu: l.fusion || undefined }); l.fusion = null;
+  nach(g, eigen) { // nach jeder Welle, auch nach der letzten: liefert neue Taten
+    const l = lauf(g), w = g.phase === 'bless' ? g.wave - 1 : g.wave; if (!l.wellen.some(x => x.w === w)) l.wellen.push({ w, burg: Math.max(0, (l.burg === undefined ? g.castle : l.burg) - g.castle), tot: g.lastReport.filter(x => x.fell).length, neu: l.fusion || undefined }); l.fusion = null; lausche(g, l, w, eigen);
     const won = g.phase === 'won', e = { won, wave: g.wave, g }; if (won) { const s = g.schwur; if (G.SCHWUERE[s] && !m.siege.includes(s)) m.siege.push(s); }
     const neu = pruefen(e); (l.taten || (l.taten = [])).push(...neu); sichern(); return neu;
   },
   ende(g, won) { // Sage und Taten dieses Runs; derselbe Run steht nur einmal im Buch
-    const l = lauf(g), text = sage(g, l, won), top = [...g.units].sort((a, b) => b.total - a.total)[0], e = { id: l.id, won: won || m.runs.some(x => x.id === l.id && x.won), wave: g.wave, heer: g.heer, schwur: g.schwur, top: top ? top.key : null, text, n: g.players.length };
-    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; sichern(); return { text, taten };
+    const l = lauf(g), text = sage(g, l, won), top = [...g.units].sort((a, b) => b.total - a.total)[0], e = { id: l.id, won: won || m.runs.some(x => x.id === l.id && x.won), wave: g.nacht ? G.CFG.WAVES : g.wave, ...(g.nacht ? { nacht: g.nacht } : {}), heer: g.heer, schwur: g.schwur, top: top ? top.key : null, text, n: g.players.length };
+    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; sichern(); return { text, taten, wort: l.wort && !g.endless && !g.nacht ? l.wort : null };
   },
 };
 }

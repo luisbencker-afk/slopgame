@@ -365,3 +365,11 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
 - **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
 - **Test:** `test/solokarte.test.js [Anzahl]`.
+
+## Schauplätze (js/orte.js: `G.ORTE`; Bild in js/orte-bild.js)
+
+- **Ort `G.ORT`:** 'wald', 'winter', 'sumpf' oder 'ruinen', folgt allein aus der Kartennummer: 1 bis 999999 Waldland (unverändert), ab 1000001 Winter, ab 2000001 Sumpf, ab 3000001 Ruinen. Die feste Karte ist immer Waldland. Spielstände brauchen deshalb kein neues Feld.
+- **Neue Nummern** nur über `G.neueKarte(ort, nr, zufall)`; ohne Angaben zufälliger Ort und zufällige Landschaft. Der Server nimmt `{ t: 'los', karte, ort }`.
+- **Regel je Ort** (nur aus `G.ORTE`, wirkt in `js/terrain-koop.js` und über `G.WASSER` im Lauftempo): Eis macht Gegner schneller, Moor ist breiter und bremst stärker, Ruinen haben gesperrte Mauerreste (`G.MAUERN`) mit Deckung daneben. Der Weg „Hochwasser“ gilt überall gleich.
+- **Bild:** `G.BILD` (im Waldland `null`) beschreibt Licht, Boden, Wasser, Überzug aller Welt-Materialien, Bäume, Pflanzenmengen, Zusatzbauten und Teilchen; Felder stehen im Kopf der Datei. Es gibt keine zusätzlichen Bilddateien, alles ist selbst gerechnet.
+- **Skripte in Node:** `orte` vor `terrain-koop` laden. **Test:** `test/orte.test.js`.

@@ -432,7 +432,7 @@ G.createView = function (canvas, floatLayer) {
   // Ziel eines Befehls (js/ui-kampf.js): Kreis am Zeiger, die Kamerafahrt wartet so lange
   function zielkreis() { const { x, z, r, k } = ziel; if (x === undefined) return; const c = k === 'pfeile' ? COL.bad : COL.sel, lw = .1 * clamp(30 / ppu, 1, 1.6); Qg.circle(x, z, r, r, c, .2, 64, .07); Qg.circle(x, z, r + lw * .5, lw * 2.2, COL.back, .5, 64, .075); Qg.circle(x, z, r, lw, c, 1, 64, .085); Qo.circle(x, z, r, lw * .6, c, .3, 64, .085); Qg.circle(x, z, .16, .16, c, .9, 16, .085); }
   // Lichtstimmung, solange ein Anführer ruft: Mondgrau, Geistergrün oder Glut
-  const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34] }; let stimm = 0, stimmKey = 'leitwolf';
+  const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34], ...(G.HEERE_BILD || {}).STIMMUNG }; let stimm = 0, stimmKey = 'leitwolf';
   function stimmung(dt) { const e = S && S.phase === 'fight' && S.bosse && S.enemies.find(o => o.boss && o.alive && (o.ruf > 0 || o.wall > 0)); if (e) stimmKey = e.key; stimm += ((e ? 1 : 0) - stimm) * Math.min(1, dt * 3); if (stimm < .01) return; const m = STIMMUNG[stimmKey]; now.mul.x *= 1 + (m[0] - 1) * stimm; now.mul.y *= 1 + (m[1] - 1) * stimm; now.mul.z *= 1 + (m[2] - 1) * stimm; }
   function overlays(dt) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
@@ -622,12 +622,12 @@ G.createView = function (canvas, floatLayer) {
       const hat = S.players.map(p => p.bench.filter(Boolean)); for (const u of S.units) hat[u.owner || 0].push(u); if (drag && G.def(drag.key)) L.hole(drag.key, 0);
       for (const l of hat) { const kl = [...new Set(l.map(u => u.key))]; for (const k of kl) L.hole(k, 0, karte); const e = kl.filter(k => G.CLASSES[k]); if (karte) for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) L.hole(G.fuseKey(e[i], e[j]), 2); }
       for (const e of S.enemies) foe(e.key, 0);
-      if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) foe(k, w === S.wave ? 1 : 2); }
+      if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) { const e = G.ENEMIES[k], r = w === S.wave ? 1 : 2; foe(k, r); if (e.zerfall) foe(e.zerfall, r); if (e.ort && e.calls) foe(e.calls, r); } }
     }
     // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
     for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }
     if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
-    for (const k of L.namen()) if (!k.includes('+')) L.hole(k, 5);
+    for (const k of L.namen()) if (!k.includes('+') && !((G.ENEMIES[k] || {}).ort && G.ENEMIES[k].ort !== G.ORT)) L.hole(k, 5); // Gegner anderer Schauplätze erst, wenn sie kommen
   }
   if (G.GLB && G.GLB.hole) { G.GLB.ruhe = () => !S || S.phase !== 'fight'; const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.melden((key, was) => tausch.push([key, was])); bedarf(); setInterval(bedarf, 500); }, 250); }
 

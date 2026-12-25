@@ -141,6 +141,16 @@
     "unit:wache+floete": {"datei": "wache_floete.glb", "feld": "wache_floete-trupp.glb", "fern": "wache_floete-fern.glb", "hoehe": 1.45},
     "man:wache+floete": {"datei": "wache_floete-trupp.glb", "fern": "wache_floete-fern.glb", "hoehe": 1.45},
     "unit:wache+licht": {"datei": "wache_licht.glb", "feld": "wache_licht-trupp.glb", "fern": "wache_licht-fern.glb", "hoehe": 1.46},
-    "man:wache+licht": {"datei": "wache_licht-trupp.glb", "fern": "wache_licht-fern.glb", "hoehe": 1.46}
+    "man:wache+licht": {"datei": "wache_licht-trupp.glb", "fern": "wache_licht-fern.glb", "hoehe": 1.46},
+    "foe:frostg": {"datei": "frostg.glb", "feld": "frostg-trupp.glb", "fern": "frostg-fern.glb", "hoehe": 1.23},
+    "foe:luchs": {"datei": "luchs.glb", "feld": "luchs-trupp.glb", "fern": "luchs-fern.glb", "hoehe": 1.06, "tier": true},
+    "foe:witwe": {"datei": "witwe.glb", "feld": "witwe-hauptmann.glb", "fern": "witwe-fern.glb", "hoehe": 2.03},
+    "foe:leiche": {"datei": "leiche.glb", "feld": "leiche-trupp.glb", "fern": "leiche-fern.glb", "hoehe": 1.24},
+    "foe:unke": {"datei": "unke.glb", "feld": "unke-trupp.glb", "fern": "unke-fern.glb", "hoehe": 0.9, "tier": true},
+    "foe:hydra": {"datei": "hydra.glb", "feld": "hydra-hauptmann.glb", "fern": "hydra-fern.glb", "hoehe": 1.78, "tier": true},
+    "foe:steinw": {"datei": "steinw.glb", "feld": "steinw-trupp.glb", "fern": "steinw-fern.glb", "hoehe": 1.31},
+    "foe:brocken": {"datei": "brocken.glb", "feld": "brocken-trupp.glb", "fern": "brocken-fern.glb", "hoehe": 0.81},
+    "foe:priester": {"datei": "priester.glb", "feld": "priester-trupp.glb", "fern": "priester-fern.glb", "hoehe": 1.49},
+    "foe:mauerlos": {"datei": "mauerlos.glb", "feld": "mauerlos-hauptmann.glb", "fern": "mauerlos-fern.glb", "hoehe": 1.58}
   }
 }

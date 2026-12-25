@@ -1,7 +1,7 @@
 // Zufallskarten im Solo (Koop-Karte mit einer Seite): gleich viel Platz und Weg, gleiche Nummer gleiche Karte, Spielstände bleiben auf ihrer Karte
 // Aufruf: node solokarte.test.js [Karten]
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
-const scripts = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
+const scripts = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const welt = (karte, extra = {}) => { const ctx = vm.createContext({ console, ...extra }); vm.runInContext(`globalThis.G = ${karte ? `{ KOOP: 1, MAPSEED: ${karte} }` : '{}'}`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } }, n = +process.argv[2] || 14, room = [], len = [], bilder = new Set();
 const bild = G => { let s = ''; for (let c = 0; c < G.CFG.W; c++) for (let r = 0; r < G.CFG.H; r++) s += G.blocked(c, r) ? '#' : G.canBuild(c, r) ? '.' : ' '; return s; };

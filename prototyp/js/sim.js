@@ -52,7 +52,7 @@ G.createGame = function (opts = {}) {
     units: [], blessings: [], offers: [],
     enemies: [], allies: [], fx: [], procs: {}, time: 0, sandbox: !!opts.sandbox,
     chosen: null, banned: null, ancestor: opts.ancestor || null, kills: 0, lastReport: [], picks: {}, leaked: 0, offerKind: 'beute',
-    heer: G.HEERE[opts.heer] ? opts.heer : opts.heer ? Object.keys(G.HEERE)[(G.mulberry(seed + 60606)() * 3) | 0] : null, // eigener Würfel, damit alles andere gleich fällt
+    heer: G.HEERE[opts.heer] ? opts.heer : opts.heer ? (l => l[(G.mulberry(seed + 60606)() * l.length) | 0])(G.HEERE_HIER()) : null, // eigener Würfel, damit alles andere gleich fällt
     wege: !!opts.heer && opts.wege !== false && !opts.sandbox, weg: null, fund: null, // Wegwahl zwischen den Wellen: weg gilt für die kommende Welle, fund ist die Beute des Blutmonds
     bosse: opts.heer ? 1 : 0, // 1: Anführer mit zweiter Phase (kampf-neu.js), fehlt in älteren Ständen
     endless: false, trail: (G.mulberry(seed + 4711)() * 1e6) | 0, // trail: Würfel für die Wellen des Endlos-Modus, wird mitgespeichert
@@ -112,7 +112,7 @@ G.createGame = function (opts = {}) {
     if (near) { s.dmg *= 1 + C.COMMAND.DMG * near; s.hp = Math.round(s.hp * (1 + C.COMMAND.HP * near)); } u.command = near;
     s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg;
     Object.assign(u, { geist: false, ladung: 0, wut: 0, riese: oath(u.owner, 'kunibert'), s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
-      haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, store: 0, bellCd: 0, souls: 0, moths: 1, beam: 0, k: 0, reels: 0, fresh: 0, landed: 0, used: {}, back: 0, reach: 0 });
+      haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, kalt: 0, frost: 0, store: 0, bellCd: 0, souls: 0, moths: 1, beam: 0, k: 0, reels: 0, fresh: 0, landed: 0, used: {}, back: 0, reach: 0 });
   };
   const covers = (u, c, r) => c >= u.c && c < u.c + FOOT && r >= u.r && r < u.r + FOOT;
   S.unitAt = (c, r) => S.units.find(u => covers(u, c, r)) || null;
@@ -272,7 +272,7 @@ G.createGame = function (opts = {}) {
 
   function hurt(u, amount, e) {
     if (!u.alive) return; if (S.zonen.length) amount *= KAMPF.schutz(u);
-    if (!u.unit) { u.hp -= Math.max(1, amount - (u.armor || 0)); u.flash = 0.1; if (u.hp <= 0) { u.alive = false; fx('puff', { x: u.x, z: u.z, color: 0xb8b2a0 }); } return; }
+    if (!u.unit) { u.hp -= Math.max(1, amount - (u.armor || 0)); u.flash = 0.1; if (e) KAMPF.traf(u, amount, e); if (u.hp <= 0) { u.alive = false; fx('puff', { x: u.x, z: u.z, color: 0xb8b2a0 }); } return; }
     if (u.inv > 0 || u.dying > 0) return;
     if (u.s.kind === 'leap' && rng() < 0.5) { fx('miss', { x: u.x, z: u.z }); return; }
     const a = ACT[u.key];
@@ -282,7 +282,7 @@ G.createGame = function (opts = {}) {
     if (S.allies.some(w => w.alive && w.kind === 'pavese' && P(u) > P(w) - 0.2 && dist(w, u) < 3.2)) amount *= 0.5;
     if (u.guard > 0) amount *= .5;
     u.hp -= amount; u.flash = 0.1;
-    if (a.hurt) a.hurt(u, amount, e);
+    if (a.hurt) a.hurt(u, amount, e); if (e) KAMPF.traf(u, amount, e);
     if (e && oath(u.owner, 'balduin')) { // Dornen, und nach je einem Viertel verlorenen Lebens ein Beben
       const W = G.SCHWUR.STEIN; if (!e.range) hit(e, amount * W.BACK, u, { dot: 1, shared: 1 }); u.wut += amount;
       if (u.wut >= u.maxHp * W.AT) { u.wut = 0; fx('blast', { x: u.x, z: u.z, r: 2.8, color: 0x7a624a, dirt: 1 }); fx('spike', { x: u.x, z: u.z, r: 2.5, flag: 1 }); foes(u, 2.8, x => !x.fly).forEach(x => { hit(x, u.s.dmg * W.DMG, u, { dot: 1, shared: 1 }); stun(x, W.STUN); }); }
@@ -424,7 +424,7 @@ G.createGame = function (opts = {}) {
   };
   const NEU = G.ACTS_NEU({ S, C, HALF, FOOT, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, summon, mine, L, shoot, lineFoes, boom, melee, spear, id: () => nid++ });
   S.ACT = Object.assign(ACT, NEU.acts);
-  const KAMPF = G.KAMPF_NEU({ S, C, fx, hit, dist, clamp, P, out, rng });
+  const KAMPF = G.KAMPF_NEU({ S, C, fx, hit, hurt, later, dist, clamp, P, out, rng });
 
   // ---------- Zielwahl ----------
   const rangeTo = (u, e) => u.s.range + (e.big ? .4 : 0);
@@ -445,7 +445,7 @@ G.createGame = function (opts = {}) {
   }
 
   // ---------- Welle ----------
-  const bossWave = w => S.endless && w > C.WAVES && (w - C.WAVES) % C.ENDLESS.BOSS === 0, BOSSES = ['leitwolf', 'hauptmann', 'koenig'];
+  const bossWave = w => S.endless && w > C.WAVES && (w - C.WAVES) % C.ENDLESS.BOSS === 0, ORT = () => S.heer && G.HEERE[S.heer].ort, EIGEN = b => Object.keys(G.ENEMIES).filter(k => G.ENEMIES[k].ort === ORT() && !G.ENEMIES[k].boss === !b && k !== 'brocken'), BOSSES = () => [...(ORT() ? EIGEN(1) : []), 'leitwolf', 'hauptmann', 'koenig']; // Heere mit eigenem Ort mischen sich auch im Endlos-Modus ein
   S.bossWave = bossWave;
   // Endlos: aus Wellennummer und trail gewürfelt, damit Vorschau, Welle und Spielstand übereinstimmen
   S.composition = w => {
@@ -454,9 +454,9 @@ G.createGame = function (opts = {}) {
       return Object.fromEntries(Object.entries(l).map(([k, n]) => [k, G.ENEMIES[k].big ? n : Math.round(n * G.WEG.FLUT.MEHR)])); // Hochwasser: mehr Haufen, Große bleiben gleich viele
     }
     const r = G.mulberry(S.trail * 31 + w * 7919), k = w - C.WAVES, out = {}, add = (key, n) => { if (n > 0) out[key] = (out[key] || 0) + n; }; let n = Math.min(C.ENDLESS.MAX, 10 + Math.floor(k / 2) + 2 * count('f_schar'));
-    if (bossWave(w)) { const i = k / C.ENDLESS.BOSS - 1; for (let b = 0; b <= Math.min(2, Math.floor(i / 3)); b++) add(BOSSES[(i + b) % 3], 1); n = Math.max(6, n - 4); }
+    if (bossWave(w)) { const i = k / C.ENDLESS.BOSS - 1; for (let b = 0; b <= Math.min(2, Math.floor(i / 3)); b++) add(BOSSES()[(i + b) % BOSSES().length], 1); n = Math.max(6, n - 4); }
     else if (k > 1 && r() < .5) { const c = Math.min(4, 1 + Math.floor(k / 5)); add('koloss', c); n -= c * 2; }
-    const pool = ['pluen', 'wolf', 'schuetz', 'schild', 'wieder', 'kraehe'], kinds = []; while (kinds.length < 3) kinds.push(...pool.splice((r() * pool.length) | 0, 1));
+    const pool = ['pluen', 'wolf', 'schuetz', 'schild', 'wieder', 'kraehe'], kinds = ORT() ? EIGEN() : []; while (kinds.length < 3) kinds.push(...pool.splice((r() * pool.length) | 0, 1)); if (ORT()) { const [x, y, z] = kinds; kinds.splice(0, 3, ...(r() < .5 ? [x, z, y] : [z, x, y])); }
     const a = Math.ceil(n * (.4 + r() * .15)), b = Math.ceil((n - a) * .6); add(kinds[0], a); add(kinds[1], b); add(kinds[2], n - a - b); return out;
   };
   // Koop: jede Seite bekommt ihre eigene Schar. Ab KOOP.FROM trifft es eine Seite härter, dort hilft man sich aus
@@ -465,8 +465,8 @@ G.createGame = function (opts = {}) {
     const base = S.composition(w); if (N < 2) return [base]; const hard = S.pressed(w);
     return S.players.map((_, i) => { const o = {}; for (const [k, n] of Object.entries(base)) { const boss = G.ENEMIES[k].boss, m = hard < 0 ? n : boss ? (i === hard ? n : 0) : Math.max(1, Math.round(n * (i === hard ? C.KOOP.PRESS : C.KOOP.CALM))); if (m) o[k] = m; } return o; });
   };
-  S.preview = () => Object.entries(S.composition(S.wave)).map(([k, n]) => ({ key: k, name: G.ENEMIES[k].name, much: G.ENEMIES[k].boss ? 'er selbst' : G.ENEMIES[k].big ? (n === 1 ? 'einer' : 'mehrere') : n === 1 ? 'ein Haufen' : n <= 2 ? 'wenige Haufen' : n <= 4 ? 'mehrere Haufen' : 'viele Haufen' }));
-  S.signs = () => { const c = S.composition(S.wave), n = Object.values(c).reduce((a, b) => a + b, 0), o = []; if (c.koenig) o.push('Der Wald verstummt'); if (c.leitwolf) o.push('Ein einzelnes Heulen, tiefer als alle anderen'); if (c.hauptmann) o.push('Kriegstrommeln schlagen im Gleichschritt'); if (c.koloss) o.push('Baumkronen wanken'); if (c.kraehe) o.push('Krähen kreisen'); if (c.wolf) o.push('Geheul im Unterholz'); if (c.wieder) o.push('Modergeruch zieht herüber'); if (n >= 10) o.push('Vögel fliehen in Scharen'); if (!o.length) o.push('Äste knacken'); return o; };
+  S.preview = () => Object.entries(S.composition(S.wave)).map(([k, n]) => ({ key: k, name: G.ENEMIES[k].name, much: G.ENEMIES[k].boss ? G.ENEMIES[k].selbst || 'er selbst' : G.ENEMIES[k].big ? (n === 1 ? 'einer' : 'mehrere') : n === 1 ? 'ein Haufen' : n <= 2 ? 'wenige Haufen' : n <= 4 ? 'mehrere Haufen' : 'viele Haufen' }));
+  S.signs = () => { const c = S.composition(S.wave), n = Object.values(c).reduce((a, b) => a + b, 0), o = []; if (c.koenig) o.push('Der Wald verstummt'); if (c.leitwolf) o.push('Ein einzelnes Heulen, tiefer als alle anderen'); if (c.hauptmann) o.push('Kriegstrommeln schlagen im Gleichschritt'); if (c.koloss) o.push('Baumkronen wanken'); if (c.kraehe) o.push('Krähen kreisen'); if (c.wolf) o.push('Geheul im Unterholz'); if (c.wieder) o.push('Modergeruch zieht herüber'); for (const k in c) if (G.ENEMIES[k].zeichen) o.push(G.ENEMIES[k].zeichen); if (n >= 10) o.push('Vögel fliehen in Scharen'); if (!o.length) o.push('Äste knacken'); return o; };
   S.spawn = (key, x, z, side) => {
     if (G.KOOP) { if (side === undefined) side = x === undefined ? (rng() * N) | 0 : G.sideOf(x, z); } else side = 0;
     const lane = G.KOOP ? lanes[side][(rng() * lanes[side].length) | 0] : -1;
@@ -509,6 +509,7 @@ G.createGame = function (opts = {}) {
     u.haste = Math.max(0, u.haste - dt); u.inv = Math.max(0, u.inv - dt); u.guard = Math.max(0, u.guard - dt); u.bellCd = Math.max(0, u.bellCd - dt); u.still = u.out ? 0 : u.still + dt; u.anim = Math.max(0, (u.anim || 0) - dt);
     if (u.back > 0 && (u.back -= dt) <= 0) { fx('dash', { x: u.x, z: u.z, x2: u.c + HALF, z2: u.r + HALF }); u.x = u.c + HALF; u.z = u.r + HALF; u.out = false; }
     if (u.alive && u.ground.heal && !u.out && !u.dying) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * u.ground.heal * dt);
+    if (u.frost > 0) { u.frost -= dt; return; } // eingefroren
     const a = ACT[u.key]; if (a.tick) a.tick(u, dt);
     u.cd -= dt * (u.haste > 0 ? u.hasteF : 1) * (u.s.kind === 'ranged' && u.eng > 0 ? C.PRESSED : 1);
     if (u.s.kind === 'leap') return stepLeap(u, dt);
@@ -562,6 +563,7 @@ G.createGame = function (opts = {}) {
       e.lure -= dt * (1 + rage); e.tgt = null; const p = e.lureTo, d = dist(p, e); if (d > .9) { if (e.fly) { e.x += (p.x - e.x) / d * e.spd * dt; e.z = clamp(e.z + (p.z - e.z) / d * e.spd * dt, .3, C.H - .3); e.face = Math.atan2(p.x - e.x, p.z - e.z); } else walkTo(e, p, dt, sf); } return;
     }
     if (e.boss && KAMPF.boss(e, dt)) return;
+    if (e.eigen && KAMPF.eigen(e, dt)) return;
     e.cd -= dt * (sf < 1 ? .75 : 1);
     if (e.conf > 0) {
       e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 4), e);

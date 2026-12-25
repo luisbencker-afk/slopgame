@@ -14,3 +14,7 @@ Eine neue Figur entsteht durch andere Teilfunktionen in `form.py`; jedes Teil st
 
 ## Fusionen
 Fusionen werden nicht neu geformt, sondern aus den Teilen der fertigen Klassen zusammengesetzt. `fusionen.py` ist der Bauplan (Körper, Kopf, Waffe, Rücken, Farbtausch), `kombi.py <Ordner der Klassen> <Zielordner> <a+b>` setzt die Teile zusammen und erzeugt die Angaben für Knochen und Bewegungen. Danach laufen dieselben Schritte wie bei jeder Figur mit `FIGUR=fus_<a>_<b>`.
+
+## Heere der Schauplätze
+Winter `witwe frostg luchs`, Sumpf `hydra leiche unke`, Ruinen `mauerlos steinw priester brocken`. Ihre gemeinsamen Formen (Eiszapfen, Quader, Krallenhand, Ketten, Schulterplatten …) stehen in `klassen/_gestalt.py`. Eigene Werkstoffe in `bild.py`: `eis`, `licht` (kaltes Augenlicht), `pelz` (helles Fell), `stein`, `moor` (nasse Haut).
+Anführer mit `spiel.py … 11500 1024` und Hauptmann-Fassung, die übrigen mit Mannschaft; dann `klein.py` mit `896 384` (Karte), `512 256` (Feld), `256 128` (Ferne), damit jede Figur unter 1,5 MB bleibt.

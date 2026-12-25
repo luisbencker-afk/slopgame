@@ -340,6 +340,15 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - Online: Spieler schickt `{t:'ruf', n, x, z, k}`, der Server prüft, legt `at` fest (`VORLAUF` × Tempo voraus) und schickt es allen. Kommt ein Befehl zu spät, holt sich dieser Spieler den Stand neu. `stand` enthält im Kampf `rufe`, `fertig` die Zahl der gewirkten Befehle; stimmt sie nicht, gilt das Ende nicht.
 - Ereignisse in `S.fx`: `bossRuf{key,x,z,dur,side,text}`, `bossRudel{x,z,n}`, `bossErweckt{x,z}`, `bossWall{x,z,r,dur}`, `bossWallEnde{x,z}`, `befehl{p,k,x,z}`, `pfeilhagel{x,z,r,dur}`, `pfeilsalve{x,z,r}`, `schildwall{x,z,r,dur}`, `schildwallEnde{x,z,r}`.
 
+## Heere der Schauplätze (js/heere-neu.js, js/heere-bild.js)
+- **Ort:** `G.HEERE[k].ort` (`winter`, `sumpf`, `ruinen`; fehlt = Wald). `heer: true` zieht aus `G.HEERE_HIER()`, also nach `G.ORT`. Im Wald ist die Auslosung bis aufs Bit wie vorher. `heer: 'winter'` legt es fest, egal wo.
+- **Gegner** tragen ihre Eigenart als Feld: `kaelte` (Sekunden klamm), `sprung`, `gift`, `sog`, `zerfall`, `segen`; `eigen: 1` heißt, dass `KAMPF.eigen(e, dt)` in `stepEnemy` gefragt wird. `trupp` ist die Kopfzahl im Bild, `zeichen` das Vorzeichen, `selbst` steht bei Anführerinnen für „er selbst“. Zahlen in `G.SONDER`, zweite Phasen in `G.BOSS`.
+- **Haken** in kampf-neu.js: `traf(u, schaden, e)` nach jedem Treffer eines Gegners, `eigen(e, dt)`, dazu `fiel(e)` wie bisher. `G.HEERE_NEU(X)` liefert sie und die `PHASE` der drei Anführer.
+- **Zustände, nur während der Welle:** `u.kalt` (greift langsamer an), `u.frost` (eingefroren), `S.lachen`, `S.brocken`, `e.ziele`, `e.graeber`, `e.wurf`, `e.eifer`. Nichts davon steht im Spielstand, jede Welle beginnt ohne.
+- **Endlos:** Heere mit Ort mischen ihre eigenen Gegner und ihren Anführer unter die alten.
+- **Ereignisse:** `sog`, `lache`, `zerfall`, `segnen`, `satz`, `eisbann`, `eisbruch`, `brut`, `mauerwurf`, `mauertreffer`. Bilder in heere-bild.js, Klänge in `G.KLANG.TABELLE`.
+- Test: `test/heere.test.js`, Gleichlauf aller Orte in `test/netz.test.js`.
+
 ## Chronik, Taten und Erbstücke
 - `js/chronik.js` liest den Spielstand nur und speichert unter `ahnenwacht.chronik` im Browser (Solo, Koop und Online gemeinsam). `vor(S)` vor jeder Welle, `nach(S)` danach (liefert neue Taten), `ende(S, won)` liefert Sage und Taten des Runs.
 - `G.TATEN`: Bedingung und Lohn. Ein Schwur oder Erbstück ist gesperrt, solange eine Tat ihn als Lohn nennt und nicht erfüllt ist. Gesperrtes fehlt nur in der Auswahl des Spielers (`S.schwuere(liste)`); die Regeln und der Server nehmen jeden Schwur an.

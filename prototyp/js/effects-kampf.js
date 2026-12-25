@@ -2,9 +2,9 @@
 // draw(S, dt) liest den Stand (S.zonen, e.ruf, e.graeber, e.wall), darum stimmt das Bild auch nach einem Wiedereinstieg. start(f) macht einmalige Stöße aus Ereignissen.
 {
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), out = k => 1 - (1 - k) ** 3, h1 = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
-const GEIST = 0x9fe0cf, FARBE = { leitwolf: 0xa9bfd6, koenig: 0x6fae98, hauptmann: 0xc4512e }, CHIP = 0, DUST = 1, GLOW = 2, FLUG = .6, WEG = 1.1;
+const GEIST = 0x9fe0cf, FARBE = { leitwolf: 0xa9bfd6, koenig: 0x6fae98, hauptmann: 0xc4512e, ...(G.HEERE_BILD || {}).FARBE }, CHIP = 0, DUST = 1, GLOW = 2, FLUG = .6, WEG = 1.1;
 G.FX_KAMPF = X => {
-  const { E, C, P, gy, part, burst } = X, R = E.rib; let bilder = []; const uhr = new WeakMap();
+  const { E, C, P, gy, part, burst } = X, R = E.rib; let bilder = []; const uhr = new WeakMap(), H = G.FX_HEERE ? G.FX_HEERE(X) : null; // H: Bilder der neuen Heere, heere-bild.js
   const start = f => {
     const { x, z } = f, y = x === undefined ? 0 : gy(x, z);
     switch (f.t) {
@@ -16,7 +16,7 @@ G.FX_KAMPF = X => {
       case 'pfeilsalve': X.kick(.09); return true;
       case 'bossWallEnde': case 'schildwallEnde': burst(DUST, 9, x, y + .2, z, 1.6, .4, 1, .4, 0, C(P.path)); return true;
       case 'befehl': case 'pfeilhagel': return true;
-      default: return false;
+      default: return H ? H.start(f) : false;
     }
   };
   // Setzschild: Bohlen, Eisenrand, Buckel. a = Blickrichtung nach außen, k 0..1 aus dem Boden gestemmt
@@ -66,6 +66,7 @@ G.FX_KAMPF = X => {
     },
     hauptmann(e, k, c) { const r = G.BOSS.hauptmann.R; R.ground(e.x, e.z, r - .1, r, c, .9, .6, 64, 0, TAU, .08); R.ground(e.x, e.z, r * k * .98, r * k, c, 0, .7, 56, 0, TAU, .08); },
   };
+  if (H) Object.assign(RUFT, H.RUFT);
   const anfuehrer = (e, dt) => {
     const B = G.BOSS[e.key], c = C(FARBE[e.key]), y = gy(e.x, e.z), k = clamp(1 - e.ruf / B.RUF, 0, 1), f = Math.min(1, k * 8);
     R.ground(e.x, e.z, 0, 3.2, C(0x070605), .5 * f, 0, 32); for (let i = 0; i < 3; i++) { const q = X.calm ? (i + 1) / 3 : (k * 2.2 + i / 3) % 1, r = .9 + q * 3.4; R.ground(e.x, e.z, r - .5, r, c, 0, .5 * (1 - q) * f, 44, 0, TAU, .07); }
@@ -79,6 +80,7 @@ G.FX_KAMPF = X => {
       for (const q of S.zonen || []) if (!bilder.some(b => b.q === q)) bilder.push({ q, weg: 0 });
       for (const b of bilder) { if (!(S.zonen || []).includes(b.q)) b.weg += dt; if (b.weg < WEG) ZEICHNE[b.q.k](b, b.q, b.weg, dt); } if (bilder.some(b => b.weg >= WEG)) bilder = bilder.filter(b => b.weg < WEG);
       if (S.bosse) for (const e of S.enemies) { if (!e.alive) continue; if (e.ruf > 0 && G.BOSS[e.key]) anfuehrer(e, dt); if (e.wall > 0) wall(e); }
+      if (H) H.draw(S);
     },
   };
 };

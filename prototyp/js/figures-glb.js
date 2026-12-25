@@ -10,7 +10,7 @@ const teilen = g => { const da = {}, T = g.parser.json.textures || [], M = g.par
 // Kleine Dateien speichern Ecken als ganze Zahlen; three r128 rechnet sie nur auf der Grafikkarte zurück, wir brauchen sie auch hier
 const TEILER = { Int8Array: 127, Uint8Array: 255, Int16Array: 32767, Uint16Array: 65535 };
 const echt = g => { const da = new Map(); g.scene.traverse(m => { if (m.isMesh) for (const [n, a] of Object.entries(m.geometry.attributes)) { const t = a.normalized && TEILER[a.array.constructor.name]; if (!t) continue; let b = da.get(a); if (!b) { const k = a.itemSize, F = new Float32Array(a.count * k), W = [a.getX, a.getY, a.getZ, a.getW]; for (let i = 0; i < a.count; i++) for (let j = 0; j < k; j++) F[i * k + j] = Math.max(-1, W[j].call(a, i) / t); da.set(a, b = new THREE.BufferAttribute(F, k)); } m.geometry.setAttribute(n, b); } }); };
-const glut = g => g.scene.traverse(m => { if (m.isMesh && m.material.name === 'mini-glut') { m.material.emissive = new THREE.Color(1, 1, 1); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 1.6; } }); // Augen, Flammen und Laternen leuchten selbst
+const glut = g => g.scene.traverse(m => { if (m.isMesh && /^mini-(glut|licht)$/.test(m.material.name)) { m.material.emissive = new THREE.Color(1, 1, 1); m.material.emissiveMap = m.material.map; m.material.emissiveIntensity = 1.6; } }); // Augen, Flammen und Laternen leuchten selbst
 // Holen darf man jederzeit, zerlegt wird im Hintergrund nur außerhalb der Schlacht: Das hält das Bild kurz an
 const warte = ms => new Promise(r => setTimeout(r, ms));
 const holen = async (f, noch = 1) => { let a; try { a = await fetch(DIR + f); } catch (x) { a = null; } if (a && a.ok) return a.arrayBuffer(); if (noch && (!a || a.status >= 500)) { await warte(3000); return holen(f, noch - 1); } throw Error(f + (a ? ' fehlt (' + a.status + ')' : ': keine Verbindung')); };
@@ -73,7 +73,7 @@ function netz(o, B, ziel) {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i); if (I) v.applyMatrix4(m.bindMatrix); else v.applyMatrix4(m.matrixWorld); pos.push(v.x, v.y, v.z); v.fromBufferAttribute(NN, i); if (!I) v.applyMatrix3(n3); v.normalize(); nor.push(v.x, v.y, v.z);
       const c = M.color || { r: 1, g: 1, b: 1 }, u = U ? U.getX(i) : 0, w = U ? U.getY(i) : 0; for (const [k, f] of [[0, c.r], [1, c.g], [2, c.b]]) col.push(f * (karte && !mitBild ? lin(tex(karte, u, w, k)) : 1) * (C && M.vertexColors ? wert(C, i, k) / gross : 1));
-      const met = (M.metalness || 0) * (rau ? tex(rau, u, w, 2) : 1); sf.push(met > .5 ? 1 : 0, M.name === 'mini-glut' ? 1 : 0, 0); if (mitBild) uv.push(u, w);
+      const met = (M.metalness || 0) * (rau ? tex(rau, u, w, 2) : 1); sf.push(met > .5 ? 1 : 0, /^mini-(glut|licht)$/.test(M.name) ? 1 : 0, 0); if (mitBild) uv.push(u, w);
       if (I) { const j = gelenk(I, W, i); glied.push(knochen(m.skeleton.bones[j], m.skeleton.boneInverses[j])); } else glied.push(knochen(m, Z.copy(m.matrixWorld).invert().clone()));
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) ix.push(at + g.index.getX(i)); else for (let i = 0; i < P.count; i++) ix.push(at + i);

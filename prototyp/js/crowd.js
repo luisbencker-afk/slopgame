@@ -143,14 +143,15 @@ function template(id, o, ziel) {
   const tex = new THREE.DataTexture(data, W, ROWS, THREE.RGBAFormat, THREE.FloatType); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const U = { foe: /^(foe|mob):/.test(id) ? 1 : /^unit:/.test(id) ? .3 : 0, // 1 Gegner, .3 eigener Hauptmann, 0 eigene Mannschaft
     haar: (h => new THREE.Vector3(h.r, h.g, h.b))(az ? az.haar : { r: 1, g: 1, b: 1 }), boneTex: { value: tex }, boneSize: { value: new THREE.Vector2(W, ROWS) } }, F = (a, n) => new THREE.BufferAttribute(a, n);
-  return { id, pos: F(pos, 3), nor: F(nor, 3), col: F(col, 3), bone: F(bi, 2), surf: F(sf, 3), uv: roh && roh.uv ? F(new Float32Array(roh.uv), 2) : null, mix: mixe && mixe.map(l => F(l, 3)), idx: new THREE.BufferAttribute(ix, 1), mat: patch(new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .86, metalness: 0 }, roh && roh.uv ? { map: roh.map, normalMap: roh.normalMap || null, normalScale: roh.normalScale || new THREE.Vector2(1, 1) } : null)), U, false), depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, true), beast: !r.legL, tris: ix.length / 3 };
+  return { id, pos: F(pos, 3), nor: F(nor, 3), col: F(col, 3), bone: F(bi, 2), surf: F(sf, 3), uv: roh && roh.uv ? F(new Float32Array(roh.uv), 2) : null, mix: mixe && mixe.map(l => F(l, 3)), boneTex: tex, idx: new THREE.BufferAttribute(ix, 1), mat: patch(new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .86, metalness: 0 }, roh && roh.uv ? { map: roh.map, normalMap: roh.normalMap || null, normalScale: roh.normalScale || new THREE.Vector2(1, 1) } : null)), U, false), depth: patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U, true), beast: !r.legL, tris: ix.length / 3 };
 }
 const temps = {}; // Vorlagen gelten für alle Spiele; gebaut wird erst bei Bedarf
 // Jede Vorlage gibt es fein (Bild) und sparsam (Schatten, schwache Rechner)
 const pair = (id, name, build, fine) => { if (temps[id]) return temps[id]; const hi = template(name, fine(build), /^(unit|foe):/.test(id) ? 6000 : 3000); hi.lo = template(name, K.low(build), 800); /* Zahl: höchstens so viele Dreiecke bei fertigen Modellen */ hi.lo.lo = hi.lo; return temps[id] = hi; };
 const GUTE = .7, mid = f => K.mid(f, .34); // Güte der Hauptleute und der Mannschaft
 const pick = {
-  captain: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, GUTE)),
+  captain: (key, lvl) => { const id = 'unit:' + key + ':' + lvl, Q = G.GLB && G.GLB.geladen; if (lvl > 1 && !temps[id] && Q && Q['unit:' + key] && !Q[id] && !Q['unit:' + key + ':1']) return temps[id] = pick.captain(key, 1); return pick.eigen(key, lvl); }, // fertiges Modell ohne eigene Stufen: eine Vorlage genügt
+  eigen: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, GUTE)),
   man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => G.GLB && (G.GLB.figur('man:' + cls) || G.GLB.figur('unit:' + cls)) || soldier(cls, rare), mid),
   ally: kind => pair('ally:' + kind, 'ally:' + kind, () => G.M.ally(kind), mid),
   mob: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('mob:' + key + ':' + v, 'mob:' + key, () => G.M.enemy(key, v), mid); },
@@ -249,21 +250,33 @@ G.createCrowd = function ({ scene }) {
     if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if (!ghost && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
   }
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };
-  const tplOf = (S, m, lvl) => S.type === 'ally' ? pick.ally(S.e.kind) : S.type === 'enemy' ? (m.i === 0 ? pick.foe(S.e.key, 0) : pick.mob(S.e.key, m.i)) : m.i === 0 ? pick.captain(S.e.key, lvl) : pick.man(S.parts[m.i % S.parts.length], m.i % 3 === 1);
+  const tplOf = (S, m, lvl) => S.type === 'ally' ? pick.ally(S.e.kind) : S.type === 'enemy' ? (m.i === 0 ? pick.foe(S.e.key, 0) : pick.mob(S.e.key, m.i)) : m.i === 0 ? pick.captain(S.e.key, lvl) : S.eigen && temps[S.eigen] ? temps[S.eigen] : pick.man(S.parts[m.i % S.parts.length], m.i % 3 === 1);
   const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' ? 1.12 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : 1);
 
   // ----- Vorlagen vorab bauen: je Bild etwa 4 ms, damit beim ersten Auftritt nichts stockt -----
   // todo: muss vor der ersten Schlacht stehen, entsteht hinter dem Ladebild. spaeter: höhere Stufen und Fusionen, entstehen danach in Pausen (idle), Gewünschtes (want) zuerst
   const todo = [], spaeter = new Set(); let primed = false, frisch = null;
   function warm(keys) {
-    todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]), dann = (k, l) => { if (!temps['unit:' + k + ':' + l]) spaeter.add(k + ':' + l); };
+    todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]), da = k => !(G.GLB && G.GLB.kommt(k)), /* noch unterwegs: erneuern() baut die Vorlagen nach dem Laden */ KL = G.CLASS_KEYS.filter(da), dann = (k, l) => { if (!temps['unit:' + k + ':' + l] && da(k)) spaeter.add(k + ':' + l); };
     if (keys) for (const k of keys) { if (G.def(k)) { G.parts(k).forEach(c => add(pick.man, c)); add(pick.captain, k, 1); } else if (FOE[k]) { add(pick.foe, k, 0); add(pick.mob, k, 0); if (k === 'pluen') add(pick.mob, k, 1); } else if (ALLY[k]) add(pick.ally, k); }
-    else { G.CLASS_KEYS.forEach(c => add(pick.man, c)); G.CLASS_KEYS.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) { add(pick.foe, k, 0); add(pick.mob, k, 0); } add(pick.mob, 'pluen', 1); G.CLASS_KEYS.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) G.CLASS_KEYS.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
+    else { KL.forEach(c => add(pick.man, c)); KL.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) if (da(k)) { add(pick.foe, k, 0); add(pick.mob, k, 0); } if (da('pluen')) add(pick.mob, 'pluen', 1); KL.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) KL.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
   }
-  let dran = null; const wunsch = [];
+  let dran = null; const wunsch = [], neu = [];
+  // Für `key` ist ein Modell angekommen: alle Vorlagen in Pausen neu bauen, bis dahin gelten die alten
+  function erneuern(key) {
+    const l = [], Q = G.GLB.geladen;
+    if (G.def(key)) { for (const s of [1, 2, 3]) l.push(['unit:' + key + ':' + s, pick.captain, key, s]); if (G.CLASSES[key] || Q['man:' + key]) l.push(['man:' + key, pick.man, key]); if (G.CLASSES[key]) l.push(['man:' + key + ':r', pick.man, key, true]); }
+    else if (ALLY[key]) l.push(['ally:' + key, pick.ally, key]); else if (FOE[key]) for (const v of key === 'pluen' ? [0, 1] : [0]) l.push(['foe:' + key + ':' + v, pick.foe, key, v], ['mob:' + key + ':' + v, pick.mob, key, v]);
+    for (const x of l) if (!neu.some(n => n[0] === x[0])) neu.push(x); for (let i = todo.length - 1; i >= 0; i--) if (todo[i][1] === key) todo.splice(i, 1);
+  }
+  function weg(t) { // alte Vorlage von der Grafikkarte nehmen, sobald sie niemand mehr braucht
+    if (fallen.some(m => m.t === t) || Object.values(temps).includes(t)) return; const b = batches.get(t); if (b) { for (const o of [b.m, b.s]) { root.remove(o); o.geometry.dispose(); o.dispose(); } batches.delete(t); }
+    for (const q of [t, t.lo]) { q.mat.dispose(); q.depth.dispose(); if (q.boneTex) q.boneTex.dispose(); }
+  }
   function want(key, lvl) { const id = key + ':' + lvl; if (!temps['unit:' + id] && !wunsch.includes(id) && id !== dran) wunsch.push(id); }
   // Ein Schritt im Hintergrund: erst die rohe Figur, beim nächsten Mal die fertige Vorlage. false = nichts zu tun
   function idle() {
+    if (!dran && neu.length) { const [id, f, ...a] = neu.shift(), alt = temps[id]; delete temps[id]; try { frisch = f(...a); } catch (e) { if (alt) temps[id] = alt; console.warn('Vorlage ' + id + ':', e); return true; } if (alt && alt !== frisch) weg(alt); return true; }
     if (!dran) { do { dran = wunsch.shift(); if (!dran) { for (dran of spaeter) break; } if (!dran) return false; spaeter.delete(dran); if (temps['unit:' + dran]) dran = null; } while (!dran); const [k, l] = dran.split(':'); if (!K.halb(() => K.mid(() => G.M.unit(k, +l), GUTE))) return true; }
     const [k, l] = dran.split(':'); dran = null; frisch = pick.captain(k, +l); return true;
   }
@@ -280,7 +293,7 @@ G.createCrowd = function ({ scene }) {
   function squad(e, o) {
     const n = countOf(e), x = o.x, z = o.z, lvl = clamp(o.lvl || e.lvl || 1, 1, 3); let S = squads.get(e);
     if (S && S.key !== e.key) { squads.delete(e); S = null; }
-    if (!S) { const type = typeOf(e), kind = type === 'unit' && (G.def(e.key) || {}).kind; S = { e, key: e.key, key2: e.kind, fa: 0, type, parts: type === 'unit' ? G.parts(e.key) : null, role: type === 'enemy' ? (e.key === 'schild' ? 'order' : e.key === 'schuetz' ? 'loose' : 'mob') : type === 'ally' ? (e.kind === 'pavese' ? 'wand' : 'mob') : roleOf(e.key, G.squadSize(e)), melee: type === 'enemy' ? e.key !== 'schuetz' : type === 'ally' || kind === 'melee' || kind === 'leap' || kind === 'support', men: [], face: o.face, seen: 0, was: 0, hot: 0, hp: e.hp, first: true, x, z, moved: 0 }; squads.set(e, S); }
+    if (!S) { const type = typeOf(e), kind = type === 'unit' && (G.def(e.key) || {}).kind; S = { e, key: e.key, key2: e.kind, fa: 0, type, parts: type === 'unit' ? G.parts(e.key) : null, eigen: type === 'unit' && G.parts(e.key).length > 1 ? 'man:' + e.key : '', /* eigene Mannschaft einer Fusion, sonst mischen sich beide Klassen */ role: type === 'enemy' ? (e.key === 'schild' ? 'order' : e.key === 'schuetz' ? 'loose' : 'mob') : type === 'ally' ? (e.kind === 'pavese' ? 'wand' : 'mob') : roleOf(e.key, G.squadSize(e)), melee: type === 'enemy' ? e.key !== 'schuetz' : type === 'ally' || kind === 'melee' || kind === 'leap' || kind === 'support', men: [], face: o.face, seen: 0, was: 0, hot: 0, hp: e.hp, first: true, x, z, moved: 0 }; squads.set(e, S); }
     if (S.type === 'unit' && S.lvl !== lvl) { S.lvl = lvl; S.role = roleOf(e.key, G.squadSize(e)); }
     S.seen = frame; const form0 = form(S.role, n), M = S.men, down = e.down > 0, tint = tintOf(o.tint);
     // Eigene Trupps halten ihre Front und schwenken höchstens etwas ein; nur die Männer drehen sich ganz zum Gegner
@@ -332,7 +345,7 @@ G.createCrowd = function ({ scene }) {
   // Schattenwurf: sparsame Fassung mit Tiefenmaterial zeichnen lassen, danach alles wie vorher (view.js, Truppenschatten)
   const cast = (draw) => { const was = []; for (const o of root.children) { was.push(o, o.visible); o.visible = false; } const on = []; for (const b of batches.values()) if (b.n) { on.push(b, b.s.material); b.s.visible = true; b.s.material = b.t.lo.depth; } if (cart.count) cart.visible = true; draw(); for (let i = 0; i < on.length; i += 2) on[i].s.material = on[i + 1]; for (let i = 0; i < was.length; i += 2) was[i].visible = was[i + 1]; };
   return {
-    cast, group: root, begin, squad, end, warm, want, idle, get wanted() { return wunsch.length + (dran ? 1 : 0); }, get waiting() { return spaeter.size + wunsch.length + (dran ? 1 : 0); }, prime() { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (const k in temps) put(temps[k], z, 1, 1, 1, 0, 0, 0, 0, 0, 0); }, /* jede Vorlage einmal unsichtbar klein: lädt Netze und Shader auf die Karte */ get warming() { return todo.length; }, isSquad: e => G.squadSize(e) > 1,
+    cast, group: root, begin, squad, end, warm, want, erneuern, idle, get neue() { return neu.length; }, get wanted() { return neu.length + wunsch.length + (dran ? 1 : 0); }, get waiting() { return neu.length + spaeter.size + wunsch.length + (dran ? 1 : 0); }, prime() { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (const k in temps) put(temps[k], z, 1, 1, 1, 0, 0, 0, 0, 0, 0); }, /* jede Vorlage einmal unsichtbar klein: lädt Netze und Shader auf die Karte */ get warming() { return todo.length; }, isSquad: e => G.squadSize(e) > 1,
     height: e => CV.man * CV.captain * CAPTAIN * (e.key === 'wolf' ? .9 : 1.25) * (G.ENEMIES[e.key] ? Math.min(1.15, e.scale || 1) : 1),
     get density() { return density; }, set density(v) { v = clamp(+v || 1, .25, 1); if (v === density) return; density = v; for (const S of squads.values()) { S.men.length = 0; S.first = true; } }, // Trupps stellen sich sofort neu auf, ohne Gefallene
     clearFallen() { for (const m of fallen) m.gone = true; },

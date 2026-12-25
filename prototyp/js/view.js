@@ -332,7 +332,7 @@ G.createView = function (canvas, floatLayer) {
   let autoDense = true, denseNow = 'voll'; const DENSE = { voll: 1, mittel: .7, niedrig: .45 };
   function dense(k) { denseNow = k; if (CW) CW.density = DENSE[k]; }
   // Regelt die Stufe nach der wirklichen Last. Laden, Aufbau und Nachschärfen zählen nicht mit: gewertet wird nur, was dauerhaft zu langsam ist. Läuft es wieder flüssig, geht es eine Stufe hinauf.
-  let good = 0, climbs = 0; const laeuft = () => drawn > 300 && !(CW && CW.warming) && !(CW && CW.waiting) && !wait.length && !still.length;
+  let good = 0, climbs = 0; const laeuft = () => drawn > 300 && !(CW && CW.warming) && !(CW && CW.waiting) && !wait.length && !still.length && !tausch.length;
   function quality(dt) {
     if (document.hidden || !autoLevel || !laeuft()) { seen = slow = gsum = 0; return; } if (dt > .25) return; seen++; slow += dt; gsum += post.ms; if (seen < 90) return; const avg = slow / seen, g = gsum / seen; seen = slow = gsum = 0;
     const lag = avg > .024 && document.hasFocus(), heavy = post.tq ? Math.max(g, cpu) > 15 && avg > .019 || lag : avg > .024;
@@ -342,16 +342,17 @@ G.createView = function (canvas, floatLayer) {
 
   // ----- Figuren verwalten -----
   // Halter (Ort, Blickrichtung, Größe) > Modell (Pose, Liegen). Modelle werden nach Gebrauch wiederverwendet.
+  const stand = {}; // zählt hoch, wenn für eine Figur ein neues Modell da ist: Alte wandern dann nicht mehr in den Vorrat
   function take(kind, key, lvl = 1) {
     const id = kind + key + lvl, p = pool[id]; let r = p && p.pop();
     if (!r) r = fassen(id, getModel(kind, key, lvl), key);
-    r.root.visible = true; r.m.position.set(0, 0, 0); r.m.rotation.set(0, 0, 0); scene.add(r.root); return r;
+    r.root.visible = true; r.m.position.set(0, 0, 0); r.m.rotation.set(0, 0, 0); scene.add(r.root); r.stand = stand[id] || 0; return r;
   }
   function fassen(id, m, key) {
     const root = new THREE.Group(), ms = []; root.add(m); m.traverse(o => { if (o.isMesh && !o.material.userData.glow) ms.push(o); }); const r = { id, root, m, ms, own: ms.map(o => o.material), st: '', style: m.userData.style || 'swing', h: m.userData.height || 1.1, bar: m.userData.height || 1.1, fixed: key === 'wall' || key === 'pavese' };
     const j = m.userData.rig; r.man = !!(j && j.legL && j.head && !(G.ENEMIES[key] && G.ENEMIES[key].big)); if (r.man) r.bar = Math.min(r.bar, 1.25); return r; // Menschen: Balken über dem Kopf, nicht über der Waffenspitze
   }
-  const give = r => { if (!r) return; scene.remove(r.root); const p = pool[r.id] || (pool[r.id] = []); if (p.length < 12) p.push(r); };
+  const give = r => { if (!r) return; scene.remove(r.root); if (r.stand !== (stand[r.id] || 0)) return; const p = pool[r.id] || (pool[r.id] = []); if (p.length < 12) p.push(r); };
   const paint = (r, st) => { if (r.st === st) return; r.st = st; for (let i = 0; i < r.ms.length; i++) { const fein = !!G.F && r.own[i] === G.F.bodyMat; if (fein || r.own[i] === K.bodyMat) r.ms[i].material = mat(st, r.id.startsWith('enemy') ? 'f' : 'a', fein); } };
   const tombs = [];
   const newTomb = () => { const t = tombs.pop() || K.make('grabstein', () => { const r = K.node(null, 'root'); K.add(r, 'box', K.PAL.stone, [0, .32, 0], [.46, .62, .13]); K.add(r, 'cyl', K.PAL.stone, [0, .63, 0], [.46, .13, .46], [PI / 2, 0, 0]); K.add(r, 'box', K.PAL.stoneDark, [0, .52, .07], [.05, .32, .02]); K.add(r, 'box', K.PAL.stoneDark, [0, .58, .07], [.2, .05, .02]); K.add(r, 'rock', K.PAL.mud, [0, 0, .25], [.6, .18, .7]); return r; }); t.scale.setScalar(1.2); scene.add(t); return t; };
@@ -536,11 +537,11 @@ G.createView = function (canvas, floatLayer) {
   }
 
   // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert. Ab 400 Pixeln näher heran: Brustbild bis zur Hüfte. Auch Ahnen ('ahne:isolde') -----
-  const cache = {}; let ps = null;
+  const cache = {}, veraltet = new Set(); let ps = null; // veraltet: gilt weiter, bis das neue Bild gemalt ist
   const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) || key.startsWith('ahne:') ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
   // Kleine Bilder von Einheiten kommen aus einer leichteren Fassung, die danach wieder verschwindet: halbe Bauzeit, kein Speicher
   const KLEIN = 160, leicht = (key, px) => px <= KLEIN && artOf(key) === 'unit' && !!(G.F && G.F.mid && G.M && G.M.unit) && !(pool['unit' + key + 1] || []).length, bauLeicht = key => G.F.mid(() => getModel('unit', key, 1), .7);
-  function portrait(key, px = 96) { px = groesse(px); const id = key + px; return cache[id] || (cache[id] = malen(key, px).toDataURL()); }
+  function portrait(key, px = 96) { px = groesse(px); const id = key + px; if (!cache[id] || veraltet.has(id)) { cache[id] = malen(key, px).toDataURL(); veraltet.delete(id); } return cache[id]; }
   function malen(key, px) {
     if (!ps) {
       const sc = new THREE.Scene(), lamp = (c, i, x, y, z) => { const l = new THREE.DirectionalLight(c, i); l.position.set(x, y, z); sc.add(l); return l; };
@@ -565,43 +566,68 @@ G.createView = function (canvas, floatLayer) {
 
   // Arbeit nach und nach: je Bild höchstens ein Schritt (rohe Figur, fertige Figur, malen), danach eine Atempause nach Aufwand.
   // Reihenfolge: Bilder, die die Oberfläche gerade zeigt (wait); dahinter, nur außerhalb der Schlacht, gewünschte Hauptleute, Vorrat an Bildern (still) und übrige Vorlagen
-  const wait = [], still = []; let rest = 0, wunschZeit = 0;
+  const wait = [], still = [], tausch = []; let rest = 0, wunschZeit = 0;
   const neuesBild = (id, key, px, done) => ({ id, key, px, done, stufe: 0 });
   function portraitLater(key, px, done) {
-    px = groesse(px); const id = key + px; if (cache[id]) return done(cache[id]);
+    px = groesse(px); const id = key + px; if (cache[id]) { done(cache[id]); if (!veraltet.has(id)) return; }
     let w = wait.find(x => x.id === id); if (!w) { const i = still.findIndex(x => x.id === id); w = i < 0 ? neuesBild(id, key, px, []) : still.splice(i, 1)[0]; if (px >= 512) wait.splice(wait.findIndex(x => x.px < 512) < 0 ? wait.length : wait.findIndex(x => x.px < 512), 0, w); else wait.push(w); } w.done.push(done); // große Karten vor den kleinen Bildern des Ladens
   }
   function bildSchritt(l) {
     const w = l[0];
     try {
       const F = G.F, bau = () => leicht(w.key, w.px) ? bauLeicht(w.key) : give(take(artOf(w.key), w.key));
-      if (cache[w.id]) { l.shift(); w.done.forEach(f => f(cache[w.id])); return; }
+      if (cache[w.id] && !veraltet.has(w.id)) { l.shift(); w.done.forEach(f => f(cache[w.id])); return; }
       if (w.stufe === 0) { w.stufe = 1; if (F && F.halb && !(pool[artOf(w.key) + w.key + 1] || []).length && !F.halb(() => leicht(w.key, w.px) ? F.mid(() => G.M.unit(w.key, 1), .7) : G.M[artOf(w.key)](w.key))) return; }
       if (w.stufe === 1 && !leicht(w.key, w.px)) { w.stufe = 2; bau(); return; }
-      l.shift(); const src = cache[w.id] = malen(w.key, w.px).toDataURL(); w.done.forEach(f => f(src));
-    } catch (e) { if (l[0] === w) l.shift(); console.warn('Porträt', w.key, e); w.done.forEach(f => f('')); }
+      l.shift(); const src = cache[w.id] = malen(w.key, w.px).toDataURL(); veraltet.delete(w.id); w.done.forEach(f => f(src));
+    } catch (e) { if (l[0] === w) l.shift(); console.warn('Porträt', w.key, e); veraltet.delete(w.id); w.done.forEach(f => f(cache[w.id] || '')); }
   }
   // Hauptleute, die als Nächstes auftreten können: höhere Stufe eigener Trupps und Verschmelzungen, die schon möglich sind
-  function wuensche() { const l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) CW.want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) CW.want(f.key, f.lvl || 1); } }
+  function wuensche() { const want = (k, l) => G.GLB && G.GLB.kommt(k) || CW.want(k, l), l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) want(f.key, f.lvl || 1); } }
   function nebenher() {
     if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
-    if (wait.length) bildSchritt(wait);
+    const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k))); // in der Schlacht nur, was gerade auf dem Feld steht
+    if (tausch.length && i >= 0) tauschen(...tausch.splice(i, 1)[0]);
+    else if (CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
+    else if (wait.length) bildSchritt(wait);
     else if (!ruhig) return;
     else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
     const ms = performance.now() - t0; rest = drawn < 6 ? 0 : wait.length ? Math.min(3, ms / 25 | 0) : Math.min(14, 2 + ms / 4 | 0);
   }
   // Vorrat: die Klassen des Ladens, dann die Ahnen, sonst stockt der erste Segen
-  if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
+  if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) if (!(G.GLB && G.GLB.kommt(k))) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
 
-  // Große Kartenmodelle kommen erst, wenn das Spiel läuft; danach werden große Bilder der Figur neu gemalt
-  if (G.GLB && G.GLB.nachladen) { const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.nachladen(id => { const key = id.split(':')[1]; for (const k in cache) if (k.startsWith(key) && +k.slice(key.length) >= 256) delete cache[k]; for (const k in pool) if (k === 'unit' + key + 1 || k === 'unit' + key + 2 || k === 'unit' + key + 3 || k.startsWith('enemy' + key)) delete pool[k]; }); }, 500); }
+  // ----- Fertige Modelle nach Bedarf (figures-glb.js). Liest den Spielstand nur, Regeln und Netz merken davon nichts -----
+  // Ein Modell ist angekommen: Vorlagen, einzelne Figuren und Bilder dieser Figur erneuern. In der Schlacht nur für Figuren auf dem Feld
+  function tauschen(key, was) {
+    const art = artOf(key), feld = was === 'feld'; if (feld && CW) CW.erneuern(key);
+    for (const l of [1, 2, 3]) { const id = art + key + l; stand[id] = (stand[id] || 0) + 1; delete pool[id]; }
+    for (const [id, v] of views) if (v.r && !v.sq && v.kind === art && v.r.id.replace(/\d+$/, '') === art + key) { give(v.r); dropTomb(v); views.delete(id); }
+    if (art === 'unit') { if (ghost && drag && drag.key === key) { give(ghost); ghost = null; ghostId = ''; } if (chiefs && key === 'speer+glocke') { chiefs.forEach(c => give(c.r)); chiefs = null; } }
+    const ab = feld ? 0 : key.includes('+') ? 128 : 256; for (const id in cache) if (id.startsWith(key) && /^\d+$/.test(id.slice(key.length)) && +id.slice(key.length) >= ab) veraltet.add(id); // kleine Bilder sehen mit dem großen Modell gleich aus
+    for (const i of document.querySelectorAll('img[data-bild]')) { const [k, px] = i.dataset.bild.split(' '); if (k === key && px >= ab) portraitLater(key, +px, src => { if (src) i.src = src; }); }
+    if (feld && G.CLASSES[key] && !cache[key + 128] && ![...wait, ...still].some(w => w.id === key + 128)) still.push(neuesBild(key + 128, key, 128, []));
+  }
+  // Was gebraucht wird, nach Dringlichkeit: 0 steht da, 1 Aufgebot und nächste Welle, 2 mögliche Fusionen, danach Karten und der Rest
+  function bedarf() {
+    const L = G.GLB, karte = S && !S.sandbox, foe = (k, r) => L.hole(k, r, G.squadSize({ key: k }) === 1); // einzelne Große stehen in voller Güte da
+    if (S) {
+      const hat = S.players.map(p => p.bench.filter(Boolean)); for (const u of S.units) hat[u.owner || 0].push(u); if (drag && G.def(drag.key)) L.hole(drag.key, 0);
+      for (const l of hat) { const kl = [...new Set(l.map(u => u.key))]; for (const k of kl) L.hole(k, 0, karte); const e = kl.filter(k => G.CLASSES[k]); if (karte) for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) L.hole(G.fuseKey(e[i], e[j]), 2); }
+      for (const e of S.enemies) foe(e.key, 0);
+      if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) foe(k, w === S.wave ? 1 : 2); }
+    }
+    if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
+    for (const k of L.namen()) if (!k.includes('+')) L.hole(k, 5);
+  }
+  if (G.GLB && G.GLB.hole) { G.GLB.ruhe = () => !S || S.phase !== 'fight'; const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.melden((key, was) => tausch.push([key, was])); bedarf(); setInterval(bedarf, 500); }, 250); }
 
   if (KO) setSide(0, true);
   if (CW && CW.warm) CW.warm(); setLevel(start); const todo0 = Math.max(1, CW ? CW.warming : 1);
   return {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
-    get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return wait.length + still.length + (CW && CW.waiting || 0); },
-    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater,
+    get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return tausch.length + wait.length + still.length + (CW && CW.waiting || 0); },
+    setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
     setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { selbst(); if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },

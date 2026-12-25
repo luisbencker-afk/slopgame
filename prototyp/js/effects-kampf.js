@@ -53,7 +53,7 @@ G.FX_KAMPF = X => {
   // ---------- Anführer ----------
   const alle = (e, sek, dt) => { const u = (uhr.get(e) || 0) + dt; if (u >= sek || !uhr.has(e)) { uhr.set(e, 0); return true; } uhr.set(e, u); return false; }; // alle sek Sekunden einmal
   const RUFT = {
-    leitwolf(e, k, c, y) { const a = PI / 2 - (e.face || 0), mx = e.x + cos(a) * 1.5, mz = e.z + sin(a) * 1.5; E.glow.put(mx, y + 2.3, mz, .5, .4, 1, 0, 0, c, .5); if (!X.calm) for (let i = 0; i < 3; i++) { const w = a + rnd(-.5, .5), v = rnd(1.6, 3.4); part(DUST, mx, y + 2.2, mz, cos(w) * v, rnd(.3, 1.4), sin(w) * v, rnd(.9, 1.6), rnd(.35, .7), -.08, C(0xa8b6c4)); const u = Math.random() * TAU, d = rnd(1, 3.6); part(DUST, e.x + cos(u) * d, y + .15, e.z + sin(u) * d, cos(u) * 1.5, .25, sin(u) * 1.5, 1.3, rnd(.4, .7), 0, C(0x7c8894)); } },
+    leitwolf(e, k, c, y) { const a = PI / 2 - (e.face || 0), mx = e.x + cos(a) * 1.5, mz = e.z + sin(a) * 1.5; E.glow.put(mx, y + 2.3, mz, .3, .25, 1, 0, 0, c, .22); if (!X.calm) for (let i = 0; i < 3; i++) { const w = a + rnd(-.5, .5), v = rnd(1.6, 3.4); part(DUST, mx, y + 2.2, mz, cos(w) * v, rnd(.3, 1.4), sin(w) * v, rnd(.6, 1.1), rnd(.22, .45), -.08, C(0x8e9296)); const u = Math.random() * TAU, d = rnd(1, 3.6); part(DUST, e.x + cos(u) * d, y + .15, e.z + sin(u) * d, cos(u) * 1.5, .25, sin(u) * 1.5, 1.3, rnd(.4, .7), 0, C(0x7c8894)); } },
     koenig(e, k, c, y, dt) {
       const neu = alle(e, .95, dt);
       for (const g of e.graeber || []) {

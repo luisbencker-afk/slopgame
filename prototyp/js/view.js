@@ -583,12 +583,14 @@ G.createView = function (canvas, floatLayer) {
   }
   // Hauptleute, die als Nächstes auftreten können: höhere Stufe eigener Trupps und Verschmelzungen, die schon möglich sind
   function wuensche() { const want = (k, l) => G.GLB && G.GLB.kommt(k) || CW.want(k, l), l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) want(f.key, f.lvl || 1); } }
+  // Das nächste Bild, dessen Modell da ist, nach vorn holen: Ist ein fertiges Modell unterwegs, wird die alte Figur gar nicht erst gemalt
+  function bereit() { const i = wait.findIndex(w => !(G.GLB && G.GLB.kommt && G.GLB.kommt(w.key))); if (i > 0) wait.unshift(wait.splice(i, 1)[0]); return i >= 0; }
   function nebenher() {
     if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
     const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k))); // in der Schlacht nur, was gerade auf dem Feld steht
     if (tausch.length && i >= 0) tauschen(...tausch.splice(i, 1)[0]);
     else if (CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
-    else if (wait.length) bildSchritt(wait);
+    else if (bereit()) bildSchritt(wait);
     else if (!ruhig) return;
     else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
     const ms = performance.now() - t0; rest = drawn < 6 ? 0 : wait.length ? Math.min(3, ms / 25 | 0) : Math.min(14, 2 + ms / 4 | 0);
@@ -616,6 +618,8 @@ G.createView = function (canvas, floatLayer) {
       for (const e of S.enemies) foe(e.key, 0);
       if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) foe(k, w === S.wave ? 1 : 2); }
     }
+    // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
+    for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }
     if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
     for (const k of L.namen()) if (!k.includes('+')) L.hole(k, 5);
   }

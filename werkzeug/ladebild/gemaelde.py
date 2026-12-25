@@ -22,7 +22,7 @@ K=dict(
  walburga=('m-r-james_short-fiction',0.05,0.95,0.015,1.2), namenlos=('fyodor-dostoevsky_the-brothers-karamazov_constance-garnett',0.07,0.92,0.06,1.2),
  ahne=('william-shakespeare_king-john',.08,.95,.12,1.15),
  w_ruhe=('henry-james_the-turn-of-the-screw',.0,.80,.02,.88), w_blut=('bram-stoker_dracula',.10,.92,.04,.85),
- w_nebel=('arthur-conan-doyle_the-hound-of-the-baskervilles',.52,.98,.05,.72), w_flut=('thomas-hardy_the-return-of-the-native',.50,.86,.04,.62))
+ w_nebel=('arthur-conan-doyle_the-hound-of-the-baskervilles',.52,.98,.05,.72), w_flut=('jack-london_the-sea-wolf',.22,.80,.50,.62))
 TON=dict(b=((.55,.34,.14),.20),s=((.34,.42,.54),.30),f=((.62,.11,.06),.30),g=((.14,.50,.47),.33)) # Farbton, Anteil
 WEG=dict(w_ruhe=((.30,.42,.62),.22),w_blut=((.62,.17,.10),.8),w_nebel=((.45,.50,.54),.72),w_flut=((.24,.38,.46),.74))
 def hole(q,n,pfad,datei):

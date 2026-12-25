@@ -102,7 +102,7 @@ G.createGame = function (opts = {}) {
     if (d.kind === 'melee') armor += count('b_ruestung');
     return { hp: Math.round(hp), dmg, block, armor, int: d.int * (eid === 'balduin' ? W.STEIN.INT : 1) / (1 + .04 * count('s_tempo') + .12 * count('f_rinde')), range: (d.range + (d.kind === 'ranged' ? .5 * count('s_reichweite') : 0)) * (d.kind === 'ranged' && S.weg === 'w_nebel' ? G.WEG.NEBEL.SICHT : 1), kind: d.kind };
   };
-  S.makeUnit = (key, lvl = 1, owner = S.cur) => ({ id: nid++, key, lvl, owner, unit: 1, c: -1, r: -1, x: 0, z: 0, alive: true, hp: 1, maxHp: 1, done: 0, total: 0 });
+  S.makeUnit = (key, lvl = 1, owner = S.cur) => ({ id: nid++, key, lvl, owner, unit: 1, c: -1, r: -1, x: 0, z: 0, alive: true, hp: 1, maxHp: 1, done: 0, fing: 0, half: 0, total: 0 });
   // Reichweite am Platz: Gelände, dazu Isoldes ein Meter
   const reachAt = (range, c, r) => range * (G.terrainAt(c, r).range + (has('isolde_u') ? T.RANGE_PER_M : 0));
   S.rangeAt = (key, lvl, c, r) => G.canPlace(c, r) ? reachAt(S.stats({ key, lvl }).range, c, r) : 0;
@@ -215,6 +215,8 @@ G.createGame = function (opts = {}) {
   const stun = (e, t) => { e.stun = Math.max(e.stun, e.big ? t * 0.35 : t); };
   const slow = (e, f, t) => { e.slowF = e.slow > 0 ? Math.min(e.slowF, f) : f; e.slow = Math.max(e.slow, t); };
 
+  // Nur für die Auswertung, ohne Einfluss auf den Kampf: u.fing = abgefangener Schaden, u.half = Heilung und Schaden, den andere dank u mehr machen
+  const helfer = (w, u, n) => { if (w && w.unit && w !== u && n > 0) w.half += n; };
   const HONEY = 0.5; // Anteil, den jeder Mitverklebte erleidet; geteilter Schaden wird nicht noch einmal geteilt
   function hit(e, amount, src, o = {}) {
     if (!e.alive || amount <= 0 || e.entsteht > 0) return;
@@ -229,6 +231,7 @@ G.createGame = function (opts = {}) {
     }
     const real = Math.min(e.hp, amount);
     if (src) { src.done += real; if (!src.unit && src.owner) src.owner.done += real; }
+    { const w = src && (src.unit ? src : src.owner); if (w && w.unit) { if (src.unit && w.haste > 0 && w.hasteF > 1) helfer(w.hasteVon, w, real * (1 - 1 / w.hasteF)); if (e.lit > 0) helfer(e.litVon, w, real * (1 - 1 / (1 + e.litF))); if (e.mark > 0) helfer(e.markVon, w, real * (1 - 1 / 1.35)); } }
     e.hp -= amount; e.flash = 0.12;
     if (!o.dot && has('mechthild_a') && rng() < 0.3) burn(e, 7 + S.wave * 1.5, 3, src);
     if (!o.dot && src) { const w = src.unit ? src : src.owner; if (w && w.unit) element(w, e); }
@@ -274,7 +277,8 @@ G.createGame = function (opts = {}) {
 
   function hurt(u, amount, e) {
     if (!u.alive) return; if (S.zonen.length) amount *= KAMPF.schutz(u);
-    if (!u.unit) { u.hp -= Math.max(1, amount - (u.armor || 0)); u.flash = 0.1; if (e) KAMPF.traf(u, amount, e); if (u.hp <= 0) { u.alive = false; fx('puff', { x: u.x, z: u.z, color: 0xb8b2a0 }); } return; }
+    const roh = amount;
+    if (!u.unit) { if (u.owner && u.owner.unit) u.owner.fing += Math.min(roh, Math.max(0, u.hp) + (u.armor || 0)); u.hp -= Math.max(1, amount - (u.armor || 0)); u.flash = 0.1; if (e) KAMPF.traf(u, amount, e); if (u.hp <= 0) { u.alive = false; fx('puff', { x: u.x, z: u.z, color: 0xb8b2a0 }); } return; }
     if (u.inv > 0 || u.dying > 0) return;
     if (u.s.kind === 'leap' && rng() < 0.5) { fx('miss', { x: u.x, z: u.z }); return; }
     const a = ACT[u.key];
@@ -283,7 +287,7 @@ G.createGame = function (opts = {}) {
     amount = Math.max(amount * 0.2, amount - armor);
     if (S.allies.some(w => w.alive && w.kind === 'pavese' && P(u) > P(w) - 0.2 && dist(w, u) < 3.2)) amount *= 0.5;
     if (u.guard > 0) amount *= .5;
-    u.hp -= amount; u.flash = 0.1;
+    u.fing += Math.max(0, roh - amount) + Math.min(amount, Math.max(0, u.hp)); u.hp -= amount; u.flash = 0.1;
     if (a.hurt) a.hurt(u, amount, e); if (e) KAMPF.traf(u, amount, e);
     if (e && oath(u.owner, 'balduin')) { // Dornen, und nach je einem Viertel verlorenen Lebens ein Beben
       const W = G.SCHWUR.STEIN; if (!e.range) hit(e, amount * W.BACK, u, { dot: 1, shared: 1 }); u.wut += amount;
@@ -308,7 +312,7 @@ G.createGame = function (opts = {}) {
     if (has('walburga_a')) S.units.forEach(n => { if (n.alive && n !== u && dist(n, u) < 3) heal(n, n.maxHp * 0.5); });
     if (has('duo_grab') && !u.used.grab) { u.used.grab = 1; for (const s of [-.35, .35]) summon('skel', u.x, u.z + s, 120 * Math.pow(C.LVL_MULT, u.lvl - 1), 16 * Math.pow(C.LVL_MULT, u.lvl - 1), u); }
   }
-  function heal(u, a) { if (!u.alive || u.hp >= u.maxHp || u.dying > 0) return; u.hp = Math.min(u.maxHp, u.hp + a); fx('heal', { x: u.x, z: u.z }); }
+  function heal(u, a, von) { if (!u.alive || u.hp >= u.maxHp || u.dying > 0) return; if (von && von.unit) von.half += Math.min(a, u.maxHp - u.hp); u.hp = Math.min(u.maxHp, u.hp + a); fx('heal', { x: u.x, z: u.z }); }
   function summon(kind, x, z, hp, dmg, owner, o = {}) {
     if (has('walburga_k')) { hp *= 1.8; dmg *= 1.8; }
     const a = { id: nid++, kind, x: clamp(x, .3, C.W - 1.2), z: clamp(z, .3, C.H - .3), hp, maxHp: hp, dmg, owner, alive: true, eng: 0, block: 1, spd: 1.3, int: 1, cd: 0.3, ttl: 25, scale: 1, done: 0, ...o };
@@ -333,7 +337,7 @@ G.createGame = function (opts = {}) {
     assa: { act: (u, t) => { melee(u, t, u.fresh ? 2 : 1); u.fresh = 0; } },
     speer: { act: (u, t) => spear(u, t) },
     alch: { act: (u, t) => shoot(u, t, 0xe2642a, () => boom(u, t, 2, dmgOf(u, t), u.s.dmg * .35), 1.6) },
-    glocke: { act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0xd9c98a }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) { heal(n, u.s.dmg * 1.2); n.hasteF = n.haste > 0 ? Math.max(n.hasteF, 1.1 + .12 * u.lvl) : 1.1 + .12 * u.lvl; n.haste = 3.2; } }); } },
+    glocke: { act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0xd9c98a }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) { heal(n, u.s.dmg * 1.2, u); n.hasteVon = u; n.hasteF = n.haste > 0 ? Math.max(n.hasteF, 1.1 + .12 * u.lvl) : 1.1 + .12 * u.lvl; n.haste = 3.2; } }); } },
     imker: { act: (u, t) => { fx('swarm', { x: u.x, z: u.z, x2: t.x, z2: t.z }); later(.4, () => { if (t.alive) bees(t, u.s.dmg, u); }); } },
     toten: {
       act: (u, t) => melee(u, t), corpseR: 6.5,
@@ -380,7 +384,7 @@ G.createGame = function (opts = {}) {
         if (seen.length > 2) proc(u, seen.length + 'er-Klang');
       }),
     },
-    'bogen+imker': { act: (u, t) => shoot(u, t, 0xe0b040, () => { if (!t.alive) return; if (!(t.mark > 0)) proc(u, 'Markiert'); t.mark = 5; bees(t, u.s.dmg * .3, u); S.enemies.forEach(e => { if (e !== t && e.alive && e.bees && e.bees.length && dist(e, t) < 5) { bees(t, e.bees[0].dps * .5, e.bees[0].src); fx('swarm', { x: e.x, z: e.z, x2: t.x, z2: t.z }); } }); hit(t, dmgOf(u, t), u, { shot: 1 }); }) },
+    'bogen+imker': { act: (u, t) => shoot(u, t, 0xe0b040, () => { if (!t.alive) return; if (!(t.mark > 0)) proc(u, 'Markiert'); t.mark = 5; t.markVon = u; bees(t, u.s.dmg * .3, u); S.enemies.forEach(e => { if (e !== t && e.alive && e.bees && e.bees.length && dist(e, t) < 5) { bees(t, e.bees[0].dps * .5, e.bees[0].src); fx('swarm', { x: e.x, z: e.z, x2: t.x, z2: t.z }); } }); hit(t, dmgOf(u, t), u, { shot: 1 }); }) },
     'bogen+toten': {
       soul: u => { u.souls = Math.min(6 + u.lvl * 2, u.souls + 4); },
       act: (u, t) => { shoot(u, t, 0xd9cfae, () => hit(t, dmgOf(u, t), u, { shot: 1 })); if (u.souls) { proc(u, u.souls + ' Seelen'); for (let i = 0; i < u.souls; i++) later(i * .07, () => { const l = foes(u, u.s.range + 2), e = l[i % l.length]; if (e) shoot(u, e, 0x9fe0cf, () => hit(e, u.s.dmg * .7, u), 1.4); }); u.souls = 0; } },
@@ -399,7 +403,7 @@ G.createGame = function (opts = {}) {
       act: (u, t) => { const seen = []; let cur = u, n = t; for (let i = 0; i < 6 && n; i++) { fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; n = near(foes(cur, 3.4, e => !seen.includes(e)), cur); } if (seen.length > 1) proc(u, 'Kettenblitz'); seen.forEach((e, i) => { hit(e, dmgOf(u, e) * Math.pow(.92, i), u); stun(e, .25); }); },
     },
     'speer+glocke': {
-      act: u => { const row = S.units.filter(n => n !== u && n.alive && sameRow(n, u) && n.s.kind !== 'support'); let k = 0; for (const n of row) { heal(n, u.s.dmg * .6); const t = n.s.kind === 'leap' ? (n.tgt && n.tgt.alive && dist(n, n.tgt) < 2.4 ? n.tgt : null) : target(n); if (t) { ACT[n.key].act(n, t); k++; } } const t = near(foes(u, u.s.range, e => !e.fly), u); if (t) spear(u, t, 1.4); if (k) proc(u, 'Angriff!'); fx('row', { x: u.x, z: u.z }); },
+      act: u => { const row = S.units.filter(n => n !== u && n.alive && sameRow(n, u) && n.s.kind !== 'support'); let k = 0; for (const n of row) { heal(n, u.s.dmg * .6, u); const t = n.s.kind === 'leap' ? (n.tgt && n.tgt.alive && dist(n, n.tgt) < 2.4 ? n.tgt : null) : target(n); if (t) { ACT[n.key].act(n, t); k++; } } const t = near(foes(u, u.s.range, e => !e.fly), u); if (t) spear(u, t, 1.4); if (k) proc(u, 'Angriff!'); fx('row', { x: u.x, z: u.z }); },
     },
     'speer+imker': {
       act: (u, t) => { spear(u, t); const l = foes(t, 2.7).slice(0, 4 + u.lvl); if (l.length > 1) { const free = l.filter(e => !e.honey); if (free.length) proc(u, l.length + ' verklebt'); const id = (l.find(e => e.honey) || {}).honey || nid++; l.forEach(e => { e.honey = id; e.honeyT = 5; }); } l.forEach(e => slow(e, .45, 5)); },
@@ -416,7 +420,7 @@ G.createGame = function (opts = {}) {
     },
     'glocke+imker': { act: u => { const l = foes(u, u.s.range).sort((a, b) => (a.bees ? a.bees.length : 0) - (b.bees ? b.bees.length : 0)).slice(0, 3); if (!l.length) return; proc(u, 'Crescendo'); fx('ring', { x: u.x, z: u.z, r: 1.5, color: 0xe0b040 }); l.forEach(t => { fx('swarm', { x: u.x, z: u.z, x2: t.x, z2: t.z }); later(.4, () => { if (t.alive) bees(t, u.s.dmg, u); }); }); } },
     'glocke+toten': {
-      act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0x9fe0cf }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) heal(n, u.s.dmg * 1.6); }); foes(u, u.s.range).forEach(e => hit(e, u.s.dmg, u)); },
+      act: u => { fx('ring', { x: u.x, z: u.z, r: u.s.range, color: 0x9fe0cf }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) heal(n, u.s.dmg * 1.6, u); }); foes(u, u.s.range).forEach(e => hit(e, u.s.dmg, u)); },
       tick: (u, dt) => { u.store += dt; if (u.store < 12) return; const l = S.units.filter(n => !n.alive && !n.grave); if (!l.length) return; u.store = 0; proc(u, 'Das Geläut ruft'); l.forEach(n => { n.alive = true; n.hp = n.maxHp * .6; n.temp = 8; n.x = n.c + HALF; n.z = n.r + HALF; n.tgt = null; n.cd = .3; n.out = false; fx('ring', { x: n.x, z: n.z, r: 1, color: 0x9fe0cf }); }); },
     },
     'imker+toten': {
@@ -490,7 +494,7 @@ G.createGame = function (opts = {}) {
     if (S.phase !== 'prep') return false;
     if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
     snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; KAMPF.start();
-    S.units.forEach(u => { u.done = 0; reset(u); });
+    S.units.forEach(u => { u.done = u.fing = u.half = 0; u.hasteVon = null; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); });
     queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
     (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => {
@@ -611,7 +615,7 @@ G.createGame = function (opts = {}) {
       e.alive = false; e.gone = true;
       if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 2; { const g = homeOf(e.side), p = out(g, 1); fx('proc', { x: p.x, z: p.z, text: 'Das Tor hält!' }); } }
       if (e.nacht && S.gateT > 0) { let p = null; for (let m = 7; m > 2 && !(p && !G.blocked(p.x | 0, p.z | 0)); m--) p = out(homeOf(e.side), m); e.alive = true; e.gone = false; e.x = p.x; e.z = p.z; return; } // das Tor hält und wirft ihn zurück, vorbei kommt er nicht
-      if (!(S.gateT > 0)) { S.castle = Math.max(0, S.castle - e.siege); S.leaked += e.siege; fx('castle', { x: G.KOOP ? e.x : undefined, z: e.z, n: e.siege, side: e.side }); }
+      if (!(S.gateT > 0)) { S.castle = Math.max(0, S.castle - e.siege); S.leaked += e.siege; fx('castle', { x: G.KOOP ? e.x : undefined, z: e.z, n: e.siege, side: e.side, key: e.key }); }
     }
   }
   // Trupps und Wälle sind fest: Wer anstößt, bleibt an der Vorderkante stehen und greift an (e.bump)
@@ -665,15 +669,19 @@ G.createGame = function (opts = {}) {
   function end(res) {
     timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = []; KAMPF.leeren(); const weg = S.weg; S.weg = S.fund = null;
     S.units.forEach(u => u.total += u.done);
-    S.lastReport = S.units.map(u => ({ owner: u.owner, key: u.key, lvl: u.lvl, done: Math.round(u.done), fell: !u.alive })).sort((a, b) => b.done - a.done);
+    S.lastReport = S.units.map(u => ({ owner: u.owner, key: u.key, lvl: u.lvl, done: Math.round(u.done), fing: Math.round(u.fing), half: Math.round(u.half), fell: !u.alive })).sort((a, b) => b.done - a.done);
     S.units.forEach(reset);
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }
     if (S.wave === C.WAVES && !S.endless) { S.phase = 'won'; return; } if (S.nacht === 1) { S.nacht = 2; S.phase = 'won'; return; }
     advance(weg);
   }
+  // Was der Spieler am Zug nach dieser Welle sicher bekommt, als [Name, Gold]. Anzeige und Auszahlung nutzen dieselbe Liste
+  S.einkommen = (weg = S.weg) => [['Grundsold', S.schwur === 'knut' ? 0 : C.income(S.wave)], [G.CURSES.f_eile.name, 4 * count('f_eile')], [has('knut_a') ? G.BLESSINGS.knut_a.name : '', has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0], [G.BOONS.s_sold.name, count('s_sold')], [G.WEGE.w_blut.name, weg === 'w_blut' ? G.WEG.BLUT.GOLD : 0]].filter(x => x[1]);
+  // Nach der letzten Welle folgt der Sieg und keine Auszahlung
+  S.zahltag = () => !S.sandbox && S.nacht !== 1 && (S.wave !== C.WAVES || S.endless);
   function advance(weg) {
-    each(() => { S.earned = (S.schwur === 'knut' ? 0 : C.income(S.wave)) + 4 * count('f_eile') + (has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0) + count('s_sold') + (weg === 'w_blut' ? G.WEG.BLUT.GOLD : 0); S.gold += S.earned; const p = S.players[S.cur]; S.earned += p.sold; p.sold = 0; });
+    each(() => { S.earned = S.einkommen(weg || null).reduce((a, x) => a + x[1], 0); S.gold += S.earned; const p = S.players[S.cur]; S.earned += p.sold; p.sold = 0; });
     S.wave++; if (weg === 'w_blut') { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); S.fund = G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; S.addBlessing(S.fund); }
     S.phase = 'bless'; S.offers = S.rollBlessings(); each(() => S.rollShop(true));
   }
@@ -724,6 +732,19 @@ G.createGame = function (opts = {}) {
   S.gabelung = done => { const r = G.mulberry(S.trail * 17 + 8231), l = Object.keys(G.WEGE), o = []; while (l.length) o.push(l.splice((r() * l.length) | 0, 1)[0]); const i = G.WEG.NACH.indexOf(done); return i === 0 ? [o[0], o[1]] : i === 1 ? [o[2], o[3]] : [o[(r() * 2) | 0], o[2 + ((r() * 2) | 0)]]; };
   // Wellen bis zum nächsten sicheren Geisterbesuch, 1 = nach dieser Welle, 0 = keiner mehr
   S.nextGhost = () => { if (S.endless && S.wave > C.WAVES) return C.ENDLESS.BOSS - (S.wave - C.WAVES) % C.ENDLESS.BOSS; const w = C.GHOST_WAVES.find(x => x >= S.wave); return w ? w - S.wave + 1 : 0; };
+  // Was eine Beute oder ein Handel jetzt ändern würde, als { was, von, auf, u, mehr }. Rechnet nur und ändert nichts; null, wenn es nichts zu vergleichen gibt
+  S.wirkung = id => {
+    const k = id.split(':')[0], mein = owned().filter(mineNow), probe = f => { S.blessings.push(id); try { return f(); } finally { S.blessings.pop(); } }, summe = () => S.einkommen().reduce((a, x) => a + x[1], 0);
+    if (k === 'b_gold' || k === 's_gold' || k === 'f_tor') return { was: 'Gold', von: S.gold, auf: S.gold + { b_gold: 4, s_gold: 8, f_tor: 18 }[k] };
+    if (k === 'b_burg' || k === 's_burg') return { was: 'Burgleben', von: Math.ceil(S.castle), auf: Math.ceil(Math.min(S.castleMax, S.castle + (k === 'b_burg' ? 8 : 18))) };
+    if (k === 'b_wurf') return { was: 'Freie Würfe', von: S.freeRolls, auf: S.freeRolls + 2 };
+    if (k === 'b_trupp') return S.bench.includes(null) ? { was: 'Trupps in der Reserve', von: S.bench.filter(Boolean).length, auf: S.bench.filter(Boolean).length + 1 } : { was: 'Reserve voll, Gold', von: S.gold, auf: S.gold + C.UNIT_COST };
+    if (k === 's_sold' || k === 'f_eile') return { was: 'Sold je Welle', von: summe(), auf: probe(summe) };
+    if (k === 'f_schar') return { was: 'Trupps auf dem Feld', von: S.cap(), auf: probe(S.cap) };
+    if (k === 's_drill') { const l = recruits().filter(mineNow); return l.length ? { was: 'Stufe', von: 1, auf: 2, u: l[0], mehr: l.length - 1, los: 1 } : null; }
+    const [feld, was] = { b_leben: ['hp', 'Leben'], s_leben: ['hp', 'Leben'], f_klauen: ['hp', 'Leben'], b_schaden: ['dmg', 'Schaden'], s_schaden: ['dmg', 'Schaden'], f_blut: ['dmg', 'Schaden'], b_ruestung: ['armor', 'Rüstung'], s_reichweite: ['range', 'Reichweite'], s_tempo: ['int', 'Sekunden je Angriff'], f_rinde: ['int', 'Sekunden je Angriff'] }[k] || []; if (!feld) return null;
+    const l = mein.map(u => ({ u, von: S.stats(u)[feld] })); probe(() => l.forEach(x => { x.auf = S.stats(x.u)[feld]; })); const t = l.filter(x => x.auf !== x.von).sort((a, b) => Math.abs(b.auf - b.von) - Math.abs(a.auf - a.von)); return t.length ? { was, von: t[0].von, auf: t[0].auf, u: t[0].u, mehr: t.length - 1 } : null;
+  };
   const known = id => G.WEGE[id] ? true : id === 'ahne' ? !!S.ancestor : !!(G.BLESSINGS[id] || G.BOONS[id.split(':')[0]] || G.CURSES[id]);
   // Einmalige Belohnungen wirken sofort und tauchen nicht in S.blessings auf
   const ONCE = {

@@ -14,9 +14,9 @@ G.ACTS_NEU = X => {
   const root = (e, t) => { if (e.fly) return; e.root = Math.max(e.root || 0, tire(e, e.big ? t * .4 : t)); };
   const lure = (e, to, t) => { if (e.big || e.conf > 0) return false; e.lure = Math.max(e.lure || 0, tire(e, t)); e.lureTo = to; e.tgt = null; return true; };
   const sleep = (e, t) => { if (e.big) return false; e.sleep = Math.max(e.sleep || 0, tire(e, t)); e.tgt = null; return true; };
-  const lit = (e, f, t = 2) => { e.litF = e.lit > 0 ? Math.max(e.litF, f) : f; e.lit = Math.max(e.lit || 0, t); };
+  const lit = (e, f, t = 2, u) => { if (u) e.litVon = u; e.litF = e.lit > 0 ? Math.max(e.litF, f) : f; e.lit = Math.max(e.lit || 0, t); };
   const glow = u => (.1 + .04 * u.lvl) * dark();
-  const speed = (n, f, t) => { n.hasteF = n.haste > 0 ? Math.max(n.hasteF, f) : f; n.haste = Math.max(n.haste, t); };
+  const speed = (n, f, t, u) => { n.hasteVon = u; n.hasteF = n.haste > 0 ? Math.max(n.hasteF, f) : f; n.haste = Math.max(n.haste, t); };
 
   // ---------- Fallen ----------
   // Stützpunkte auf den Wegen, damit Fallen dort liegen, wo Gegner laufen
@@ -49,7 +49,7 @@ G.ACTS_NEU = X => {
   function fire(t, e) {
     const u = t.owner; t.uses--; if (t.uses <= 0) { t.sprung = .001; t.ttl = Math.min(t.ttl, 1.2); } else t.click = .4;
     GO[t.kind](t, u, e || near(foes(t, 2.5, walk), t) || t);
-    for (const n of S.units) if (n.alive && n.key === 'glocke+falle') { proc(n, 'Schellenklang'); fx('ring', { x: t.x, z: t.z, r: 1.4, color: 0xd9c98a }); S.units.forEach(w => { if (!w.alive) return; speed(w, 1.22 + .08 * n.lvl, 2.6); heal(w, n.s.dmg * .55); }); }
+    for (const n of S.units) if (n.alive && n.key === 'glocke+falle') { proc(n, 'Schellenklang'); fx('ring', { x: t.x, z: t.z, r: 1.4, color: 0xd9c98a }); S.units.forEach(w => { if (!w.alive) return; speed(w, 1.22 + .08 * n.lvl, 2.6, n); heal(w, n.s.dmg * .55, n); }); }
   }
   function step(dt) {
     for (const t of S.traps) {
@@ -62,7 +62,7 @@ G.ACTS_NEU = X => {
     }
     S.traps = S.traps.filter(t => t.alive);
   }
-  const burstMotes = (e, u) => { const n = e.motes || 0; e.motes = 0; if (!n) return; proc(u, 'Funkenregen'); fx('blast', { x: e.x, z: e.z, r: 2, color: 0xd6e27a }); foes(e, 2).forEach(x => { hit(x, u.s.dmg * .62 * n, u, { dot: 1 }); lit(x, .1 * dark(), 1.5); }); };
+  const burstMotes = (e, u) => { const n = e.motes || 0; e.motes = 0; if (!n) return; proc(u, 'Funkenregen'); fx('blast', { x: e.x, z: e.z, r: 2, color: 0xd6e27a }); foes(e, 2).forEach(x => { hit(x, u.s.dmg * .62 * n, u, { dot: 1 }); lit(x, .1 * dark(), 1.5, u); }); };
   const die = (e, src) => {
     if (e.motes && e.moteSrc) burstMotes(e, e.moteSrc);
     if (e.dance && e.dance.alive !== false) reel(e.dance, e);
@@ -76,7 +76,7 @@ G.ACTS_NEU = X => {
     floete: {
       act: u => { const l = foes(u, u.s.range, e => !e.big && !(e.lure > 0)).sort((a, b) => P(b) - P(a)).slice(0, 2 + u.lvl); fx('notes', { x: u.x, z: u.z, r: u.s.range, color: RED }); l.forEach(e => { if (lure(e, u, 1.5)) { fx('rats', { x: u.x, z: u.z, x2: e.x, z2: e.z }); later(.4, () => hit(e, u.s.dmg * 1.6, u)); } }); if (l.length) proc(u, 'Mir nach!'); else { const e = near(foes(u, u.s.range), u); if (e) { fx('rats', { x: u.x, z: u.z, x2: e.x, z2: e.z }); later(.4, () => hit(e, u.s.dmg * 2, u)); } } },
     },
-    licht: { act: u => { fx('shine', { x: u.x, z: u.z, r: u.s.range, color: LIGHT }); foes(u, u.s.range).forEach(e => { lit(e, glow(u)); hit(e, u.s.dmg * dark(), u, { dot: 1 }); }); if (night()) proc(u); } },
+    licht: { act: u => { fx('shine', { x: u.x, z: u.z, r: u.s.range, color: LIGHT }); foes(u, u.s.range).forEach(e => { lit(e, glow(u), 2, u); hit(e, u.s.dmg * dark(), u, { dot: 1 }); }); if (night()) proc(u); } },
 
     'wache+falle': { act: (u, t) => { melee(u, t); if (++u.n % 4) return; proc(u, 'Eingebrochen!'); fx('blast', { x: t.x, z: t.z, r: 1.8, color: 0x7a624a, dirt: 1 }); put(u, 'grube', t.x, t.z, { ttl: 2.6, wait: 0 }); } },
     'bogen+falle': { start: u => sow(u, 'draht', 1 + u.lvl, { uses: 99 }), act: (u, t) => { shoot(u, t, 0xd9cfae, () => hit(t, dmgOf(u, t), u, { shot: 1 })); if (++u.n % 5 === 0) lay(u, 'draht', 1 + u.lvl, { uses: 99 }); } },
@@ -98,28 +98,28 @@ G.ACTS_NEU = X => {
       act: (u, t) => { fx('thrust', { x: u.x, z: u.z, x2: t.x, z2: t.z, len: u.s.range }); lineFoes(u, t, u.s.range + .2, .9).forEach(e => hit(e, dmgOf(u, e) * (e.big ? 1.8 : e.jig > S.time ? 1.6 : 1), u)); },
     },
     'alch+floete': { act: (u, t) => shoot(u, t, 0xb06a8c, () => { const l = foes(t, 2.4), p = { x: t.x, z: t.z }; fx('smoke', { x: p.x, z: p.z, r: 2.4, color: 0xb06a8c }); l.forEach(e => hit(e, dmgOf(u, e) * .8, u)); if (l.filter(e => e.alive && sleep(e, 2.6)).length) proc(u, 'Eingeschlafen'); }, 1.6) },
-    'glocke+floete': { hurt: u => { if (u.n > 1) { u.n = (u.n / 2) | 0; fx('miss', { x: u.x, z: u.z }); } }, act: u => { u.n = Math.min(10, u.n + 1); if (u.n === 4 || u.n === 10) proc(u, u.n > 9 ? 'Fortissimo!' : 'Crescendo'); const f = 1.12 + u.n * (.035 + .01 * u.lvl); fx('notes', { x: u.x, z: u.z, r: u.s.range, color: LIGHT }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) { speed(n, f, 2.1); heal(n, u.s.dmg * .5); } }); } },
+    'glocke+floete': { hurt: u => { if (u.n > 1) { u.n = (u.n / 2) | 0; fx('miss', { x: u.x, z: u.z }); } }, act: u => { u.n = Math.min(10, u.n + 1); if (u.n === 4 || u.n === 10) proc(u, u.n > 9 ? 'Fortissimo!' : 'Crescendo'); const f = 1.12 + u.n * (.035 + .01 * u.lvl); fx('notes', { x: u.x, z: u.z, r: u.s.range, color: LIGHT }); S.units.forEach(n => { if (n.alive && dist(n, u) <= u.s.range) { speed(n, f, 2.1, u); heal(n, u.s.dmg * .5, u); } }); } },
     'imker+floete': { act: (u, t) => { fx('rats', { x: u.x, z: u.z, x2: t.x, z2: t.z, n: 2 }); later(.45, () => { const l = foes(t, 2.2, walk); if (!l.length && t.alive) l.push(t); let k = 0; l.forEach(e => { if (e.armor > -6) { e.armor -= 1 + u.lvl * .5; k++; } bees(e, u.s.dmg * .6, u, 3, 2); hit(e, dmgOf(u, e), u); }); if (k) proc(u, 'Rüstung zernagt'); }); } },
     'toten+floete': { act: (u, t) => { melee(u, t); t.dance = u; }, corpseR: 6.5, corpse: (u, e) => { if (e.fly || e.dance === u) return; reel(u, e); return true; } },
 
     'wache+licht': {
-      tick: (u, dt) => { const a0 = u.beam || 0, a = u.beam = a0 + dt * 1.5; for (const e of S.enemies) { if (!e.alive || u.used['b' + e.id] > S.time) continue; const d = dist(e, u); if (d > 8 || d < .3) continue; const w = Math.atan2(e.z - u.z, e.x - u.x) - a, q = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); if (q * d > .8) continue; u.used['b' + e.id] = S.time + 2.5; proc(u, 'Geblendet'); fx('flash', { x: e.x, z: e.z, color: LIGHT }); stun(e, .8 * dark()); lit(e, glow(u), 2.5); hit(e, u.s.dmg * .8, u, { dot: 1 }); } },
+      tick: (u, dt) => { const a0 = u.beam || 0, a = u.beam = a0 + dt * 1.5; for (const e of S.enemies) { if (!e.alive || u.used['b' + e.id] > S.time) continue; const d = dist(e, u); if (d > 8 || d < .3) continue; const w = Math.atan2(e.z - u.z, e.x - u.x) - a, q = Math.abs(Math.atan2(Math.sin(w), Math.cos(w))); if (q * d > .8) continue; u.used['b' + e.id] = S.time + 2.5; proc(u, 'Geblendet'); fx('flash', { x: e.x, z: e.z, color: LIGHT }); stun(e, .8 * dark()); lit(e, glow(u), 2.5, u); hit(e, u.s.dmg * .8, u, { dot: 1 }); } },
       act: (u, t) => melee(u, t),
     },
-    'bogen+licht': { act: (u, t) => { shoot(u, t, 0xe8dcae, () => { hit(t, dmgOf(u, t), u, { shot: 1 }); lit(t, .1 * dark(), 1.5); }); if (++u.n % (night() ? 3 : 6) === 0) { proc(u, 'Sternschnuppe'); const p = { x: t.x, z: t.z }; fx('star', p); later(.55, () => { fx('blast', { x: p.x, z: p.z, r: 2.4, color: LIGHT, big: 1 }); foes(p, 2.4).forEach(e => { hit(e, u.s.dmg * 2.4, u); lit(e, glow(u), 2); }); }); } } },
-    'assa+licht': { pref: e => (e.lit > 0 ? 8 : 0) - e.hp / 200, act: (u, t) => { const b = t.lit > 0; if (b) proc(u, 'Aufgeflackert'); melee(u, t, b ? 2 : 1); fx('flash', { x: t.x, z: t.z, color: 0x9fd0ff }); foes(t, 2).forEach(e => lit(e, glow(u) * .7, 3)); u.tgt = null; u.cd = u.s.int; } },
-    'speer+licht': { act: (u, t) => { const m = dist(u, t) || 1, R = u.s.range + 2, l = lineFoes(u, t, R, .9); if (l.length > 1) proc(u, l.length + ' versengt'); else proc(u); fx('beam', { x: u.x, z: u.z, x2: u.x + (t.x - u.x) / m * R, z2: u.z + (t.z - u.z) / m * R, color: LIGHT }); l.forEach(e => { hit(e, dmgOf(u, e), u); burn(e, u.s.dmg * .3 * dark(), 2.5, u); lit(e, .1 * dark(), 1.5); }); } },
-    'alch+licht': { act: (u, t) => shoot(u, t, 0xe2642a, () => { const p = { x: t.x, z: t.z }, col = [0xe2642a, 0x7fb4e0, 0xd6e27a, 0xc46ab0, LIGHT]; proc(u, 'Bunt!'); fx('firework', { x: p.x, z: p.z, r: 2, color: LIGHT }); foes(p, 1.8).forEach(e => hit(e, dmgOf(u, e), u)); for (let i = 0; i < 4; i++) { const a = rng() * 6.28, q = { x: p.x + Math.cos(a) * 1.5, z: p.z + Math.sin(a) * 1.5 }; later(.14 + i * .11, () => { fx('firework', { x: q.x, z: q.z, r: 1.6, color: col[i] }); foes(q, 1.6).forEach(e => { hit(e, u.s.dmg * .5, u); lit(e, .08 * dark(), 1.5); }); }); } }, 2.6) },
-    'glocke+licht': { act: u => { const n = night(); proc(u, n ? 'Hört, ihr Leut!' : 'Alles wohl!'); fx('shine', { x: u.x, z: u.z, r: 9, color: LIGHT }); S.units.forEach(w => { if (!w.alive) return; if (n) w.inv = Math.max(w.inv, 2.4); else w.guard = Math.max(w.guard, 3); heal(w, u.s.dmg); fx('ward', { x: w.x, z: w.z }); }); } },
+    'bogen+licht': { act: (u, t) => { shoot(u, t, 0xe8dcae, () => { hit(t, dmgOf(u, t), u, { shot: 1 }); lit(t, .1 * dark(), 1.5, u); }); if (++u.n % (night() ? 3 : 6) === 0) { proc(u, 'Sternschnuppe'); const p = { x: t.x, z: t.z }; fx('star', p); later(.55, () => { fx('blast', { x: p.x, z: p.z, r: 2.4, color: LIGHT, big: 1 }); foes(p, 2.4).forEach(e => { hit(e, u.s.dmg * 2.4, u); lit(e, glow(u), 2, u); }); }); } } },
+    'assa+licht': { pref: e => (e.lit > 0 ? 8 : 0) - e.hp / 200, act: (u, t) => { const b = t.lit > 0; if (b) proc(u, 'Aufgeflackert'); melee(u, t, b ? 2 : 1); fx('flash', { x: t.x, z: t.z, color: 0x9fd0ff }); foes(t, 2).forEach(e => lit(e, glow(u) * .7, 3, u)); u.tgt = null; u.cd = u.s.int; } },
+    'speer+licht': { act: (u, t) => { const m = dist(u, t) || 1, R = u.s.range + 2, l = lineFoes(u, t, R, .9); if (l.length > 1) proc(u, l.length + ' versengt'); else proc(u); fx('beam', { x: u.x, z: u.z, x2: u.x + (t.x - u.x) / m * R, z2: u.z + (t.z - u.z) / m * R, color: LIGHT }); l.forEach(e => { hit(e, dmgOf(u, e), u); burn(e, u.s.dmg * .3 * dark(), 2.5, u); lit(e, .1 * dark(), 1.5, u); }); } },
+    'alch+licht': { act: (u, t) => shoot(u, t, 0xe2642a, () => { const p = { x: t.x, z: t.z }, col = [0xe2642a, 0x7fb4e0, 0xd6e27a, 0xc46ab0, LIGHT]; proc(u, 'Bunt!'); fx('firework', { x: p.x, z: p.z, r: 2, color: LIGHT }); foes(p, 1.8).forEach(e => hit(e, dmgOf(u, e), u)); for (let i = 0; i < 4; i++) { const a = rng() * 6.28, q = { x: p.x + Math.cos(a) * 1.5, z: p.z + Math.sin(a) * 1.5 }; later(.14 + i * .11, () => { fx('firework', { x: q.x, z: q.z, r: 1.6, color: col[i] }); foes(q, 1.6).forEach(e => { hit(e, u.s.dmg * .5, u); lit(e, .08 * dark(), 1.5, u); }); }); } }, 2.6) },
+    'glocke+licht': { act: u => { const n = night(); proc(u, n ? 'Hört, ihr Leut!' : 'Alles wohl!'); fx('shine', { x: u.x, z: u.z, r: 9, color: LIGHT }); S.units.forEach(w => { if (!w.alive) return; if (n) w.inv = Math.max(w.inv, 2.4); else w.guard = Math.max(w.guard, 3); heal(w, u.s.dmg, u); fx('ward', { x: w.x, z: w.z }); }); } },
     'imker+licht': { act: (u, t) => { fx('swarm', { x: u.x, z: u.z, x2: t.x, z2: t.z, glow: 1 }); later(.35, () => { if (!t.alive) return; t.moteSrc = u; t.motes = (t.motes || 0) + dark(); hit(t, dmgOf(u, t) * .5, u, { dot: 1 }); if (t.alive && t.motes >= 5) burstMotes(t, u); }); } },
     'toten+licht': {
-      soul: u => { const l = S.units.filter(n => n.alive && n.hp < n.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 3); if (!l.length) return; proc(u, 'Heimgeleuchtet'); l.forEach(n => { fx('soul', { x: u.x, z: u.z, x2: n.x, z2: n.z }); heal(n, u.s.dmg * 1.7 * (night() ? 1.5 : 1)); }); },
-      act: u => { fx('shine', { x: u.x, z: u.z, r: u.s.range, color: 0x9fe0cf }); foes(u, u.s.range).forEach(e => { lit(e, glow(u), 2.4); hit(e, u.s.dmg * .8, u, { dot: 1 }); }); },
+      soul: u => { const l = S.units.filter(n => n.alive && n.hp < n.maxHp).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 3); if (!l.length) return; proc(u, 'Heimgeleuchtet'); l.forEach(n => { fx('soul', { x: u.x, z: u.z, x2: n.x, z2: n.z }); heal(n, u.s.dmg * 1.7 * (night() ? 1.5 : 1), u); }); },
+      act: u => { fx('shine', { x: u.x, z: u.z, r: u.s.range, color: 0x9fe0cf }); foes(u, u.s.range).forEach(e => { lit(e, glow(u), 2.4, u); hit(e, u.s.dmg * .8, u, { dot: 1 }); }); },
     },
 
     'falle+floete': { act: (u, t) => { const l = [t, ...foes(t, 4, e => e !== t)].filter(e => !e.big && !(e.conf > 0)).slice(0, 1 + u.lvl); l.forEach(e => { e.conf = 2.8; e.confSrc = u; e.tgt = null; fx('strings', { x: e.x, z: e.z, tgt: e }); hit(e, dmgOf(u, e) * .6, u); }); if (l.length) proc(u, 'Tanzt, Puppen!'); else { fx('strings', { x: t.x, z: t.z, tgt: t }); hit(t, dmgOf(u, t) * 1.8, u); } } },
-    'falle+licht': { act: (u, t) => { const l = foes(t, 1.7), p = { x: t.x, z: t.z }; proc(u, 'Eingesperrt'); fx('cage', { x: p.x, z: p.z, r: 1.6 }); l.forEach(e => { stun(e, tire(e, 1.7)); lit(e, glow(u) * 1.2, 2.6); hit(e, dmgOf(u, e), u); }); } },
-    'floete+licht': { act: u => { const l = foes(u, u.s.range, e => !e.big && !(e.lure > 0)).sort((a, b) => P(b) - P(a)).slice(0, 2 + u.lvl); fx('notes', { x: u.x, z: u.z, r: u.s.range, color: 0x9fb0e0 }); l.forEach(e => { if (!lure(e, out(e, 9), 2.6)) return; e.walkT = 1; hit(e, u.s.dmg * .6, u); e.lit = 0; lit(e, 1, 2.2); }); if (l.length) proc(u, 'Schlafwandler'); else foes(u, u.s.range).slice(0, 2).forEach(e => hit(e, u.s.dmg * 1.5, u)); } },
+    'falle+licht': { act: (u, t) => { const l = foes(t, 1.7), p = { x: t.x, z: t.z }; proc(u, 'Eingesperrt'); fx('cage', { x: p.x, z: p.z, r: 1.6 }); l.forEach(e => { stun(e, tire(e, 1.7)); lit(e, glow(u) * 1.2, 2.6, u); hit(e, dmgOf(u, e), u); }); } },
+    'floete+licht': { act: u => { const l = foes(u, u.s.range, e => !e.big && !(e.lure > 0)).sort((a, b) => P(b) - P(a)).slice(0, 2 + u.lvl); fx('notes', { x: u.x, z: u.z, r: u.s.range, color: 0x9fb0e0 }); l.forEach(e => { if (!lure(e, out(e, 9), 2.6)) return; e.walkT = 1; hit(e, u.s.dmg * .6, u); e.lit = 0; lit(e, 1, 2.2, u); }); if (l.length) proc(u, 'Schlafwandler'); else foes(u, u.s.range).slice(0, 2).forEach(e => hit(e, u.s.dmg * 1.5, u)); } },
   };
   return { acts, step, die };
 };

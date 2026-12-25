@@ -20,6 +20,7 @@ Alle sichtbaren Texte auf Deutsch.
 ## Logik (vorhanden, js/sim.js) – Namen und Signaturen bleiben stabil
 `S = G.createGame({seed, sandbox, ancestor})`, `S.step(dt)` mit festem dt = 1/60.
 Zustand: `phase` ('prep'|'fight'|'bless'|'won'|'lost'), wave, gold, castle, castleMax, units, bench[], shop[], blessings[], offers[], enemies, allies, fx, earned, lastReport, chosen, banned, sandbox.
+Auswertung: Zeilen in `lastReport` tragen neben `done` auch `fing` (abgefangen) und `half` (Heilung und Mehrschaden anderer), reine Zähler ohne Einfluss auf den Kampf. `S.einkommen(weg)` liefert den sicheren Sold als [Name, Gold], Anzeige und Auszahlung nutzen dieselbe Liste; `S.zahltag()` sagt, ob nach dieser Welle gezahlt wird. `S.wirkung(id)` rechnet aus, was eine Beute ändern würde, ohne etwas zu ändern. `fx` vom Typ `castle` nennt mit `key` die Gegnerart. `V.zumTor(i)` schwenkt zum Tor.
 Funktionen: `cap() buy(i) reroll() move(u,{c,r}|{bench:i}) canCombine(a,b) combine(a,b) sell(u) value(u) stats(u) place(key,lvl,c,r) unitAt(c,r) startWave(comp?) abort() remaining() preview() signs() blessing(id) addBlessing(id) dropBlessing(id) chooseBlessing(id|null) topClass() save() load(str)`.
 Aktionen liefern `{ok}` oder `{err:'deutscher Text'}`; move liefert bei Kombination zusätzlich `{res:{type:'level'|'fuse',key,lvl}, unit}`.
 `ancestor = {name, cls, wave}` ist der zuletzt gefallene Burgherr der Spieler.

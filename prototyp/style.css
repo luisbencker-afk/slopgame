@@ -196,6 +196,8 @@ dialog[open] { animation: fade .25s; }
 #card .dhead { margin: 0; } #card .dhead h2 { font-size: 29px; }
 .stack { display: grid; gap: 10px; } .stack .btn { min-height: 50px; font-size: 18px; } dialog p + .stack, .field + .stack, .bars + .stack { margin-top: 18px; }
 .stack .btn.main { font-size: 20px; }
+/* Warnung: Seite ohne Trupp */
+.bare { display: grid; gap: 10px; margin: 18px 0; } .bare .btn { display: flex; align-items: center; gap: 12px; min-height: 58px; text-align: left; font-size: 18px; } .bare i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--own); box-shadow: 0 0 0 2px #000a; } .bare small { margin-left: auto; font-size: 15px; font-weight: 500; } #dBare .end { display: flex; justify-content: flex-end; }
 .note-line { margin-top: 8px; color: var(--dim); }
 /* Koop: Seitenzahl als Reihe, ein Tipp genügt */
 .pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; } .pick .btn { flex-direction: column; gap: 0; padding: 8px 2px; font-size: 16px; } .pick b { font: 700 34px/1 var(--title); }
@@ -535,3 +537,17 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 #omen .foes { padding: 5px 5px 3px; gap: 9px 16px; }
 @media (max-width: 759px) { #omen { width: auto; background: #0a0705c7; } }
 @media (max-width: 759px) { #omen .visit:not(.danger) { display: none; } #omen .foe span { display: none; } #omen { padding: 7px 12px 8px; } #top .stat { padding: 0 3px; font-size: 17px; } #top .stat.wave { font-size: 19px; } #top .stat svg { width: 17px; height: 17px; } }
+/* ---------- Auswertung, Einkommen, Treffer an der Burg ---------- */
+button.stat { font-family: inherit; color: inherit; cursor: pointer; position: relative; } button.stat:hover { filter: brightness(1.15); }
+#card.report:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; z-index: 6; } #card.report > * { flex: none; } #card.report .bars { flex: 0 1 auto; min-height: 60px; overflow-y: auto; overscroll-behavior: contain; padding: 6px 8px 6px 6px; align-content: start; scrollbar-width: thin; scrollbar-color: #b98a43 transparent; } #card.report .weiter { width: 100%; }
+#card.report .bars b { display: flex; align-items: baseline; gap: 6px; } #card.report .bars b small { font-size: 14px; font-weight: 600; color: var(--w); } .bars .alle { display: none; grid-column: 2 / -1; color: var(--dim); font-weight: 500; font-size: 15px; } .bars .auf .alle { display: block; }
+.l-done { --w: #ffcf87; } .l-fing { --w: #a9cdf0; } .l-half { --w: #a6e3b4; } .l-fing .bar i { background: linear-gradient(90deg, #3f6d99, #a9cdf0); } .l-half .bar i { background: linear-gradient(90deg, #3c8553, #a6e3b4); }
+.stat .plus { color: #a6e3b4; font-weight: 700; } .stat .plus:empty { display: none; }
+#info.schmal { width: min(270px, calc(100vw - 16px)); } .lohn { margin: 6px 0 0; } .lohn div { display: flex; justify-content: space-between; gap: 12px; } .lohn dd { margin: 0; font-weight: 800; color: var(--gold); } .lohn .sum { margin-top: 5px; padding-top: 5px; border-top: 1px solid #ffffff38; font-weight: 700; }
+.life { position: relative; } .life i { position: absolute; inset: 0; } .life .glut { background: linear-gradient(#ffb08a, #e2391f 55%, #8c160b); transition: transform .7s ease-in; }
+#bresche { position: absolute; z-index: 7; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 16px); padding: 5px 12px 5px 6px; background: #1c0f08ee; border: 1px solid #b98a43; box-shadow: 0 4px 12px #000a; pointer-events: none; } #bresche[hidden] { display: none; } #bresche img { width: 42px; height: 42px; object-fit: contain; border-radius: 50%; background: radial-gradient(#8d6b42, #2b1a0d 72%); } #bresche div { display: grid; line-height: 1.15; } #bresche span { color: var(--dim); font-size: 15px; } #bresche strong { font-size: 23px; color: #ff9f88; }
+.wirkt { position: absolute; z-index: 2; left: 14px; right: 14px; top: 14px; display: grid; gap: 1px; padding: 9px 12px; text-align: center; font-size: 16px; line-height: 1.25; color: #e9dcc0; background: #150c06eb; box-shadow: 0 0 0 1px #b98a43, 0 6px 16px #000a; opacity: 0; transform: translateY(-6px); transition: opacity .16s, transform .16s; pointer-events: none; } .wirkt b { font-size: 21px; color: #ffe08a; }
+.boon.zeigt .wirkt, .boon:focus-visible .wirkt { opacity: 1; transform: none; } @media (hover: hover) { .boon:hover .wirkt { opacity: 1; transform: none; } } .boon { -webkit-touch-callout: none; user-select: none; }
+@media (max-width: 760px) { .wirkt { left: 6px; right: 6px; top: auto; bottom: 0; display: flex; justify-content: center; align-items: baseline; gap: 8px; padding: 1px 8px; font-size: 15px; white-space: nowrap; } .wirkt b { font-size: 17px; } .wirkt b + span { display: none; } }
+/* Handy quer: Auswertung kompakt, damit Liste und „Weiter“ Platz haben */
+@media (max-height: 520px) { #card.report { grid-template-columns: auto 1fr; padding: 0 8px 2px; } #card.report:not([hidden]) { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; gap: 4px 14px; } #card.report > * + * { margin-top: 0; } #card.report > :is(.dhead, .bars, .weiter) { grid-column: 1 / -1; } #card.report .bars { min-height: 0; } #card.report .dhead h2 { font-size: 23px; } #card.report > .fell, #card.report > .earned { font-size: 16px; } #card.report .weiter { min-height: 38px; } }

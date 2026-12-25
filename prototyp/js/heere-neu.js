@@ -90,7 +90,7 @@ G.HEERE_NEU = X => {
   };
   const werfen = e => {
     const B = G.BOSS.mauerlos, g = G.KOOP ? G.GATES[e.side] : G.GATE, q = { x: e.x, z: e.z, x2: g.x, z2: g.z, t: 0, dur: B.FLUG }; S.brocken.push(q); e.anim = .3; fx('mauerwurf', { x: e.x, z: e.z });
-    later(B.FLUG, () => { S.brocken = S.brocken.filter(o => o !== q); fx('mauertreffer', { x: g.x, z: g.z }); if (S.gateT > 0) return; S.castle = G.MATH.max(0, S.castle - B.DMG); S.leaked += B.DMG; fx('castle', { x: G.KOOP ? g.x : undefined, z: g.z, n: B.DMG, side: e.side }); });
+    later(B.FLUG, () => { S.brocken = S.brocken.filter(o => o !== q); fx('mauertreffer', { x: g.x, z: g.z }); if (S.gateT > 0) return; S.castle = G.MATH.max(0, S.castle - B.DMG); S.leaked += B.DMG; fx('castle', { x: G.KOOP ? g.x : undefined, z: g.z, n: B.DMG, side: e.side, key: e.key }); });
   };
   const step = dt => {
     for (const u of S.units) if (u.kalt > 0) { u.kalt -= dt; u.cd += dt * W.KALT; }

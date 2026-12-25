@@ -294,7 +294,14 @@ G.createView = function (canvas, floatLayer) {
     if (!fight && nah) { nah = false; if (vorher) fahre(...vorher); vorher = null; }
     if (!fahrt || ziel) return; fahrt.q = calm ? 1 : Math.min(1, fahrt.q + dt / 1.3); const k = fahrt.q * fahrt.q * (3 - 2 * fahrt.q), w = fahrt.a.map((a, i) => a + (fahrt.b[i] - a) * k); [zoomF, panX, panZ, tief] = w; camDirty = true; if (fahrt.q >= 1) fahrt = null;
   }
-  const selbst = () => { if (fahrt || vorher) tief = fahrt ? fahrt.b[3] : tief; fahrt = vorher = null; };
+  // Zum Tor schwenken: im Kampf fährt die Kamera nach der Welle zurück, davor beim zweiten Mal
+  let torVon = null;
+  function zumTor(i) {
+    const hin = [reach ? .9 : Math.min(zoomF, .6), reach ? KO ? 9.5 : reach : CU0 * .62, KO ? 0 : G.GATE.z - CV0, .06], ab = [zoomF, panX, panZ, tief], dreht = KO && i !== undefined && i !== side; if (dreht) setSide(i);
+    if (S && S.phase === 'fight') { vorher = vorher || (dreht ? [ab[0], 0, 0, ab[3]] : ab); return fahre(...hin); }
+    if (torVon && !dreht) { fahre(...torVon); torVon = null; } else { torVon = dreht ? [ab[0], 0, 0, ab[3]] : ab; fahre(...hin); }
+  }
+  const selbst = () => { torVon = null; if (fahrt || vorher) tief = fahrt ? fahrt.b[3] : tief; fahrt = vorher = null; };
   function placeCam(dist) {
     const p = clamp(.68 - tief + pitch + (w < h ? .15 : 0) - flat, .45, 1.25), [cx, cz] = loc(CU0 + panX, CV0 + panZ), yaw1 = yaw + turnYaw;
     cam.position.set(cx + Math.sin(yaw1) * Math.cos(p) * dist, .8 + Math.sin(p) * dist, cz + Math.cos(yaw1) * Math.cos(p) * dist); cam.lookAt(cx, .8, cz); cam.updateMatrixWorld();
@@ -640,7 +647,7 @@ G.createView = function (canvas, floatLayer) {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return tausch.length + wait.length + still.length + (CW && CW.waiting || 0); },
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
-    setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
+    setSide, zumTor, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { selbst(); if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
     zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },

@@ -35,3 +35,7 @@ Alle Vorlagen sind gemeinfreie Gemälde, entnommen den Titelbildern von [Standar
 | walburga | The Penitent Magdalen, ca. 1640 by Georges de La Tour | m-r-james_short-fiction |
 | namenlos | Saint Francis in Meditation, between 1635 and 1639 by Francisco de Zurbarán | fyodor-dostoevsky_the-brothers-karamazov_constance-garnett |
 | ahne | Herbert Beerbohm Tree as King John, in 1900 by Charles August Buchel | william-shakespeare_king-john |
+| w_ruhe | A Wintry Moon, in 1886 by John Atkinson Grimshaw | henry-james_the-turn-of-the-screw |
+| w_blut | Italian Landscape of Ruins in the Moonlight, in 1850 by Joseph Magnus Stäck | bram-stoker_dracula |
+| w_nebel | Riesengebirgslandschaft mit aufsteigendem Nebel, in 1820 by Caspar David Friedrich | arthur-conan-doyle_the-hound-of-the-baskervilles |
+| w_flut | Heath with Standing Water, in 1925 by Frederic Golden Short | thomas-hardy_the-return-of-the-native |

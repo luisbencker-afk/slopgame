@@ -35,6 +35,7 @@ const ICONS = {
   walburga: 'M9 21V11h6v10zM12 11V9M12 2c2 3 2 5 0 6-2-1-2-3 0-6zM6 21h12', namenlos: 'M12 3a9 9 0 100 18 9 9 0 000-18zM5 5l14 14M8 12h2M14 12h2',
   join: 'M5 4c0 6 7 5 7 11M19 4c0 6-7 5-7 11M12 21v-6M9 18l3 3 3-3',
   medal: 'M8 3l4 7 4-7M12 10a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 13.500v4',
+  w_ruhe: 'M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z', w_blut: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 8.500h.01M14.500 11h.01M10 15h.01', w_nebel: 'M3 8c3-2 5 2 9 0s6-2 9 0M3 13c3-2 5 2 9 0s6-2 9 0M6 18c2-1.500 4 1 6 0s4-1 6 0', w_flut: 'M12 3c3 4 5 6 5 9a5 5 0 01-10 0c0-3 2-5 5-9zM3 20c3-2 5 2 9 0s6-2 9 0',
   ahne: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',
 };
 const icon = n => {
@@ -204,7 +205,7 @@ function ghostLine() {
 const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -321,7 +322,7 @@ function reportCard() {
   const max = Math.max(1, ...report.rows.map(r => r.done));
   const close = () => { report = null; render(); };
   return [h('div', { class: 'dhead' }, h('h2', {}, report.title), btn(icon('close'), close, 'x', { 'aria-label': 'Bericht schließen' })),
-    report.gold > 0 && h('p', { class: 'earned' }, `Verdient: ${report.gold} Gold`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
+    report.gold > 0 && h('p', { class: 'earned' }, `Verdient: ${report.gold} Gold`), report.fund && h('p', { class: 'earned' }, `Beute des Blutmonds: ${report.fund.name}. ${report.fund.desc}`), report.leak > 0 && h('p', { class: 'fell' }, `Burg: −${report.leak} Leben`),
     h('ul', { class: 'bars' }, report.rows.map(r => h('li', {}, face(r.key, 96), h('span', {}, `${nameOf(r.key)} ${r.lvl}`, r.fell && h('span', { class: 'fell' }, ' gefallen')), h('b', {}, num(r.done)), h('span', { class: 'bar' }, h('i', { style: `width:${r.done / max * 100}%` }))))),
     btn('Weiter', close, '', { style: 'width:100%' })].filter(Boolean);
 }
@@ -593,6 +594,9 @@ function boonCard(id, b, pick, i) {
     bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
 }
+// Gabelung: welcher Weg gilt für die nächste Welle (S.weg)? Vorteil oben, Preis darunter
+const wegCard = (id, b, pick, i) => h('button', { type: 'button', class: 'boon geist malt weg', style: `--i:${i}`, onclick: pick }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
+  h('span', { class: 'txt' }, h('span', { class: 'who' }, `Für Welle ${S.wave}`), h('h3', {}, b.name), h('span', { class: 'what' }, b.desc), h('span', { class: 'curse' }, b.price)));
 // Lichtpunkte, die beim Segen und beim Handel aufsteigen
 const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.from({ length: n }, () => h('i', { style: `left:${(Math.random() * 100).toFixed(1)}%;--s:${(2.5 + Math.random() * 3).toFixed(1)}px;--d:${(5 + Math.random() * 6).toFixed(1)}s;--w:${(-Math.random() * 10).toFixed(1)}s;--x:${(Math.random() * 120 - 60).toFixed(0)}px` })));
 // ---------- Schwur ----------
@@ -611,7 +615,7 @@ function openSchwur() {
 const schwurOf = () => G.SCHWUERE[S.schwur];
 function openBless() {
   if ($('#dBless')) return;
-  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch';
+  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch', weg = S.offerKind === 'weg';
   let fixed = false;
   const done = (id, el) => { // Der Gewählte flammt auf, die anderen verwehen, dann geht es weiter
     if (net) return G.NETZ.send({ t: 'wahl', id }); // online stimmen alle ab, siehe segen bei „Online“
@@ -619,15 +623,15 @@ function openBless() {
     d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && blessed(id), id ? 900 : 450);
   };
   const g = S;
-  const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
-    btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
+  const d = dialog('dBless', [h('h2', {}, weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
+    !weg && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }
 function blessed(id, stay) {
   const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); clearTimeout(wait); if ($('#dBless') && !stay) $('#dBless').close();
-  if (id) say(id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost ? 'boo' : '');
-  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked };
+  if (id) say(G.WEGE[id] ? `Euer Weg: ${b.name}.` : id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost || G.WEGE[id] ? 'boo' : '');
+  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked, fund: S.fund && S.blessing(S.fund) };
   hideHint(); mem.hints = 1; changed();
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
@@ -887,7 +891,7 @@ function openLobby() {
 function showVotes() {
   const d = $('#dBless'); if (!d || !net || S.phase !== 'bless') return; const ps = net.room.players, mark = id => ps.map((p, i) => p.on && p.vote === id ? h('span', { class: 'vote', style: `--own:${pCol(i)}` }, h('i'), who(i)) : null).filter(Boolean);
   [...d.querySelector('.spirits').children].forEach((c, i) => { c.querySelectorAll('.votes').forEach(x => x.remove()); c.setAttribute('aria-pressed', String(me().vote === S.offers[i])); const l = mark(S.offers[i]); if (l.length) c.append(h('span', { class: 'votes' }, l)); });
-  const skip = d.querySelector('.skip'); skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l));
+  const skip = d.querySelector('.skip'); if (skip) { skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l)); }
   d.querySelector('.sub').textContent = me().vote === undefined ? 'Stimmt ab: Die Mehrheit entscheidet, bei Gleichstand die frühere Stimme.' : waiting('vote') + '.';
 }
 function netMenu() {

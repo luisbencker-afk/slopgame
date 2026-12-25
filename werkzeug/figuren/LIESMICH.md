@@ -11,3 +11,6 @@ Gedrungene Metallfiguren im Skript geformt (Python, `pip install bpy scikit-imag
 5. Die `.glb` nach `prototyp/assets/figuren/` kopieren und in `liste.json` eintragen.
 
 Eine neue Figur entsteht durch andere Teilfunktionen in `form.py`; jedes Teil steht mit Grenzen, Schrittweite und Werkstoff in der Tabelle `T`, sein Knochen in `spiel.py` (`an`).
+
+## Fusionen
+Fusionen werden nicht neu geformt, sondern aus den Teilen der fertigen Klassen zusammengesetzt. `fusionen.py` ist der Bauplan (Körper, Kopf, Waffe, Rücken, Farbtausch), `kombi.py <Ordner der Klassen> <Zielordner> <a+b>` setzt die Teile zusammen und erzeugt die Angaben für Knochen und Bewegungen. Danach laufen dieselben Schritte wie bei jeder Figur mit `FIGUR=fus_<a>_<b>`.

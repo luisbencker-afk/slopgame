@@ -59,7 +59,7 @@ const soft = k => SHY[k] || CUT[nameOf(k)] || nameOf(k); // Name mit Trennstelle
 const absent = () => { const g = inRun() ? S : parked; return g && g.pool ? G.CLASS_KEYS.filter(k => !g.pool.includes(k)) : []; };
 const listed = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' und ' + a[a.length - 1];
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
-const face = (key, px, cls) => { const i = h('img', { src: EMPTY, alt: '', class: cls, draggable: 'false' }); V.portraitLater(key, px, src => i.src = src || EMPTY); return i; }; // fehlende Bilder kommen in den nächsten Bildern nach, damit nichts stockt
+const face = (key, px, cls) => { const i = h('img', { src: EMPTY, alt: '', class: cls, draggable: 'false', 'data-bild': key + ' ' + px }); V.portraitLater(key, px, src => i.src = src || EMPTY); return i; }; // fehlende Bilder kommen in den nächsten Bildern nach, damit nichts stockt
 const partsText = key => G.parts(key).map(nameOf).join(' + ');
 const store = { get() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }, set() { try { localStorage.setItem(STORE, JSON.stringify(mem)); } catch { /* gesperrt: Spiel läuft ohne Speichern weiter */ } } };
 
@@ -585,10 +585,10 @@ const SHAPE = { balduin: 'wache', isolde: 'bogen', knut: 'assa', mechthild: 'alc
 // Beute und Händel: wer sie bringt, oder welcher Gegner davon stärker wird
 const BRINGS = { b_gold: 'assa', b_leben: 'imker', b_schaden: 'speer', b_ruestung: 'wache', b_burg: 'toten', b_wurf: 'glocke', b_trupp: 'bogen', s_gold: 'wache+assa', s_reichweite: 'bogen+speer', s_burg: 'wache+toten', s_drill: 'wache+speer', s_sold: 'alch', s_tempo: 'glocke',
   f_eile: 'wolf', f_blut: 'schild', f_klauen: 'leitwolf', f_schar: 'pluen', f_rinde: 'koloss', f_tor: 'hauptmann', f_ahnen: 'koenig' };
-// Gemalte Kartenbilder in assets/karten (werkzeug/ladebild/karten.py), nach Beute oder Ahne benannt
-const MALT = new Set(['b_burg', 'b_wurf', 'mechthild']);
+// Alte Gemälde als Kartenbilder in assets/karten (werkzeug/ladebild/gemaelde.py), nach Beute oder Ahne benannt
+const MALT = new Set([...Object.keys(G.BOONS), ...Object.keys(G.CURSES), ...Object.keys(G.GHOSTS), 'ahne']);
 function boonCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), bild = [id, b.g].find(k => MALT.has(k)), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  const [good, curse] = splitCurse(b), bild = [id.split(':')[0], b.g].find(k => MALT.has(k)), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
   return h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}${bild ? ' malt' : ''}`, style: `--i:${i}`, onclick: pick },
     bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
@@ -606,7 +606,7 @@ function openBless() {
   };
   const g = S;
   const d = dialog('dBless', [h('h2', {}, ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, () => done(id), i))),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
     btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }
@@ -651,7 +651,7 @@ function openToggles() {
 // ---------- Fusionsbuch ----------
 let bookKey = 'bogen+assa', bookCls = null;
 function bookDetail(k) {
-  const d = G.def(k), fus = !!G.FUSIONS[k];
+  const d = G.def(k), fus = !!G.FUSIONS[k]; if (V.zeigt) V.zeigt(k);
   return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), attackText(k, d), h('p', {}, d.desc), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
 }
 function openBook(k) {

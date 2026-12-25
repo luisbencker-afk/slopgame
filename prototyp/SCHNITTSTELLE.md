@@ -319,6 +319,13 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - Prüfung: `test/figuren.html` baut alles in jeder Güte und meldet NaN, fehlende Gelenke, gesprengte Rahmen und veränderte Grundformen. Geometrien aus `F.GEO` nie direkt ändern, immer klonen.
 - Bilder: `test/koepfe.html` (Nahaufnahmen, Schalter stehen in der Datei).
 
+## Schadensstufen der Burg (js/world-schaden.js)
+- `G.buildSchaden(T)` wird am Ende von `js/world-buildings.js` gerufen und liefert `schaden` = { schnitt, stoff, material, fertig, folge(S), update(t), setQuality(k), stufe }. `js/models-world.js` reicht es als `world.schaden` weiter.
+- `js/view.js` ruft je Bild `world.schaden.folge(S)`; bei `true` (Stufe hat gewechselt) wird `post.stale` gesetzt. Weder Regeln noch Spielstand kennen die Stufe, sie folgt immer aus `S.castle / S.castleMax`.
+- Schwellen und Namen in `G.SCHADEN`: 0 heil ab 90 %, 1 angeschlagen ab 70 %, 2 beschädigt ab 45 %, 3 schwer beschädigt ab 20 %, 4 fast zerstört darunter. `G.SCHADEN.fest = 0..4` hält eine Stufe zum Prüfen fest, `null` gibt sie frei.
+- Alle Teile entstehen beim Aufbau, ein Wechsel ändert nur Zeichenbereiche (`setDrawRange`), Sichtbarkeit und Uniforms. Wer Turm 0, die Mauer daneben oder das Torhaus umbaut, prüft die Orte in `KERBEN`, `KRATER`, `ZINNEN`, `ECKE` und `LOCH`.
+- Testseite `test/burgturm.html`: `?leben=30`, `&nah=1`, `&q=mittel`, `&stunde=3`, `&koop=3&karte=123`; in der Konsole `leben(30)`, `nah()`, `mauer()`, `weit()`, `dauer()`.
+
 ## Gespeicherte Landschaft (js/view.js, Klasse Post)
 - Ebene 3 = Stehendes (Gelände, Bäume, Bauten), Ebene 0 = Bewegtes. `post.land()` zeichnet Ebene 3 in ein Bild mit Tiefe, mittelt mehrere Durchgänge (Stufenwert `still`) und verwendet es, bis Kamera, Licht oder Aufstellung sich ändern (`post.stale = true` verlangt ein neues). Neue bewegte Teile der Welt brauchen den Namen `regung…`, sonst frieren sie ein.
 - Truppenschatten: `CW.cast()` zeichnet die sparsamen Fassungen in eine eigene Schattenkarte (Stufenwert `cast`), `post.shadows()` legt sie auf das Bild.

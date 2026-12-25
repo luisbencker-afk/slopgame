@@ -17,5 +17,5 @@
   const los = () => { frei = true; removeEventListener('pointerup', los, true); removeEventListener('keydown', los, true); weiter(); };
   addEventListener('pointerup', los, true); addEventListener('keydown', los, true); document.addEventListener('visibilitychange', weiter);
   window.G = window.G || {};
-  G.MUSIK = { get an() { return w.an; }, get laut() { return w.laut; }, pegel(f) { senke = f; }, stelle(x) { Object.assign(w, x); try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* gesperrt */ } weiter(); } };
+  G.MUSIK = { get an() { return w.an; }, get laut() { return w.laut; }, pegel(f) { senke = f; if (f) weiter(); }, stelle(x) { Object.assign(w, x); try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* gesperrt */ } weiter(); } };
 })();

@@ -31,7 +31,7 @@ else {
       const D = G.createGame({ seed }); D.load(vorher); D.startWave(); for (const a of S.auftraege) if (D.wirken(a.p, a.k, a.x, a.z, a.at).err) { bad++; console.log('FEHLER Befehl beim Wiedereinstieg abgelehnt'); } while (D.phase === 'fight' && D.schritt < 12000) { D.step(1 / 60); D.fx.length = 0; }
       if (!bad && (G.fingerprint(S) !== G.fingerprint(D) || S.schritt !== D.schritt)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}, Welle ${w}: Wiedereinstieg mit ${S.auftraege.length} Befehlen`); }
       if (!bad && G.fingerprint(S) !== G.fingerprint(T)) { bad++; console.log(`FEHLER ${n} Spieler, Run ${seed}: Fingerabdruck nach Welle ${w}`); } waves++;
-      if (S.phase === 'lost') break; if (S.phase === 'won') for (const s of all) s.goOn(); const id = S.offers[(R() * S.offers.length) | 0]; for (const s of all) s.chooseBlessing(id); if (S.weg) wege.add(S.weg); if (S.weg !== all[1].weg) { bad++; console.log('FEHLER Weg'); }
+      if (S.phase === 'lost') break; if (S.phase === 'won') for (const s of all) s.goOn(); const id = S.offerKind === 'weg' && S.offers.find(o => !wege.has(o)) || S.offers[(R() * S.offers.length) | 0]; /* ungeprüfte Wege zuerst */ for (const s of all) s.chooseBlessing(id); if (S.weg) wege.add(S.weg); if (S.weg !== all[1].weg) { bad++; console.log('FEHLER Weg'); }
     }
   }
   if (!bad && wege.size < (RUNS > 1 ? 4 : 2)) { bad++; console.log('FEHLER zu wenige Wege geprüft:', [...wege]); }

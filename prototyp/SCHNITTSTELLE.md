@@ -365,3 +365,6 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
 - **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
 - **Test:** `test/solokarte.test.js [Anzahl]`.
+
+## Aura der Stufen (js/aura.js)
+- Trupps ab Stufe 2 stehen auf einem Runenkreis: 2 silbern, 3 golden mit Heiligenschein und Funken. Alle Auren sind ein einziger Zeichenaufruf, `crowd.js` meldet jeden Trupp über `aura.trupp`. Die Lichtkante der Männer ist `art` 5 und 6 im Truppen-Shader. Nur Bild, keine Regeln.

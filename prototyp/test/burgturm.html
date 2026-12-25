@@ -1,0 +1,28 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Schadensstufen der Burg</title>
+<style>html,body{margin:0;height:100%;background:#111;overflow:hidden}canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#f{position:absolute;inset:0;overflow:hidden;pointer-events:none}#b{position:absolute;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;background:#0009;color:#f4e6bd;font:14px Georgia,serif}#b button{font:inherit;padding:4px 10px}#b[hidden]{display:none}</style>
+<canvas id="c"></canvas><div id="f"></div>
+<div id="b"><span id="z"></span><input id="l" type="range" min="0" max="100" value="100" aria-label="Burgleben in Prozent"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/math.js"></script><script src="../js/data.js"></script><script src="../js/terrain.js"></script><script src="../js/terrain-koop.js"></script><script src="../js/acts-neu.js"></script><script src="../js/sim.js"></script><script src="../js/kit.js"></script><script src="../js/surfaces.js"></script>
+<script src="../js/figures.js"></script><script src="../js/figures-gesicht.js"></script><script src="../js/figures-haar.js"></script><script src="../js/figures-hand.js"></script><script src="../js/figures-looks.js"></script><script src="../js/models-neu.js"></script><script src="../js/models-units.js"></script><script src="../js/models-foes.js"></script>
+<script src="../js/world-nature.js"></script><script src="../js/world-yard.js"></script><script src="../js/world-schaden.js"></script><script src="../js/world-buildings.js"></script><script src="../js/models-world.js"></script><script src="../js/life.js"></script><script src="../js/life-koop.js"></script><script src="../js/magic.js"></script><script src="../js/effects-neu.js"></script><script src="../js/effects.js"></script><script src="../js/crowd.js"></script><script src="../js/view.js"></script>
+<script>
+// Testseite für js/world-schaden.js. Adresse: ?leben=0..100 · &nah=1 Kamera am Turm · &q=ultra|hoch|mittel|niedrig · &stunde=0..5 (3 = Nacht) · &koop=3&karte=123[&seite=1] · &leer=1 ohne Bedienleiste · &ohne=1 Burg ohne Schadensstufen, zum Vergleichen der Bildzeit
+// Konsole: leben(35) setzt das Burgleben in Prozent · nah() / weit() · G.SCHADEN.fest = 0..4 hält eine Stufe fest, null gibt sie frei (geht auch im Spiel)
+const q = new URLSearchParams(location.search); if (q.has('stunde')) (G.CFG_VIEW = G.CFG_VIEW || {}).hour = +q.get('stunde');
+if (q.has('ohne')) G.buildSchaden = null; const kameras = [], PC = THREE.PerspectiveCamera; THREE.PerspectiveCamera = function (...a) { const k = new PC(...a); kameras.push(k); return k; }; THREE.PerspectiveCamera.prototype = PC.prototype;
+const V = G.createView(c, f), S = G.createGame({ seed: 5, sandbox: true }); V.setGame(S); if (q.has('q')) V.setQuality(q.get('q')); if (G.KOOP) V.setSide(+q.get('seite') || 0, true);
+if (q.has('stunde')) G.CFG_VIEW.hour = +q.get('stunde');
+const turm = [24.2, G.KOOP ? 0 : -.3], gross = G.KOOP ? 1.45 : 1; // Lage und Größe des Eckturms
+let nahe = false, hand = false, last = 0;
+function leben(p) { S.castle = S.castleMax * p / 100; l.value = p; const k = G.SCHADEN.stufe(p / 100); z.textContent = `Burgleben ${p} % · Stufe ${k}: ${G.SCHADEN.namen[k]}`; }
+// Kamera frei stellen, Orte wie auf der Solo-Karte (Turm bei 24.2 / -0.3, Tor bei 23.2 / 6.5); im Koop auf die Seite ?seite umgerechnet
+function kamera(von, nach) { const k = kameras[0], o = p => { if (!G.KOOP) return new THREE.Vector3(...p); const a = (+q.get('seite') || 0) * Math.PI / 3, M = G.CENTER, dx = p[0] - 23.2 + G.GATE.x - M.x, dz = p[2] - 6.5 + G.GATE.z - M.z; return new THREE.Vector3(M.x + dx * Math.cos(a) + dz * Math.sin(a), p[1], M.z - dx * Math.sin(a) + dz * Math.cos(a)); }; k.clearViewOffset(); k.position.copy(o(von)); k.lookAt(o(nach)); k.updateMatrixWorld(); }
+function nah() { nahe = true; const [x, z] = turm; kamera([x - 5.8 * gross, 2.2 + 5.2 * gross, z + 9.6 * gross], [x + .3, 1.6 + 2.15 * gross, z + .4]); }
+function mauer() { nahe = true; const z = turm[1] + 3.6; kamera([15.5, 8.6, z + 8.2], [23.6, 2.1, z]); } // Mauer und Tor von vorn
+function weit() { nahe = false; V.resize(); }
+// ms je Bild (Rechner und Karte nacheinander), ohne Bildtakt: [Mitte, 95 %, schlechtestes]
+function dauer(n = 80) { const g = c.getContext('webgl2') || c.getContext('webgl'), p = new Uint8Array(4), t = []; hand = true; for (let i = 0; i < n; i++) { const a = performance.now(); V.frame(1 / 60); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, p); t.push(performance.now() - a); } hand = false; t.sort((a, b) => a - b); return [t[n >> 1], t[n * .95 | 0], t[n - 1]].map(x => +x.toFixed(1)); }
+l.oninput = () => leben(+l.value); b.hidden = q.has('leer'); leben(q.has('leben') ? +q.get('leben') : 100);
+onresize = () => V.resize(); requestAnimationFrame(function loop(t) { const dt = Math.min(.1, (t - last) / 1000 || 0); last = t; if (!hand) V.frame(dt); if (q.get('nah') && V.ready && !nahe && last > 3000 && !loop.x) { loop.x = 1; nah(); } requestAnimationFrame(loop); });
+</script>

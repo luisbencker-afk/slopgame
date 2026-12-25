@@ -526,7 +526,7 @@ G.M.world = ({ renderer } = {}) => {
     if (n) birds.instanceMatrix.needsUpdate = wings.instanceMatrix.needsUpdate = true;
     for (const p of parts) if (p.update) p.update(t, dt, o);
   };
-  SURF.load({ mittel: 1024, niedrig: 512 }[ctx.quality] || 2048); out = { group, sun, hemi, env, ready: Promise.all([SURF.ready, late]) }; update(0); lap('rest');
+  SURF.load({ mittel: 1024, niedrig: 512 }[ctx.quality] || 2048); out = { group, sun, hemi, env, schaden: (parts.find(p => p.schaden) || {}).schaden, ready: Promise.all([SURF.ready, late]) }; update(0); lap('rest');
     // Koop: Sonne und Schatten auf die betrachtete Seite richten, Krähen kreisen dort am Waldrand
   if (KO) out.lookAt = i => { const [x, z] = G.toWorld(i, 11, 6.5), [a, b] = G.toWorld(i, 0, 6.5); out.focus = { x: a, z: b - 5 }; sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true); };
   group.traverse(o => { if (o !== sun && o !== sun.target) { o.updateMatrix(); o.matrixAutoUpdate = false; } });

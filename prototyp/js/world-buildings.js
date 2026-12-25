@@ -67,7 +67,7 @@ G.buildBuildings = (ctx = {}) => {
     if (b.w) { // Verwitterung
       const n1 = noise(X * 2.1 + Y * .7 + 40, Z * 2.1 + Y * .9), h = Y - ground(X, Z), low = DAMP * (1 - smooth(-.05, .85, h + (n1 - .5) * .6)); f *= 1 - .4 * low;
       if (EAVE && b.w !== 4) f *= 1 - .45 * smooth(EAVE[0] - EAVE[1], EAVE[0], ly);
-      let m = 0; if (b.w === 1) { if (e < .6) f *= .66 + .62 * noise(X * 5.3 + 9, Z * 5.3 + Y * .55); m = low * smooth(.3, .65, n1) * .8 + (e > .5 ? smooth(.5, .8, n1) * .45 : 0) + (g < -.3 ? .12 : 0); }
+      let m = 0; if (b.w === 1) { if (e < .6) f *= .66 + .62 * noise(X * 5.3 + 9, Z * 5.3 + Y * .55); m = low * smooth(.3, .65, n1) * .8 + (e > .5 && DAMP ? smooth(.5, .8, n1) * .45 : 0) + (g < -.3 ? .12 : 0); }
       else if (b.w === 2) { f *= .8 + .36 * noise(X * 4 + 3, Z * 4 + Y * .7); m = low * .3; }
       else if (b.w === 3) f *= .82 + .34 * noise(X * 6 + Y * 5, Z * 6 + 11);
       else { m = smooth(.5, .82, noise(X * 1.5 + 70, Z * 1.5 + Y)) * (g < 0 ? .6 : .4); f *= .82 + .36 * noise(X * 3 + 5, Z * 3 + Y * 2); }
@@ -473,6 +473,8 @@ G.buildBuildings = (ctx = {}) => {
     lathe(c, .01, .92, 0, [[.03, 0], [.09, .04], [.1, .11], [.07, .19], [.001, .21]], 12, mix(C.linen, C.wicker, .5)); lathe(t, .012, 1.05, 0, [[.21, -.015], [.2, 0], [.1, .035], [.075, .12], [.02, .24], [.001, .25]], 14, mul(C.straw, .8)); for (const s of [-1, 1]) box(bat('stone'), .01 + s * .035, 1.035, .092, .018, .022, .01, DARK, { bev: .002 }); });
 
   }
+  // ---------- Schadensstufen von Eckturm, Mauer und Torhaus (js/world-schaden.js) ----------
+  const schaden = G.buildSchaden ? G.buildSchaden({ within, box, beam, lathe, sheet, bat, vary, mix, mul, rr, rng, C, OAK, PLANK, STONE, STONE2, TILE, OX, OZ, Y, TOP, GT, KO, WALL, TOWERS, turn6, ground, vert, quad, zone: (z, feucht) => { zone = z; DAMP = feucht; } }) : null; DAMP = 1;
   // ---------- Stoff: Banner und Fahne im Wind, Punkte werden je Bild versetzt ----------
   const cloth = (() => {
     const A = LITE ? 18 : 26, B = LITE ? 30 : 44, p = [], c = [], t = [], idx = []; for (const f of flags) { const s = p.length / 3; f.s = s; f.p = [f.at[0] + OX, f.at[1], f.at[2] + OZ]; f.nu = f.fly ? B : A; f.nv = f.fly ? A : B; for (let j = 0; j <= f.nv; j++) for (let i = 0; i <= f.nu; i++) { const u = i / f.nu, v = j / f.nv, a = f.fly ? u : v, q = f.fly ? v : u; p.push(0, 0, 0); t.push(u * f.w, v * f.h); const edge = min(q, 1 - q) < .08, x = abs(q - .5), tree = !edge && (x < .035 && a > .24 && a < .66 || [.24, .33, .42].some((t, i) => a > t && a < t + .15 && x < (a - t) * (1.15 + i * .35)) || a > .64 && a < .675 && x < .17), k = mul(edge || tree ? GOLD : f.col || RED, edge ? .6 : tree ? .85 : .95); c.push(...mul(k, (.82 + .3 * noise(u * 5 + s, v * 7)) * (1 - .3 * smooth(.7, 1, a)))); } const W = f.nu + 1; for (let j = 0; j < f.nv; j++) for (let i = 0; i < f.nu; i++) { const a = s + j * W + i; idx.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } }
@@ -490,13 +492,14 @@ G.buildBuildings = (ctx = {}) => {
     if (name === 'glow' || name === 'lampe') m = Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true }), { userData: { glow: true } });
     else if (TEX[name] && SURF && SURF.mat) m = SURF.mat(noPhotos && name === 'stone' ? 'rock' : noPhotos && name === 'wood' ? 'wood' : TEX[name][0], { proj: 'uv', vertexColors: true, scale: TEX[name][1], side }); // ohne Fotos passen die Fugen der gemalten Mauer nicht zu den Steinkörpern
     else m = new THREE.MeshStandardMaterial({ vertexColors: true, side, roughness: name === 'metal' ? .5 : name === 'leaf' ? 1 : .92, metalness: name === 'metal' ? .5 : 0 });
+    if (schaden && m.userData.surf) schaden.material(m);
     m.name = 'bau-' + name; return materials[name] = m;
   };
   let tris = 0, meshes = 0, fineTris = 0; const fine = []; const mesh = (g, b) => { const m = new THREE.Mesh(g, material(b.name)), n = g.index.count / 3; m.name = 'bau-' + b.zone + '-' + b.name + (b.fine ? '-fein' : ''); m.castShadow = b.name !== 'glow' && b.name !== 'lampe' && b.name !== 'metal' && !b.fine; m.receiveShadow = b.name !== 'glow' && b.name !== 'lampe'; m.matrixAutoUpdate = false; group.add(m); tris += n; meshes++; if (b.fine) { fine.push(m); fineTris += n; } };
-  for (const k in bats) { const b = bats[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.p.slice(0, b.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.q.slice(0, b.n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(b.c.slice(0, b.n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.t.slice(0, b.n * 2), 2)); g.setIndex(new THREE.BufferAttribute(b.i.slice(0, b.k), 1)); mesh(g, b); }
+  for (const k in bats) { const b = bats[k], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(b.p.slice(0, b.n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.q.slice(0, b.n * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(b.c.slice(0, b.n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(b.t.slice(0, b.n * 2), 2)); g.setIndex(new THREE.BufferAttribute(b.i.slice(0, b.k), 1)); if (schaden) schaden.schnitt(b, g); mesh(g, b); }
   if (KO) for (const m of [...group.children]) if (m.name.startsWith('bau-ring-')) for (let k = 1; k < 6; k++) { const o = m.clone(), [x, z] = turn6(0, 0, k); o.position.set(x, 0, z); o.rotation.y = k * PI / 3; o.updateMatrix(); if (fine.includes(m)) fine.push(o); group.add(o); }
-  mesh(cloth, { name: 'cloth', zone: 'burg' });
-  const setQuality = k => { for (const m of fine) m.visible = k !== 'mittel' && k !== 'niedrig'; }; setQuality(ctx.quality);
+  mesh(cloth, { name: 'cloth', zone: 'burg' }); if (schaden) { schaden.stoff(cloth, flags); schaden.fertig(group); }
+  const setQuality = k => { for (const m of fine) m.visible = k !== 'mittel' && k !== 'niedrig'; if (schaden) schaden.setQuality(k); }; setQuality(ctx.quality);
 
   // ---------- Lagepunkte für js/life.js und Licht ----------
   const LANES = [curve([[33.4, 15], [33.4, 10], [33.2, 4], [32.4, -2.6], [28, -4.6], [24.6, -4], [23.2, -5], [22.2, -6.1], [20, -6.2]]), curve([[-9, 17.4], [-3, 16.3], [3, 15.7], [G.streamX(15.6), 15.6], [9, 15.9], [15, 15.3], [21, 15.9], [27, 15.3], [33.4, 15], [42, 16]])];
@@ -508,6 +511,6 @@ G.buildBuildings = (ctx = {}) => {
     wall: [[22.2, gS], WALL[5], WALL[4], WALL[3], WALL[2], WALL[1], WALL[0], [22.2, gN]].map(walk),
   };
   if (ctx.group && ctx.group.add) ctx.group.add(group);
-  return { group, spots, flames, windows, chimneys, ghost: { x: 23.9 + OX, y: Y + 1.5, z: 2.9 + OZ }, materials, fields: FIELDS, houses: HOUSES, church: CHURCH, setQuality, update: time => { if (!calm && (tick ^= 1)) wave(time); }, stats: { tris, fineTris, meshes, ms: performance.now() - t0 } };
+  return { group, spots, flames, windows, chimneys, ghost: { x: 23.9 + OX, y: Y + 1.5, z: 2.9 + OZ }, materials, fields: FIELDS, houses: HOUSES, church: CHURCH, setQuality, schaden, update: time => { if (!calm && (tick ^= 1)) wave(time); if (schaden) schaden.update(time); }, stats: { tris, fineTris, meshes, ms: performance.now() - t0 } };
 };
 }

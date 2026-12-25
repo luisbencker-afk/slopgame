@@ -7,7 +7,7 @@ globalThis.G = globalThis.G || {};
 G.ACTS_NEU = X => {
   const Math = G.MATH;
   const { S, C, HALF, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, mine, L, shoot, lineFoes, boom, melee, spear } = X;
-  const TEAL = 0x7fc4b4, RED = 0xb8506a, LIGHT = 0xf0cf8a, walk = e => !e.fly, night = () => G.isNight(S.wave), dark = () => night() ? 2 : 1;
+  const TEAL = 0x7fc4b4, RED = 0xb8506a, LIGHT = 0xf0cf8a, walk = e => !e.fly, night = () => G.isNight(S.wave) || S.nacht === 1, dark = () => night() ? 2 : 1;
 
   // ---------- Zustände; wer schon oft gefangen war, lässt sich immer kürzer halten, sonst gäbe es ein Patt ----------
   const tire = (e, t) => { e.tired = (e.tired || 0) + 1; return t * Math.max(.3, Math.pow(.85, e.tired - 1)); };

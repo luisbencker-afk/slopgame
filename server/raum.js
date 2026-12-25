@@ -2,7 +2,7 @@
 // Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
 // Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim', 'netz-regeln'];
+const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 const ORTE = (() => { const ctx = vm.createContext({}); vm.runInContext('globalThis.G = {}', ctx); scripts[FILES.indexOf('orte')].runInContext(ctx); return ctx.G; })(); // Schauplätze und ihre Kartennummern
@@ -59,6 +59,7 @@ class Raum {
         this.stop(); this.all({ t: 'ende', tick: m.tick, fp: g ? this.G.fingerprint(g) : 0 }); return this.fresh();
       }
       case 'weiter': if (S.phase === 'won') { S.goOn(); this.all({ t: 'weiter' }); this.fresh(); } return;
+      case 'nacht': if (S.phase === 'won' && S.elfte()) { S.fx.length = 0; this.all({ t: 'nacht', p: i }); this.fresh(); } return; // elfte Nacht: Es genügt, wenn einer sie ruft (js/namenlos.js)
       case 'tempo': this.mark(); if (m.v === 0) this.paused = !this.paused; else if (SPEEDS.includes(m.v)) { this.speed = m.v; this.paused = false; } else return; this.beat(i); return;
     }
   }

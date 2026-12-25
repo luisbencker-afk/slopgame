@@ -2,7 +2,7 @@
 # Fusionen heißen a+b (Reihenfolge wie G.CLASS_KEYS). Ordner a+b, a_b oder fus_a_b, Dateien a_b.glb, a_b-trupp.glb, a_b-fern.glb; der Hauptmann im Feld nimmt die Trupp-Fassung.
 # Alle Figuren bekommen denselben Maßstab wie die Schildwache, egal wie hoch Waffe oder Hut ragen.
 import sys,json,struct,shutil,os
-quelle,ziel=sys.argv[1],sys.argv[2]; A=os.path.join(ziel,'assets/figuren'); GEGNER='pluen wolf schuetz schild wieder kraehe koloss koenig leitwolf hauptmann frostg luchs witwe leiche unke hydra steinw brocken priester mauerlos'.split(); GROSS='koloss koenig leitwolf hauptmann witwe hydra mauerlos'.split()
+quelle,ziel=sys.argv[1],sys.argv[2]; A=os.path.join(ziel,'assets/figuren'); GEGNER='pluen wolf schuetz schild wieder kraehe koloss koenig leitwolf hauptmann frostg luchs witwe leiche unke hydra steinw brocken priester mauerlos schemen eberhart'.split(); GROSS='koloss koenig leitwolf hauptmann witwe hydra mauerlos schemen eberhart'.split()
 FOLGE='wache bogen assa speer alch glocke imker toten falle floete licht'.split() # wie G.CLASS_KEYS in js/data.js
 def hoch(p):
     b=open(p,'rb').read(); n=struct.unpack('<I',b[12:16])[0]; j=json.loads(b[20:20+n]); a=[j['accessors'][q['attributes']['POSITION']] for m in j['meshes'] for q in m['primitives']]; assert all(not x.get('normalized') for x in a),p; return max(x['max'][1] for x in a)-min(x['min'][1] for x in a)

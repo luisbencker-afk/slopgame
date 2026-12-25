@@ -384,7 +384,7 @@ G.createView = function (canvas, floatLayer) {
     if (r) { r.root.position.set(v.x, v.y, v.z); r.root.scale.setScalar(sc); r.root.rotation.y = r.fixed ? 0 : v.face; }
     if (o.grave > 0) { if (r) r.root.visible = false; if (!v.tomb) v.tomb = newTomb(); v.tomb.position.set(v.x, G.height(v.x, v.z), v.z); v.tomb.rotation.set(0, -.5, .06); } else { if (r) r.root.visible = true; dropTomb(v); }
     const up = o.alive || o.grave > 0; let st = 'base';
-    if (spuk) st = 'spuk'; else if (unit && !o.alive || o.down > 0) st = 'dead'; else if (o.frost > 0) st = 'frost'; else if (v.fl > 0) st = 'flash'; else if (o.kalt > 0) st = 'kalt'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
+    if (spuk) st = 'spuk'; else if (unit && !o.alive || o.down > 0) st = 'dead'; else if (o.frost > 0) st = 'frost'; else if (v.fl > 0) st = 'flash'; else if (o.kalt > 0) st = 'kalt'; else if (key === 'shadow' || key === 'nachhall') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
     const hitA = fight ? clamp((o.anim || 0) / .3, 0, 1) : 0;
     if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? G.faceOut(v.x, v.z) + PI / 2 : v.face, v.mv, v.t, hitA, unit && !o.alive && !spuk || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'), spuk && 2); // 2 = leuchtender Geist, 1 = Vorschau
     else { paint(r, st); pose(r, v.mv, v.t, hitA, v.lie, o.stun > 0 && !calm ? Math.sin(T * 5 + v.t) * .1 : 0); }
@@ -475,7 +475,7 @@ G.createView = function (canvas, floatLayer) {
   if (G.BILD) for (const t of new Set([...DAY, ...ALT])) G.BILD.tag(t); // Schauplatz: js/orte-bild.js
   const now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0), sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0; let hour = -1, lichtUhr = -1;
   function daylight(dt) {
-    const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
+    const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.nacht === 1 ? 3 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
     const D = post.fest ? DAY : ALT, mix = (at, vs, ns) => { const a = D[Math.floor(at) % 6], b = D[(Math.floor(at) + 1) % 6], q = at % 1, k = q * q * (3 - 2 * q); for (const c of vs) now[c].copy(a[c]).lerp(b[c], k); for (const c of ns) now[c] = a[c] + (b[c] - a[c]) * k; };
     // Sonne, Himmel und Dunst stehen während der Welle still, damit die gespeicherte Landschaft gültig bleibt; die Farbstimmung wandert weiter, sie kostet nichts
     const kampf = post.fest && S && S.phase === 'fight'; if (!kampf || lichtUhr < 0) lichtUhr = lichtUhr < 0 || !post.fest || Math.abs(hour - lichtUhr) > 1.3 ? hour : lichtUhr + clamp(hour - lichtUhr, -dt * .4, dt * .4); mix(lichtUhr, ['sun', 'hemi', 'fog'], ['si', 'hi']); mix(hour, ['mul', 'lo', 'top'], ['air', 'mag', 'night']); if (wegbild) { wegbild.licht(now, dt, G.CFG_VIEW.weg ?? (S && S.weg)); if (wegbild.nebel !== dunst) { dunst = wegbild.nebel; fog(); } }

@@ -1,0 +1,28 @@
+/* Rätsel um den Namenlosen: Namenszeile, Ahnenwort, Frage nach der elften Nacht, Ruf am Ende (js/namenlos-ui.js) */
+.nametafel { margin: 14px 0 6px; padding: 20px 14px 14px; text-align: center; background: radial-gradient(120% 90% at 50% 0, #2b2724 0, #14110f 60%, #0a0807); border: 1px solid #000; box-shadow: inset 0 0 40px #000, inset 0 1px 0 #ffffff14, 0 1px 0 #ffffff12; }
+.nametafel > p { margin-top: 14px; font: italic 19px/1.4 var(--title); color: #a99f90; } .nametafel.ruht > p { color: #e9dcc0; }
+.namensstein { display: flex; justify-content: center; gap: clamp(3px, 1vw, 12px); }
+.namensstein span { position: relative; flex: 0 1 74px; height: clamp(50px, 13vw, 92px); display: grid; place-items: center; font: 700 clamp(36px, 10vw, 74px)/1 var(--title); }
+.namensstein .da { color: #c9a05a; text-shadow: 0 -2px 1px #000, 0 1px 0 #ffe3a53d, 0 0 22px #c9802a59; }
+.nametafel.ruht .da { color: #ffdf9e; text-shadow: 0 -2px 1px #000, 0 0 26px #ffb14a8c; }
+/* ausgekratzt: schräge Hiebe mit hellem Grat, an jeder Stelle anders */
+.namensstein .weg::before, .namensstein .weg::after { content: ""; position: absolute; inset: 8% 2%; background: linear-gradient(90deg, #0000 8%, #000 9% 13%, #ffffff30 14% 16%, #0000 17% 30%, #000 31% 38%, #ffffff3d 39% 41%, #0000 42% 57%, #000 58% 62%, #ffffff26 63% 65%, #0000 66% 78%, #000 79% 84%, #ffffff30 85% 87%, #0000 88%); transform: rotate(var(--w, 24deg)) scaleY(var(--h, .94)); clip-path: polygon(10% 4%, 38% 0, 64% 7%, 92% 2%, 84% 97%, 60% 90%, 34% 100%, 6% 91%); }
+.namensstein .weg::after { inset: 24% 12%; transform: rotate(calc(var(--w, 24deg) - 58deg)); opacity: .75; }
+.namensstein span:nth-child(2) { --w: 13deg; --h: 1.02; } .namensstein span:nth-child(3) { --w: 33deg; --h: .82; } .namensstein span:nth-child(4) { --w: 18deg; } .namensstein span:nth-child(5) { --w: 29deg; --h: 1.06; } .namensstein span:nth-child(6) { --w: 9deg; --h: .86; } .namensstein span:nth-child(7) { --w: 26deg; } .namensstein span:nth-child(8) { --w: 37deg; --h: .9; }
+.nametafel ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 8px 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #ffffff1a; text-align: left; }
+.nametafel li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; } .nametafel li img { width: 46px; height: 54px; object-fit: cover; object-position: 50% 15%; border: 1px solid #6b5535; filter: sepia(.4) brightness(.8); }
+.nametafel li > span { font: italic 18px/1.35 var(--title); color: #ddd0b6; } .nametafel small, .ahnenwort small { display: block; margin-top: 2px; font: 400 15px/1.2 var(--body, inherit); font-style: normal; color: #a99f90; }
+.taten li.gekratzt { filter: none; background: #0b0a09b8; border-color: #ffffff14; } .taten li.gekratzt b, .taten li.gekratzt span > span { color: #7d766b; }
+.taten li.gekratzt .sym { border-color: #3a332a; background: repeating-linear-gradient(68deg, #0000 0 9px, #000 10px 13px, #ffffff24 14px, #0000 15px 19px), repeating-linear-gradient(112deg, #0000 0 17px, #000 18px 20px, #ffffff1a 21px, #0000 22px), #211b16; }
+.sage .ahnenwort { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin-top: 16px; padding: 12px 16px; background: linear-gradient(90deg, #060504d9, #06050459); border-left: 3px solid #8a6a3a; }
+.ahnenwort > span { font: italic 21px/1.35 var(--title); color: #f0e2c2; } .ahnenwort .initial { min-width: 46px; text-align: center; font: 700 66px/.9 var(--title); color: #d9ab5e; text-shadow: 0 -2px 1px #000, 0 0 24px #c9802a80; animation: ritzen 1.8s ease-out both; }
+@keyframes ritzen { from { opacity: 0; filter: blur(7px) brightness(2.6); } }
+.elfte { margin-top: 20px; padding: 16px; background: radial-gradient(120% 130% at 50% 0, #1d1216f2, #070506f2 70%); border: 1px solid #000; box-shadow: inset 0 0 34px #000, 0 0 0 1px #6b4a2266; }
+.elfte h3 { font-size: 30px; color: #f3dfb6; } .elfte p { margin: 8px 0 14px; font-size: 18px; color: #d8cbb6; } .elfte .wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .elfte .btn { min-height: 58px; font-size: 19px; }
+@media (max-width: 520px) { .elfte .wahl { grid-template-columns: 1fr; } .ahnenwort { gap: 12px; padding: 10px 12px; } .ahnenwort > span { font-size: 19px; } .ahnenwort .initial { min-width: 36px; font-size: 54px; } .nametafel { padding: 16px 6px 12px; } }
+.elfte[hidden], #dEnd > [hidden] { display: none; }
+#namensruf { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; background: radial-gradient(90% 60% at 50% 42%, #0000 0, #050304b0 80%); animation: rufweg 6.2s ease-in both; }
+#namensruf div { display: flex; margin-bottom: 16vh; } #namensruf span { font: 700 clamp(50px, 14.5vw, 210px)/1 var(--title); color: #ffe9bd; text-shadow: 0 3px 0 #2a1406, 0 0 18px #ffb14a, 0 0 70px #d9661c; opacity: 0; animation: rufbuchstabe .9s cubic-bezier(.1, .8, .3, 1) both; animation-delay: calc(.35s + var(--i) * .24s); }
+@keyframes rufbuchstabe { from { opacity: 0; transform: scale(2.1); filter: blur(12px) brightness(3); } 45% { opacity: 1; } to { opacity: 1; transform: none; filter: none; } }
+@keyframes rufweg { 0% { opacity: 0; } 5%, 76% { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #namensruf span, .ahnenwort .initial { animation: none; opacity: 1; } }

@@ -175,7 +175,7 @@ const put = (el, key, val) => { if (ui.last[key] !== val) { ui.last[key] = val; 
 function tickHud() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
-  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.endless ? `Endlos · Welle ${S.wave}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
+  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
   put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.fielded()}/${S.cap()}`);
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle <= S.castleMax * .35);
@@ -223,7 +223,7 @@ function ghostLine() {
 const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(...[h('h2', {}, S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[(S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -631,7 +631,7 @@ function openSchwur() {
   });
   const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
     !!G.KOOP && h('p', { class: 'ort' }, h('b', {}, `Schauplatz: ${G.ORTE[G.ORT].name}. `), G.ORTE[G.ORT].regel),
-    h('div', { class: 'spirits' }, S.schwuere(G.CHRONIK.schwuere()).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
+    h('div', { class: 'spirits' }, G.CHRONIK.angebot(S).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
       h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
     erbe.length > 0 && h('div', { class: 'erbe', role: 'group', 'aria-label': 'Erbstück' }, h('b', {}, 'Euer Erbstück'), erbe.map(k => { const b = btn(G.ERBE[k].name, () => { stueck = stueck === k ? null : k; G.CHRONIK.wahl = stueck; zeig(); }); b.dataset.k = k; return b; }), h('span', {})),
     btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); zeig(); return true;
@@ -639,13 +639,14 @@ function openSchwur() {
 }
 const schwurOf = () => G.SCHWUERE[S.schwur];
 // ---------- Chronik ----------
+const NAME = G.UI_NAME({ h, btn, icon, num }); // Rätsel um den Namenlosen: js/namenlos-ui.js
 const lohn = t => { const l = G.TATEN[t].lohn; return !l ? 'Nur der Ruhm zählt.' : l.art === 'schwur' ? `Neu: ${G.SCHWUERE[l.id].name}.` : `Neues Erbstück: ${G.ERBE[l.id].name}.`; };
-const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
-function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { class: 'sage' }, h('p', {}, e.text), e.taten.length ? h('ul', { class: 'taten' }, e.taten.map(tat)) : ''); }
+const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; if (d.geheim && !da) return NAME.tat(); return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
+function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { class: 'sage' }, h('p', {}, e.text), e.wort ? NAME.satz(e.wort) : '', e.taten.length ? h('ul', { class: 'taten' }, e.taten.map(tat)) : ''); }
 function openChronik() {
   const R = G.CHRONIK.runs, n = Object.keys(G.TATEN).filter(t => G.CHRONIK.taten[t]).length;
-  dialog('dChronik', [h('h2', {}, 'Chronik'), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
-    R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.won ? 'Sieg' : 'Gefallen'}, Welle ${r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
+  dialog('dChronik', [h('h2', {}, 'Chronik'), NAME.tafel(), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
+    R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
 }
 function openBless() {
   if ($('#dBless')) return;
@@ -780,7 +781,7 @@ function renderSandDock() {
     const waves = Array.from({ length: G.CFG.WAVES }, (_, i) => btn(String(i + 1), () => { sand.wave = S.wave = i + 1; render(); }, '', { 'aria-pressed': String(sand.wave === i + 1), 'aria-label': `Welle ${i + 1}` }));
     const step = (k, d) => () => { sand.mix[k] = Math.max(0, Math.min(40, (sand.mix[k] || 0) + d)); render(); };
     content = sand.own ? [h('div', { class: 'mix' }, h('span', {}, 'Stärke wie Welle'), h('div', {}, btn('−', () => { sand.wave = S.wave = Math.max(1, sand.wave - 1); render(); }, '', { 'aria-label': 'schwächer' }), h('output', {}, String(sand.wave)), btn('+', () => { sand.wave = S.wave = Math.min(10, sand.wave + 1); render(); }, '', { 'aria-label': 'stärker' }))),
-      ...Object.keys(G.ENEMIES).map(k => h('div', { class: 'mix' + (sand.mix[k] ? ' on' : '') }, h('span', {}, face(k, 128), G.ENEMIES[k].name), h('div', {}, btn('−', step(k, -1), '', { 'aria-label': 'weniger ' + G.ENEMIES[k].name }), h('output', {}, String(sand.mix[k] || 0)), btn('+', step(k, 1), '', { 'aria-label': 'mehr ' + G.ENEMIES[k].name }))))]
+      ...Object.keys(G.ENEMIES).filter(k => G.ENEMIES[k].ort !== 'nacht').map(k => h('div', { class: 'mix' + (sand.mix[k] ? ' on' : '') }, h('span', {}, face(k, 128), G.ENEMIES[k].name), h('div', {}, btn('−', step(k, -1), '', { 'aria-label': 'weniger ' + G.ENEMIES[k].name }), h('output', {}, String(sand.mix[k] || 0)), btn('+', step(k, 1), '', { 'aria-label': 'mehr ' + G.ENEMIES[k].name }))))]
       : [h('div', { class: 'waves', role: 'group', 'aria-label': 'Welle' }, waves), h('ul', { class: 'foes' }, Object.entries(S.composition ? S.composition(sand.wave) : G.WAVES[sand.wave - 1]).map(([k, n]) => foe(k, G.ENEMIES[k].name, `${n}×`)))];
   }
   const row = h('div', { class: 'scroll', 'data-k': sand.tab + sand.group, onwheel: e => { if (!e.deltaX) row.scrollLeft += e.deltaY; } }, content);
@@ -796,19 +797,19 @@ const record = w => { const neu = w > (mem.best || 0); if (neu) mem.best = w; re
 function openEnd(won) {
   const g = S; if (net) return netEnd(won);
   if (won) {
-    record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
-    return dialog('dEnd', [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
+    if (!g.nacht) record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
+    return NAME.frage(g, dialog('dEnd', [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
       h('p', { class: 'will' }, 'Doch hinter den Bäumen regt sich mehr. Eure Trupps und Boni bleiben, die Wellen werden härter, und alle drei Wellen kommt ein Anführer.'),
-      h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), btn('Neuer Run', () => { shut(); newRun(); }), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' });
+      h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), btn('Neuer Run', () => { shut(); newRun(); }), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' }), () => { shut(); g.elfte(); prevPhase = 'won'; persist(); });
   }
-  mem.run = null; const neu = record(g.wave), old = mem.best;
+  mem.run = null; const neu = !g.nacht && record(g.wave), old = mem.best;
   const fallen = { name: `${any(FIRST)} ${any(LAST)}`, cls: g.topClass(), wave: g.wave };
   mem.ancestor = fallen; store.set(); // sofort sichern, falls das Fenster zugeht
   const line = nameOf(fallen.cls), input = h('input', { id: 'lord', maxlength: 40, autocomplete: 'off', value: fallen.name });
   const form = h('form', { onsubmit: e => { e.preventDefault(); fallen.name = input.value.trim().slice(0, 40) || fallen.name; store.set(); risen(); } },
     h('label', { for: 'lord' }, 'Wer hat diese Burg gehalten?'), input,
     h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main' }, 'Zu den Ahnen geleiten'));
-  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
+  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, NAME.text(g, false) || `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
   input.focus(); input.select();
   const risen = () => { d.replaceChildren(h('div', { class: 'risen' }, face(fallen.cls, 256), h('h2', {}, fallen.name), h('p', {}, `spukt nun in diesen Mauern. Ab Welle 3 kann euch dieser Geist erscheinen: ${line} samt Fusionen, +40 % Schaden, +20 % Leben.`)),
     h('div', { class: 'stack' }, btn('Neuer Run', () => { shut(); newRun(); }, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))); d.querySelector('button').focus(); };
@@ -896,6 +897,7 @@ function connect(code) {
       if (slow) { d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => d.isConnected && d.close(), m.id ? 900 : 450); } blessed(m.id, slow);
     },
     weiter() { if (!net.live) return; shut(); clearTimeout(wait); S.goOn(); prevPhase = 'won'; },
+    nacht(m) { if (!net.live) return; shut(); clearTimeout(wait); S.elfte(); prevPhase = 'won'; say(`${who(m.p)} kennt seinen Namen. Die elfte Nacht beginnt.`, 'boo'); },
   }, code);
 }
 function leaveNet(tell) { G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = 1; showTitle(); }
@@ -948,9 +950,9 @@ function netMenu() {
     net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function netEnd(won) {
-  const g = S; dialog('dEnd', won ? [h('h2', {}, 'Der Wald schweigt'), h('p', {}, `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g))]
-    : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' })
-    .append(h('div', { class: 'stack' }, won && btn('Weiterkämpfen: Endlos', () => G.NETZ.send({ t: 'weiter' }), 'main') || '', btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), won ? '' : 'main'), btn('Raum verlassen', () => leaveNet(true))));
+  const g = S; NAME.frage(g, dialog('dEnd', won ? [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g))]
+    : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, NAME.text(g, false) || `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' }), won && (() => G.NETZ.send({ t: 'nacht' })),
+    h('div', { class: 'stack' }, won && btn('Weiterkämpfen: Endlos', () => G.NETZ.send({ t: 'weiter' }), 'main') || '', btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), won ? '' : 'main'), btn('Raum verlassen', () => leaveNet(true))));
 }
 
 // ---------- Schleife ----------
@@ -962,9 +964,9 @@ function phaseChange() {
     render(); return;
   }
   persist(); render(); const g = S;
-  if (p !== 'prep' && p !== 'fight') for (const t of G.CHRONIK.nach(g)) say(`Neue Tat: ${G.TATEN[t].name}. ${lohn(t)}`, 'boo');
+  if (p !== 'prep' && p !== 'fight') for (const t of G.CHRONIK.nach(g, net ? net.you : undefined)) say(`Neue Tat: ${G.TATEN[t].name}. ${lohn(t)}`, 'boo');
   if (p === 'bless') wait = setTimeout(() => S === g && g.phase === 'bless' && openBless(), 900);
-  if (p === 'won' || p === 'lost') { if (p === 'lost' && !net) mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), 1400); }
+  if (p === 'won' || p === 'lost') { if (p === 'lost' && !net) mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), g.nacht === 2 && !g.endless ? 3200 : 1400); if (g.nacht === 2) NAME.benenne(); }
 }
 function loop(t) {
   requestAnimationFrame(loop);
@@ -995,7 +997,7 @@ function fail(text) { const el = $('#load'); if (el) el.remove();  $('#titleBtns
 function start(data) {
   const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
   mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null };
-  G.CHRONIK.alt(mem.best || 0);
+  G.CHRONIK.alt(mem.best || 0); NAME.benenne();
   if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
   if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');
   const canvas = $('#field');

@@ -1,6 +1,6 @@
 // Schauplätze: Kartennummern, alte Karten unverändert, jede Regel wirkt, neue Orte sind fair. Aufruf: node orte.test.js [Karten je Ort]
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
-const scripts = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
+const scripts = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const welt = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = ${koop ? `{ KOOP: ${koop}, MAPSEED: ${karte} }` : '{}'}`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } }, n = +process.argv[2] || 3, M = 1e6;
 const hash = G => { let h = 2166136261; const a = v => { for (const ch of String(v)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); }; for (let x = 0; x < G.CFG.W; x++) for (let z = 0; z < G.CFG.H; z++) { a(G.height(x + .5, z + .5)); a(G.blocked(x, z) ? 1 : 0); a(G.canBuild(x, z) ? 1 : 0); a(G.inWater(x + .5, z + .5) ? 1 : 0); a(JSON.stringify(G.terrain(x, z))); } a(JSON.stringify(G.ROUTES)); return h >>> 0; };

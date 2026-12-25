@@ -322,7 +322,8 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - `G.buildSchaden(T)` wird am Ende von `js/world-buildings.js` gerufen und liefert `schaden` = { schnitt, stoff, material, fertig, folge(S), update(t), setQuality(k), stufe }. `js/models-world.js` reicht es als `world.schaden` weiter.
 - `js/view.js` ruft je Bild `world.schaden.folge(S)`; bei `true` (Stufe hat gewechselt) wird `post.stale` gesetzt. Weder Regeln noch Spielstand kennen die Stufe, sie folgt immer aus `S.castle / S.castleMax`.
 - Schwellen und Namen in `G.SCHADEN`: 0 heil ab 90 %, 1 angeschlagen ab 70 %, 2 beschädigt ab 45 %, 3 schwer beschädigt ab 20 %, 4 fast zerstört darunter. `G.SCHADEN.fest = 0..4` hält eine Stufe zum Prüfen fest, `null` gibt sie frei.
-- Alle Teile entstehen beim Aufbau, ein Wechsel ändert nur Zeichenbereiche (`setDrawRange`), Sichtbarkeit und Uniforms. Wer Turm 0, die Mauer daneben oder das Torhaus umbaut, prüft die Orte in `KERBEN`, `KRATER`, `ZINNEN`, `ECKE` und `LOCH`.
+- Alle Teile entstehen beim Aufbau, ein Wechsel ändert nur Zeichenbereiche (`setDrawRange`), Sichtbarkeit und Uniforms. `feld(k, x, y, z)` sagt in Metern, wie tief ein Punkt ab Stufe k im Ausbruch liegt; angebrochene Steine schneidet der Baustoff daran mit rauer Kante ab. Wer Turm 0, die Mauer daneben oder das Torhaus umbaut, prüft die Orte in `KERBEN`, `KRATER`, `ZINNEN`, `ECKE`, `LOCH` und `MF` (Rußfahnen).
+- `js/life.js` und `js/life-koop.js` fragen `G.SCHADEN.posten(z)`, wo Wachen auf der Mauer stehen dürfen (`null` = Abschnitt geräumt), und `G.SCHADEN.uTuch`, wie weit die Fahnen auf den Masten abgerissen sind.
 - Testseite `test/burgturm.html`: `?leben=30`, `&nah=1`, `&q=mittel`, `&stunde=3`, `&koop=3&karte=123`; in der Konsole `leben(30)`, `nah()`, `mauer()`, `weit()`, `dauer()`.
 
 ## Gespeicherte Landschaft (js/view.js, Klasse Post)

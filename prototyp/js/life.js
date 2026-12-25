@@ -99,6 +99,7 @@ G.M.life = () => {
   const flag = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   flag.onBeforeCompile = s => { s.uniforms.uT = TIME; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     { float f = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z, k = position.x; transformed.z += k * (.13 * sin(k * 7. - uT * 5.2 + f) + .06 * sin(k * 12. - uT * 8.3 + f)); transformed.y += k * (.05 * sin(k * 4. - uT * 3.1 + f) - .14); }`); };
+  if (G.SCHADEN) { const vor = flag.onBeforeCompile; flag.onBeforeCompile = s => { vor(s); s.uniforms.uTuch = G.SCHADEN.uTuch; s.vertexShader = 'varying vec2 vTuch;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTuch = position.xy;'); s.fragmentShader = 'uniform float uTuch; varying vec2 vTuch;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n float riss = vTuch.x - uTuch + .09 * sin(vTuch.y * 31.) + .05 * sin(vTuch.y * 83. + 1.); if (riss > 0. || uTuch < 1. && length((vTuch - vec2(uTuch * .55, .06)) * vec2(1., 1.6)) < .055 + .015 * sin(vTuch.y * 90.)) discard; diffuseColor.rgb *= 1. - .85 * smoothstep(-.12, 0., riss);'); }; } // bei beschädigter Burg zerrissen und angesengt (js/world-schaden.js)
   flag.customProgramCacheKey = () => 'leben-banner';
   I.banner = pool(F.banner, 4, { mat: flag });
   const fire = I.fire = pool(K.GEO.cone, 3, { mat: new THREE.MeshBasicMaterial(), tinted: true });
@@ -270,12 +271,14 @@ G.M.life = () => {
     else if (v.job === 'hoe') { const c = Math.sin(q * 2.6) * .5 + .5, k = work ? c : 0; pose(.5 - k * .2, -.7 - k * .75, -.55 - k * .75, -.12); prop = I.hoe; }
     else if (v.job === 'rest') { pose(.1, v.guard ? -.15 : -.8 + Math.sin(q * .8) * .05, -.5, .04, .15); if (v.guard) prop = I.spear; }
     else pose(0, -.12, -.12);
+    if (v.guard && G.SCHADEN && G.SCHADEN.uTuch.value < .4) return; // vor der brennenden Mauer wärmt sich keiner mehr
     man(v, MAN * (1 - gone), walk, prop, v.guard ? I.helmet : v.hood ? I.hood : null);
   };
   const stepGuard = (g, dt, t, alarm) => {
     let face = -PI / 2 + Math.sin(t * .35 + g.ph * 3) * .5; const a = g.a, b = g.b; let sp = 0;
     if (b && !calm) { if (g.wait > 0) g.wait -= dt; else { sp = alarm ? .75 : .3; g.f += g.dir * sp * dt / g.l; if (g.f > .9 || g.f < .1) { g.f = clamp(g.f, .1, .9); g.dir = -g.dir; g.wait = alarm ? 1.5 : 3 + hash(g.ph + g.f) * 4; } face = Math.atan2((b.x - a.x) * g.dir, (b.z - a.z) * g.dir); } }
-    g.x = b ? a.x + (b.x - a.x) * g.f : a.x; g.y = b ? a.y + (b.y - a.y) * g.f : a.y; g.z = b ? a.z + (b.z - a.z) * g.f : a.z; g.v += (sp - g.v) * Math.min(1, dt * 6); g.ph += dt * g.v * 9.5; g.face += turn(face - g.face) * Math.min(1, dt * 4);
+    g.x = b ? a.x + (b.x - a.x) * g.f : a.x; g.y = b ? a.y + (b.y - a.y) * g.f : a.y; g.z = b ? a.z + (b.z - a.z) * g.f : a.z; if (G.SCHADEN && G.GATE && Math.abs(g.x - G.GATE.x - .8) < .9) { const o = G.GATE.z - 4.5, z = G.SCHADEN.posten(g.z - o); if (z === null) return; if (Math.abs(z - g.z + o) > .001) { g.z = z + o; sp = 0; } } // Bresche und Feuer meiden (js/world-schaden.js)
+    g.v += (sp - g.v) * Math.min(1, dt * 6); g.ph += dt * g.v * 9.5; g.face += turn(face - g.face) * Math.min(1, dt * 4);
     pose(alarm ? .08 : 0, -.15, alarm ? -.9 : -.45, .08); man(g, MAN, clamp(g.v * 2.5, 0, 1), I.spear, I.helmet);
   };
 

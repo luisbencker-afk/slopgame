@@ -148,8 +148,8 @@
     "foe:leiche": {"datei": "leiche.glb", "feld": "leiche-trupp.glb", "fern": "leiche-fern.glb", "hoehe": 1.24},
     "foe:unke": {"datei": "unke.glb", "feld": "unke-trupp.glb", "fern": "unke-fern.glb", "hoehe": 0.9, "tier": true},
     "foe:hydra": {"datei": "hydra.glb", "feld": "hydra-hauptmann.glb", "fern": "hydra-fern.glb", "hoehe": 1.78, "tier": true},
-    "foe:steinw": {"datei": "schild.glb", "feld": "schild-trupp.glb", "fern": "schild-fern.glb", "hoehe": 1.16},
-    "foe:brocken": {"datei": "schild.glb", "feld": "schild-trupp.glb", "fern": "schild-fern.glb", "hoehe": 0.8},
+    "foe:steinw": {"datei": "steinw.glb", "feld": "steinw-trupp.glb", "fern": "steinw-fern.glb", "hoehe": 1.31},
+    "foe:brocken": {"datei": "brocken.glb", "feld": "brocken-trupp.glb", "fern": "brocken-fern.glb", "hoehe": 0.81},
     "foe:priester": {"datei": "priester.glb", "feld": "priester-trupp.glb", "fern": "priester-fern.glb", "hoehe": 1.49},
     "foe:mauerlos": {"datei": "mauerlos.glb", "feld": "mauerlos-hauptmann.glb", "fern": "mauerlos-fern.glb", "hoehe": 1.58}
   }

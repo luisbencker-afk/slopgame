@@ -93,10 +93,11 @@ G.createGame = function (opts = {}) {
     if (has('balduin_k') && line(u, 'wache')) { block += 1; hp *= 1.4; }
     if (S.chosen && line(u, S.chosen)) { hp *= 1.5; dmg *= 1.25; }
     if (oath(u.owner ?? S.cur, 'kunibert')) { hp *= G.SCHWUR.HP; dmg *= G.SCHWUR.DMG; }
+    const W = G.SCHWUR, eid = S.players[u.owner ?? S.cur].schwur; if (eid === 'mechthild') hp *= W.FEUER.HP; else if (eid === 'zwilling') hp *= W.STURM.HP; else if (eid === 'isolde') dmg *= W.FROST.DMG;
     if (S.ancestor && has('ahne') && line(u, S.ancestor.cls)) { dmg *= 1.4; hp *= 1.2; }
     hp *= 1 + .03 * count('b_leben') + .1 * count('s_leben', u); dmg *= 1 + .03 * count('b_schaden') + .08 * count('s_schaden', u); hp *= 1 + .18 * count('f_klauen'); dmg *= 1 + .16 * count('f_blut');
     if (d.kind === 'melee') armor += count('b_ruestung');
-    return { hp: Math.round(hp), dmg, block, armor, int: d.int / (1 + .04 * count('s_tempo') + .12 * count('f_rinde')), range: d.range + (d.kind === 'ranged' ? .5 * count('s_reichweite') : 0), kind: d.kind };
+    return { hp: Math.round(hp), dmg, block, armor, int: d.int * (eid === 'balduin' ? W.STEIN.INT : 1) / (1 + .04 * count('s_tempo') + .12 * count('f_rinde')), range: d.range + (d.kind === 'ranged' ? .5 * count('s_reichweite') : 0), kind: d.kind };
   };
   S.makeUnit = (key, lvl = 1, owner = S.cur) => ({ id: nid++, key, lvl, owner, unit: 1, c: -1, r: -1, x: 0, z: 0, alive: true, hp: 1, maxHp: 1, done: 0, total: 0 });
   // Reichweite am Platz: Gelände, dazu Isoldes ein Meter
@@ -108,7 +109,7 @@ G.createGame = function (opts = {}) {
     const s = S.stats(u), t = G.terrainAt(u.c, u.r), fits = !t.melee || s.kind === 'melee', near = S.commandAt(u.owner, u.c, u.r);
     if (near) { s.dmg *= 1 + C.COMMAND.DMG * near; s.hp = Math.round(s.hp * (1 + C.COMMAND.HP * near)); } u.command = near;
     s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg;
-    Object.assign(u, { geist: false, riese: oath(u.owner, 'kunibert'), s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
+    Object.assign(u, { geist: false, ladung: 0, wut: 0, riese: oath(u.owner, 'kunibert'), s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
       haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, store: 0, bellCd: 0, souls: 0, moths: 1, beam: 0, k: 0, reels: 0, fresh: 0, landed: 0, used: {}, back: 0, reach: 0 });
   };
   const covers = (u, c, r) => c >= u.c && c < u.c + FOOT && r >= u.r && r < u.r + FOOT;
@@ -226,7 +227,21 @@ G.createGame = function (opts = {}) {
     if (src) { src.done += real; if (!src.unit && src.owner) src.owner.done += real; }
     e.hp -= amount; e.flash = 0.12;
     if (!o.dot && has('mechthild_a') && rng() < 0.3) burn(e, 7 + S.wave * 1.5, 3, src);
-    if (e.hp <= 0) die(e, src);
+    if (!o.dot && src) { const w = src.unit ? src : src.owner; if (w && w.unit) element(w, e); }
+    if (e.alive && e.hp <= 0) die(e, src);
+  }
+  // Schwüre mit Elementen: wirken bei jedem direkten Treffer eines Trupps oder seiner Beschworenen
+  function element(u, e) {
+    const id = S.players[u.owner].schwur, W = G.SCHWUR;
+    if (id === 'mechthild') burn(e, u.s.dmg * W.FEUER.DPS, 3, u);
+    else if (id === 'isolde') {
+      slow(e, W.FROST.SLOW, 2); e.kalt = 2; if (++u.ladung % W.FROST.EVERY || e.hp <= 0) return;
+      const t = e.big ? W.FROST.TIME * .35 : W.FROST.TIME; stun(e, W.FROST.TIME); e.frost = Math.max(e.frost || 0, t); fx('ring', { x: e.x, z: e.z, r: 1.3, color: 0x9fd8ff }); fx('spike', { x: e.x, z: e.z, r: 1, glow: 1 });
+    } else if (id === 'zwilling') {
+      if (++u.ladung % W.STURM.EVERY) return; const seen = [e]; let cur = e;
+      for (let i = 0; i < W.STURM.JUMPS; i++) { const n = near(foes(cur, 4, x => !seen.includes(x)), cur); if (!n) break; fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; }
+      for (const x of seen.slice(1)) hit(x, u.s.dmg * W.STURM.DMG, u, { dot: 1, shared: 1 }); if (seen.length < 2) { fx('zap', { x: u.x, z: u.z, x2: e.x, z2: e.z }); hit(e, u.s.dmg * W.STURM.DMG, u, { dot: 1, shared: 1 }); }
+    }
   }
   function die(e, src) {
     e.hp = 0;
@@ -244,6 +259,8 @@ G.createGame = function (opts = {}) {
       const a = ACT[k.key]; if (a.kill) a.kill(k, e);
       if (has('knut_k') && line(k, 'assa') && rng() < 0.6) { S.players[k.owner].gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
     }
+    if (e.burn && e.burn.src && e.burn.src.unit && oath(e.burn.src.owner, 'mechthild')) { const b = e.burn; fx('ring', { x: e.x, z: e.z, r: 2.4, color: 0xe2642a }); foes(e, 2.6).forEach(x => burn(x, b.dps, 3, b.src)); }
+    if (k && k.unit && oath(k.owner, 'namenlos') && !e.fly && S.allies.filter(a => a.alive && a.schwur && a.owner.owner === k.owner).length < G.SCHWUR.SCHATTEN.MAX) { const W = G.SCHWUR.SCHATTEN; summon('shadow', e.x, e.z, e.maxHp * W.HP, e.dmg * W.DMG, k, { ttl: W.TTL, schwur: 1 }); }
     NEU.die(e, src);
     // Seelen sind für alle da, die Leiche bekommt nur einer
     for (const u of S.units) if (u.alive && ACT[u.key].soul && dist(u, e) <= u.s.range) ACT[u.key].soul(u);
@@ -263,6 +280,10 @@ G.createGame = function (opts = {}) {
     if (u.guard > 0) amount *= .5;
     u.hp -= amount; u.flash = 0.1;
     if (a.hurt) a.hurt(u, amount, e);
+    if (e && oath(u.owner, 'balduin')) { // Dornen, und nach je einem Viertel verlorenen Lebens ein Beben
+      const W = G.SCHWUR.STEIN; if (!e.range) hit(e, amount * W.BACK, u, { dot: 1, shared: 1 }); u.wut += amount;
+      if (u.wut >= u.maxHp * W.AT) { u.wut = 0; fx('blast', { x: u.x, z: u.z, r: 2.8, color: 0x7a624a, dirt: 1 }); fx('spike', { x: u.x, z: u.z, r: 2.5, flag: 1 }); foes(u, 2.8, x => !x.fly).forEach(x => { hit(x, u.s.dmg * W.DMG, u, { dot: 1, shared: 1 }); stun(x, W.STUN); }); }
+    }
     if (has('duo_gefecht') && u.hp < u.maxHp * 0.3 && !u.used.gefecht) { u.used.gefecht = 1; u.hp = Math.max(1, u.hp); u.inv = 2; fx('proc', { x: u.x, z: u.z, text: 'Letztes Gefecht' }); return; }
     if (u.hp <= 0) fall(u);
   }
@@ -522,7 +543,7 @@ G.createGame = function (opts = {}) {
   function stepEnemy(e, dt) {
     if (e.down > 0) { e.down -= dt; if (e.down <= 0) { e.alive = true; e.hp = e.maxHp * .5; e.burn = e.poison = null; e.bees = null; e.down = 0; } return; }
     if (!e.alive) return;
-    e.flash = Math.max(0, (e.flash || 0) - dt); e.anim = Math.max(0, (e.anim || 0) - dt); e.mark = Math.max(0, e.mark - dt); e.slow = Math.max(0, e.slow - dt); e.lit = Math.max(0, (e.lit || 0) - dt); if (e.hoist > 0) e.hoist -= dt;
+    e.flash = Math.max(0, (e.flash || 0) - dt); e.anim = Math.max(0, (e.anim || 0) - dt); e.mark = Math.max(0, e.mark - dt); e.slow = Math.max(0, e.slow - dt); e.lit = Math.max(0, (e.lit || 0) - dt); if (e.kalt > 0) e.kalt -= dt; if (e.frost > 0) e.frost -= dt; if (e.hoist > 0) e.hoist -= dt;
     if (e.honey && (e.honeyT -= dt) <= 0) e.honey = null;
     dots(e, dt); if (!e.alive) return;
     const rage = Math.max(0, S.time - C.RAGE_AT) / 15, sf = e.slow > 0 ? e.slowF : 1;
@@ -716,8 +737,10 @@ G.createGame = function (opts = {}) {
   S.swear = id => {
     if (!S.canSwear()) return { err: 'Der Schwur ist schon geleistet.' }; if (id !== 'ohne' && !G.SCHWUERE[id]) return { err: 'Diesen Schwur kennt niemand.' };
     if (id === 'kunibert' && S.fielded() > G.SCHWUR.RIESE) return { err: 'Dafür stehen schon zu viele Trupps auf dem Feld.' };
-    S.schwur = id; S.units.filter(mineNow).forEach(reset); return { ok: 1 };
+    S.schwur = id; S.units.filter(mineNow).forEach(reset); if (id === 'namenlos') S.castle = Math.max(1, S.castle - G.SCHWUR.SCHATTEN.BURG); return { ok: 1 };
   };
+  // Drei Ahnen stehen zur Wahl, je Spieler andere; aus dem gespeicherten Würfel, damit Neuladen nichts ändert
+  S.schwuere = () => { const r = G.mulberry(S.trail * 13 + S.cur * 977 + 5), l = Object.keys(G.SCHWUERE), o = []; while (o.length < 3) o.push(l.splice((r() * l.length) | 0, 1)[0]); return o; };
 
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen

@@ -24,6 +24,19 @@ const spiel = (schwur, heer = 'wolf', seed = 3) => { const S = G.createGame({ se
   ok(!u.alive && u.geist, 'wird Geist'); const was = u.done; let ziel = false; for (let i = 0; i < 400 && S.phase === 'fight'; i++) { S.step(1 / 60); ziel = ziel || S.enemies.some(e => e.tgt === u && e.alive); }
   ok(!ziel, 'Gegner beachten Geister nicht'); ok(S.phase !== 'fight' || u.done >= was, 'richtet noch Schaden an'); S.castle = S.castleMax; while (S.phase === 'fight') { S.castle = S.castleMax; S.step(1 / 60); } ok(u.alive && !u.geist, 'nach der Welle wieder da');
 }
+{ // Elemente: jedes hinterlässt seine Spur
+  const kampf = (id, key, comp, seh) => { const S = spiel(id); for (const [c, r] of [[15, 6], [15, 8], [15, 10]]) put(S, key, 2, c, r); S.wave = 5; S.startWave(comp); let da = false; for (let i = 0; i < 5000 && S.phase === 'fight' && !da; i++) { S.castle = S.castleMax; S.step(1 / 60); da = seh(S); S.fx.length = 0; } return da; };
+  ok(kampf('mechthild', 'speer', { pluen: 4 }, S => S.enemies.some(e => e.burn && e.burn.src.key === 'speer')), 'Flammen: Brand');
+  ok(kampf('isolde', 'speer', { pluen: 4 }, S => S.enemies.some(e => e.frost > 0 && e.stun > 0)), 'Frost: eingefroren');
+  ok(kampf('balduin', 'wache', { pluen: 5 }, S => S.fx.some(f => f.t === 'blast' && f.r === 2.8)), 'Stein: Beben');
+  ok(kampf('zwilling', 'speer', { pluen: 5 }, S => S.fx.some(f => f.t === 'zap')), 'Sturm: Blitz');
+  ok(kampf('namenlos', 'speer', { pluen: 4 }, S => S.allies.some(a => a.schwur && a.kind === 'shadow')), 'Schatten: Gefallene kämpfen mit');
+  ok(!kampf('ohne', 'speer', { pluen: 4 }, S => S.fx.some(f => f.t === 'zap') || S.allies.length || S.enemies.some(e => e.burn || e.frost > 0)), 'ohne Schwur nichts davon');
+  const S = spiel('namenlos'); ok(S.castle === S.castleMax - 25, 'Schatten kosten 25 Burgleben');
+}
+{ // Angebot: drei verschiedene, nach dem Laden dieselben, über viele Runs alle
+  const alle = new Set(); for (let i = 0; i < 80; i++) { const S = spiel(null, 'wolf', i), l = S.schwuere(); ok(new Set(l).size === 3, 'drei verschiedene'); l.forEach(x => alle.add(x)); const T = G.createGame({ seed: 999 }); T.load(S.save()); ok(String(T.schwuere()) === String(l), 'nach dem Laden dieselben'); } ok(alle.size === Object.keys(G.SCHWUERE).length, 'alle kommen vor');
+}
 { // Segen des eigenen Ahnen kommen öfter
   const zahl = s => { let n = 0; for (let i = 0; i < 150; i++) { const S = spiel(s, 'wolf', i); S.wave = 4; n += S.rollBlessings().filter(id => G.BLESSINGS[id] && G.BLESSINGS[id].g === 'walburga').length; } return n; };
   const a = zahl('walburga'), b = zahl('ohne'); ok(a > b * 1.4, `Walburga ${a} statt ${b}`);

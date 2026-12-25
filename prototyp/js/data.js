@@ -161,11 +161,17 @@ G.HEERE = {
     { schild: 5, schuetz: 5 }, { schild: 6, schuetz: 4, pluen: 1 }, { schild: 7, schuetz: 5 }, { koloss: 2, schild: 5, schuetz: 4 }, { hauptmann: 1, schild: 5, schuetz: 5 }] },
 };
 // Schwüre: Jeder Spieler wählt vor der ersten Welle einen Ahnen, dessen Regel für den ganzen Run gilt; dessen Segen kommen öfter (LOCK). Wirkung in sim.js
-G.SCHWUR = { LOCK: 2.5, GEIST: .5, SOLD: { big: 4, boss: 10, schild: 2, wieder: 2, schuetz: 2 }, RIESE: 4, HP: 2, DMG: 2 };
+G.SCHWUR = { LOCK: 2.5, GEIST: .5, SOLD: { big: 4, boss: 10, schild: 2, wieder: 2, schuetz: 2 }, RIESE: 4, HP: 2, DMG: 2,
+  FEUER: { DPS: .32, HP: .8 }, FROST: { SLOW: .7, EVERY: 5, TIME: 1.3, DMG: .85 }, STEIN: { BACK: .3, AT: .25, DMG: 1.2, STUN: .9, INT: 1.15 }, STURM: { EVERY: 4, JUMPS: 3, DMG: .6, HP: .85 }, SCHATTEN: { HP: .3, DMG: .5, TTL: 9, MAX: 5, BURG: 25 } };
 G.SCHWUERE = {
   walburga: { name: 'Schwur der Wache', desc: 'Gefallene Trupps kämpfen bis zum Ende der Welle als Geister weiter.', price: 'Geister halten niemanden auf und richten nur halben Schaden an.' },
   knut: { name: 'Schwur des Geizes', desc: 'Jeder getötete Haufen bringt Gold, starke Gegner bringen mehr.', price: 'Nach den Wellen gibt es keinen Sold mehr.' },
   kunibert: { name: 'Schwur der Riesen', desc: 'Eure Trupps sind riesig: doppeltes Leben, doppelter Schaden.', price: 'Ihr dürft nur vier Trupps aufstellen.' },
+  mechthild: { name: 'Schwur der Flammen', desc: 'Jeder Treffer setzt Gegner in Brand. Stirbt ein Brennender, springt das Feuer auf alle ringsum über.', price: 'Eure Trupps haben 20 % weniger Leben.' },
+  isolde: { name: 'Schwur des Frostes', desc: 'Treffer verlangsamen. Jeder fünfte Treffer eines Trupps friert den Gegner ein.', price: 'Eure Trupps richten 15 % weniger Schaden an.' },
+  balduin: { name: 'Schwur des Steins', desc: 'Wer eure Trupps im Nahkampf trifft, wird selbst verletzt. Hart bedrängte Trupps lassen die Erde beben und betäuben alle ringsum.', price: 'Eure Trupps greifen 15 % langsamer an.' },
+  zwilling: { name: 'Schwur des Sturms', desc: 'Jeder vierte Treffer eines Trupps entlädt einen Blitz, der auf drei weitere Gegner überspringt.', price: 'Eure Trupps haben 15 % weniger Leben.' },
+  namenlos: { name: 'Schwur der Schatten', desc: 'Von euch getötete Gegner stehen als Schatten auf und kämpfen kurz für euch, höchstens fünf zugleich.', price: 'Die Burg verliert sofort 25 Leben.' },
 };
 G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
 G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner

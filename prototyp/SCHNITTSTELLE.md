@@ -330,4 +330,6 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Walburga:** Gefallene haben `u.alive = false` und `u.geist = true`. Sie greifen weiter an, werden aber weder angegriffen noch blockieren sie. Neue Regeln, die nur `u.alive` prüfen, schließen Geister also aus.
 - **Knut:** Nur Gegner aus der Welle (`e.sold`) bringen Gold, von Anführern Gerufene nicht.
 - **Kunibert:** `u.riese` ist nur für die Darstellung; Leben und Schaden stecken in `S.stats`.
+- **Elemente:** Mechthild (Feuer), Isolde (Frost), Till und Tilda (Blitz) wirken in `element()` bei jedem direkten Treffer, Balduin (Stein) in `hurt()`, der Namenlose (Schatten) in `die()`. Zahlen in `G.SCHWUR`. Für die Darstellung: `e.kalt`, `e.frost` (Sekunden), `a.schwur` an Schatten.
+- **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.

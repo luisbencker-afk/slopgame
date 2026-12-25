@@ -9,7 +9,7 @@ else {
   for (let seed = 1; seed <= RUNS && !bad; seed++) {
     const S = G.createGame({ seed, heer: true }), R = G.mulberry(seed + 5), all = [S, G.createGame({ seed, heer: true })];
     const act = (p, name, args) => { const l = all.map(s => G.TAT(s, p, name, args)); if (JSON.stringify(l[0].err) !== JSON.stringify(l[1].err)) { bad++; console.log('FEHLER Aktion', name, l.map(x => x.err)); } return l[0]; };
-    for (let p = 0; p < n; p++) if (act(p, 'schwur', [['walburga', 'knut', 'kunibert', 'ohne'][(p + seed) % 4]]).err || !act(p, 'schwur', ['knut']).err) { bad++; console.log('FEHLER Schwur'); }
+    for (let p = 0; p < n; p++) if (act(p, 'schwur', [['walburga', 'mechthild', 'isolde', 'knut', 'balduin', 'zwilling', 'kunibert', 'namenlos', 'ohne'][(p + seed * n) % 9]]).err || !act(p, 'schwur', ['knut']).err) { bad++; console.log('FEHLER Schwur'); }
     for (let w = 1; w <= 14 && !bad; w++) {
       const T = G.createGame({ seed }); if (!T.load(S.save())) { bad++; console.log('FEHLER Laden, Welle', w); break; } all[1] = T;
       for (const s of all) { s.castle = s.castleMax; for (const p of s.players) p.gold += 25; } // damit viele Wellen und Fusionen vorkommen

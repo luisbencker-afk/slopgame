@@ -112,9 +112,10 @@ const CHIP = 0, DUST = 1, GLOW = 2, WOOD = 3, FUNKE = 4;
 G.createEffects = function ({ scene, floatLayer, project }) {
   const root = new THREE.Group(); root.name = 'effects'; scene.add(root);
   const lam = new THREE.MeshLambertMaterial({ color: 0xffffff }), glo = tafel(true), dus = tafel(false), eben = new THREE.PlaneGeometry(2, 2);
-  const set = (a, b, c, d, r) => ({ chip: new Pool(root, K.GEO.rock, lam, a), wood: new Pool(root, K.GEO.box, lam, b), glow: new Pool(root, eben, glo, c, 5), dust: new Pool(root, eben, dus, d, 4), rib: new Ribbon(root, r, 3) });
+  const ZACK = new THREE.ConeGeometry(.5, 1, 5).rotateX(PI / 2).toNonIndexed(); ZACK.computeVertexNormals(); // kantige Spitze für Eis und Fels
+  const set = (a, b, c, d, r) => ({ chip: new Pool(root, K.GEO.rock, lam, a), wood: new Pool(root, K.GEO.box, lam, b), zack: new Pool(root, ZACK, lam, 96), glow: new Pool(root, eben, glo, c, 5), dust: new Pool(root, eben, dus, d, 4), rib: new Ribbon(root, r, 3) });
   const E = set(1900, 2600, 1700, 1300, 12000), Z = set(1900, 64, 1900, 400, 9000);
-  const each = (s, f) => { f(s.chip); f(s.wood); f(s.glow); f(s.dust); f(s.rib); };
+  const each = (s, f) => { f(s.chip); f(s.wood); f(s.zack); f(s.glow); f(s.dust); f(s.rib); };
   const reset = p => { p.n = 0; }, flush = p => p.flush();
   const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   let T = 0, frame = 0, stale = true, calm = mq.matches;

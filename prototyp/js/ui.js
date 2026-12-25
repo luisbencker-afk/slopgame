@@ -604,7 +604,7 @@ function openSchwur() {
     if (id !== 'ohne') say(`${G.GHOSTS[id].name} hört euren Schwur.`, 'boo'); if (KO && !net) { if (schwoeren()) return persist(); play(0); } if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); changed(); hint(0);
   });
   const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
-    h('div', { class: 'spirits' }, Object.entries(G.SCHWUERE).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
+    h('div', { class: 'spirits' }, S.schwuere().map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
       h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
     btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); return true;
 }

@@ -40,7 +40,7 @@ const plainFx = () => ({ play(l) { l.length = 0; }, update() {}, clear() {}, sta
 // ---------- Zustandsfarben: Varianten des einen Figurenmaterials ----------
 const LIFT = { a: 1.9, f: 1.4 }; // Figuren stehen meist im Gegenlicht, etwas heller als die Landschaft heben sie sich ab
 const TINT = { base: [1, 1, 1, 0, 0, 0], flash: [1.15, 1.1, 1.05, .2, .17, .14], dead: [.5, .48, .47, 0, 0, 0],
-  spuk: [.45, 1.3, 1.15, .05, .34, .28, .55], temp: [.7, 1, .95, .06, .2, .18, .66], dying: [1, .65, .62, .2, .03, .04, .82], shade: [1, 1, 1, .02, .01, .05, .8], ok: [.85, 1, .88, .08, .16, .09, .65], bad: [1, .5, .45, .3, .03, .02, .6], fuse: [1, .95, .75, .22, .17, .06, .75] };
+  frost: [.62, 1.25, 1.9, .06, .2, .34], kalt: [.82, 1.05, 1.3, .01, .05, .1], spuk: [.45, 1.3, 1.15, .05, .34, .28, .55], temp: [.7, 1, .95, .06, .2, .18, .66], dying: [1, .65, .62, .2, .03, .04, .82], shade: [1, 1, 1, .02, .01, .05, .8], ok: [.85, 1, .88, .08, .16, .09, .65], bad: [1, .5, .45, .3, .03, .02, .6], fuse: [1, .95, .75, .22, .17, .06, .75] };
 // Farbwirkung eines Zustands als { mul, add }: gilt für Einzelmodelle und Trupps gleichermaßen
 const looks = {};
 const look = (st, side = 'a') => looks[st + side] || (looks[st + side] = (() => { const t = TINT[st]; const mul = [t[0] * LIFT[side], t[1] * LIFT[side], t[2] * LIFT[side]], add = st === 'base' ? FILL[side] : [t[3], t[4], t[5]];
@@ -357,8 +357,8 @@ G.createView = function (canvas, floatLayer) {
   const tombs = [];
   const newTomb = () => { const t = tombs.pop() || K.make('grabstein', () => { const r = K.node(null, 'root'); K.add(r, 'box', K.PAL.stone, [0, .32, 0], [.46, .62, .13]); K.add(r, 'cyl', K.PAL.stone, [0, .63, 0], [.46, .13, .46], [PI / 2, 0, 0]); K.add(r, 'box', K.PAL.stoneDark, [0, .52, .07], [.05, .32, .02]); K.add(r, 'box', K.PAL.stoneDark, [0, .58, .07], [.2, .05, .02]); K.add(r, 'rock', K.PAL.mud, [0, 0, .25], [.6, .18, .7]); return r; }); t.scale.setScalar(1.2); scene.add(t); return t; };
   const dropTomb = v => { if (v.tomb) { scene.remove(v.tomb); tombs.push(v.tomb); v.tomb = null; } };
-  const SQ = { x: 0, y: 0, z: 0, face: 0, walk: 0, t: 0, attack: 0, lvl: 1, ghost: false, dead: false, tint: null };
-  function drawSquad(o, x, y, z, face, walk, t, attack, dead, tint, ghost = false) { SQ.x = x; SQ.y = y; SQ.z = z; SQ.face = face; SQ.walk = walk; SQ.t = t; SQ.attack = attack; SQ.lvl = o.lvl || 1; SQ.ghost = ghost; SQ.dead = dead; SQ.tint = tint; CW.squad(o, SQ); }
+  const SQ = { x: 0, y: 0, z: 0, face: 0, walk: 0, t: 0, attack: 0, lvl: 1, ghost: false, art: 0, dead: false, tint: null };
+  function drawSquad(o, x, y, z, face, walk, t, attack, dead, tint, ghost = false) { SQ.x = x; SQ.y = y; SQ.z = z; SQ.face = face; SQ.walk = walk; SQ.t = t; SQ.attack = attack; SQ.lvl = o.lvl || 1; SQ.ghost = ghost; SQ.art = ghost ? 0 : o.frost > 0 && !dead ? 3 : o.schwur && o.kind ? 4 : 0; SQ.dead = dead; SQ.tint = tint; CW.squad(o, SQ); }
   const PO = { walk: 0, t: 0, attack: 0, style: 'swing' };
   function pose(r, walk, t, attack, lie, wobble) {
     PO.walk = walk; PO.t = t; PO.attack = attack; PO.style = r.style; const u = r.m.userData; if (u.animate) u.animate(r.m, PO); else (G.F || K).pose(r.m, PO);
@@ -384,7 +384,7 @@ G.createView = function (canvas, floatLayer) {
     if (r) { r.root.position.set(v.x, v.y, v.z); r.root.scale.setScalar(sc); r.root.rotation.y = r.fixed ? 0 : v.face; }
     if (o.grave > 0) { if (r) r.root.visible = false; if (!v.tomb) v.tomb = newTomb(); v.tomb.position.set(v.x, G.height(v.x, v.z), v.z); v.tomb.rotation.set(0, -.5, .06); } else { if (r) r.root.visible = true; dropTomb(v); }
     const up = o.alive || o.grave > 0; let st = 'base';
-    if (spuk) st = 'spuk'; else if (unit && !o.alive || o.down > 0) st = 'dead'; else if (v.fl > 0) st = 'flash'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
+    if (spuk) st = 'spuk'; else if (unit && !o.alive || o.down > 0) st = 'dead'; else if (o.frost > 0) st = 'frost'; else if (v.fl > 0) st = 'flash'; else if (o.kalt > 0) st = 'kalt'; else if (key === 'shadow') st = 'shade'; else if (o.temp > 0) st = 'temp'; else if (o.dying > 0) st = 'dying';  // alles Weitere zeigt FX.status
     const hitA = fight ? clamp((o.anim || 0) / .3, 0, 1) : 0;
     if (sq) drawSquad(o, v.x, v.y, v.z, o.kind === 'pavese' ? G.faceOut(v.x, v.z) + PI / 2 : v.face, v.mv, v.t, hitA, unit && !o.alive && !spuk || o.grave > 0 || o.down > 0, look(st, foe ? 'f' : 'a'), spuk && 2); // 2 = leuchtender Geist, 1 = Vorschau
     else { paint(r, st); pose(r, v.mv, v.t, hitA, v.lie, o.stun > 0 && !calm ? Math.sin(T * 5 + v.t) * .1 : 0); }

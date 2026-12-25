@@ -88,6 +88,6 @@ G.M.ally = kind => figur('ally:' + kind) || alt.ally(kind);
 const nachladen = async neu => { while (nach.length) { const [id, e] = nach.shift(); try { await eintrag(id, e, true); neu(id); } catch (x) { console.warn('Kartenmodell ' + id + ':', x.message); } await new Promise(r => setTimeout(r, 250)); } };
 G.GLB = { figur, geladen: Q, nachladen, laden: (async () => {
   if (typeof THREE === 'undefined' || location.protocol === 'file:') return; // über file:// darf der Browser nichts nachladen
-  try { const a = await fetch(DIR + 'liste.json'); if (!a.ok) return; const l = Object.entries((await a.json()).figuren || {}); if (!l.length) return; await script('js/lib/GLTFLoader.js'); await Promise.all(l.map(([id, e]) => eintrag(id, e).catch(x => { delete Q[id]; console.warn('Figur ' + id + ' bleibt die alte:', x.message); }))); } catch (e) { console.warn('Figuren aus assets/figuren:', e.message); }
+  try { const a = await fetch(DIR + 'liste.json', { cache: 'no-cache' }); if (!a.ok) return; const l = Object.entries((await a.json()).figuren || {}); if (!l.length) return; await script('js/lib/GLTFLoader.js'); await Promise.all(l.map(([id, e]) => eintrag(id, e).catch(x => { delete Q[id]; console.warn('Figur ' + id + ' bleibt die alte:', x.message); }))); } catch (e) { console.warn('Figuren aus assets/figuren:', e.message); }
 })() };
 }

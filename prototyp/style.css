@@ -505,3 +505,6 @@ input { border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round;
 #dBless.schwur:has(.erbe) .boon.malt { min-height: min(430px, 47vh); } @media (max-width: 760px) { #dBless.schwur:has(.erbe) .boon.malt { min-height: 168px; } }
 .taten img.ding { width: 46px; height: 46px; object-fit: contain; border: 0; }
 .boon.weg .txt { background: linear-gradient(#0000, #06080ccc 45%, #06080cf0); padding-top: 26px; } @media (max-width: 760px) { .boon.weg .txt { background: none; padding-top: 7px; } }
+/* Schauplatz wählen (js/orte.js) */
+.pick.orte { display: flex; flex-wrap: wrap; } .pick.orte .btn { flex: 1 1 27%; min-height: 44px; padding: 4px 8px; white-space: nowrap; } #dLobby .gate > .field { flex: 1 1 100%; max-width: 640px; text-align: center; } #dLobby .pick.orte .btn { flex: 1 1 96px; min-width: 0; }
+.ort { max-width: 760px; margin: 0 auto 10px; text-align: center; font-size: 17px; line-height: 1.35; color: #d8d0c0; text-shadow: 0 1px 3px #000; } .ort b { color: #f3dfb6; } @media (max-width: 760px) { .ort { font-size: 15px; margin-bottom: 8px; } }

@@ -53,5 +53,7 @@ class Client {
     a.send({ t: 'wahl', id: r.S.offers[0] }); b.send({ t: 'wahl', id: r.S.offers[1] }); await until(() => r.S.phase === 'prep', 'Segen'); await wait(20); assert(a.G.fingerprint(a.S) === G.fingerprint(r.S) && b.G.fingerprint(b.S) === G.fingerprint(r.S), 'Stände nach Segen ' + waves);
   }
   assert(waves >= 2, 'zu früh verloren'); assert.equal(a.bad + b.bad, 0, 'Abweichungen'); assert.equal(r.seats.length, 2);
-  a.send({ t: 'lobby' }); await until(() => a.raum.phase === 'lobby', 'Lobby'); console.log(`Online: bestanden (${waves} Wellen, ${a.checks + b.checks} Vergleiche, ${a.rufe} Befehle)`); process.exit(0);
+  a.send({ t: 'lobby' }); await until(() => a.raum.phase === 'lobby', 'Lobby');
+  a.S = b.S = a.asked = b.asked = null; a.send({ t: 'los', ort: 'winter' }); await until(() => a.S && b.S, 'neuer Run am gewählten Ort'); assert.equal(a.G.ORT, 'winter'); assert.equal(rooms.get(a.code).G.ORT, 'winter'); assert.equal(a.G.fingerprint(a.S), a.G.fingerprint(b.S)); // Schauplatz
+  console.log(`Online: bestanden (${waves} Wellen, ${a.checks + b.checks} Vergleiche, ${a.rufe} Befehle)`); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

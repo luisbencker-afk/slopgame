@@ -2,9 +2,10 @@
 // Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
 // Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln'];
+const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
+const ORTE = (() => { const ctx = vm.createContext({}); vm.runInContext('globalThis.G = {}', ctx); scripts[FILES.indexOf('orte')].runInContext(ctx); return ctx.G; })(); // Schauplätze und ihre Kartennummern
 const MAX = 6, SPEEDS = [1, 2, 4], VORLAUF = 12; // Vorlauf der Befehle: Schritte je Tempo, etwa 0,2 s, dazu kommen die LAG Schritte der Spieler (js/ui.js)
 
 class Raum {
@@ -33,7 +34,7 @@ class Raum {
   got(ws, m) {
     const s = ws.seat, i = this.seats.indexOf(s), S = this.S; if (i < 0) return; this.used = Date.now();
     switch (m.t) {
-      case 'los': if (this.phase === 'lobby' && i === this.host) this.begin(m.karte, ws); return;
+      case 'los': if (this.phase === 'lobby' && i === this.host) this.begin(m.karte, ws, m.ort); return;
       case 'lobby': if (this.phase === 'spiel' && (i === this.host || S.phase === 'lost' || S.phase === 'won')) this.toLobby(); return;
       case 'da': if (this.phase !== 'spiel') return; if (S.phase === 'lost') return this.toLobby(); if (S.phase === 'fight') this.mark(); s.loaded = true; this.stand(ws); return this.tell();
       case 'stand': if (S && s.loaded) this.stand(ws); return;
@@ -74,9 +75,9 @@ class Raum {
   fresh() { for (const s of this.seats) { s.ready = false; s.vote = undefined; } this.tell(); }
 
   // ---------- Spiel ----------
-  begin(karte, ws) {
+  begin(karte, ws, ort) { // karte: Nummer oder 0 für eine zufällige; ort: Schlüssel aus G.ORTE (js/orte.js) oder leer für einen zufälligen
     const seats = this.online; if (seats.length < 2) return this.send(ws, { t: 'fehler', text: 'Zum Beginnen braucht es mindestens zwei Spieler.' });
-    this.seats = seats; this.koop = seats.length; this.karte = Number.isInteger(karte) && karte > 0 && karte < 1e6 ? karte : crypto.randomInt(1, 1e6); this.seed = crypto.randomInt(1, 1e9);
+    this.seats = seats; this.koop = seats.length; this.karte = ORTE.neueKarte(String(ort), karte, () => crypto.randomInt(0, 2 ** 40) / 2 ** 40); this.seed = crypto.randomInt(1, 1e9);
     this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
   toLobby() { this.stop(); this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }

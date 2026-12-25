@@ -334,6 +334,12 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.
 
+## Kampf: zweite Phase der Anführer und Befehle (js/kampf-neu.js, js/effects-kampf.js, js/ui-kampf.js, style-kampf.css)
+- Werte: `G.BOSS` und `G.BEFEHLE` in js/data.js. Die Phasen gibt es nur bei `S.bosse` (neue Runs mit Heer, nicht im Endlos-Modus); alte Stände haben 0 und laufen wie bisher.
+- `S.wirken(p, k, x, z, at = S.schritt)` nimmt einen Befehl an (`{ok}` oder `{err, spaet?}`), er wirkt genau am Beginn von Schritt `at`. `S.abkling(p, k)` = Sekunden bis bereit, `S.auftraege` = alle Befehle der Welle, `S.zonen` = was gerade wirkt.
+- Online: Spieler schickt `{t:'ruf', n, x, z, k}`, der Server prüft, legt `at` fest (`VORLAUF` × Tempo voraus) und schickt es allen. Kommt ein Befehl zu spät, holt sich dieser Spieler den Stand neu. `stand` enthält im Kampf `rufe`, `fertig` die Zahl der gewirkten Befehle; stimmt sie nicht, gilt das Ende nicht.
+- Ereignisse in `S.fx`: `bossRuf{key,x,z,dur,side,text}`, `bossRudel{x,z,n}`, `bossErweckt{x,z}`, `bossWall{x,z,r,dur}`, `bossWallEnde{x,z}`, `befehl{p,k,x,z}`, `pfeilhagel{x,z,r,dur}`, `pfeilsalve{x,z,r}`, `schildwall{x,z,r,dur}`, `schildwallEnde{x,z,r}`.
+
 ## Chronik, Taten und Erbstücke
 - `js/chronik.js` liest den Spielstand nur und speichert unter `ahnenwacht.chronik` im Browser (Solo, Koop und Online gemeinsam). `vor(S)` vor jeder Welle, `nach(S)` danach (liefert neue Taten), `ende(S, won)` liefert Sage und Taten des Runs.
 - `G.TATEN`: Bedingung und Lohn. Ein Schwur oder Erbstück ist gesperrt, solange eine Tat ihn als Lohn nennt und nicht erfüllt ist. Gesperrtes fehlt nur in der Auswahl des Spielers (`S.schwuere(liste)`); die Regeln und der Server nehmen jeden Schwur an.

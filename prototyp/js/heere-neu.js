@@ -12,10 +12,10 @@ Object.assign(G.ENEMIES, {
   leiche:   { name: 'Moorleiche', hp: 158, dmg: 20, int: 1.25, spd: 1.02, siege: 14, color: 0x4d4a32, scale: 1, ort: 'sumpf', trupp: 20, gift: 1, zeichen: 'Blasen steigen aus dem Moor' },
   unke:     { name: 'Blutunke', hp: 128, dmg: 19, int: 1.1, spd: 1.55, siege: 11, color: 0x5a5a38, scale: 1, beast: 1, ort: 'sumpf', trupp: 11, sog: .8, zeichen: 'Dumpfe Rufe aus dem Schilf' },
   hydra:    { name: 'Die Dreizüngige', hp: 1150, dmg: 40, int: 1.4, spd: .85, siege: 100, color: 0x47543f, scale: 2.4, big: 1, boss: 1, armor: 2, beast: 1, ort: 'sumpf', calls: 'unke', selbst: 'sie selbst', zeichen: 'Drei Stimmen zischen denselben Namen' },
-  steinw:   { name: 'Steinwächter', hp: 180, dmg: 23, int: 1.6, spd: .84, siege: 20, color: 0x77746a, scale: 1.15, armor: 6, ort: 'ruinen', trupp: 9, zerfall: 'brocken', zeichen: 'Alte Mauern knirschen' },
+  steinw:   { name: 'Steinwächter', hp: 170, dmg: 23, int: 1.6, spd: .84, siege: 20, color: 0x77746a, scale: 1.15, armor: 6, ort: 'ruinen', trupp: 9, zerfall: 'brocken', zeichen: 'Alte Mauern knirschen' },
   brocken:  { name: 'Brocken', hp: 50, dmg: 9, int: 1.1, spd: 1.25, siege: 6, color: 0x77746a, scale: .8, armor: 3, ort: 'ruinen', trupp: 7 },
   priester: { name: 'Aschepriester', hp: 112, dmg: 15, int: 2, spd: 1.02, siege: 10, color: 0x5a4a44, scale: 1.05, range: 4.2, ort: 'ruinen', trupp: 6, segen: 1, eigen: 1, zeichen: 'Asche fällt ohne Feuer' },
-  mauerlos: { name: 'Der König ohne Mauern', hp: 1150, dmg: 44, int: 1.8, spd: .86, siege: 100, color: 0x6b655a, scale: 2.4, big: 1, boss: 1, armor: 5, ort: 'ruinen', calls: 'steinw', zeichen: 'Steine rollen bergauf' },
+  mauerlos: { name: 'Der König ohne Mauern', hp: 1000, dmg: 44, int: 1.8, spd: .86, siege: 100, color: 0x6b655a, scale: 2.4, big: 1, boss: 1, armor: 5, ort: 'ruinen', calls: 'steinw', zeichen: 'Steine rollen bergauf' },
 });
 Object.assign(G.SCHWUR.SOLD, { frostg: 2, steinw: 2, priester: 2 });
 
@@ -29,7 +29,7 @@ Object.assign(G.HEERE, {
     { leiche: 5, unke: 3 }, { leiche: 5, unke: 4 }, { koloss: 1, leiche: 5, unke: 4 }, { koloss: 2, leiche: 4, unke: 4 }, { hydra: 1, leiche: 5, unke: 3 }] },
   ruinen: { ort: 'ruinen', name: 'Die Steinerne Garde', boss: 'mauerlos', desc: 'Schwer gerüstete Wächter zerfallen in Brocken, Aschepriester heilen sie. Die Priester müssen zuerst fallen.', fall: 'Der König ohne Mauern liegt vor den euren.', kam: ['zog gegen eure Mauern', 'erhob sich aus dem Schutt', 'kam aus dem Staub der alten Stadt'], waves: [
     { steinw: 1, pluen: 1 }, { steinw: 1, wieder: 2 }, { steinw: 2, priester: 1 }, { steinw: 2, wieder: 1, priester: 1 }, { koloss: 1, steinw: 2, wieder: 2 },
-    { steinw: 3, priester: 1, wieder: 2 }, { steinw: 3, priester: 2, wieder: 3 }, { steinw: 4, priester: 2, wieder: 2 }, { koloss: 2, steinw: 3, priester: 2 }, { mauerlos: 1, steinw: 3, priester: 2, wieder: 2 }] },
+    { steinw: 3, priester: 1, wieder: 2 }, { steinw: 3, priester: 2, wieder: 3 }, { steinw: 4, priester: 2, wieder: 2 }, { koloss: 2, steinw: 3, priester: 2 }, { mauerlos: 1, steinw: 3, priester: 1, wieder: 2 }] },
 });
 // Heere, die am Schauplatz dieses Runs vorkommen
 G.HEERE_HIER = () => { const o = G.ORT || 'wald', l = Object.keys(G.HEERE).filter(k => (G.HEERE[k].ort || 'wald') === o); return l.length ? l : Object.keys(G.HEERE).filter(k => !G.HEERE[k].ort); };

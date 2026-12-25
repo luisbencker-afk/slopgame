@@ -1,9 +1,9 @@
-// Klänge und Kampfmusik, alles selbst berechnet (Web Audio), keine Aufnahmen. Ton hat keinen Einfluss auf die Regeln.
+// Klänge, alles selbst berechnet (Web Audio), keine Aufnahmen. Ton hat keinen Einfluss auf die Regeln.
 // view.js ruft je Bild G.KLANG.bild(S, project, breite), bevor S.fx geleert wird; ui.js meldet eigene Aktionen über G.KLANG.tat(name, args, r).
 // Neue Ereignisse: eine Zeile in TABELLE (Ereignisname -> Klang). Neue Klänge: ein Eintrag in KLAENGE. Unbekanntes bleibt still.
 (() => {
   window.G = window.G || {};
-  const KEY = 'ahnenwacht-klang', RATE = 32000, KRIEG_RATE = 22050;
+  const KEY = 'ahnenwacht-klang', RATE = 32000;
   const STIMMEN = 16, EIGENE = 5, PRO_SEKUNDE = 20; // Stimmen im Kampf, Stimmen für Oberfläche und Signale, höchstens so viele kleine Klänge je Sekunde
   let w = { an: true, laut: .6 }; try { w = Object.assign(w, JSON.parse(localStorage.getItem(KEY))); } catch { /* gesperrt */ }
 
@@ -132,39 +132,12 @@
   }
   const klang = async (name, v) => { const k = KLAENGE[name]; return richte(await rechne(k.weit ? 2 : 1, k.s + (k.hall > .15 ? 1.5 * Math.min(1, k.hall * 2.2) : .3), RATE, NR[name] * 97 + v * 13 + 5, k.hall, k.druck, W => k.bau(W, v)), k.laut); };
 
-  // Kampfmusik: acht Takte in d-phrygisch, zwei Schichten, die genau übereinander laufen. Der Ausklang wird auf den Anfang gelegt, damit die Schleife nahtlos ist
-  const TAKT = 60 / 74 * 4, LANG = TAKT * 8, REST = 3;
-  const pauke = (W, t, p) => { W.ton(t, .75, { f: 98, f2: 41, in: .16, p: p * 1.1 }); W.rausch(t, .1, { art: 'lowpass', f: 700, p: p * .55 }); W.rausch(t, .3, { f: 190, q: 1.5, p: p * .4 }); };
-  const fell = (W, t, p) => { W.ton(t, .24, { f: W.um(165, 180), f2: 92, in: .07, p: p * .7 }); W.rausch(t, .07, { f: 1100, q: .8, p: p * .4 }); };
-  const SCHICHTEN = {
-    grund(W) {
-      const liege = (t, d, f, p, tief) => { for (const s of [-7, 6]) W.ton(t, d, { f, art: 'sawtooth', stimm: s, tief, p, an: REST, halt: Math.max(0, d - REST * 2) }); };
-      liege(0, LANG + REST, 73.4, .2, 260); liege(0, LANG + REST, 110, .11, 320); W.ton(0, LANG + REST, { f: 36.7, p: .22, an: REST, halt: LANG - REST });
-      liege(TAKT * 3.6, TAKT * 2.8, 77.8, .13, 300); W.chor(TAKT * 3.7, TAKT * 2.6, [155.6, 233.1], .13); W.chor(TAKT * 6, TAKT * 2.2, [146.8, 220], .12);
-      W.rausch(0, LANG + REST, { f: 300, fm: 520, f2: 300, q: 1.4, p: .12, an: REST, halt: LANG - REST });
-      for (let b = 0; b < 8; b++) { for (const [a, p] of [[0, 1], [3, .5], [4, .8], [b % 2 ? 6 : 7, .45]]) pauke(W, b * TAKT + a * TAKT / 8 + W.um(0, .008), p); if (b % 4 === 3) for (let i = 0; i < 6; i++) fell(W, b * TAKT + (10 + i) * TAKT / 16, .3 + i * .1); }
-    },
-    dicht(W) {
-      for (let b = 0; b < 8; b++) {
-        for (let i = 0; i < 16; i++) { const p = [.9, .2, .35, .6, .2, .35, .75, .2, .8, .2, .55, .25, .7, .3, .5, .45][i]; if (p > .25 || b % 2) fell(W, b * TAKT + i * TAKT / 16 + W.um(0, .009), p * W.um(.8, 1)); }
-        pauke(W, b * TAKT, .9); pauke(W, b * TAKT + TAKT * .375, .7); W.metall(b * TAKT + TAKT * .5, .7, 240, .38, 9);
-        const f = [73.4, 73.4, 77.8, 73.4, 87.3, 77.8, 69.3, 73.4][b]; W.blech(b * TAKT, TAKT * .5, f, .3, { hell: 6, an: .05 }); W.blech(b * TAKT, TAKT * .5, f * 1.5, .16, { hell: 5, an: .05 }); W.blech(b * TAKT + TAKT * .625, TAKT * .3, f, .24, { hell: 6, an: .04 });
-      }
-      W.chor(TAKT * 3.8, TAKT * 3.8, [110, 116.5, 155.6], .16);
-    },
-  };
-  async function schicht(name) {
-    const b = await rechne(2, LANG + REST, KRIEG_RATE, 4711, .22, 1, SCHICHTEN[name]), n = Math.round(LANG * KRIEG_RATE), r = puffer(2, n, KRIEG_RATE);
-    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c), z = r.getChannelData(c); for (let i = 0; i < n; i++) z[i] = d[i] + (i + n < d.length ? d[i + n] : 0); }
-    const m = miss(r); if (m.krank || m.spitze < 1e-4) return null; const g = Math.min(.26 / m.rms, .8 / m.spitze); for (let c = 0; c < 2; c++) { const z = r.getChannelData(c); for (let i = 0; i < n; i++) z[i] *= g; } return r;
-  }
-
   // ---------- Ausgang: Kompressor, danach eine weiche Grenze, die nie über 1 geht ----------
   function ausgang(ac) {
-    const an = f => { const g = ac.createGain(); g.gain.value = f; return g; }, a = { kampf: an(1), eigen: an(1), laut: an(0), krieg: an(0), dicht: an(0), kriegLaut: an(0) };
+    const an = f => { const g = ac.createGain(); g.gain.value = f; return g; }, a = { kampf: an(1), eigen: an(1), laut: an(0) };
     const k = ac.createDynamicsCompressor(); k.threshold.value = -20; k.ratio.value = 6; k.knee.value = 10; k.attack.value = .003; k.release.value = .16;
     const nach = an(.62), halb = an(.5), grenze = ac.createWaveShaper(), c = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 2, b = Math.abs(x); c[i] = Math.sign(x) * (b < .7 ? b : .7 + .27 * Math.tanh((b - .7) / .27)); } grenze.curve = c;
-    a.kampf.connect(k); a.eigen.connect(k); k.connect(nach); nach.connect(a.laut); a.laut.connect(halb); a.dicht.connect(a.krieg); a.krieg.connect(a.kriegLaut); a.kriegLaut.connect(halb); halb.connect(grenze); grenze.connect(ac.destination); return a;
+    a.kampf.connect(k); a.eigen.connect(k); k.connect(nach); nach.connect(a.laut); a.laut.connect(halb); halb.connect(grenze); grenze.connect(ac.destination); return a;
   }
   // Feste Zahl von Stimmen; ist keine frei, weicht die unwichtigste oder der neue Klang entfällt
   function stimmen(ac, n, ziel) { return Array.from({ length: n }, () => { const g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; g.gain.value = 0; if (p) { g.connect(p); p.connect(ziel); } else g.connect(ziel); return { g: g.gain, ein: g, p: p && p.pan, q: null, nr: -1, rang: 0, ende: 0 }; }); }
@@ -179,7 +152,7 @@
   }
 
   // ---------- Betrieb ----------
-  const fertig = NAMEN.map(() => []), schichten = {}; // gerechnete Puffer
+  const fertig = NAMEN.map(() => []); // gerechnete Puffer
   let ac = null, aus = null, chorK = null, chorE = null, gerechnet = false, laeuft = false;
   const messung = { gespielt: 0, verworfen: 0, meiste: 0, je: Object.create(null) };
   async function rechneAlles() {
@@ -187,7 +160,6 @@
     try {
       const plan = []; for (let v = 0; v < 5; v++) for (const k of reihe) if (v < KLAENGE[k].n) plan.push([k, v]);
       for (let i = 0; i < plan.length; i += 8) await Promise.all(plan.slice(i, i + 8).map(async ([k, v]) => { const b = await klang(k, v); if (b) fertig[NR[k]].push(b); else console.warn('Klang misslungen:', k); })); // in Bündeln: Auf langsamen Rechnern kostet jede Rückkehr ein ganzes Bild
-      await Promise.all(Object.keys(SCHICHTEN).map(async k => { schichten[k] = await schicht(k); }));
     } catch (e) { console.warn('Klänge fehlen', e); }
   }
   function wecke() {
@@ -195,7 +167,7 @@
     lauf(true);
   }
   function lauf(neu) { // verdeckter Tab oder alles ausgeschaltet: der ganze Ton steht
-    if (!ac) return; const soll = !document.hidden && (w.an || !!(G.MUSIK && G.MUSIK.an)); if (soll === laeuft && !(neu && soll && ac.state !== 'running')) return; laeuft = soll; const p = soll ? ac.resume() : ac.suspend(); if (p) p.catch(() => {});
+    if (!ac) return; const soll = !document.hidden && w.an; if (soll === laeuft && !(neu && soll && ac.state !== 'running')) return; laeuft = soll; const p = soll ? ac.resume() : ac.suspend(); if (p) p.catch(() => {});
   }
   addEventListener('pointerup', wecke, true); addEventListener('keydown', wecke, true); document.addEventListener('visibilitychange', () => lauf());
 
@@ -224,23 +196,19 @@
     if (spiele(ac, chorE, i, b[Math.random() * b.length | 0], .95, 0, 0, false)) { nieder[i] = ac.currentTime + KLAENGE[name].abstand; messung.je[name] = (messung.je[name] || 0) + 1; }
   }
 
-  let spiel = null, phase = '', zeit = 0, stand = 0, bild0 = 0, tempo = 1, bilder = 0, boss = false, feinde = 0, pegel = 1, stille = 0;
-  const ist = { kampf: 1, laut: -1, krieg: 0, dicht: 0, kriegLaut: -1 }; let quellen = null, schluss = 0;
+  let spiel = null, phase = '', zeit = 0, stand = 0, bild0 = 0, tempo = 1, bilder = 0, boss = false, pegel = 1, stille = 0;
+  const ist = { kampf: 1, laut: -1 };
   const regle = (k, v, dauer) => { if (Math.abs(ist[k] - v) < .004) return; ist[k] = v; aus[k].gain.cancelScheduledValues(ac.currentTime); aus[k].gain.setTargetAtTime(v, ac.currentTime, dauer); };
   function bild(S, project, breite) {
     const jetzt = performance.now(), dt = Math.min(.25, (jetzt - bild0) / 1000); bild0 = jetzt;
-    const neu = S !== spiel; if (neu) { spiel = S; phase = S.phase; boss = false; feinde = 0; bilder = 0; zeit = S.time; stand = jetzt; }
+    const neu = S !== spiel; if (neu) { spiel = S; phase = S.phase; boss = false; bilder = 0; zeit = S.time; stand = jetzt; }
     else if (S.phase !== phase) { const alt = phase; phase = S.phase; stand = jetzt; boss = false;
       if (phase === 'fight') signal('horn'); else if (phase === 'won') { signal('sieg'); stille = jetzt + 5000; } else if (phase === 'lost') { signal('niederlage'); stille = jetzt + 6000; } else if (alt === 'fight') signal('abzug'); else if (alt === 'bless') signal('segen'); }
     const kampf = phase === 'fight'; if (S.time !== zeit) { const d = S.time - zeit; if (dt > 0 && d > 0) tempo += (Math.min(5, d / dt) - tempo) * .1; zeit = S.time; stand = jetzt; } const steht = kampf && jetzt - stand > 300; // Pause, Menü oder Verbindung weg
-    if (kampf && bilder++ % 8 === 0) { let da = false, n = 0; for (const e of S.enemies) if (e.alive) { n++; if (e.boss) da = true; } feinde = n; if (da && !boss) signal('boss'); boss = da; }
-    if (!ac) return; lauf(); const hoerbar = ac.state === 'running', M = G.MUSIK, t = ac.currentTime;
-    // Kampfmusik und Tavernenmusik lösen sich ab
-    const kriegDa = hoerbar && M && M.an && schichten.grund, soll = kampf && kriegDa ? 1 : 0;
-    if (soll && !steht && !quellen) { quellen = [['grund', aus.krieg], ['dicht', aus.dicht]].filter(([k]) => schichten[k]).map(([k, z]) => { const q = ac.createBufferSource(); q.buffer = schichten[k]; q.loop = true; q.connect(z); q.start(t + .05); return q; }); }
-    regle('krieg', soll && !steht ? 1 : 0, steht ? .12 : soll ? .9 : .7); regle('dicht', boss ? 1 : Math.min(.5, Math.round(feinde / 8) * .08), 1.2);
-    if (soll) schluss = t + 5; else if (quellen && t > schluss) { quellen.forEach(q => { q.stop(); q.disconnect(); }); quellen = null; }
-    if (M) { const ziel = steht || soll || jetzt < stille ? 0 : 1; if (pegel !== ziel) { pegel += Math.max(-dt / 1.5, Math.min(dt / 2.5, ziel - pegel)); M.pegel(pegel); } regle('kriegLaut', M.an ? M.laut * M.laut * 2.2 : 0, .05); }
+    if (kampf && bilder++ % 8 === 0) { let da = false; for (const e of S.enemies) if (e.alive && e.boss) da = true; if (da && !boss) signal('boss'); boss = da; }
+    if (!ac) return; lauf(); const hoerbar = ac.state === 'running', M = G.MUSIK;
+    // Die Tavernenmusik läuft immer durch, nur für Sieg und Niederlage tritt sie kurz zurück
+    if (M) { const ziel = jetzt < stille ? 0 : 1; if (pegel !== ziel) { pegel += Math.max(-dt / 1.5, Math.min(dt / 2.5, ziel - pegel)); M.pegel(pegel); } }
     regle('laut', w.an ? w.laut * w.laut * 1.7 : 0, .03); regle('kampf', steht ? 0 : 1, steht ? .05 : .02);
     if (!hoerbar || !w.an || steht || !S.fx.length) return;
     sammle(S.fx, Math.max(.5, tempo)); lasse(project, breite, tempo);
@@ -253,6 +221,6 @@
     get an() { return w.an; }, get laut() { return w.laut; },
     stelle(x) { Object.assign(w, x); try { localStorage.setItem(KEY, JSON.stringify(w)); } catch { /* gesperrt */ } if (!ac) return; lauf(); regle('laut', w.an ? w.laut * w.laut * 1.7 : 0, .03); if (w.an) { clearTimeout(probe); probe = setTimeout(signal, 160, 'wucht'); } }, // Hörprobe
     bild, tat, signal, TABELLE, KLAENGE,
-    pruefe: { klang, schicht, miss, ausgang, stimmen, spiele, NR, NAMEN, SCHICHTEN, messung, ist, get ac() { return ac; }, get fertig() { return fertig; }, get schichten() { return schichten; }, get quellen() { return quellen; }, get pegel() { return pegel; }, aktiv: () => ac ? chorK.concat(chorE).filter(s => s.ende > ac.currentTime).length : 0 }, // nur zum Prüfen
+    pruefe: { klang, miss, ausgang, stimmen, spiele, NR, NAMEN, messung, ist, get ac() { return ac; }, get fertig() { return fertig; }, get pegel() { return pegel; }, aktiv: () => ac ? chorK.concat(chorE).filter(s => s.ende > ac.currentTime).length : 0 }, // nur zum Prüfen
   };
 })();

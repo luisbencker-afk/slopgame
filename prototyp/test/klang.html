@@ -23,12 +23,11 @@ function spektrum(b) {
     const tr = document.createElement('tr'), k = document.createElement('button'); k.textContent = name; k.onclick = () => { ac = ac || new AudioContext(); const q = ac.createBufferSource(); q.buffer = b; q.connect(ac.destination); q.start(); }; tr.insertCell().append(k); [v, l.toFixed(2), m.spitze.toFixed(2), db.toFixed(1), s.mitte, s.klein.toFixed(1), s.linie.toFixed(2), Math.round(ms)].forEach(x => tr.insertCell().textContent = x); if (mist.length) tr.className = 'x'; t.append(tr);
   }, KL = n => K.KLAENGE[n];
   for (const n of P.NAMEN) for (let v = 0; v < KL(n).n; v++) { const a = performance.now(), b = await P.klang(n, v); zeile(n, v, b, performance.now() - a, KL(n).laut); }
-  for (const n in P.SCHICHTEN) { const a = performance.now(), b = await P.schicht(n); zeile('Kampfmusik ' + n, 0, b, performance.now() - a, 0); }
   // Jeder Eintrag der Tabelle muss auf einen Klang zeigen
   const probe = [{}, { color: 0xd9cfae }, { scale: 2.7 }, { dirt: 1 }, { foe: 1 }, { glow: 1 }, { text: 'Pariert' }, { text: '+1 Gold' }, { color: 0xe2642a, r: 2 }, { color: 0x9fd8ff }, { text: 'x' }]; for (const e in K.TABELLE) for (const f of probe) { const r = K.TABELLE[e], n = typeof r === 'function' ? r(f) : r; if (n && !(n in P.NR)) fehler.push(`${e} -> ${n} unbekannt`); }
-  // Schlimmster Fall am Ausgang: 6 s lang jedes Bild alles auf einmal, Kampfmusik dazu, Regler voll
-  const oc = new OfflineAudioContext(2, 32000 * 6, 32000), A = P.ausgang(oc), ch = P.stimmen(oc, 16, A.kampf); A.laut.gain.value = 1.7; A.krieg.gain.value = A.dicht.gain.value = 1; A.kriegLaut.gain.value = 2.2;
-  const puffer = []; for (const n of ['hieb', 'feindhieb', 'tod', 'explosion', 'blitz', 'burg', 'beben', 'pfeil']) puffer.push([P.NR[n], await P.klang(n, 0)]); for (const [n, z] of [['grund', A.krieg], ['dicht', A.dicht]]) { const q = oc.createBufferSource(); q.buffer = await P.schicht(n); q.connect(z); q.start(); }
+  // Schlimmster Fall am Ausgang: 6 s lang jedes Bild alles auf einmal, Regler voll
+  const oc = new OfflineAudioContext(2, 32000 * 6, 32000), A = P.ausgang(oc), ch = P.stimmen(oc, 16, A.kampf); A.laut.gain.value = 1.7;
+  const puffer = []; for (const n of ['hieb', 'feindhieb', 'tod', 'explosion', 'blitz', 'burg', 'beben', 'pfeil']) puffer.push([P.NR[n], await P.klang(n, 0)]);
   let n = 0; for (let i = 0; i < 360; i++) oc.suspend(Math.round(i / 60 * 250) / 250 + .008).then(() => { for (const [nr, b] of puffer) if (P.spiele(oc, ch, nr, b, 1.5, 0, 0, true)) n++; oc.resume(); }); const m = P.miss(await oc.startRendering());
   if (m.spitze > 1 || m.krank) fehler.push('Ausgang übersteuert: ' + m.spitze); window.ERGEBNIS = { aus, fehler, ausgang: { spitze: m.spitze, rms: m.rms, gestartet: n } };
   fazit.textContent = fehler.length ? 'Fehler: ' + fehler.join(' · ') : `Alles in Ordnung: ${aus.length} Klänge, Ausgang bei Volllast ${m.spitze.toFixed(2)}`;

@@ -67,17 +67,19 @@ const finish = (s, bump) => {
   }
   return { map, pack, mean: mean.map(v => v / Math.max(1, cover)) };
 };
-const texture = (data, S, srgb) => { const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return t; };
+// Liegt eine Textur auf der Grafikkarte, braucht der Arbeitsspeicher ihre Bildpunkte nicht mehr (2048er Foto: 17 MB). Geht die Grafikkarte verloren, lädt view.js die Seite neu
+const frei = SURF.frei = t => { t.onUpdate = () => { if (t.image && t.image.data) t.image = { data: null, width: t.image.width, height: t.image.height }; }; return t; };
+const texture = (data, S, srgb) => { const t = new THREE.DataTexture(data, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; if (srgb) t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; return frei(t); };
 SURF.make = (name, size, S, paint, bump = 6) => { defs[name] = { size, S, paint, bump }; delete cache[name]; };
 SURF.tex = name => {
   if (cache[name]) return cache[name]; const d = defs[name]; if (!d) throw new Error('Oberfläche unbekannt: ' + name);
   let sd = 0; for (const c of name) sd = sd * 31 + c.charCodeAt(0) & 65535; const s = new Sheet(d.S, sd); d.paint(s); const f = finish(s, d.bump), o = cache[name] = { name, size: d.size, mean: f.mean, map: texture(f.map, d.S, true), pack: texture(f.pack, d.S) };
-  o.uMap = { value: o.map }; o.uPack = { value: o.pack }; o.uMean = { value: new THREE.Vector3(...f.mean) }; o.uInv = { value: 1 / d.size }; o.raw = f;
-  let nm, rm; const unpack = g => { const q = o.pack.image, u = new Uint8Array(q.data.length); for (let k = 0; k < u.length; k += 4) g(u, k, q.data); const t = texture(u, q.width); return t; };
+  o.uMap = { value: o.map }; o.uPack = { value: o.pack }; o.uMean = { value: new THREE.Vector3(...f.mean) }; o.uInv = { value: 1 / d.size };
+  let nm, rm; const unpack = g => { const q = o.pack.image, d = q.data || new Uint8Array(q.width * q.height * 4).fill(128), u = new Uint8Array(d.length); for (let k = 0; k < u.length; k += 4) g(u, k, d); const t = texture(u, q.width); return t; };
   const N3 = (u, k, d) => { const x = d[k] / 127.5 - 1, y = d[k + 1] / 127.5 - 1; u[k] = d[k]; u[k + 1] = d[k + 1]; u[k + 2] = 127.5 + 127.5 * Math.sqrt(Math.max(0, 1 - x * x - y * y)); u[k + 3] = 255; }, R3 = (u, k, d) => { u[k] = u[k + 1] = u[k + 2] = d[k + 2]; u[k + 3] = 255; };
   Object.defineProperty(o, 'normalMap', { get: () => nm || (nm = unpack(N3)) }); Object.defineProperty(o, 'roughnessMap', { get: () => rm || (rm = unpack(R3)) });
   o.refresh = () => { for (const [t, g] of [[nm, N3], [rm, R3]]) if (t) { t.image = unpack(g).image; t.needsUpdate = true; } };
-  if (photos[name]) swap(name, photos[name]);
+  if (photos[name] && photos[name].map) swap(name, photos[name]);
   return o;
 };
 
@@ -87,8 +89,8 @@ const photos = {}, BASE = (document.currentScript ? document.currentScript.src :
 const PHOTO = { grass: ['leafy_grass', 2.8], litter: ['leaves_forest_ground', 2.4], dirt: ['forest_ground_04', 3], mud: ['brown_mud_03', 3.2], pebbles: ['river_small_rocks', 2.2], rock: ['mossy_rock', 2.6], stonewall: ['medieval_blocks_03', 1.4], rubble: ['rustic_stone_wall_02', 2.6], plaster: ['clay_plaster', 1.8], planks: ['old_planks_02', 1.3], thatch: ['reed_roof_04', 1.6, .08], bark: ['pine_bark', .9] };
 const image = url => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Bild fehlt: ' + url)); i.src = url; });
 const pixels = (img, S, cut = 0) => { const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d', { willReadFrequently: true }), w = img.naturalWidth, h = img.naturalHeight, y0 = h * cut; g.setTransform(1, 0, 0, -1, 0, S); g.drawImage(img, 0, y0, w, h - y0, 0, 0, S, S); // Zeile 0 = v 0 = unten
-  const d = g.getImageData(0, 0, S, S).data; if (cut) { const m = S * .1 | 0, src = d.slice(0, S * m * 4), o = d.slice(); for (let y = 0; y < m; y++) { const t = 1 - y / m, a = (S - m + y) * S * 4, b = y * S * 4; for (let k = 0; k < S * 4; k++) d[b + k] = src[b + k] * (1 - t * .5) + o[((S - 1 - y) * S * 4) + k] * t * .5, d[a + k] = o[a + k] * (1 - .5 * (y / m)) + src[(m - 1 - y) * S * 4 + k] * .5 * (y / m); } } return d; };
-const swap = (name, f) => { const o = cache[name]; if (!o) return; o.size = f.size; o.uInv.value = 1 / f.size; o.uMean.value.set(...f.mean); for (const [t, d] of [[o.map, f.map], [o.pack, f.pack]]) { t.image = { data: d, width: f.S, height: f.S }; t.anisotropy = 16; t.needsUpdate = true; } o.refresh(); };
+  const d = g.getImageData(0, 0, S, S).data; c.width = c.height = 0; if (cut) { const m = S * .1 | 0, src = d.slice(0, S * m * 4), o = d.slice(); for (let y = 0; y < m; y++) { const t = 1 - y / m, a = (S - m + y) * S * 4, b = y * S * 4; for (let k = 0; k < S * 4; k++) d[b + k] = src[b + k] * (1 - t * .5) + o[((S - 1 - y) * S * 4) + k] * t * .5, d[a + k] = o[a + k] * (1 - .5 * (y / m)) + src[(m - 1 - y) * S * 4 + k] * .5 * (y / m); } } return d; };
+const swap = (name, f) => { const o = cache[name]; if (!o) return; o.size = f.size; o.uInv.value = 1 / f.size; o.uMean.value.set(...f.mean); for (const [t, d] of [[o.map, f.map], [o.pack, f.pack]]) { t.image = { data: d, width: f.S, height: f.S }; t.anisotropy = 16; t.needsUpdate = true; } o.refresh(); f.map = f.pack = null; };
 let done = 0, todo = 1; Object.defineProperty(SURF, 'progress', { get: () => Math.min(1, done / todo) });
 const run = async max => {
   if (location.protocol === 'file:') { done = todo; return { photos: 0, failed: 0 }; }

@@ -99,7 +99,7 @@ function atlas(CELL) {
   const im = g.getImageData(0, 0, SIZE, SIZE), px = new Uint32Array(im.data.buffer), d = im.data, out = new Uint8Array(d.buffer);
   for (let c = 0; c < N * N; c++) { const X = c % N * CELL, Y = (c / N | 0) * CELL; if (c > 21) continue; let r = 0, gg = 0, b = 0, n = 0; for (let y = 0; y < CELL; y += 3) for (let x = 0; x < CELL; x += 3) { const i = ((Y + y) * SIZE + X + x) * 4; if (d[i + 3] > 200) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; } }
     n = n || 1; const fill = (r / n * .92 | 0) | (gg / n * .92 | 0) << 8 | (b / n * .92 | 0) << 16; for (let y = 0; y < CELL; y++) { let i = (Y + y) * SIZE + X; for (let x = 0; x < CELL; x++, i++) { const a = px[i] >>> 24; if (a < 90) px[i] = fill | a << 24; } } }
-  const t = new THREE.DataTexture(out, SIZE, SIZE, THREE.RGBAFormat); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.name = 'pflanzen';
+  const t = new THREE.DataTexture(out, SIZE, SIZE, THREE.RGBAFormat); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; t.name = 'pflanzen'; if (G.SURF && G.SURF.frei) G.SURF.frei(t);
   return atlases[CELL] = t;
 }
 // Zelle → uv; Bild liegt mit Zeile 0 oben in den Daten, v = 0 ist also oben

@@ -243,7 +243,7 @@ class Post {
 // ---------- Ansicht ----------
 G.createView = function (canvas, floatLayer) {
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); canvas.addEventListener('webglcontextrestored', () => location.reload()); } // geglättet wird in der Nachbearbeitung, das Endbild ist nur eine Fläche. Nach Verlust der Grafikkarte fehlen die Bildpunkte (SURF.frei), der Run ist gespeichert
   catch (e) { throw new Error('Die 3D-Darstellung konnte nicht starten: WebGL ist in diesem Browser nicht verfügbar oder abgeschaltet. Bitte Hardwarebeschleunigung aktivieren oder einen aktuellen Browser verwenden.'); }
   // Farbweg siehe Post: gerechnet wird linear, ACES und sRGB kommen zum Schluss
   renderer.outputEncoding = THREE.LinearEncoding; renderer.toneMapping = THREE.NoToneMapping;

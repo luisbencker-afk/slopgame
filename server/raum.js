@@ -2,7 +2,7 @@
 // Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
 // Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'sim', 'netz-regeln'];
+const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 const MAX = 6, SPEEDS = [1, 2, 4];

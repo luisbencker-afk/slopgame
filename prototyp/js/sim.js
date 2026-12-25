@@ -53,6 +53,7 @@ G.createGame = function (opts = {}) {
     enemies: [], allies: [], fx: [], procs: {}, time: 0, sandbox: !!opts.sandbox,
     chosen: null, banned: null, ancestor: opts.ancestor || null, kills: 0, lastReport: [], picks: {}, leaked: 0, offerKind: 'beute',
     heer: G.HEERE[opts.heer] ? opts.heer : opts.heer ? Object.keys(G.HEERE)[(G.mulberry(seed + 60606)() * 3) | 0] : null, // eigener Würfel, damit alles andere gleich fällt
+    bosse: opts.heer ? 1 : 0, // 1: Anführer mit zweiter Phase (kampf-neu.js), fehlt in älteren Ständen
     endless: false, trail: (G.mulberry(seed + 4711)() * 1e6) | 0, // trail: Würfel für die Wellen des Endlos-Modus, wird mitgespeichert
   };
   for (const k of ['gold', 'bench', 'shop', 'freeRolls', 'earned', 'schwur']) Object.defineProperty(S, k, { enumerable: true, get: () => S.players[S.cur][k], set: v => { S.players[S.cur][k] = v; } });
@@ -217,6 +218,7 @@ G.createGame = function (opts = {}) {
     if (!e.alive || amount <= 0) return;
     if (!o.dot) amount = Math.max(amount * 0.25, amount - e.armor * (o.shot ? 1.5 : 1));
     if (e.mark > 0) amount *= 1.35;
+    if (e.wall > 0) amount *= 1 - G.BOSS.hauptmann.SCHUTZ;
     if (e.lit > 0) amount *= 1 + e.litF;
     if (e.sleep > 0 && !o.dot && !o.shared) { amount *= 2; e.sleep = 0; fx('crit', { x: e.x, z: e.z }); }
     if (e.honey && !o.shared) {
@@ -246,7 +248,7 @@ G.createGame = function (opts = {}) {
   function die(e, src) {
     e.hp = 0;
     if (e.revive) { e.revive = 0; e.down = 2.2; e.alive = false; fx('puff', { x: e.x, z: e.z, color: 0x6d7a68 }); return; }
-    e.alive = false; e.gone = true; S.kills++;
+    e.alive = false; e.gone = true; S.kills++; KAMPF.fiel(e);
     fx('death', { x: e.x, z: e.z, scale: e.scale });
     if (e.burn && has('mechthild_u')) { fx('ring', { x: e.x, z: e.z, r: 2.4, color: 0xe2642a }); const d = 30 + e.maxHp * 0.15; later(0.12, () => foes(e, 2.4).forEach(x => { hit(x, d, null, { dot: 1 }); burn(x, 10, 2); })); }
     if (e.burn && has('duo_gold') && rng() < 0.5) { const w = src && (src.unit ? src : src.owner); S.players[w && w.unit ? w.owner : e.side].gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
@@ -268,7 +270,7 @@ G.createGame = function (opts = {}) {
   }
 
   function hurt(u, amount, e) {
-    if (!u.alive) return;
+    if (!u.alive) return; if (S.zonen.length) amount *= KAMPF.schutz(u);
     if (!u.unit) { u.hp -= Math.max(1, amount - (u.armor || 0)); u.flash = 0.1; if (u.hp <= 0) { u.alive = false; fx('puff', { x: u.x, z: u.z, color: 0xb8b2a0 }); } return; }
     if (u.inv > 0 || u.dying > 0) return;
     if (u.s.kind === 'leap' && rng() < 0.5) { fx('miss', { x: u.x, z: u.z }); return; }
@@ -421,6 +423,7 @@ G.createGame = function (opts = {}) {
   };
   const NEU = G.ACTS_NEU({ S, C, HALF, FOOT, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, summon, mine, L, shoot, lineFoes, boom, melee, spear, id: () => nid++ });
   S.ACT = Object.assign(ACT, NEU.acts);
+  const KAMPF = G.KAMPF_NEU({ S, C, fx, hit, dist, clamp, P, out, rng });
 
   // ---------- Zielwahl ----------
   const rangeTo = (u, e) => u.s.range + (e.big ? .4 : 0);
@@ -478,7 +481,7 @@ G.createGame = function (opts = {}) {
   S.startWave = comp => {
     if (S.phase !== 'prep') return false;
     if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
-    snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0;
+    snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; KAMPF.start();
     S.units.forEach(u => { u.done = 0; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); });
     queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
@@ -553,6 +556,7 @@ G.createGame = function (opts = {}) {
     if (e.lure > 0) { // folgt der Flöte: läuft, greift aber nicht an
       e.lure -= dt * (1 + rage); e.tgt = null; const p = e.lureTo, d = dist(p, e); if (d > .9) { if (e.fly) { e.x += (p.x - e.x) / d * e.spd * dt; e.z = clamp(e.z + (p.z - e.z) / d * e.spd * dt, .3, C.H - .3); e.face = Math.atan2(p.x - e.x, p.z - e.z); } else walkTo(e, p, dt, sf); } return;
     }
+    if (e.boss && KAMPF.boss(e, dt)) return;
     e.cd -= dt * (sf < 1 ? .75 : 1);
     if (e.conf > 0) {
       e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 4), e);
@@ -632,7 +636,7 @@ G.createGame = function (opts = {}) {
 
   S.step = dt => {
     if (S.phase !== 'fight') return;
-    S.time += dt; if (S.gateT > 0) S.gateT -= dt;
+    S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt);
     while (queue.length && queue[0].t <= S.time) { const q = queue.shift(); S.spawn(q.k, undefined, undefined, q.side).sold = 1; }
     const due = []; timers = timers.filter(t => (t.t -= dt) > 0 || (due.push(t), false)); due.forEach(t => t.fn());
     for (const b of S.units) b.eng = 0; for (const b of S.allies) b.eng = 0;
@@ -648,7 +652,7 @@ G.createGame = function (opts = {}) {
     if (!queue.length && !S.enemies.length) end('won');
   };
   function end(res) {
-    timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = [];
+    timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = []; KAMPF.leeren();
     S.units.forEach(u => u.total += u.done);
     S.lastReport = S.units.map(u => ({ owner: u.owner, key: u.key, lvl: u.lvl, done: Math.round(u.done), fell: !u.alive })).sort((a, b) => b.done - a.done);
     S.units.forEach(reset);
@@ -745,7 +749,7 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, schwur: S.schwur, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, schwur: S.schwur, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
@@ -753,7 +757,7 @@ G.createGame = function (opts = {}) {
     if (d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     S.pool = Array.isArray(d.pool) && d.pool.length ? d.pool.filter(k => G.CLASSES[k]) : G.CLASS_KEYS.slice(0, 8); // Stände von vor dem Aufgebot kennen nur die ersten acht
-    S.heer = G.HEERE[d.heer] ? d.heer : null; if (N < 2) S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; // Runs von vor den Schwüren laufen ohne weiter
+    S.heer = G.HEERE[d.heer] ? d.heer : null; S.bosse = d.bosse ? 1 : 0; if (N < 2) S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; // Runs von vor den Schwüren laufen ohne weiter
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); wall(); // ältere Stände kennen manches nicht oder anders
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });

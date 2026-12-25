@@ -244,3 +244,18 @@ G.BLESSINGS = {
   duo_gefecht:{ g: 'balduin', duo: ['balduin', 'kunibert'], tier: 'd', name: 'Letztes Gefecht', desc: 'Fällt ein Trupp unter 30 % Leben, ist er einmal pro Welle 2 s unverwundbar.' },
   duo_grab:   { g: 'walburga', duo: ['walburga', 'zwilling'], tier: 'd', name: 'Doppeltes Begräbnis', desc: 'Jeder gefallene Trupp lässt zwei Wiedergänger zurück.' },
 };
+
+// Bosskämpfe am Ende der drei Heere (Regeln in kampf-neu.js). AT: ab diesem Anteil Leben beginnt die zweite Phase.
+// RUF: Sekunden Ankündigung, solange steht der Anführer still. ZAHL: Gerufene oder Erweckte
+G.BOSS = {
+  AT: .5,
+  leitwolf: { RUF: 2.6, ZAHL: 4, text: 'Die Graue Mutter ruft ihr Rudel!' },
+  koenig: { RUF: 3, ZAHL: 4, LEBEN: .5, text: 'Der Hirschkönig weckt die Gefallenen!' },
+  hauptmann: { RUF: 2.4, ZAHL: 2, R: 6, DAUER: 5, SCHUTZ: .55, text: 'Schilde hoch! Der Hauptmann befiehlt den Wall!' }, // ZAHL: so viele Söldner stehen mindestens bei ihm
+};
+// Befehle der Kommandanten während der Welle. CD: Abklingzeit in Sekunden, R: Radius
+// Pfeilhagel: nach VOR Sekunden SALVEN über DAUER Sekunden, je Salve DMG (wächst mit dem Leben der Gegner). Schildwall: Trupps darin nehmen SCHUTZ weniger Schaden
+G.BEFEHLE = {
+  pfeile: { name: 'Pfeilhagel', bild: 'w-reichweite', desc: 'Pfeile gehen auf die gewählte Stelle nieder.', CD: 25, R: 2.6, VOR: .9, DAUER: 2.4, SALVEN: 6, DMG: 11 },
+  schild: { name: 'Schildwall', bild: 'w-haelt', desc: 'Trupps an der gewählten Stelle nehmen kurz viel weniger Schaden.', CD: 30, R: 3, VOR: 0, DAUER: 6, SCHUTZ: .4 },
+};

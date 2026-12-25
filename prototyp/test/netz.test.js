@@ -3,7 +3,7 @@
 const n = +process.argv[2];
 if (!n) { const { spawn } = require('child_process'); Promise.all([2, 3, 6].map(k => new Promise(res => spawn(process.execPath, [__filename, String(k), k > 3 ? '1' : '4'], { stdio: 'inherit' }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
 else {
-  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
+  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
   const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0; const used = new Set();
   const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp]), S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist])]);
   for (let seed = 1; seed <= RUNS && !bad; seed++) {

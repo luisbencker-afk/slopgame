@@ -302,25 +302,27 @@ G.M.world = ({ renderer } = {}) => {
   }
 
   // ---------- Bach: durchsichtig über dem Kiesbett, Strömung, Himmelsglanz, gespiegelter Waldrand, Schaum an Ufer und Steinen ----------
+  let flut = null;
   {
-    const pos = [], dep = [], idx = [], ac = 18, ls = [];
+    // weit: Hochwasser (js/wege.js), der Spiegel steigt um LIFT und tritt über die Ufer
+    const LIFT = .25, wasser = weit => { const pos = [], dep = [], idx = [], ac = weit ? 40 : 18, BW = weit ? 5.6 : 2.2, ls = [];
     if (KO) { // Wasserfläche als Raster über allem, was nass ist: Ring, Nebenarme, Teiche, Zuläufe
       const S = .2, A = -22, n = Math.round((W - 2 * A) / S), id = new Map(), sd = new Map(), get = (i, j) => { const k = j * (n + 1) + i; if (id.has(k)) return id.get(k); const x = A + i * S, z = A + j * S, s = stream(x, z), a = Math.atan2(z - KO.z, x - KO.x), foam = G.FORDS.reduce((m, f) => Math.max(m, Math.exp(-(((x - f.x) ** 2 + (z - f.z) ** 2) / 1.2))), 0), v = pos.length / 3; pos.push(x, G.waterY(z), z); dep.push(G.waterY(z) - ground(x, z), s, foam, a * KO.r); id.set(k, v); return v; };
-      const wet = (i, j) => { const k = j * (n + 1) + i; let v = sd.get(k); if (v === undefined) sd.set(k, v = stream(A + i * S, A + j * S)); return v < 1.15; };
+      const wet = (i, j) => { const k = j * (n + 1) + i; let v = sd.get(k); if (v === undefined) sd.set(k, v = stream(A + i * S, A + j * S)); return v < (weit ? 2.9 : 1.15); };
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (wet(i, j) || wet(i + 1, j) || wet(i, j + 1) || wet(i + 1, j + 1)) { const a = get(i, j), b = get(i + 1, j), c = get(i, j + 1), d = get(i + 1, j + 1); idx.push(a, c, d, a, d, b); }
     } else for (let z = -42; z < 36; z += z > -8 && z < 20 ? .12 : .6) ls.push(z);
-    ls.forEach((z, j) => { const x0 = G.streamX(z), y = G.waterY(z); for (let i = 0; i <= ac; i++) { const x = x0 + (i / ac - .5) * 2.2; pos.push(x, y, z); dep.push(y - ground(x, z), (i / ac - .5) * 2.2, Math.exp(-(((z - G.FORD.z) / 1.1) ** 2)) + .5 * Math.exp(-(((z - G.BRIDGE.z) / .8) ** 2)), z); if (j && i) { const k = j * (ac + 1) + i; idx.push(k - ac - 2, k - 1, k, k - ac - 2, k, k - ac - 1); } } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 4)); g.setIndex(idx); g.computeVertexNormals();
+    ls.forEach((z, j) => { const x0 = G.streamX(z), y = G.waterY(z); for (let i = 0; i <= ac; i++) { const x = x0 + (i / ac - .5) * BW; pos.push(x, y, z); dep.push(y - ground(x, z), (i / ac - .5) * BW, Math.exp(-(((z - G.FORD.z) / 1.1) ** 2)) + .5 * Math.exp(-(((z - G.BRIDGE.z) / .8) ** 2)), z); if (j && i) { const k = j * (ac + 1) + i; idx.push(k - ac - 2, k - 1, k, k - ac - 2, k, k - ac - 1); } } });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 4)); g.setIndex(idx); g.computeVertexNormals(); return g; }, uFlut = { value: 0 };
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .07, metalness: 0, transparent: true, envMapIntensity: .4, depthWrite: false });
     m.onBeforeCompile = s => {
-      s.uniforms.uT = TIME; s.vertexShader = 'attribute vec4 aD; varying vec4 vD; varying vec3 vP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD = aD; vP = position;');
-      s.fragmentShader = 'varying vec4 vD; varying vec3 vP; uniform float uT;\n' + SURF.GLSL + `
+      s.uniforms.uT = TIME; s.uniforms.uFlut = uFlut; s.vertexShader = 'attribute vec4 aD; varying vec4 vD; varying vec3 vP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vD = aD; vP = position;');
+      s.fragmentShader = 'varying vec4 vD; varying vec3 vP; uniform float uT, uFlut;\n' + SURF.GLSL + `
         float wv(vec2 p) { return sN(vec2(p.x * 3.2, p.y * 1.5 - uT * .85)) * .5 + sN(vec2(p.x * 7.5 + 3., p.y * 3.4 - uT * 1.5)) * .3 + sN(vec2(p.x * 15. - uT * .3, p.y * 9. - uT * 2.3)) * .2; }
       ` + s.fragmentShader.replace('#include <color_fragment>', `
-        vec2 q = ${KO ? 'vP.xz * .8' : 'vec2(vD.y, vD.w)'}; float w0 = wv(q); vec2 wn = vec2(wv(q + vec2(.03, 0.)) - w0, wv(q + vec2(0., .03)) - w0) / .03; float d = vD.x + (w0 - .5) * .03;
+        vec2 q = ${KO ? 'vP.xz * .8' : 'vec2(vD.y, vD.w)'}; float w0 = wv(q); vec2 wn = vec2(wv(q + vec2(.03, 0.)) - w0, wv(q + vec2(0., .03)) - w0) / .03; float d = vD.x + uFlut * ${fl(LIFT)} + (w0 - .5) * .03;
         float fo = sN(vec2(vP.x * 9., vP.z * 4. - uT * 1.4)) * .6 + sN(vec2(vP.x * 23., vP.z * 13. - uT * 2.1)) * .4;
         float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9);
-        diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
+        diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .105, .07) * (.7 + .7 * w0), uFlut * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
         diffuseColor.a = smoothstep(0., .05, d) * mix(.5, .9, smoothstep(.03, .3, d)); diffuseColor.a = max(diffuseColor.a, foam * .8 * smoothstep(-.02, .01, d));`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .8, clamp(foam, 0., 1.));')
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - (mat3(viewMatrix) * vec3(wn.x, 0., wn.y)) * .075);')
@@ -330,7 +332,9 @@ G.M.world = ({ renderer } = {}) => {
           sk = mix(sk, vec3(.012, .02, .012), smoothstep(.25, -.25, Rr.y * tt - top) * .92); gl_FragColor.rgb += sk * fr * 1.5 * (1. - clamp(foam, 0., 1.)); }
         #include <fog_fragment>`);
     }; m.customProgramCacheKey = () => 'welt-bach';
-    const water = new THREE.Mesh(g, m); water.receiveShadow = true; water.name = 'bach'; water.renderOrder = 1; group.add(water); lap('bach');
+    const eng = wasser(false), water = new THREE.Mesh(eng, m); let breit = null;
+    flut = k => { if (k === uFlut.value) return; uFlut.value = k; water.geometry = k > 0 ? breit || (breit = wasser(true)) : eng; water.position.y = LIFT * k; water.updateMatrix(); water.updateMatrixWorld(true); };
+    water.receiveShadow = true; water.name = 'bach'; water.renderOrder = 1; group.add(water); lap('bach');
   }
 
   // ---------- Licht ----------
@@ -533,6 +537,6 @@ G.M.world = ({ renderer } = {}) => {
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst
   const setQuality = k => { const n = { ultra: 4096, hoch: 2048, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k === 'ultra' || k === 'hoch'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
-  return Object.assign(out, { mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
+  return Object.assign(out, { flut, mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; } });
 };
 }

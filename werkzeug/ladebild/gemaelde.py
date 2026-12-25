@@ -20,8 +20,11 @@ K=dict(
  knut=('j-sheridan-le-fanu_uncle-silas',.08,.94,.05,1.35), mechthild=('h-g-wells_the-war-of-the-worlds',.22,.74,.0,1.1),
  kunibert=('geoffrey-chaucer_the-canterbury-tales',.10,.85,.16,.95), zwilling=('arthur-conan-doyle_sir-nigel',0.02,0.98,0.1,0.65),
  walburga=('m-r-james_short-fiction',0.05,0.95,0.015,1.2), namenlos=('fyodor-dostoevsky_the-brothers-karamazov_constance-garnett',0.07,0.92,0.06,1.2),
- ahne=('william-shakespeare_king-john',.08,.95,.12,1.15))
+ ahne=('william-shakespeare_king-john',.08,.95,.12,1.15),
+ w_ruhe=('henry-james_the-turn-of-the-screw',.0,.80,.02,.88), w_blut=('bram-stoker_dracula',.10,.92,.04,.85),
+ w_nebel=('arthur-conan-doyle_the-hound-of-the-baskervilles',.52,.98,.05,.72), w_flut=('thomas-hardy_the-return-of-the-native',.50,.86,.04,.62))
 TON=dict(b=((.55,.34,.14),.20),s=((.34,.42,.54),.30),f=((.62,.11,.06),.30),g=((.14,.50,.47),.33)) # Farbton, Anteil
+WEG=dict(w_ruhe=((.30,.42,.62),.22),w_blut=((.62,.17,.10),.8),w_nebel=((.45,.50,.54),.72),w_flut=((.24,.38,.46),.74))
 def hole(q,n,pfad,datei):
     p=os.path.join(q,n+datei)
     if not os.path.exists(p): urllib.request.urlretrieve(R+n+'/master/'+pfad,p)
@@ -31,7 +34,7 @@ def bild(k,q,ziel):
     im=im.crop((int(l*im.width),int(o*im.height),int(r*im.width),int(o*im.height+hoch))); hp=round(im.height*f); im=im.resize((W,hp),Image.LANCZOS)
     if f<1.2: im=im.filter(ImageFilter.UnsharpMask(1.2,45,2))
     a=(np.asarray(im,np.float32)/255)*1.; a=np.clip(a*hell,0,1.35); a=a/(1+.18*a**2); lum=(a@np.array([.30,.59,.11],np.float32))[...,None]
-    c,t=TON[k[0] if k[:2] in('b_','s_','f_') else 'g']; t=.06 if k=='mechthild' else t; c=np.array(c,np.float32); c/=c@np.array([.30,.59,.11]); a=a*(1-t)+t*np.clip(lum*c,0,1)
+    c,t=WEG.get(k) or TON[k[0] if k[:2] in('b_','s_','f_') else 'g']; t=.06 if k=='mechthild' else t; c=np.array(c,np.float32); c/=c@np.array([.30,.59,.11]); a=a*(1-t)+t*np.clip(lum*c,0,1)
     a=np.clip(a,0,1); a=a*.45+.55*(a*a*(3-2*a)) # Kontrast
     y,x=np.mgrid[0:hp,0:W].astype(np.float32); ende=min(hp-6,920); s=np.clip((ende-y)/(ende-520),0,1); s=s*s*(3-2*s); v=1-.55*np.clip(np.hypot((x-W/2)/(W*.62),(y-380)/640)-.55,0,1)**1.3
     g=np.zeros((H,W,3),np.float32); g[:]=np.array([.022,.018,.016]) if k[0]!='f' else np.array([.03,.012,.010]); g[:hp]=a*(s*v)[...,None]+g[:hp]*(1-s)[...,None]

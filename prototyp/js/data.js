@@ -179,6 +179,14 @@ G.SCHWUERE = {
   zwilling: { name: 'Schwur des Sturms', desc: 'Jeder vierte Treffer eines Trupps entlädt einen Blitz, der auf drei weitere Gegner überspringt.', price: 'Eure Trupps haben 15 % weniger Leben.' },
   namenlos: { name: 'Schwur der Schatten', desc: 'Von euch getötete Gegner stehen als Schatten auf und kämpfen kurz für euch, höchstens fünf zugleich.', price: 'Die Burg verliert sofort 25 Leben.' },
 };
+// Wege: Nach den Wellen NACH steht statt der Beute eine Gabelung, der gewählte Weg gilt für die nächste Welle. Wirkung in sim.js (S.weg), Bild in js/wege.js
+G.WEG = { NACH: [2, 4, 7], BURG: 18, BLUT: { HP: 1.35, DMG: 1.25, GOLD: 5 }, NEBEL: { SICHT: .8, SPD: .8 }, FLUT: { MEHR: 1.2, WASSER: .35, TAL: .75 } };
+G.WEGE = {
+  w_ruhe:  { name: 'Ruhige Nacht', desc: 'Die Burg erhält sofort 18 Leben zurück.', price: 'Sonst geschieht nichts. Keine Beute.', kurz: 'Alles ist still.' },
+  w_blut:  { name: 'Blutmond', desc: 'Nach dem Sieg: 5 Gold extra und ein Geschenk aus dem Gefolge.', price: 'Gegner haben 35 % mehr Leben und richten 25 % mehr Schaden an.', kurz: 'Gegner sind stärker, dafür winkt reiche Beute.' },
+  w_nebel: { name: 'Nebel', desc: 'Gegner tasten sich voran: Sie kommen 20 % langsamer.', price: 'Alle Fernkämpfer sehen 20 % weniger weit, eure und die der Gegner.', kurz: 'Gegner kommen langsamer, Fernkämpfer sehen weniger weit.' },
+  w_flut:  { name: 'Hochwasser', desc: 'Schlamm und Wasser bremsen Gegner im Tal, in Bächen am stärksten.', price: 'Es kommt ein Fünftel mehr Haufen.', kurz: 'Das Tal bremst Gegner, dafür kommen mehr.' },
+};
 G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
 G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
 

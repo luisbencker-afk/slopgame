@@ -24,6 +24,7 @@ const LOOK = {
   ghostLight: 1.4,                      // fahles Licht vor dem Kapellenfenster
   grid: .6, gridStrong: .9,           // Raster: Ruhezustand, beim Ziehen
 };
+const BI = G.BILD || null; if (BI) Object.assign(LOOK, BI.look); // Schauplatz: js/orte-bild.js
 const TOSUN = new THREE.Vector3(...LOOK.sunFrom).normalize();
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -127,7 +128,7 @@ const skyLight = (renderer, hdr) => { // hdr: Foto eines Abendhimmels, auf die S
   const m = new THREE.ShaderMaterial({ uniforms: un, side: THREE.BackSide, depthWrite: false, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `varying vec3 vD; uniform sampler2D h; uniform float uA, uK; void main() { vec3 d = normalize(vD); float s = max(dot(d, ${SUNV}), 0.);
       vec3 c = mix(${v3(lin(0xc9c3b4))} * .95, ${v3(lin(0x7f9cc4))} * .85, smoothstep(0., .7, d.y)); c = mix(c, ${v3(lin(0xffd9a6))} * 1.5, pow(s, 5.) * .55) + vec3(1., .8, .5) * pow(s, 60.) * 2.;
-      c = mix(c, ${v3(lin(0x6a5b45))} * .5, smoothstep(.03, -.12, d.y)); ${hdr ? 'if (d.y > -.02) { vec3 p = min(texture2D(h, vec2(atan(d.z, d.x) / 6.28318 + uA, acos(clamp(d.y, -1., 1.)) / 3.14159)).rgb, vec3(6.)) * uK; c = mix(c, mix(p, c, .3), smoothstep(-.02, .06, d.y)); }' : ''} gl_FragColor = vec4(c * ${fl(LOOK.env)}, 1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n }` });
+      c = mix(c, ${v3(lin(0x6a5b45))} * .5, smoothstep(.03, -.12, d.y)); ${hdr ? 'if (d.y > -.02) { vec3 p = min(texture2D(h, vec2(atan(d.z, d.x) / 6.28318 + uA, acos(clamp(d.y, -1., 1.)) / 3.14159)).rgb, vec3(6.)) * uK; c = mix(c, mix(p, c, .3), smoothstep(-.02, .06, d.y)); }' : ''} gl_FragColor = vec4(c * ${fl(LOOK.env)}${BI && BI.himmel ? ` * vec3(${BI.himmel.map(fl)})` : ''}, 1.);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n }` });
   const sc = new THREE.Scene(), s = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); sc.add(s); const g = new THREE.PMREMGenerator(renderer), t = g.fromScene(sc, .02).texture; g.dispose(); m.dispose(); s.geometry.dispose(); return t;
 };
 
@@ -160,7 +161,7 @@ G.M.world = ({ renderer } = {}) => {
   const GROUND = ['grass', 'dirt', 'mud', 'rock', 'litter', 'pebbles']; for (const n of GROUND) SURF.tex(n); lap('texturen');
   {
     const N = nx * nz, pos = new Float32Array(N * 3), nor = new Float32Array(N * 3), col = new Float32Array(N * 3), wgt = new Float32Array(N * 4), idx = new Uint32Array((nx - 1) * (nz - 1) * 6), c = new THREE.Color(), hs = new Float32Array(N);
-    const low = lin(0x3b4524), mid = lin(0x4d512a), high = lin(0x5e5830), dry = lin(0x706038), red = lin(0x6a4f2c);
+    const [low, mid, high, dry, red] = (BI && BI.farben || [0x3b4524, 0x4d512a, 0x5e5830, 0x706038, 0x6a4f2c]).map(lin);
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
       const x = xs[i], z = zs[j], y = ground(x, z), inner = KO ? x > BOX[0] - 2 && x < BOX[2] + 2 && z > BOX[1] - 2 && z < BOX[3] + 2 : x > -9 && x < 37 && z > -10 && z < 22, d = KO || x > -13 && x < W + .4 ? pathDist(x, z) : 9, n = noise(x * .55 + 20, z * .7), n2 = noise(x * 1.7, z * 1.7 + 50), wob = (noise(x * 2.4, z * 2.4) - .5) * .5, ea = earth(x, z);
       const st = stream(x, z), house = built(x, z, 1.5), castle = nearCastle(x, z), ld = inner ? laneDist(x, z) : 9;
@@ -205,9 +206,10 @@ G.M.world = ({ renderer } = {}) => {
         // Fels nur an steilen Stellen, dort von der Seite aufgebracht
         float wr = smoothstep(.34, .52, slope + (med - .5) * .16); vec3 sT = vec3(nr.x, 0., nr.y);
         if (wr > .01) { bool sx = abs(gn.x) > abs(gn.z); vec2 u = sx ? vP.zy : vP.xy; vec3 px = dPx, py = dPy; RD(rock, u, sx ? px.zy : px.xy, sx ? py.zy : py.xy) col = mix(col, ${v3(lin(0x615a4e))} * mix(vec3(dot(cc, vec3(.33))), cc, .5) * (.75 + .5 * big), wr); vec2 n = pp.rg * 2. - 1.; sT = mix(sT, sx ? vec3(0., n.y, n.x) : vec3(n.x, n.y, 0.), wr); rg = mix(rg, pp.b, wr); }
+        ${BI && BI.boden || ''}
         diffuseColor.rgb = col * sCloud(q);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(rg, .1, 1.);')
-        .replace('#include <normal_fragment_maps>', 'sT = mat3(viewMatrix) * sT; sT -= normal * dot(sT, normal); normal = normalize(normal + sT * 1.15);')); s.fragmentShader = SURF.lightShadow(s.fragmentShader, 6, 12);
+        .replace('#include <normal_fragment_maps>', 'sT = mat3(viewMatrix) * sT; sT -= normal * dot(sT, normal); normal = normalize(normal + sT * 1.15);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (BI && BI.glut || ''))); s.fragmentShader = SURF.lightShadow(s.fragmentShader, 6, 12);
     };
     m.customProgramCacheKey = () => 'welt-boden';
     const terrain = new THREE.Mesh(g, m); terrain.receiveShadow = true; terrain.name = 'gelaende'; terrain.renderOrder = 5; /* zuletzt: Verdecktes wird vor dem teuren Shader verworfen */ group.add(terrain);
@@ -326,7 +328,7 @@ G.M.world = ({ renderer } = {}) => {
         float fo = sN(vec2(vP.x * 9., vP.z * 4. - uT * 1.4)) * .6 + sN(vec2(vP.x * 23., vP.z * 13. - uT * 2.1)) * .4;
         float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9) * (1. - .8 * uFlut);
         diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .105, .07) * (.7 + .7 * w0), uFlut * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
-        diffuseColor.a = smoothstep(0., .05, d) * mix(.5, .9, smoothstep(.03, .3, d)); diffuseColor.a = max(diffuseColor.a, foam * .8 * smoothstep(-.02, .01, d));`)
+        diffuseColor.a = smoothstep(0., .05, d) * mix(.5, .9, smoothstep(.03, .3, d)); diffuseColor.a = max(diffuseColor.a, foam * .8 * smoothstep(-.02, .01, d)); ${BI && BI.wasser || ''}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .8, clamp(foam, 0., 1.));')
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - (mat3(viewMatrix) * vec3(wn.x, 0., wn.y)) * .075);')
         .replace('#include <fog_fragment>', `{ // Spiegelbild: Himmel, davor die Umrisse des Waldrands hinten und links
@@ -478,7 +480,7 @@ G.M.world = ({ renderer } = {}) => {
     const xz = ([x, z]) => ({ x, z }), f2 = LANES[1].findIndex(q => Math.hypot(q[0] - LANES[0][0][0], q[1] - LANES[0][0][1]) < .05);
     G.WORLD_SPOTS = { lane: [...LANES[1].slice(0, f2), ...LANES[0]].map(xz), village: [HOUSES[10], HOUSES[1], HOUSES[0], ...HOUSES.slice(2, 10)].map(xz), fields: [FIELDS[1], FIELDS[4], FIELDS[0], FIELDS[2], FIELDS[3]].map(xz) };
     for (const k of ['lane', 'village', 'fields', 'chapel', 'wall', 'gateTop', 'kitchen', 'camp', 'meadow', 'banners', 'bell', 'lamps']) if (s[k]) G.WORLD_SPOTS[k] = s[k];
-  } else oldBuildings(); lap('bauten');
+  } else oldBuildings(); lap('bauten'); if (BI) { take(G.buildOrt); BI.ueberziehen(group); lap('ort'); }
   const flames = old.flames || [], fire = old.fire, chimneys = old.chimneys || [];
   if (old.pale) { const pale = new THREE.PointLight(lin(P.ghost), LOOK.ghostLight, 4.5, 1.5); pale.position.set(...old.pale); group.add(pale); }
 

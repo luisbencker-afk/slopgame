@@ -11,16 +11,18 @@ const C = G.CFG, web = typeof location !== 'undefined'; G.FRAMED = web && (!!win
 if (web && !wish.has('koop') && G.FRAMED) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
 let ask = web && wish.get('koop'), nr = web && wish.get('karte'); G.WISH = wish;
 // Solo ohne Wunsch: weiter auf der Karte des gespeicherten Runs, sonst auf einer neuen Zufallskarte. ?karte=alt und Runs ohne Kartennummer nehmen die feste Karte aus terrain.js
-if (web && !ask && nr !== 'alt' && !wish.has('raum') && document.getElementById('titleBtns')) { let run = null; try { run = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1')).run); } catch { /* nichts gespeichert */ } if (!run || run.karte) { ask = '1'; nr = run ? run.karte : nr || 1 + Math.floor(Math.random() * 999999); } }
+if (web && !ask && nr !== 'alt' && !wish.has('raum') && document.getElementById('titleBtns')) { let run = null; try { run = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1')).run); } catch { /* nichts gespeichert */ } if (!run || run.karte) { ask = '1'; nr = run ? run.karte : nr || G.neueKarte(); } }
 if (ask) {
   G.KOOP = Math.max(1, Math.min(6, ask | 0 || 2)); const q = wish, k = parseInt(nr, 10);
-  G.MAPSEED = k > 0 ? k % 1e6 : 1 + Math.floor(Math.random() * 999999);
+  G.MAPSEED = G.neueKarte('', k);
   if (!(k > 0) && !G.FRAMED) { q.set('karte', G.MAPSEED); try { history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } } // Neuladen behält die Karte
 }
 // Solo: Tiefe ist x, nach außen ist −x
 G.prog = (x, z) => x; G.outward = () => [-1, 0]; G.sideOf = () => 0; G.SIDES = 1;
 G.faceOut = (x, z) => { const [a, b] = G.outward(x, z); return Math.atan2(a, b); }; // Blickrichtung zum Wald
 G.command = () => 0; // Kommandantenbonus 0..1
+// Schauplatz (js/orte.js): folgt aus der Kartennummer, die feste Karte liegt im Waldland. G.WASSER = Tempo der Gegner im Wasser
+G.ORT = G.KOOP && G.ortVon ? G.ortVon(G.MAPSEED) : 'wald'; const ORT = G.ORTE ? G.ORTE[G.ORT] : { wasser: .55 }, NASS = ORT.wasser === .55 ? 1.8 : 1 / ORT.wasser, BREIT = ORT.nass || 1; G.WASSER = ORT.wasser; G.MAUERN = [];
 if (G.KOOP) {
   const N = G.SIDES = G.KOOP, { smooth, clamp, noise: noise0, smax, finish, heightRange, T } = G.TERRA;
   const PI = Math.PI, AP = 6.5 * Math.sqrt(3), WALL = 24.2, R = AP + WALL, O = 38; // AP: Abstand Mitte bis Mauer, Mauerlänge 13; O: Mitte der Karte
@@ -82,8 +84,11 @@ if (G.KOOP) {
     else if (kind < .75) { const L = [], n = 26, wide = .3 + vary[0] * .16; for (let k = 0; k <= n; k++) { const q = k / n, u = t + (q - .5) * 2 * wide, up = Math.pow(Math.sin(q * PI), .7); L.push(at(u, ringAt(u) + (deep - ringAt(u)) * up, wob(k, .7) * up)); } G.WATERS.push({ line: L, w: .6 }); } // Nebenarm, der eine Insel umschließt
     { const L = []; for (let k = 0; k <= 16; k++) { const u = i + .15 + vary[1] * .7; L.push(at(u + (vary[2] - .5) * k * .012, ringAt(u) - k * 2.4, wob(k, .9) * 1.2)); } if (vary[2] < .6) G.WATERS.push({ line: L, w: .5 }); } // Zulauf aus dem Wald
   }
+  // Orte mit viel Wasser: alles breiter, dazu Tümpel quer über das Feld. Der Würfel dafür liegt hinter allen anderen des Bachs und läuft im Waldland nie
+  if (BREIT > 1) { for (const w of G.WATERS) w.w *= BREIT; for (const p of G.PONDS) p.r *= BREIT; }
+  for (let i = 0; i < 6; i++) for (let k = 0; k < (ORT.teiche || 0); k++) { const [x, z] = at(i + (k + rr(.1, .9)) / ORT.teiche - .5, rr(8, 18)); G.PONDS.push({ x, z, r: rr(.8, 1.7) }); }
   // Abstand zum Wasser: < .72 = nass, außen in Feldern ab der Bachmitte gezählt
-  const wetness = (x, z) => { let s = Math.abs(G.prog(x, z) - bend(Math.atan2(z - O, x - O))); const add = e => { s = Math.min(s, e); };
+  const wetness = (x, z) => { let s = Math.abs(G.prog(x, z) - bend(Math.atan2(z - O, x - O))); if (BREIT > 1) s /= BREIT; const add = e => { s = Math.min(s, e); };
     for (const { line, w } of G.WATERS) { const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
   let water = null; G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (water || (water = table(0, 0, C.W, C.H, .2, wetness)))(x, z) : wetness(x, z);
 
@@ -102,7 +107,7 @@ if (G.KOOP) {
   G.inWater = (x, z) => G.waterDist(x, z) < .72 && bridgeAt(x, z) < 0;
 
   // Allein: Entwürfe mit viel zu kurzem oder langem Weg fallen schon hier durch, bevor das teure Gelände entsteht
-  if (N === 1 && !last) { let sum = 0; for (const L of G.ROUTES) for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], ds = (Math.abs(bx - ax) + Math.abs(bz - az)) / 8; for (let k = 0; k < 8; k++) { const x = ax + (bx - ax) * (k + .5) / 8, z = az + (bz - az) * (k + .5) / 8; if (G.prog(x, z) > .3) sum += ds * (wetness(x, z) < .72 && bridgeAt(x, z) < 0 ? 1.8 : 1); } } G.roughWay = sum / 2; if (Math.abs(sum / 2 / SOLO.ROUGH - 1) > .07) return false; }
+  if (N === 1 && !last) { let sum = 0; for (const L of G.ROUTES) for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], ds = (Math.abs(bx - ax) + Math.abs(bz - az)) / 8; for (let k = 0; k < 8; k++) { const x = ax + (bx - ax) * (k + .5) / 8, z = az + (bz - az) * (k + .5) / 8; if (G.prog(x, z) > .3) sum += ds * (wetness(x, z) < .72 && bridgeAt(x, z) < 0 ? NASS : 1); } } G.roughWay = sum / 2; if (Math.abs(sum / 2 / SOLO.ROUGH - 1) > .07) return false; }
 
   // ---------- Hügel: drei je Seite, reihum über den ganzen Ring verteilt, also auch auf den Grenzen. Eine Flanke steil, die andere begehbar ----------
   const HILLS = []; G.MOUNDS = []; const swell = rr(.3, .8);
@@ -130,14 +135,21 @@ if (G.KOOP) {
   }
   let near = null, wide = null;
   G.land = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (near || (near = table(0, 0, C.W, C.H, .2, raw)))(x, z) : (wide || (wide = table(-40, -40, C.W + 40, C.H + 40, .8, raw)))(x, z);
-  G.height = (x, z) => { const h = G.land(x, z), b = bridgeAt(x, z); return b < 0 ? h : Math.max(h, .16 + .1 * b); };
+  G.height = (x, z) => { const h = G.land(x, z), b = bridgeAt(x, z); return b < 0 ? ORT.eis && h < -.17 && G.waterDist(x, z) < 1.2 ? -.17 : h : Math.max(h, .16 + .1 * b); }; // auf Eis steht man oben, nicht im Bachbett
 
   G.slopeRaw = (x, z) => Math.hypot(G.land(x + .3, z) - G.land(x - .3, z), G.land(x, z + .3) - G.land(x, z - .3)) / .6;
   // ---------- Felder ----------
   const key = (c, r) => c * 128 + r, memo = f => { const m = new Map(); return (c, r) => { const k = key(c, r); let v = m.get(k); if (v === undefined) m.set(k, v = f(c, r)); return v; }; };
   // jeder zweite Fels ist ein Paar: erst zwei nebeneinander geben einem Trupp Deckung
   G.ROCKS = []; for (let i = 0; i < N; i++) for (let k = 0, n = 0; k < 40 && n < 6; k++) { const [x, z] = at(i + rr(-.5, .5), rr(7, 20.5)); if (G.ROCKS.every(q => Math.hypot(q[0] - x, q[1] - z) > 3) && G.ROUTES.every(L => lineD(L, x, z) > .9) && G.waterDist(x, z) > 1.2 && G.slopeRaw(x, z) < .8) { const c = Math.floor(x), r = Math.floor(z); G.ROCKS.push([c, r]); if (n++ % 2) G.ROCKS.push(rng() < .5 ? [c + 1, r] : [c, r + 1]); } }
-  const rocks = new Set(G.ROCKS.map(k => key(...k)));
+  // Mauerreste: gerade Stücke quer zu den Wegen der Gegner. Sie sperren wie Felsen und geben daneben Deckung
+  G.MAUERN = []; if (ORT.mauern) for (let i = 0; i < N; i++) for (let k = 0, n = 0; k < 300 && n < ORT.mauern; k++) {
+    const own = G.ROUTES.filter((_, j) => G.ROUTE_SIDE[j] === i), L = own[(rng() * own.length) | 0], q = 3 + ((rng() * (L.length - 6)) | 0), f = rng(), x = L[q][0] + (L[q + 1][0] - L[q][0]) * f + rr(-1.2, 1.2), z = L[q][1] + (L[q + 1][1] - L[q][1]) * f + rr(-1.2, 1.2), p = G.prog(x, z), len = 3 + ((rng() * 3) | 0), [ox, oz] = G.outward(x, z), quer = Math.abs(ox) > Math.abs(oz), cells = [];
+    for (let j = 0; j < len; j++) { const d = j - (len >> 1); cells.push(quer ? [x | 0, (z | 0) + d] : [(x | 0) + d, z | 0]); }
+    if (p < 7.5 || p > 17.5 || G.MAUERN.some(m => Math.hypot(m.x - x, m.z - z) < 4.6) || cells.some(([c, r]) => G.waterDist(c + .5, r + .5) < 1.5 || G.slopeRaw(c + .5, r + .5) > .7 || N < 6 && G.reach(c + .5, r + .5) < 2 || G.ROCKS.some(b => Math.abs(b[0] - c) < 2 && Math.abs(b[1] - r) < 2))) continue;
+    G.MAUERN.push({ x: cells[0][0] + (quer ? .5 : len / 2), z: cells[0][1] + (quer ? len / 2 : .5), len, quer, cells }); n++; }
+  const SPERRE = [...G.ROCKS, ...G.MAUERN.flatMap(m => m.cells)], anMauer = (c, r) => G.MAUERN.some(m => m.cells.some(([a, b]) => Math.abs(a - c) + Math.abs(b - r) === 1));
+  const rocks = new Set(SPERRE.map(k => key(...k)));
   G.isRock = (c, r) => rocks.has(key(c, r));
   G.slope = G.slopeRaw;
   G.isSteep = memo((c, r) => { if (!inside(c, r) || G.prog(c + .5, r + .5) > 22) return false; let s = 0; for (const a of [.25, .5, .75]) for (const b of [.25, .5, .75]) s += G.slope(c + a, r + b); return s / 9 > 1.12; });
@@ -161,12 +173,13 @@ if (G.KOOP) {
   G.terrain = memo((c, r) => {
     const x = c + .5, z = r + .5, h = G.land(x, z), p = G.prog(x, z), [ox, oz] = G.outward(x, z), t = { key: 'wiese', name: 'Wiese', lines: [], range: heightRange(h), dmg: 1, armor: 0, heal: 0 };
     const wall = d => Math.max(...[1, 2, 3].map(i => G.land(x - oz * d * i, z + ox * d * i))) > h + T.WALL;
-    if (wet(c, r)) { const b = bridgeAt(x, z) >= 0; Object.assign(t, b ? { key: 'furt', name: 'Holzbrücke' } : { key: 'furt', name: G.FORDS.some(f => Math.hypot(f.x - x, f.z - z) < 1.3) ? 'Furt' : G.PONDS.some(q => Math.hypot(q.x - x, q.z - z) < q.r + .5) ? 'Teich' : 'Bach' }); if (!b) t.note = 'Gegner waten hier nur langsam'; }
+    if (wet(c, r)) { const b = bridgeAt(x, z) >= 0; Object.assign(t, b ? { key: 'furt', name: 'Holzbrücke' } : { key: 'furt', name: G.FORDS.some(f => Math.hypot(f.x - x, f.z - z) < 1.3) ? 'Furt' : G.PONDS.some(q => Math.hypot(q.x - x, q.z - z) < q.r + .5) ? 'Teich' : 'Bach' }); if (!b) { t.note = 'Gegner waten hier nur langsam'; const w = ORT.worte; if (w) { t.name = w[t.name] || t.name; t.note = w.note; } } }
     else if (G.ROCKS.some(([a, b]) => Math.abs(a - c) + Math.abs(b - r) === 1)) Object.assign(t, { key: 'deckung', name: 'Deckung am Fels', armor: T.COVER_ARMOR });
+    else if (anMauer(c, r)) Object.assign(t, { key: 'deckung', name: 'Deckung an der Mauer', armor: T.COVER_ARMOR });
     else if (p >= T.CASTLE_COL) Object.assign(t, { key: 'burg', name: 'Im Schutz der Burg', heal: T.CASTLE_HEAL });
     else if (h >= T.HILL) Object.assign(t, { key: 'hoehe', name: G.MOUNDS.some(m => Math.hypot(m.x - x, m.z - z) < 3.4) ? 'Grenzhügel' : 'Anhöhe', armor: T.HILL_ARMOR });
     else if (p < 18 && wall(-1) && wall(1)) Object.assign(t, { key: 'weg', name: 'Hohlweg', armor: T.PASS_ARMOR, dmg: T.PASS_DMG, melee: true });
-    else if (wet(c - 1, r) || wet(c + 1, r) || wet(c, r - 1) || wet(c, r + 1)) { Object.assign(t, { key: 'ufer', name: 'Bachufer' }); t.note = 'Gegner im Wasser sind langsamer'; }
+    else if (wet(c - 1, r) || wet(c + 1, r) || wet(c, r - 1) || wet(c, r + 1)) { Object.assign(t, { key: 'ufer', name: 'Bachufer' }); t.note = 'Gegner im Wasser sind langsamer'; if (ORT.worte) { t.name = ORT.worte.ufer; t.note = ORT.worte.note; } }
     return finish(t);
   });
   };
@@ -177,7 +190,7 @@ if (G.KOOP) {
     const price = (c, r) => { const k = r * W + c; if (cost[k] < 0) cost[k] = G.blocked(c, r) ? 1e6 : 1 + q() * .8 + Math.min(3, lineD(L, c + .5, r + .5)) * .6; return cost[k]; }, H1 = (c, r) => G.height(c + .5, r + .5);
     for (let b = 0; b < rows.length; b++) for (const n of rows[b] || []) { if (d[n] < b / 2) continue; const c = n % W, r = (n / W) | 0; for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c + e, z = r + f; if (!inside(x, z) || price(x, z) > 1e5) continue; const q = d[n] + price(x, z) + Math.max(0, H1(c, r) - H1(x, z)) * 2.5, k = z * W + x; if (q < d[k] - 1e-6) { d[k] = q; (rows[q * 2 | 0] = rows[q * 2 | 0] || []).push(k); } } }
     let s = null; for (let i = 1; i < L.length && !s; i++) for (let k = 0; k <= 10; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 10, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 10; if (G.prog(x, z) >= .3) { s = [x | 0, z | 0]; break; } }
-    let [c, r] = s, sum = 0; for (let n = 0; n < 200 && r * W + c !== goal; n++) { let to = null, best = d[r * W + c]; for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (r + f) * W + c + e; if (d[k] < best) { best = d[k]; to = [c + e, r + f]; } } if (!to) return 999; const up = Math.max(0, H1(...to) - H1(c, r)); sum += (G.inWater(c + .5, r + .5) ? 1.8 : 1) * (1 + up * 1.1); [c, r] = to; } return sum;
+    let [c, r] = s, sum = 0; for (let n = 0; n < 200 && r * W + c !== goal; n++) { let to = null, best = d[r * W + c]; for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (r + f) * W + c + e; if (d[k] < best) { best = d[k]; to = [c + e, r + f]; } } if (!to) return 999; const up = Math.max(0, H1(...to) - H1(c, r)); sum += (G.inWater(c + .5, r + .5) ? NASS : 1) * (1 + up * 1.1); [c, r] = to; } return sum;
   };
   // ---------- Prüfung: jede Seite braucht ähnlich viel Platz und Anhöhen, jeder Waldrand muss jedes eigene Tor erreichen ----------
   G.mapCheck = () => {

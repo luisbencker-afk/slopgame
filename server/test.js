@@ -53,5 +53,10 @@ class Client {
     a.send({ t: 'wahl', id: r.S.offers[0] }); b.send({ t: 'wahl', id: r.S.offers[1] }); await until(() => r.S.phase === 'prep', 'Segen'); await wait(20); assert(a.G.fingerprint(a.S) === G.fingerprint(r.S) && b.G.fingerprint(b.S) === G.fingerprint(r.S), 'Stände nach Segen ' + waves);
   }
   assert(waves >= 2, 'zu früh verloren'); assert.equal(a.bad + b.bad, 0, 'Abweichungen'); assert.equal(r.seats.length, 2);
-  a.send({ t: 'lobby' }); await until(() => a.raum.phase === 'lobby', 'Lobby'); console.log(`Online: bestanden (${waves} Wellen, ${a.checks + b.checks} Vergleiche, ${a.rufe} Befehle)`); process.exit(0);
+  a.send({ t: 'lobby' }); await until(() => a.raum.phase === 'lobby', 'Lobby');
+  a.S = b.S = a.asked = b.asked = null; a.send({ t: 'los', ort: 'winter' }); await until(() => a.S && b.S, 'neuer Run am gewählten Ort'); assert.equal(a.G.ORT, 'winter'); assert.equal(rooms.get(a.code).G.ORT, 'winter'); assert.equal(a.G.fingerprint(a.S), a.G.fingerprint(b.S)); // Schauplatz
+  assert.equal(rooms.get(a.code).S.heer, 'winter'); assert.equal(a.S.heer, 'winter');
+  const nur = {}; for (let i = 0; i < 24; i++) { const ort = ['wald', 'winter', 'sumpf', 'ruinen'][i % 4], g = rules(1, ['wald', 'winter', 'sumpf', 'ruinen'].indexOf(ort) * 1e6 + i + 1); (nur[ort] = nur[ort] || new Set()).add(g.createGame({ seed: i * 7 + 1, heer: true }).heer); assert.equal(g.ORT, ort); }
+  for (const o of ['winter', 'sumpf', 'ruinen']) assert.deepEqual([...nur[o]], [o]); assert([...nur.wald].length > 1 && [...nur.wald].every(h => ['wolf', 'toten', 'legion'].includes(h)), 'Heere je Ort');
+  console.log(`Online: bestanden (${waves} Wellen, ${a.checks + b.checks} Vergleiche, ${a.rufe} Befehle)`); process.exit(0);
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

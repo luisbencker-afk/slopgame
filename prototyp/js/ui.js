@@ -111,7 +111,7 @@ function joined(res, aKey, bKey) {
 
 // ---------- Koop: Seiten der Burg ----------
 const pName = i => G.CFG.PLAYERS[i][0], pCol = i => '#' + G.CFG.PLAYERS[i][1].toString(16).padStart(6, '0');
-const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!G.FRAMED) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => 1 + Math.floor(Math.random() * 999999);
+const goto = q => { const s = String(new URLSearchParams(q)); persist(); if (!G.FRAMED) { location.search = '?' + s; return; } try { sessionStorage.setItem('ahnenwacht.wahl', s); location.reload(); } catch { say('Euer Browser lässt den Kartenwechsel hier nicht zu.', 'bad'); } }, newMap = () => G.neueKarte();
 // Vorerst sitzen alle an einem Rechner: Seite wählen heißt, für diesen Spieler zu handeln
 function play(i) { if (!KO || i === S.cur && V.side === i) return; if (net && i !== net.you && net.room.players[i].on) { V.setSide(i); renderSides(); return; } /* Mitspieler: nur hinschauen, solange jemand da ist */ endDrag(); S.cur = i; sel = null; cardOpen = false; V.setSide(i); render(); }
 function look(d) { V.setSide((V.side + d + 6) % 6); renderSides(); }
@@ -121,17 +121,25 @@ function renderSides() {
 }
 const who = i => i === net.you ? 'Ihr' : net.room.players[i].name;
 const commandText = v => v > .005 ? `Kommandant: +${Math.round(v * G.CFG.COMMAND.DMG * 100)} % Schaden, +${Math.round(v * G.CFG.COMMAND.HP * 100)} % Leben` : 'Zu weit weg vom Kommandanten: kein Bonus';
+// Schauplatz und Kartennummer wählen (js/orte.js). Eine Nummer über einer Million bringt ihren Ort mit, dann zeigt die Auswahl ihn an
+function ortWahl(id, ort = '', wert = '', merke = () => {}) {
+  const nr = h('input', { id, inputmode: 'numeric', maxlength: 7, autocomplete: 'off', placeholder: 'zufällig', value: wert }), zahl = () => parseInt(nr.value, 10) || 0, satz = h('p', { class: 'dim', 'aria-live': 'polite' });
+  const knopf = ['', ...Object.keys(G.ORTE)].map(k => { const b = btn(k ? G.ORTE[k].name : 'Zufällig', () => { if (!k || zahl() >= 1e6) nr.value = ''; wahl(k); }); b.dataset.k = k; return b; });
+  const wahl = k => { merke(ort = k); for (const b of knopf) b.setAttribute('aria-pressed', String(b.dataset.k === k)); satz.textContent = k ? `${G.ORTE[k].desc} ${G.ORTE[k].regel}` : 'Das Los entscheidet, wo ihr kämpft.'; };
+  nr.addEventListener('input', () => { const k = zahl(); if (k >= 1e6) wahl(G.ortVon(k)); else if (k && !ort) wahl('wald'); }); wahl(ort);
+  return { nr, zahl, get ort() { return ort; }, karte: () => G.neueKarte(ort, zahl()), feld: h('div', { class: 'field' }, h('b', { id: id + 'Ort' }, 'Schauplatz'), h('div', { class: 'pick orte', role: 'group', 'aria-labelledby': id + 'Ort' }, knopf), satz) };
+}
 function coopMenu() {
-  const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), pick = () => { const k = parseInt(nr.value, 10); return k > 0 ? k : newMap(); };
-  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
+  const o = ortWahl('karte'), nr = o.nr, pick = o.karte;
+  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'), o.feld,
     h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr, h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
     h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(n => btn([h('b', {}, String(n)), ' Seiten'], () => goto({ koop: n, karte: pick() }), n === (KO || 2) ? 'main' : ''))))], { label: 'Koop' });
 }
 
 // Solo: dieselbe Nummer ergibt immer dieselbe Landschaft
 function mapMenu() {
-  const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), go = e => { e.preventDefault(); const k = parseInt(nr.value, 10); goto({ koop: 1, karte: k > 0 ? k : newMap() }); };
-  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, 'Jeder Run beginnt auf einer neu ausgewürfelten Karte. Mit einer Kartennummer bekommt ihr dieselbe Landschaft noch einmal.'), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, String(G.MAPSEED))),
+  const o = ortWahl('karte'), nr = o.nr, go = e => { e.preventDefault(); goto({ koop: 1, karte: o.karte() }); };
+  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, 'Jeder Run beginnt auf einer neu ausgewürfelten Karte. Mit einer Kartennummer bekommt ihr dieselbe Landschaft noch einmal.'), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, G.kartenName(G.MAPSEED))), o.feld,
     h('form', { class: 'field', onsubmit: go }, h('label', { for: 'karte' }, 'Kartennummer'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn main' }, 'Karte laden')), h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
     h('div', { class: 'stack' }, btn('Die alte Karte', () => goto({ karte: 'alt' })))], { label: 'Karte wählen' });
 }
@@ -568,7 +576,7 @@ function openMenu() {
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    SOLOKARTE && h('p', { class: 'dim' }, `Karte ${G.MAPSEED}`), musicRow(), soundRow(), densityRow(), keyList()]);
+    SOLOKARTE && h('p', { class: 'dim' }, G.kartenName(G.MAPSEED)), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
   return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
@@ -622,9 +630,10 @@ function openSchwur() {
     if (id !== 'ohne') say(`${G.GHOSTS[id].name} hört euren Schwur.`, 'boo'); if (KO && !net) { if (schwoeren()) return persist(); play(0); } if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); changed(); hint(0);
   });
   const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
+    !!G.KOOP && h('p', { class: 'ort' }, h('b', {}, `Schauplatz: ${G.ORTE[G.ORT].name}. `), G.ORTE[G.ORT].regel),
     h('div', { class: 'spirits' }, S.schwuere(G.CHRONIK.schwuere()).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
       h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
-    erbe.length && h('div', { class: 'erbe', role: 'group', 'aria-label': 'Erbstück' }, h('b', {}, 'Euer Erbstück'), erbe.map(k => { const b = btn(G.ERBE[k].name, () => { stueck = stueck === k ? null : k; G.CHRONIK.wahl = stueck; zeig(); }); b.dataset.k = k; return b; }), h('span', {})),
+    erbe.length > 0 && h('div', { class: 'erbe', role: 'group', 'aria-label': 'Erbstück' }, h('b', {}, 'Euer Erbstück'), erbe.map(k => { const b = btn(G.ERBE[k].name, () => { stueck = stueck === k ? null : k; G.CHRONIK.wahl = stueck; zeig(); }); b.dataset.k = k; return b; }), h('span', {})),
     btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); zeig(); return true;
   function zeig() { const e = $('#dBless .erbe'); if (!e) return; for (const b of e.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.k === stueck)); e.lastChild.textContent = stueck ? G.ERBE[stueck].desc : 'Wählt eines, es wirkt nur zum Start.'; }
 }
@@ -839,8 +848,8 @@ function showTitle() {
   const [mc, mr] = midfield(), n = foot(); [['wache', -1, 0], ['speer', -1, 1], ['bogen', 0, -2], ['toten', 0, 2], ['glocke', 1, -1]].forEach(([k, dc, dr]) => putNear(S, k, 1, mc + dc * n, mr + dr * n));
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
-  if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `Karte ${G.MAPSEED}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
+  if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `${G.kartenName(G.MAPSEED)}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
+  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
   const frisch = !!KO || !gespielt && runMap() !== (SOLOKARTE ? G.MAPSEED : 0); // auf dieser Karte lief noch kein Run
   $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
   layout();
@@ -917,13 +926,14 @@ function netStep(dt) {
 }
 function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true, rufe: gerufen() } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save(), rufe: gerufen() }); }
 const gerufen = () => S.auftraege.filter(a => a.at < net.tick).length; // Befehle, die in dieser Welle bei uns gewirkt haben
+let lobbyOrt = ''; // Wahl des Gastgebers, übersteht das Neuzeichnen der Lobby
 function openLobby() {
   const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
-  const nr = boss && h('input', { id: 'oKarte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig', value: keep || '' }), link = G.NETZ.link(m.code);
+  const o = boss && ortWahl('oKarte', lobbyOrt, keep || '', k => { lobbyOrt = k; }), nr = o && o.nr, link = G.NETZ.link(m.code);
   const copy = btn('Einladung kopieren', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Kopiert'; setTimeout(() => { copy.textContent = 'Einladung kopieren'; }, 1800); } catch { say(`Schickt den anderen den Code ${m.code}.`); } });
   const body = [h('h2', {}, 'Wer hält die Burg?'), h('p', { class: 'sub' }, 'Raumcode ', h('b', { class: 'code' }, m.code), copy),
     h('div', { class: 'wall' }, Array.from({ length: 6 }, (_, i) => { const p = m.players[i]; return h('div', { class: 'seat' + (p ? p.on ? '' : ' off' : ' free'), style: `--own:${pCol(i)}` }, h('span', { class: 'fig', 'aria-hidden': 'true' }, face(FIGS[i], 512)), h('b', {}, p ? p.name : 'frei'), h('small', {}, !p ? '' : !p.on ? 'verbindet …' : [i === m.you && 'ihr', i === m.host && 'eröffnet den Run'].filter(Boolean).join(', '))); })),
-    h('div', { class: 'gate' }, boss ? [h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: parseInt(nr.value, 10) || 0 }), 'main go', { disabled: n < 2 })] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
+    h('div', { class: 'gate' }, boss ? [o.feld, h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort }), 'main go', { disabled: n < 2 })] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
   if (d) d.replaceChildren(...body); else d = dialog('dLobby', body, { lock: true, label: 'Raum' }); if (had && nr) { nr.focus(); nr.setSelectionRange(9, 9); }
 }
 // Wer hat welchen Segen gewählt? Es gilt die Mehrheit, bei Gleichstand die frühere Stimme

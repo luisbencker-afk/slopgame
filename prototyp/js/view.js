@@ -472,6 +472,7 @@ G.createView = function (canvas, floatLayer) {
     tag(0xffdaa4, 1.38, 0xa8c4ec, .95, 0x8f9ca4, [1.09, 1.07, 1.05], [.94, .985, 1.08], [1.04, 1.01, .945], .024, .1, 0),   // Vormittag
   ], ALT = DAY.slice(); // ALT: Licht vor dem Umbau, zum Vergleichen (Taste V)
   ALT[0] = tag(0xffe6c4, 1.12, 0xb4cbe6, 1.25, 0xa9b1b4, [1.06, 1.06, 1.06], [.96, .995, 1.05], [1.02, 1.01, .97], .022, .05, 0); ALT[1] = tag(0xffc582, 1.12, 0xa9bdd6, 1, 0xa79c8c, [1.02, 1, .97], [.95, .985, 1.07], [1.05, 1.01, .92], .032, .25, 0); ALT[5] = tag(0xffe0b4, 1.1, 0xb4cbe6, 1.15, 0xa8aca8, [1.05, 1.04, 1.02], [.955, .99, 1.055], [1.03, 1.01, .955], .026, .1, 0);
+  if (G.BILD) for (const t of new Set([...DAY, ...ALT])) G.BILD.tag(t); // Schauplatz: js/orte-bild.js
   const now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0), sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0; let hour = -1, lichtUhr = -1;
   function daylight(dt) {
     const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.wave - 1 + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);

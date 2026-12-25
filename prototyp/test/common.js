@@ -1,6 +1,6 @@
 // Gemeinsames für alle Logiktests
 const fs = require('fs'), path = require('path');
-for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
+for (const f of ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
 const C = G.CFG; let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
 const run = (S, max = 200) => { let t = 0; while (S.phase === 'fight' && t < max) { S.step(1 / 30); S.fx.length = 0; t += 1 / 30; for (const e of S.enemies) if (!Number.isFinite(e.x + e.z + e.hp)) throw Error('NaN ' + e.key); } return t; };
 const COMP = { pluen: 4, wolf: 2, schuetz: 2, koloss: 1 };

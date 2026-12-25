@@ -383,3 +383,11 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 
 ## Aura der Stufen (js/aura.js)
 - Trupps ab Stufe 2 stehen auf einem Runenkreis: 2 silbern, 3 golden mit Heiligenschein und Funken. Alle Auren sind ein einziger Zeichenaufruf, `crowd.js` meldet jeden Trupp über `aura.trupp`. Die Lichtkante der Männer ist `art` 5 und 6 im Truppen-Shader. Nur Bild, keine Regeln.
+
+## Schauplätze (js/orte.js: `G.ORTE`; Bild in js/orte-bild.js)
+
+- **Ort `G.ORT`:** 'wald', 'winter', 'sumpf' oder 'ruinen', folgt allein aus der Kartennummer: 1 bis 999999 Waldland (unverändert), ab 1000001 Winter, ab 2000001 Sumpf, ab 3000001 Ruinen. Die feste Karte ist immer Waldland. Spielstände brauchen deshalb kein neues Feld.
+- **Neue Nummern** nur über `G.neueKarte(ort, nr, zufall)`; ohne Angaben zufälliger Ort und zufällige Landschaft. Der Server nimmt `{ t: 'los', karte, ort }`.
+- **Regel je Ort** (nur aus `G.ORTE`, wirkt in `js/terrain-koop.js` und über `G.WASSER` im Lauftempo): Eis macht Gegner schneller, Moor ist breiter und bremst stärker, Ruinen haben gesperrte Mauerreste (`G.MAUERN`) mit Deckung daneben. Der Weg „Hochwasser“ gilt überall gleich.
+- **Bild:** `G.BILD` (im Waldland `null`) beschreibt Licht, Boden, Wasser, Überzug aller Welt-Materialien, Bäume, Pflanzenmengen, Zusatzbauten und Teilchen; Felder stehen im Kopf der Datei. Es gibt keine zusätzlichen Bilddateien, alles ist selbst gerechnet.
+- **Skripte in Node:** `orte` vor `terrain-koop` laden. **Test:** `test/orte.test.js`.

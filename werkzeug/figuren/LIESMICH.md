@@ -18,3 +18,6 @@ Fusionen werden nicht neu geformt, sondern aus den Teilen der fertigen Klassen z
 ## Heere der Schauplätze
 Winter `witwe frostg luchs`, Sumpf `hydra leiche unke`, Ruinen `mauerlos steinw priester brocken`. Ihre gemeinsamen Formen (Eiszapfen, Quader, Krallenhand, Ketten, Schulterplatten …) stehen in `klassen/_gestalt.py`. Eigene Werkstoffe in `bild.py`: `eis`, `licht` (kaltes Augenlicht), `pelz` (helles Fell), `stein`, `moor` (nasse Haut).
 Anführer mit `spiel.py … 11500 1024` und Hauptmann-Fassung, die übrigen mit Mannschaft; dann `klein.py` mit `896 384` (Karte), `512 256` (Feld), `256 128` (Ferne), damit jede Figur unter 1,5 MB bleibt.
+
+## Der letzte Gegner
+`klassen/eberhart.py` ist Eberhart mit Geweih (zweite Gestalt), `klassen/schemen.py` dieselbe Figur ohne Geweih (erste Gestalt). Gebaut wie die Anführer oben; verdeckt sind `armr,futter`, in der Ferne dazu `schluessel,ketten,bahn`.

@@ -17,7 +17,7 @@ class Client {
     else if (m.t === 'stand') { this.S = this.G.createGame({ seed: m.seed }); assert(this.S.load(m.save), 'Laden'); this.tick = 0; if (m.fight) { this.S.startWave(); for (const a of m.rufe) assert(this.S.wirken(a.p, a.k, a.x, a.z, a.at).ok, 'Befehl nachgereicht'); } }
     else if (m.t === 'ruf') { this.rufe++; if (this.S && this.S.phase === 'fight' && this.S.wirken(m.p, m.n, m.x, m.z, m.at).err) this.spaet++; }
     else if (m.t === 'tat') { const r = this.G.TAT(this.S, m.p, m.n, m.a); if (r.err) this.bad++; } else if (m.t === 'welle') { assert(this.G.fingerprint(this.S) === m.fp, 'gleicher Stand vor der Welle'); this.S.startWave(); this.tick = 0; }
-    else if (m.t === 'segen') this.S.chooseBlessing(m.id);
+    else if (m.t === 'segen') this.S.chooseBlessing(m.id); else if (m.t === 'nacht') { this.S.elfte(); this.nacht = m.p; } else if (m.t === 'weiter') this.S.goOn();
     else if (m.t === 'ende') { this.finish(); this.checks++; if (this.tick !== m.tick || m.fp && this.G.fingerprint(this.S) !== m.fp) this.bad++; }
   }
 }
@@ -56,6 +56,13 @@ class Client {
   a.send({ t: 'lobby' }); await until(() => a.raum.phase === 'lobby', 'Lobby');
   a.S = b.S = a.asked = b.asked = null; a.send({ t: 'los', ort: 'winter' }); await until(() => a.S && b.S, 'neuer Run am gewählten Ort'); assert.equal(a.G.ORT, 'winter'); assert.equal(rooms.get(a.code).G.ORT, 'winter'); assert.equal(a.G.fingerprint(a.S), a.G.fingerprint(b.S)); // Schauplatz
   assert.equal(rooms.get(a.code).S.heer, 'winter'); assert.equal(a.S.heer, 'winter');
+  { // Elfte Nacht: Einer ruft, alle gehen mit; danach geht es wie gewohnt in den Endlos-Modus
+    const q = rooms.get(a.code), G = q.G, gleich = t => assert(G.fingerprint(q.S) === a.G.fingerprint(a.S) && G.fingerprint(q.S) === b.G.fingerprint(b.S), t); b.send({ t: 'nacht' }); await wait(60); assert.equal(q.S.nacht, 0, 'nicht vor dem Sieg');
+    for (const S of [q.S, a.S, b.S]) { S.wave = 10; S.phase = 'won'; } b.send({ t: 'nacht' }); a.send({ t: 'nacht' }); await until(() => a.nacht === 1 && b.nacht === 1, 'elfte Nacht'); await wait(60); assert.equal(q.S.nacht, 1); assert.equal(q.S.wave, 11); assert.equal(q.S.phase, 'bless'); gleich('Nacht beginnt');
+    a.send({ t: 'wahl', id: q.S.offers[0] }); b.send({ t: 'wahl', id: q.S.offers[0] }); await until(() => q.S.phase === 'prep', 'Segen der Nacht'); await wait(60); gleich('nach dem Segen');
+    b.ws.close(); await until(() => !q.seats[1].ws, 'Bert weg'); await wait(60); b.S = null; await b.open({ t: 'rein', code: a.code, name: 'Bert', token: b.token }); await until(() => b.S, 'Wiedereinstieg in der Nacht'); assert.equal(b.S.nacht, 1); gleich('Wiedereinstieg');
+    for (const S of [q.S, a.S, b.S]) { S.nacht = 2; S.phase = 'won'; } a.send({ t: 'nacht' }); a.send({ t: 'weiter' }); await until(() => a.S.endless && b.S.endless, 'Endlos'); await wait(60); assert.equal(q.S.wave, 11); gleich('Endlos nach der Nacht');
+  }
   const nur = {}; for (let i = 0; i < 24; i++) { const ort = ['wald', 'winter', 'sumpf', 'ruinen'][i % 4], g = rules(1, ['wald', 'winter', 'sumpf', 'ruinen'].indexOf(ort) * 1e6 + i + 1); (nur[ort] = nur[ort] || new Set()).add(g.createGame({ seed: i * 7 + 1, heer: true }).heer); assert.equal(g.ORT, ort); }
   for (const o of ['winter', 'sumpf', 'ruinen']) assert.deepEqual([...nur[o]], [o]); assert([...nur.wald].length > 1 && [...nur.wald].every(h => ['wolf', 'toten', 'legion'].includes(h)), 'Heere je Ort');
   console.log(`Online: bestanden (${waves} Wellen, ${a.checks + b.checks} Vergleiche, ${a.rufe} Befehle)`); process.exit(0);

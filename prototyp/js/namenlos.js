@@ -19,8 +19,8 @@ G.NAME.AHNEN = Object.keys(G.NAME).filter(k => G.NAME[k].satz).sort((a, b) => G.
 
 // ort 'nacht': kommt in keinem Heer, nicht im Endlos-Modus und nicht auf dem Übungsplatz vor. nacht: Anführer der elften Nacht, erreicht er das Tor, fällt die Burg
 Object.assign(G.ENEMIES, {
-  schemen:  { name: 'Der Namenlose', hp: 1440, dmg: 48, int: 1.8, spd: .82, siege: 999, color: 0x2c2a33, scale: 2.8, big: 1, boss: 1, nacht: 1, armor: 4, ort: 'nacht', zeichen: 'Kein Laut im Wald. Euer Schatten steht falsch' },
-  eberhart: { name: 'Der erste Burgherr', hp: 1690, dmg: 53, int: 1.7, spd: .8, siege: 999, color: 0x3a3330, scale: 3, big: 1, boss: 1, nacht: 1, armor: 4, ort: 'nacht' },
+  schemen:  { name: 'Der Namenlose', hp: 1440, dmg: 48, int: 1.8, spd: .82, siege: 999, color: 0x2c2a33, scale: 2.2, big: 1, boss: 1, nacht: 1, folgt: 'eberhart', armor: 4, ort: 'nacht', zeichen: 'Kein Laut im Wald. Euer Schatten steht falsch' },
+  eberhart: { name: 'Der erste Burgherr', hp: 1690, dmg: 53, int: 1.7, spd: .8, siege: 999, color: 0x3a3330, scale: 2.4, big: 1, boss: 1, nacht: 1, armor: 4, ort: 'nacht' },
   nachhall: { name: 'Eure Gefallenen', hp: 150, dmg: 20, int: 1.3, spd: 1.05, siege: 10, color: 0x23212a, scale: 1, armor: 1, ort: 'nacht', trupp: 9 },
 });
 const RUF = 2.4;
@@ -60,7 +60,7 @@ G.NAMENLOS_NEU = X => {
     isolde: { ruf: e => ziele(e, W.SICHT).slice(0, W.FROST.ZAHL).map(u => ({ ...marke(u, 1.3), u })), tu: e => { for (const { u } of e.marken) { if (!u.alive) continue; if (schutz(u) < 1) { fx('eisbruch', { x: u.x, z: u.z }); fx('proc', { x: u.x, z: u.z, text: 'Der Wall hält!' }); continue; } u.frost = W.FROST.DAUER; fx('eisbann', { x: u.x, z: u.z }); } } },
     kunibert: { ruf: e => ziele(e, W.SICHT).sort((a, b) => b.hp - a.hp).slice(0, 1).map(u => ({ ...marke(u, 1.7), u })), tu: e => { for (const m of e.marken) { if (m.u.alive) hurt(m.u, e.dmg * W.RIESE.DMG, null); fx('blast', { x: m.x, z: m.z, r: 2, color: 0x8a7a5a, dirt: 1, big: 1 }); } e.anim = .3; } },
     mechthild: { ruf: e => ziele(e, W.SICHT).slice(0, W.FEUER.ZAHL).map(u => marke(u, W.FEUER.R)), tu: e => { for (const m of e.marken) { S.brand.push({ ...m, t: W.FEUER.T, takt: 0, dmg: e.dmg * W.FEUER.DMG }); fx('blast', { x: m.x, z: m.z, r: m.r, color: 0xe2642a }); } } },
-    walburga: { ruf: e => [marke(e, W.WACHE.R)], tu: e => { for (const o of S.enemies) if (o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R) { o.revive = 1; o.wach = W.WACHE.T; fx('nachwache', { x: o.x, z: o.z }); } } },
+    walburga: { ruf: e => [marke(e, W.WACHE.R)], tu: e => { if (!S.enemies.some(o => o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R)) for (let i = 0; i < 2; i++) { const p = beim(e, i, 2); S.spawn('nachhall', p.x, p.z, e.side); fx('nachhall', p); } /* allein ruft er sich zwei */ for (const o of S.enemies) if (o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R) { o.revive = 1; o.wach = W.WACHE.T; fx('nachwache', { x: o.x, z: o.z }); } } },
     knut: { ruf: e => ziele(e, W.SICHT).slice(0, W.GEIZ.ZAHL).map(u => ({ ...marke(u, 1.2), u })), tu: e => { for (const { u } of e.marken) { if (!u.alive) continue; const vor = u.hp; hurt(u, e.dmg * W.GEIZ.DMG, null); e.hp = Math.min(e.maxHp, e.hp + Math.max(0, vor - u.hp) * W.GEIZ.HEILT); fx('sog', { x: u.x, z: u.z, x2: e.x, z2: e.z }); fx('soul', { x: u.x, z: u.z, x2: e.x, z2: e.z }); } } },
     zwilling: { ruf: e => { const o = []; let cur = e, w = W.SICHT; while (o.length < W.BLITZ.ZAHL) { const n = ziele(cur, w).find(u => !o.some(q => q.u === u)); if (!n) break; o.push({ ...marke(n, .9), u: n }); cur = n; w = W.BLITZ.WEIT; } return o; }, tu: e => { let cur = e, d = e.dmg * W.BLITZ.DMG; for (const { u } of e.marken) { fx('zap', { x: cur.x, z: cur.z, x2: u.x, z2: u.z }); if (u.alive) hurt(u, d, null); d *= W.BLITZ.WENIGER; cur = u; } } },
     // zweite Gestalt

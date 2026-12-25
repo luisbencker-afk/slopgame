@@ -622,7 +622,7 @@ G.createView = function (canvas, floatLayer) {
       const hat = S.players.map(p => p.bench.filter(Boolean)); for (const u of S.units) hat[u.owner || 0].push(u); if (drag && G.def(drag.key)) L.hole(drag.key, 0);
       for (const l of hat) { const kl = [...new Set(l.map(u => u.key))]; for (const k of kl) L.hole(k, 0, karte); const e = kl.filter(k => G.CLASSES[k]); if (karte) for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) L.hole(G.fuseKey(e[i], e[j]), 2); }
       for (const e of S.enemies) foe(e.key, 0);
-      if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) { const e = G.ENEMIES[k], r = w === S.wave ? 1 : 2; foe(k, r); if (e.zerfall) foe(e.zerfall, r); if (e.ort && e.calls) foe(e.calls, r); } }
+      if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) { const e = G.ENEMIES[k], r = w === S.wave ? 1 : 2; foe(k, r); if (e.zerfall) foe(e.zerfall, r); if (e.folgt) foe(e.folgt, r); if (e.ort && e.calls) foe(e.calls, r); } }
     }
     // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
     for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }

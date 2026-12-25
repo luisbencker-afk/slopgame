@@ -108,8 +108,8 @@ const patch = (mat, U, depth) => {
     s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = (bone * vec4(ort, 1.)).xyz; vUp = transformed.y;');
     s.fragmentShader = 'varying vec2 vMan; varying float vRim; varying vec3 vSurf; varying vec3 vObj; varying float vUp; uniform float uFoe;\n' + s.fragmentShader.replace('#include <fog_fragment>', 'vec3 klar = gl_FragColor.rgb;\n#include <fog_fragment>\n gl_FragColor.rgb = mix(klar, gl_FragColor.rgb, .4);'); // im Dunst bleiben die Männer deutlicher als die Landschaft
     // Geisterfigur beim Ziehen: Raster statt Durchsichtigkeit, braucht keine Sortierung. Glut und Augen bleiben unbeleuchtet.
-    if (!depth) s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vMan.y > .5 && vMan.y < 1.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.) discard;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4(mix(outgoingLight + diffuseColor.rgb * (uFoe > .5 ? .10 : uFoe > .2 ? .10 : .12) + (diffuseColor.rgb * .8 + ' + (mat.map ? '(uFoe > .5 ? vec3(.17, .09, .06) : vec3(.20, .19, .17))' : '(uFoe > .5 ? vec3(.34, .055, .03) : vec3(.30, .28, .23))') + ') * vRim * offen, diffuseColor.rgb * 2.2, vMan.x), diffuseColor.a); if (vMan.y > 1.5) { float art = vMan.y, hell = 3.4 * dot(outgoingLight + diffuseColor.rgb * .35, vec3(.33)); gl_FragColor.rgb = art < 2.5 ? vec3(.14, .6, .48) * (.07 + hell) + vec3(.3, .95, .78) * vRim * .75 : art < 3.5 ? vec3(.36, .7, 1.) * (.14 + hell) + vec3(.6, .9, 1.2) * vRim * .7 : vec3(.3, .1, .56) * (.12 + hell) + vec3(.7, .28, 1.15) * vRim * .95; }'), s.fragmentShader = mat.map ? BILD(s.fragmentShader) : K.frag(s.fragmentShader).replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb *= mix(vec3(.62, .57, .5), vec3(1.), smoothstep(.0, .42, vUp)); diffuseColor.rgb = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, 1.35)) * (uFoe > .5 ? vec3(.92, .70, .62) : vec3(uFoe > .2 ? .8 : .72));\n#include <roughnessmap_fragment>');
-    else s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vMan.y > .5) discard;');
+    if (!depth) s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vMan.y > .5 && vMan.y < 1.5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.) discard;').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', 'gl_FragColor = vec4(mix(outgoingLight + diffuseColor.rgb * (uFoe > .5 ? .10 : uFoe > .2 ? .10 : .12) + (diffuseColor.rgb * .8 + ' + (mat.map ? '(uFoe > .5 ? vec3(.17, .09, .06) : vec3(.20, .19, .17))' : '(uFoe > .5 ? vec3(.34, .055, .03) : vec3(.30, .28, .23))') + ') * vRim * offen, diffuseColor.rgb * 2.2, vMan.x), diffuseColor.a); if (vMan.y > 4.5) gl_FragColor.rgb += (vMan.y > 5.5 ? vec3(1.1, .52, .1) : vec3(.34, .52, .95)) * vRim * (vMan.y > 5.5 ? .5 : .4); else if (vMan.y > 1.5) { float art = vMan.y, hell = 3.4 * dot(outgoingLight + diffuseColor.rgb * .35, vec3(.33)); gl_FragColor.rgb = art < 2.5 ? vec3(.14, .6, .48) * (.07 + hell) + vec3(.3, .95, .78) * vRim * .75 : art < 3.5 ? vec3(.36, .7, 1.) * (.14 + hell) + vec3(.6, .9, 1.2) * vRim * .7 : vec3(.3, .1, .56) * (.12 + hell) + vec3(.7, .28, 1.15) * vRim * .95; }'), s.fragmentShader = mat.map ? BILD(s.fragmentShader) : K.frag(s.fragmentShader).replace('#include <roughnessmap_fragment>', 'diffuseColor.rgb *= mix(vec3(.62, .57, .5), vec3(1.), smoothstep(.0, .42, vUp)); diffuseColor.rgb = max(vec3(0.), mix(vec3(dot(diffuseColor.rgb, vec3(.3, .6, .1))), diffuseColor.rgb, 1.35)) * (uFoe > .5 ? vec3(.92, .70, .62) : vec3(uFoe > .2 ? .8 : .72));\n#include <roughnessmap_fragment>');
+    else s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() { if (vMan.y > .5 && vMan.y < 4.5) discard;');
   };
   mat.customProgramCacheKey = () => depth ? 'trupp-tiefe' : mat.map ? 'trupp-bild' : 'trupp'; return mat;
 };
@@ -248,11 +248,12 @@ G.createCrowd = function ({ scene }) {
     d.position.set(m.x, m.y + l * .07 * s / MAN - m.sink, m.z); d.scale.setScalar(s); if (t.beast) d.rotation.set(0, m.yaw, l * m.back * 1.45); else d.rotation.set(-l * m.back * PI / 2 * .97, m.yaw + l * m.roll, 0);
     if (e && e.stun > 0 && !calm && !lying) d.rotation.z += Math.sin(m.idle * 7) * .12; d.updateMatrix();
     put(m.lie >= 1 && !e ? t.lo : t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, +ghost, m.kopf); men++;
-    if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if (!ghost && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
+    if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if ((!ghost || ghost > 4) && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
   }
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };
   const tplOf = (S, m, lvl) => S.type === 'ally' ? pick.ally(S.e.kind) : S.type === 'enemy' ? (m.i === 0 ? pick.foe(S.e.key, 0) : pick.mob(S.e.key, m.i)) : m.i === 0 ? pick.captain(S.e.key, lvl) : S.eigen && temps[S.eigen] ? temps[S.eigen] : pick.man(S.parts[m.i % S.parts.length], m.i % 3 === 1);
-  const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' ? 1.12 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : S.e.riese ? 1.4 : 1);
+  const STUFE = [1, 1, 1.06, 1.14], KOPF_ORT = { x: 0, y: 0, z: 0 }, aura = G.createAura ? G.createAura(root) : null; // höhere Stufe: größerer Hauptmann, dazu die Aura (aura.js)
+  const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' ? 1.12 : 1) * (S.type === 'unit' ? STUFE[S.lvl] || 1 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : S.e.riese ? 1.4 : 1);
 
   // ----- Vorlagen vorab bauen: je Bild etwa 4 ms, damit beim ersten Auftritt nichts stockt -----
   // todo: muss vor der ersten Schlacht stehen, entsteht hinter dem Ladebild. spaeter: höhere Stufen und Fusionen, entstehen danach in Pausen (idle), Gewünschtes (want) zuerst
@@ -322,8 +323,9 @@ G.createCrowd = function ({ scene }) {
       }
       if (Math.abs(m.x - m.hx) + Math.abs(m.z - m.hz) > .012) { m.hx = m.x; m.hz = m.z; m.hy = G.height(m.x, m.z); } m.y = m.hy + hop; m.pop = Math.min(1, m.pop + dt * 4); m.idle += dt * m.pace; m.ph = (m.ph + dt * (.55 + Math.min(1.5, m.v) * .75) * m.pace) % 1; m.flash = Math.max(0, m.flash - dt);
       if (m.wait >= 0 && (m.wait -= dt) < 0) { m.wait = -1; m.atk = 1; } else if (m.atk > 0) m.atk = Math.max(0, m.atk - dt * 2.7);
-      m.lie = clamp(m.lie + (down ? dt * 3.6 : -dt * 2.6), 0, 1); m.t = tplOf(S, m, lvl); drawMan(m, m.t, scaleOf(S, m), tint, o.art || o.ghost, e); // art: 3 Eis, 4 Schatten
+      m.lie = clamp(m.lie + (down ? dt * 3.6 : -dt * 2.6), 0, 1); m.t = tplOf(S, m, lvl); drawMan(m, m.t, scaleOf(S, m), tint, o.art || o.ghost || (S.type === 'unit' && lvl > 1 ? lvl + 3 : 0), e); // art: 3 Eis, 4 Schatten, 5 und 6 Lichtkante der Stufen 2 und 3
     }
+    if (aura && S.type === 'unit' && lvl > 1 && !o.ghost && !o.dead && !down && M.length) { const c = M[0]; KOPF_ORT.x = c.x; KOPF_ORT.z = c.z; KOPF_ORT.y = c.y + scaleOf(S, c) * (c.t && c.t.hoch || 1.5); aura.trupp(e, lvl, x, z, KOPF_ORT); }
     S.first = false; if (S.role === 'karren') drawCart(S, o, M[0]);
   }
   function drawCart(S, o, cap) { // fährt mit dem Trupp, läutet mit dem Hauptmann, kippt mit dem letzten Mann
@@ -333,9 +335,10 @@ G.createCrowd = function ({ scene }) {
     hang.makeRotationX(calm ? 0 : Math.sin(cap ? cap.idle * 6 : 0) * .55 * S.ring).setPosition(0, BELL_Y, 0).scale(bigBell); hang.premultiply(d.matrix); bell.setMatrixAt(i, hang); cart.count = bell.count = i + 1;
   }
 
-  const begin = t => { dt = clamp(t || 0, 0, .25); frame++; men = 0; for (const b of batches.values()) b.n = 0; for (const m of stills) m.count = 0; if (todo.length) warmStep(); else ready = true; };
+  const begin = t => { dt = clamp(t || 0, 0, .25); frame++; men = 0; if (aura) aura.begin(calm ? 0 : uhr += dt); for (const b of batches.values()) b.n = 0; for (const m of stills) m.count = 0; if (todo.length) warmStep(); else ready = true; };
+  let uhr = 0;
   const NIX = new THREE.Matrix4().makeScale(0, 0, 0);
-  function end() {
+  function end() { if (aura) aura.end();
     if (frisch) { put(frisch, NIX, 1, 1, 1, 0, 0, 0, 0, 0, 0); frisch = null; } // unsichtbar klein: Netz und Shader sind auf der Karte, bevor man sie braucht
     // Trupps, die nicht mehr gezeichnet werden: Getötete fallen, alles andere (verkauft, Burg erreicht) verschwindet
     for (const [e, S] of squads) if (S.seen !== frame) { squads.delete(e); if (e.hp <= 0 && !e.gone) for (const m of S.men) if (m.t) drop(m, scaleOf(S, m)); }

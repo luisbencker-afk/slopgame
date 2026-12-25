@@ -59,7 +59,7 @@ G.KAMPF_NEU = X => {
   };
 
   const step = dt => {
-    for (const a of S.auftraege.filter(a => a.at === S.schritt).sort((a, b) => a.p - b.p || (a.k < b.k ? -1 : 1))) beginnen(a); /* feste Folge, egal wer zuerst ankam */ S.schritt++;
+    const jetzt = S.auftraege.filter(a => a.at === S.schritt); if (jetzt.length > 1) jetzt.sort((a, b) => a.p - b.p || (a.k < b.k ? -1 : 1)); jetzt.forEach(beginnen); S.schritt++; // gleichzeitige Befehle in fester Reihenfolge, egal wie sie eintrafen
     if (S.zonen.length) S.zonen = S.zonen.filter(q => zone(q, dt)); if (N) N.step(dt);
     if (S.bosse) for (const e of S.enemies) if (e.wall > 0 && (e.wall -= dt) <= 0) { e.wall = 0; if (e.boss) fx('bossWallEnde', { x: e.x, z: e.z }); }
   };

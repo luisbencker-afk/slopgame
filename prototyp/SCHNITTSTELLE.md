@@ -334,6 +334,12 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.
 
+## Kampf: zweite Phase der Anführer und Befehle (js/kampf-neu.js, js/effects-kampf.js, js/ui-kampf.js, style-kampf.css)
+- Werte: `G.BOSS` und `G.BEFEHLE` in js/data.js. Die Phasen gibt es nur bei `S.bosse` (neue Runs mit Heer, nicht im Endlos-Modus); alte Stände haben 0 und laufen wie bisher.
+- `S.wirken(p, k, x, z, at = S.schritt)` nimmt einen Befehl an (`{ok}` oder `{err, spaet?}`), er wirkt genau am Beginn von Schritt `at`. `S.abkling(p, k)` = Sekunden bis bereit, `S.auftraege` = alle Befehle der Welle, `S.zonen` = was gerade wirkt.
+- Online: Spieler schickt `{t:'ruf', n, x, z, k}`, der Server prüft, legt `at` fest (`VORLAUF` × Tempo voraus) und schickt es allen. Kommt ein Befehl zu spät, holt sich dieser Spieler den Stand neu. `stand` enthält im Kampf `rufe`, `fertig` die Zahl der gewirkten Befehle; stimmt sie nicht, gilt das Ende nicht.
+- Ereignisse in `S.fx`: `bossRuf{key,x,z,dur,side,text}`, `bossRudel{x,z,n}`, `bossErweckt{x,z}`, `bossWall{x,z,r,dur}`, `bossWallEnde{x,z}`, `befehl{p,k,x,z}`, `pfeilhagel{x,z,r,dur}`, `pfeilsalve{x,z,r}`, `schildwall{x,z,r,dur}`, `schildwallEnde{x,z,r}`.
+
 ## Heere der Schauplätze (js/heere-neu.js, js/heere-bild.js)
 - **Ort:** `G.HEERE[k].ort` (`winter`, `sumpf`, `ruinen`; fehlt = Wald). `heer: true` zieht aus `G.HEERE_HIER()`, also nach `G.ORT`. Im Wald ist die Auslosung bis aufs Bit wie vorher. `heer: 'winter'` legt es fest, egal wo.
 - **Gegner** tragen ihre Eigenart als Feld: `kaelte` (Sekunden klamm), `sprung`, `gift`, `sog`, `zerfall`, `segen`; `eigen: 1` heißt, dass `KAMPF.eigen(e, dt)` in `stepEnemy` gefragt wird. `trupp` ist die Kopfzahl im Bild, `zeichen` das Vorzeichen, `selbst` steht bei Anführerinnen für „er selbst“. Zahlen in `G.SONDER`, zweite Phasen in `G.BOSS`.
@@ -374,3 +380,6 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
 - **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
 - **Test:** `test/solokarte.test.js [Anzahl]`.
+
+## Aura der Stufen (js/aura.js)
+- Trupps ab Stufe 2 stehen auf einem Runenkreis: 2 silbern, 3 golden mit Heiligenschein und Funken. Alle Auren sind ein einziger Zeichenaufruf, `crowd.js` meldet jeden Trupp über `aura.trupp`. Die Lichtkante der Männer ist `art` 5 und 6 im Truppen-Shader. Nur Bild, keine Regeln.

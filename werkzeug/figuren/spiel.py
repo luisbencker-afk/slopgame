@@ -49,7 +49,7 @@ sc.cycles.samples=2; backen('EMIT','farbe')
 for k,b in bi.items(): b.filepath_raw=f'{ziel}-{k}.png'; b.file_format='PNG'; b.save(); b.pack()
 # Werkstoffe: gleiches Bild, eigene Metall- und Rauheitswerte
 W={}
-for k,(met,rau) in dict(silber=(1,.36),bronze=(1,.36),kupfer=(1,.38),stoff=(0,.8),holz=(.2,.6),dunkel=(.9,.45),leder=(0,.6),fell=(0,.9),knochen=(0,.6),haut=(0,.6),rot=(0,.85),stroh=(0,.9),eiche=(0,.7),gruen=(0,.85),violett=(0,.85),blau=(0,.85),glas=(.2,.15),glut=(0,.4)).items():
+for k,(met,rau) in dict(silber=(1,.36),bronze=(1,.36),kupfer=(1,.38),stoff=(0,.8),holz=(.2,.6),dunkel=(.9,.45),leder=(0,.6),fell=(0,.9),knochen=(0,.6),haut=(0,.6),rot=(0,.85),stroh=(0,.9),eiche=(0,.7),gruen=(0,.85),violett=(0,.85),blau=(0,.85),glas=(.2,.15),glut=(0,.4),eis=(.05,.22),licht=(0,.35),pelz=(0,.92),stein=(0,.88),moor=(0,.42),fels=(0,.85)).items():
     m=W[k]=bpy.data.materials.new('mini-'+k); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Metallic'].default_value=met; b.inputs['Roughness'].default_value=rau; f=t.nodes.new('ShaderNodeTexImage'); f.image=bi['farbe']; t.links.new(f.outputs[0],b.inputs['Base Color']); q=t.nodes.new('ShaderNodeTexImage'); q.image=bi['normal']; nm=t.nodes.new('ShaderNodeNormalMap'); t.links.new(q.outputs[0],nm.inputs['Color']); t.links.new(nm.outputs[0],b.inputs['Normal'])
 # Knochen: starr, jedes Teil hängt an genau einem
 ar=bpy.data.armatures.new('Skelett'); A=bpy.data.objects.new('Skelett',ar); sc.collection.objects.link(A); aktiv(A); bpy.ops.object.mode_set(mode='EDIT')

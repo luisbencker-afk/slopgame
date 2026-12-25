@@ -2,10 +2,10 @@
 // Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
 // Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'sim', 'netz-regeln'];
+const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
-const MAX = 6, SPEEDS = [1, 2, 4];
+const MAX = 6, SPEEDS = [1, 2, 4], VORLAUF = 12; // Vorlauf der Befehle: Schritte je Tempo, etwa 0,2 s, dazu kommen die LAG Schritte der Spieler (js/ui.js)
 
 class Raum {
   constructor(code) { this.code = code; this.seats = []; this.phase = 'lobby'; this.koop = 0; this.karte = 0; this.used = Date.now(); this.S = null; }
@@ -45,10 +45,15 @@ class Raum {
         const r = this.G.TAT(S, p, m.n, m.a); S.fx.length = 0;
         if (r.err) return this.send(ws, { t: 'nein', k: m.k, err: r.err }); this.all({ t: 'tat', p, by: i, k: m.k, n: m.n, a: m.a }); return;
       }
+      case 'ruf': { // Befehl eines Kommandanten: Der Server legt den Schritt fest, in dem er bei allen wirkt. S rechnet hier nicht mit, prüft aber Abklingzeit und Ort und führt die Liste für Wiedereinsteiger (js/kampf-neu.js)
+        const at = this.now() + VORLAUF * this.speed, r = S.wirken(i, m.n, m.x, m.z, at); if (r.err) return this.send(ws, { t: 'nein', k: m.k, err: r.err });
+        this.all({ t: 'ruf', p: i, k: m.k, n: m.n, x: m.x, z: m.z, at }); return;
+      }
       case 'bereit': if (S.phase !== 'prep') return; s.ready = !!m.v; this.tell(); return this.check();
       case 'wahl': if (S.phase !== 'bless' || !(m.id === null || S.offers.includes(m.id))) return; s.vote = m.id; s.at = this.count = (this.count || 0) + 1; this.tell(); return this.check();
       case 'fertig': { // Ende der Welle; die Uhr verhindert, dass jemand vorspult
         if (S.phase !== 'fight' || m.wave !== S.wave || !Number.isInteger(m.tick) || m.tick < 1 || m.tick > this.now() + 240 * this.speed) return; let g = null;
+        if (m.rufe !== S.auftraege.filter(a => a.at < m.tick).length) return this.stand(ws); // ihm fehlte ein Befehl, der noch unterwegs war: neu rechnen lassen
         if (m.lost) { S.phase = 'lost'; } else { g = this.G.createGame({ seed: this.seed }); if (typeof m.save !== 'string' || !g.load(m.save) || !(g.phase === 'won' ? g.wave === S.wave : g.phase === 'bless' && g.wave === S.wave + 1)) return this.stand(ws); this.S = g; }
         this.stop(); this.all({ t: 'ende', tick: m.tick, fp: g ? this.G.fingerprint(g) : 0 }); return this.fresh();
       }
@@ -75,7 +80,7 @@ class Raum {
     this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
   toLobby() { this.stop(); this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
-  stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', tick: this.now(), speed: this.speed, paused: this.paused }); }
+  stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', rufe: S.phase === 'fight' ? S.auftraege : [], tick: this.now(), speed: this.speed, paused: this.paused }); }
   // Uhr des Kampfes in Schritten; steht, solange niemand da ist
   mark() { const t = Date.now(); if (!this.paused && this.seats.some(s => s.ws && s.loaded)) this.tick += (t - this.last) * .06 * this.speed; this.last = t; }
   now() { if (this.S && this.S.phase === 'fight') this.mark(); return Math.floor(this.tick); }

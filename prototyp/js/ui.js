@@ -73,6 +73,8 @@ const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...
 let hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
 const ui = {};
 let net = null; // Online-Koop: { room, you, tick, aim, ... }, siehe unten bei „Online“
+const KB = G.UI_KAMPF({ h, say: (...a) => say(...a), S: () => S, V: () => V, layout: () => layout(), aktiv: () => inRun() || inSand() && !demo, wer: () => net ? net.you : S.cur, // Befehle und Anführer, ui-kampf.js
+  gib(k, x, z, then) { if (!net) return then(S.wirken(S.cur, k, x, z)); if (!G.NETZ.up || !net.live) return then({ err: 'Keine Verbindung. Einen Moment …' }); net.asked.set(++net.k, then); G.NETZ.send({ t: 'ruf', k: net.k, n: k, x, z }); } });
 
 const inRun = () => screen === 'run', inSand = () => screen === 'sand';
 const modal = () => !!document.querySelector('dialog[open]');
@@ -157,7 +159,7 @@ function buildHud() {
   ui.dock = h('section', { id: 'dock', 'aria-label': inSand() ? 'Übungsplatz' : 'Laden und Reserve' });
   ui.demo = h('section', { id: 'demo', hidden: true });
   ui.sides = KO ? h('nav', { id: 'sides', 'aria-label': 'Seiten der Burg' }) : null;
-  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo); hud.hidden = false;
+  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo); KB.bau(hud); hud.hidden = false;
   [ui.top, ui.dock, ui.demo].forEach(e => sizes.observe(e));
   ui.last = {};
 }
@@ -170,7 +172,7 @@ function tickHud() {
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle <= S.castleMax * .35);
   if (S.castle < prevCastle && inRun()) { ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); }
-  prevCastle = S.castle;
+  prevCastle = S.castle; KB.takt();
 }
 function setSpeed(v) { if (net) return G.NETZ.send({ t: 'tempo', v }); if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
 function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? paused : !paused && [0, 1, 2, 4][i] === speed))); }
@@ -182,8 +184,8 @@ function layout() {
   if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
-    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
-    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
+    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } KB.oben = top + 6; ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
+    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + KB.hoehe + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
     ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
@@ -490,8 +492,9 @@ function bindInput(canvas) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
     if (screen === 'title') return;
-    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { if (drag) { endDrag(); render(); } pinch = 0; return; } }
+    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { KB.halt(); if (drag) { endDrag(); render(); } pinch = 0; return; } }
     if (e.button === 2 || e.button === 1) { orbit = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ } return; }
+    if (KB.an) return KB.down(e);
     const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
     grab(e, u && mine(u) ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
   });
@@ -501,11 +504,11 @@ function bindInput(canvas) {
       if (touches.size === 2) { V.orbit(dx / 2, dy / 2); const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && d) V.zoom(pinch / d); pinch = d; return; }
     }
     if (orbit && orbit.id === e.pointerId) { V.orbit(e.clientX - orbit.x, e.clientY - orbit.y); orbit.x = e.clientX; orbit.y = e.clientY; return; }
-    dragMove(e);
+    KB.move(e); dragMove(e);
   });
   const up = e => { touches.delete(e.pointerId); if (orbit && orbit.id === e.pointerId) orbit = null; };
-  addEventListener('pointerup', e => { up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
-  addEventListener('pointercancel', e => { up(e); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
+  addEventListener('pointerup', e => { up(e); KB.up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
+  addEventListener('pointercancel', e => { up(e); KB.halt(); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
   canvas.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
   addEventListener('keydown', key);
 }
@@ -522,12 +525,12 @@ function key(e) {
   if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const onBtn = e.target.tagName === 'BUTTON';
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
-  else if (/^[1-5]$/.test(e.key)) buy(+e.key - 1);
+  else if (/^[1-5]$/.test(e.key)) KB.taste(e.key) || buy(+e.key - 1);
   else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
   else if (KO && /^[qe]$/i.test(e.key)) look(/q/i.test(e.key) ? -1 : 1);
   else if (KO && e.key === 'Tab' && inRun()) { e.preventDefault(); play((S.cur + (e.shiftKey ? KO - 1 : 1)) % KO); }
   else if (e.key === 'Delete' && sel) sell(sel);
-  else if (e.key === 'Escape') { if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
+  else if (e.key === 'Escape') { if (KB.an) KB.ab(); else if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
 }
 
 // ---------- Dialoge ----------
@@ -568,7 +571,7 @@ function openMenu() {
     SOLOKARTE && h('p', { class: 'dim' }, `Karte ${G.MAPSEED}`), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
-  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
@@ -875,6 +878,9 @@ function connect(code) {
     tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k); if (f === true) { net.asked.delete(m.k); return; } if (net.sync) return; const r = G.TAT(S, m.p, m.n, m.a); if (r.err) return resync(); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
     welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
     takt(m) { net.aim = m.tick; speed = m.speed; paused = m.paused; showSpeed(); if (m.by !== undefined && m.by !== net.you) say(paused ? `${net.room.players[m.by].name} hält die Zeit an.` : `${net.room.players[m.by].name}: Tempo ${speed}×.`); },
+    ruf(m) { // gilt bei allen ab demselben Schritt; kommt er hier zu spät an, holt resync() den Kampf samt aller Befehle neu
+      const f = m.p === net.you && net.asked.get(m.k); if (f) net.asked.delete(m.k); if (!net.live || net.sync || S.phase !== 'fight') return; const r = S.wirken(m.p, m.n, m.x, m.z, m.at); if (r.err) return resync(); if (f) f(r); else say(`${who(m.p)}: ${G.BEFEHLE[m.n].name}!`);
+    },
     ende(m) { if (!net.live || net.sync) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); resync(); } },
     segen(m) { // Der Stand gilt sofort, das Bild darf noch ausklingen
       if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
@@ -897,7 +903,7 @@ function onRoom(m) {
 // Ganzer Spielstand vom Server: beim Einstieg, nach einem Abbruch oder falls etwas auseinanderlief
 function onState(m) {
   const first = !net.live, g = G.createGame({ seed: m.seed }); if (!g.load(m.save)) return say('Der Spielstand ließ sich nicht laden. Ladet die Seite neu.', 'bad');
-  g.cur = net.you; if (m.fight) g.startWave(); net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = net.sync = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
+  g.cur = net.you; if (m.fight) { g.startWave(); for (const a of m.rufe || []) g.wirken(a.p, a.k, a.x, a.z, a.at); } net.tick = 0; net.aim = m.fight ? m.tick : 0; net.live = true; net.wait = net.sync = false; speed = m.speed; paused = m.paused; parked = null; demo = null; hintStep = -1; shut(); if (drag) endDrag();
   if (first) V.setSide(net.you); enter('run', g); prevCastle = g.castle;
   if (g.phase === 'won') netEnd(true); else if (g.phase === 'bless') openBless(); else if (openSchwur()) return; else if (first && g.wave === 1 && !g.units.length) { if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); hint(0); }
 }
@@ -909,7 +915,8 @@ function netStep(dt) {
   acc += (paused ? Math.max(0, Math.min(gap, 60 * dt * speed)) : dt * 60 * speed * (gap > 8 * speed ? 1.2 : gap < -4 * speed ? .5 : 1));
   while (acc >= 1 && S.phase === 'fight' && net.tick < net.aim) { S.step(1 / 60); net.tick++; acc--; } if (acc > 1) acc = 1; finished();
 }
-function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save() }); }
+function finished() { if (S.phase !== 'fight' && !net.sync) G.NETZ.send(S.phase === 'lost' ? { t: 'fertig', wave: net.wave, tick: net.tick, lost: true, rufe: gerufen() } : { t: 'fertig', wave: net.wave, tick: net.tick, save: S.save(), rufe: gerufen() }); }
+const gerufen = () => S.auftraege.filter(a => a.at < net.tick).length; // Befehle, die in dieser Welle bei uns gewirkt haben
 function openLobby() {
   const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
   const nr = boss && h('input', { id: 'oKarte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig', value: keep || '' }), link = G.NETZ.link(m.code);

@@ -1,0 +1,29 @@
+/* Bedienung im Kampf (js/ui-kampf.js): Befehle unten, Lebensbalken der Anführer oben. Werkstoffe aus style.css */
+.zielt #field { cursor: crosshair; }
+#befehle { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 14px; }
+#befehle[hidden], #boss[hidden] { display: none; }
+.befehl { --k: 0; position: relative; width: 104px; height: 104px; padding: 0; border: 9px solid #4a3420; border-image: var(--k-bronze) 84 / 44px round; background: radial-gradient(ellipse at 50% 38%, #7c5d3c, #2a1b10 60%, #0c0705) padding-box; box-shadow: 0 6px 14px #000c; color: var(--head); font: 700 17px/1 var(--body); cursor: pointer; touch-action: manipulation; transition: filter .15s, translate .15s; }
+.befehl img { position: absolute; left: 50%; top: 40%; width: 66px; height: 66px; translate: -50% -50%; object-fit: contain; filter: drop-shadow(0 4px 4px #000c); pointer-events: none; }
+.befehl .name { position: absolute; inset: auto -4px 3px; text-align: center; text-shadow: 0 1px 2px #000, 0 0 5px #000, 0 0 8px #000; }
+.befehl .taste { position: absolute; right: -5px; top: -5px; min-width: 22px; padding: 3px 0; text-align: center; font-size: 15px; color: #1b1004; background: #c99a52 var(--t-altgold); box-shadow: inset 0 1px 0 #fff8, 0 0 0 1px #3a260c, 0 2px 4px #000; border-radius: 2px; }
+.befehl .schatten { position: absolute; inset: 0; background: conic-gradient(#0a0503d9 calc(var(--k) * 1turn), #0000 0); transform: scaleX(-1); }
+.befehl .zahl { position: absolute; inset: 0 0 20%; display: grid; place-items: center; font: 700 38px/1 var(--title); color: #f6ecd6; text-shadow: 0 2px 3px #000, 0 0 10px #000; }
+.befehl.kalt img { filter: grayscale(.8) brightness(.6); } .befehl.kalt { cursor: default; }
+.befehl:not(.kalt):hover { filter: brightness(1.15); } .befehl[aria-pressed=true] { border-image-source: var(--k-gold); translate: 0 -5px; box-shadow: 0 11px 18px #000c, inset 0 0 22px #ffb84a66; }
+.befehl:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (hover: none) { .befehl .taste { display: none; } }
+
+#boss { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); width: min(620px, 52vw); display: grid; gap: 4px; pointer-events: none; }
+.anfuehrer { text-align: center; animation: anf 1s cubic-bezier(.2, .7, .2, 1) both; } @keyframes anf { from { opacity: 0; transform: translateY(-14px); } }
+.anfuehrer h2 { margin: 0 0 -3px; font: 700 clamp(25px, 2.5vw, 34px)/1.05 var(--title); color: #f3dfb4; text-shadow: 0 2px 2px #000, 0 0 12px #000, 0 0 22px #000; }
+.rahmen { height: 34px; border: 9px solid #4a3420; border-image: var(--r-eisen) 36 / 20px round; background: #0b0605; box-shadow: 0 6px 14px #000b; }
+.glas { position: relative; height: 100%; overflow: hidden; background: linear-gradient(#050302, #1c0d09); }
+.glas i { position: absolute; inset: 0; transform-origin: left; } .leben { background: linear-gradient(#ffffff26, #0000 38%, #0007), linear-gradient(#a02a1c, #6a130c 55%, #3d0906); } .spur { background: #d8a24c; transition: transform .7s .25s ease-out; }
+.glas u { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e9c477; box-shadow: 0 0 0 1px #000a; }
+.imwall .leben { background: linear-gradient(#ffffff40, #0000 38%, #0007), linear-gradient(#8f8a80, #57524c 55%, #2d2a27); }
+.anfuehrer p { margin: 5px 0 0; min-height: 0; font: 700 clamp(22px, 2.2vw, 30px)/1.1 var(--title); color: #ffc9a0; text-shadow: 0 2px 2px #000, 0 0 10px #000, 0 0 24px #000; } .anfuehrer p:empty { display: none; }
+.ruft p { animation: ruf .45s cubic-bezier(.1, 1.3, .3, 1) both; } .ruft .rahmen { animation: beben .5s linear infinite; }
+@keyframes ruf { from { opacity: 0; transform: scale(1.35); } } @keyframes beben { 25% { transform: translate(1px, -1px); } 75% { transform: translate(-1px, 1px); } }
+@media (max-width: 759px) { #boss { width: calc(100% - 2 * var(--pad)); } .rahmen { height: 30px; } .befehl { width: 92px; height: 92px; font-size: 16px; } .befehl img { width: 54px; height: 54px; } }
+@media (max-height: 520px) { #befehle { left: auto; right: var(--pad); transform: none; bottom: 8px; } .befehl { width: 80px; height: 80px; font-size: 14px; } .befehl img { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .anfuehrer, .ruft p, .ruft .rahmen { animation: none; } .spur { transition: none; } }

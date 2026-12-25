@@ -1,6 +1,6 @@
 // Chronik, Taten und Erbstücke
 const box = {}; globalThis.localStorage = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = String(v); } };
-globalThis.G = {}; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'sim', 'netz-regeln', 'chronik']) require('../js/' + f + '.js');
+globalThis.G = {}; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln', 'chronik']) require('../js/' + f + '.js');
 const ok = (b, t) => { if (!b) { console.error('FEHLER:', t); process.exit(1); } }, C = G.CHRONIK, neu = (seed, heer = 'wolf') => G.createGame({ seed, heer });
 for (const id of Object.keys(G.ERBE)) for (let i = 0; i < 20; i++) {
   const a = neu(i), b = neu(i), g = a.gold, f = a.freeRolls; ok(!G.TAT(a, 0, 'erbe', [id]).err && !G.TAT(b, 0, 'erbe', [id]).err, id); ok(a.save() === b.save(), 'gleich');

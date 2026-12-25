@@ -1,0 +1,50 @@
+// Bedienung im Kampf: zwei Befehle des Kommandanten (Knöpfe, Tasten 1 und 2, Zielkreis) und der Lebensbalken der Anführer.
+// G.UI_KAMPF(X) wird in ui.js eingehängt. Der Befehl selbst läuft über X.gib: offline sofort, online über den Server.
+{
+G.UI_KAMPF = X => {
+  const { h, say } = X, KEYS = Object.keys(G.BEFEHLE); let box = null, boss = null, knopf = {}, ziel = null, zeiger = null, finger = null, balken = new Map(), hoch = 0, wartet = {};
+  const S = () => X.S(), V = () => X.V(), kann = () => X.aktiv() && S().phase === 'fight';
+  const rest = k => Math.min(G.BEFEHLE[k].CD, S().abkling(X.wer(), k));
+  const zeige = () => V().setZiel(ziel && zeiger ? { k: ziel, r: G.BEFEHLE[ziel].R, ...V().pickCell(zeiger.x, zeiger.y) } : null);
+  function ab() { if (!ziel) return; ziel = zeiger = finger = null; V().setZiel(null); document.body.classList.remove('zielt'); male(); }
+  function waehle(k) {
+    if (!kann()) return; if (ziel === k) return ab(); if (wartet[k] > performance.now()) return; const s = Math.ceil(rest(k)); if (s > 0) return say(`${G.BEFEHLE[k].name}: noch ${s} s.`, 'bad');
+    ziel = k; finger = null; document.body.classList.add('zielt'); V().setSelected(null); male(); zeige();
+  }
+  function gib(x, y) {
+    const p = V().pickCell(x, y), k = ziel; if (!p) return say('Dort reicht der Befehl nicht hin.', 'bad'); const rund = v => Math.round(v * 100) / 100;
+    if (S().phase !== 'fight') return ab(); wartet[k] = performance.now() + 2000; ab(); X.gib(k, rund(p.x), rund(p.z), r => { wartet[k] = 0; if (r.err) say(r.err, 'bad'); });
+  }
+  const male = () => { for (const k of KEYS) knopf[k] && knopf[k].el.setAttribute('aria-pressed', String(ziel === k)); };
+  function bau(hud) {
+    ziel = zeiger = finger = null; balken = new Map(); hoch = 0; wartet = {}; document.body.classList.remove('zielt');
+    box = h('div', { id: 'befehle', role: 'group', 'aria-label': 'Befehle', hidden: true }, KEYS.map((k, i) => {
+      const B = G.BEFEHLE[k], zahl = h('b', { class: 'zahl' }), el = h('button', { type: 'button', class: 'befehl', title: `${B.name} (Taste ${i + 1}): ${B.desc}`, 'aria-pressed': 'false', onclick: () => waehle(k) }, h('img', { src: `assets/ui/${B.bild}.webp`, alt: '', draggable: 'false' }), h('i', { class: 'schatten', 'aria-hidden': 'true' }), zahl, h('span', { class: 'taste', 'aria-hidden': 'true' }, String(i + 1)), h('span', { class: 'name' }, B.name));
+      knopf[k] = { el, zahl, was: -1 }; return el;
+    }));
+    boss = h('div', { id: 'boss', hidden: true }); hud.append(boss, box);
+  }
+  // jeden Frame
+  function takt() {
+    if (!box) return; const an = kann(); if (box.hidden === an) { box.hidden = !an; if (!an) ab(); }
+    if (an) for (const k of KEYS) { const n = knopf[k], r = rest(k), q = Math.ceil(r * 5) / 5; if (q === n.was) continue; n.was = q; n.zahl.textContent = r > 0 ? String(Math.ceil(r)) : ''; n.el.style.setProperty('--k', (r / G.BEFEHLE[k].CD).toFixed(3)); n.el.classList.toggle('kalt', r > 0); n.el.setAttribute('aria-label', `${G.BEFEHLE[k].name}${r > 0 ? `, bereit in ${Math.ceil(r)} Sekunden` : ', bereit'}`); }
+    if (ziel && zeiger) zeige(); // die Kamera kann sich unter dem Zeiger bewegen
+    const l = S().phase === 'fight' ? S().enemies.filter(e => e.boss && e.alive).slice(0, 3) : [];
+    for (const [e, b] of balken) if (!l.includes(e)) { b.el.remove(); balken.delete(e); }
+    for (const e of l) {
+      let b = balken.get(e); if (!b) { const leben = h('i', { class: 'leben' }), spur = h('i', { class: 'spur' }), text = h('p', { role: 'status' }), marke = S().bosse && !S().endless && G.BOSS[e.key]; b = { leben, spur, text, f: -1, ruf: null, el: h('div', { class: 'anfuehrer' }, h('h2', {}, G.ENEMIES[e.key].name), h('div', { class: 'rahmen', role: 'img', 'aria-label': 'Leben von ' + G.ENEMIES[e.key].name }, h('div', { class: 'glas' }, spur, leben, marke && h('u', { style: `left:${G.BOSS.AT * 100}%` }))), text) }; balken.set(e, b); boss.append(b.el); }
+      const f = Math.max(0, e.hp / e.maxHp); if (f !== b.f) { b.f = f; b.leben.style.transform = b.spur.style.transform = `scaleX(${f.toFixed(4)})`; }
+      const ruf = e.ruf > 0 ? G.BOSS[e.key].text : ''; if (ruf !== b.ruf) { b.ruf = ruf; b.text.textContent = ruf; b.el.classList.toggle('ruft', !!ruf); } b.el.classList.toggle('imwall', e.wall > 0);
+    }
+    if (l.length !== hoch) { hoch = l.length; boss.hidden = !hoch; X.layout(); }
+  }
+  return {
+    bau, takt, ab, waehle, get an() { return !!ziel; }, set oben(y) { if (boss) boss.style.top = y + 'px'; }, get hoehe() { return boss && !boss.hidden ? boss.offsetHeight : 0; },
+    taste(k) { if (!kann()) return false; const b = KEYS[+k - 1]; if (b) waehle(b); return true; },
+    // Finger: aufsetzen, zurechtschieben, loslassen. Ein zweiter Finger gehört der Kamera und bricht nur diesen Versuch ab
+    down(e) { finger = e.pointerId; zeiger = { x: e.clientX, y: e.clientY }; zeige(); }, halt() { finger = null; if (ziel) { zeiger = null; V().setZiel(null); } },
+    move(e) { if (!ziel || e.pointerType === 'touch' && finger !== e.pointerId) return; zeiger = e.target === V().canvasEl || finger !== null ? { x: e.clientX, y: e.clientY } : null; zeige(); },
+    up(e) { if (ziel && finger === e.pointerId) { finger = null; gib(e.clientX, e.clientY); } },
+  };
+};
+}

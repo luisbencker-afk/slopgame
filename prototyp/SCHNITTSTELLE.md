@@ -333,3 +333,8 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Elemente:** Mechthild (Feuer), Isolde (Frost), Till und Tilda (Blitz) wirken in `element()` bei jedem direkten Treffer, Balduin (Stein) in `hurt()`, der Namenlose (Schatten) in `die()`. Zahlen in `G.SCHWUR`. Für die Darstellung: `e.kalt`, `e.frost` (Sekunden), `a.schwur` an Schatten.
 - **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.
+
+## Chronik, Taten und Erbstücke
+- `js/chronik.js` liest den Spielstand nur und speichert unter `ahnenwacht.chronik` im Browser (Solo, Koop und Online gemeinsam). `vor(S)` vor jeder Welle, `nach(S)` danach (liefert neue Taten), `ende(S, won)` liefert Sage und Taten des Runs.
+- `G.TATEN`: Bedingung und Lohn. Ein Schwur oder Erbstück ist gesperrt, solange eine Tat ihn als Lohn nennt und nicht erfüllt ist. Gesperrtes fehlt nur in der Auswahl des Spielers (`S.schwuere(liste)`); die Regeln und der Server nehmen jeden Schwur an.
+- `G.ERBE`: Aktion `erbe` mit einer Kennung, einmal je Spieler, nur vor Welle 1 und nur in Runs mit Heer. Wirkt sofort, danach nie wieder. Gespeichert als `players[i].erbe`, Teil des Fingerabdrucks.

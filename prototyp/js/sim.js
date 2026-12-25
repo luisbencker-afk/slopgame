@@ -740,12 +740,18 @@ G.createGame = function (opts = {}) {
     S.schwur = id; S.units.filter(mineNow).forEach(reset); if (id === 'namenlos') S.castle = Math.max(1, S.castle - G.SCHWUR.SCHATTEN.BURG); return { ok: 1 };
   };
   // Drei Ahnen stehen zur Wahl, je Spieler andere; aus dem gespeicherten Würfel, damit Neuladen nichts ändert
-  S.schwuere = () => { const r = G.mulberry(S.trail * 13 + S.cur * 977 + 5), l = Object.keys(G.SCHWUERE), o = []; while (o.length < 3) o.push(l.splice((r() * l.length) | 0, 1)[0]); return o; };
+  // Ein Erbstück je Spieler, nur vor der ersten Welle
+  S.erben = id => {
+    const e = Object.hasOwn(G.ERBE, id) && G.ERBE[id], p = S.players[S.cur]; if (!e || S.phase !== 'prep' || S.wave !== 1 || p.erbe || !S.heer) return { err: 'Dieses Erbstück geht jetzt nicht.' };
+    const i = S.bench.indexOf(null); if (e.trupp && i < 0) return { err: 'Die Reserve ist voll.' };
+    p.erbe = id; S.gold += e.gold || 0; S.freeRolls += e.wuerfe || 0; if (e.trupp) S.bench[i] = S.makeUnit(pick(classPool()), 1); return { ok: 1 };
+  };
+  S.schwuere = (l = Object.keys(G.SCHWUERE)) => { l = [...l]; const r = G.mulberry(S.trail * 13 + S.cur * 977 + 5), o = []; while (o.length < 3) o.push(l.splice((r() * l.length) | 0, 1)[0]); return o; };
 
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, schwur: S.schwur, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, schwur: S.schwur, erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
@@ -753,11 +759,11 @@ G.createGame = function (opts = {}) {
     if (d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     S.pool = Array.isArray(d.pool) && d.pool.length ? d.pool.filter(k => G.CLASSES[k]) : G.CLASS_KEYS.slice(0, 8); // Stände von vor dem Aufgebot kennen nur die ersten acht
-    S.heer = G.HEERE[d.heer] ? d.heer : null; if (N < 2) S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; // Runs von vor den Schwüren laufen ohne weiter
+    S.heer = G.HEERE[d.heer] ? d.heer : null; if (N < 2) { S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; S.players[0].erbe = d.erbe; } // Runs von vor den Schwüren laufen ohne weiter
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); wall(); // ältere Stände kennen manches nicht oder anders
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });
-    if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; if (p.dice !== undefined) S.players[i].dice = p.dice; S.schwur = p.schwur === undefined ? 'ohne' : p.schwur; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
+    if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; if (p.dice !== undefined) S.players[i].dice = p.dice; S.schwur = p.schwur === undefined ? 'ohne' : p.schwur; S.players[i].erbe = p.erbe; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
     d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
     if (d.wuerfel !== undefined) dice.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;

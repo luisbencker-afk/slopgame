@@ -149,6 +149,12 @@ G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
   { koenig: 1, wolf: 3, wieder: 4, schuetz: 2 },
 ];
 // Heere: Jeder Run zieht eines (createGame({ heer: true })), es bringt eigene Wellen und einen eigenen Anführer. Ohne Heer gelten G.WAVES
+// Erbstücke: dauerhaft freigeschaltet (chronik.js), eines je Run und Spieler, wirken nur einmal zum Start
+G.ERBE = {
+  beutel: { name: 'Alter Beutel', desc: '4 Gold mehr zum Start.', gold: 4 },
+  becher: { name: 'Würfelbecher', desc: 'Der Laden lässt sich viermal kostenlos neu auslegen.', wuerfe: 4 },
+  knappe: { name: 'Treuer Knappe', desc: 'Ein zufälliger Trupp wartet schon in der Reserve.', trupp: 1 },
+};
 G.HEERE = {
   wolf: { name: 'Das Wolfsrudel', boss: 'leitwolf', desc: 'Schnell und zahlreich, aber leicht verwundet. Haltet die Wege dicht.', fall: 'Die Graue Mutter liegt vor euren Mauern.', waves: [
     { wolf: 3, pluen: 1 }, { wolf: 4, pluen: 2 }, { wolf: 5, schuetz: 2 }, { wolf: 5, kraehe: 4, pluen: 1 }, { koloss: 1, wolf: 7, pluen: 1 },

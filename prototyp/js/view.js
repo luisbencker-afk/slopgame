@@ -287,12 +287,12 @@ G.createView = function (canvas, floatLayer) {
   // Kampfkamera: fährt zu Beginn der Welle einmal an die eigenen Trupps heran und bleibt dann stehen, damit die Landschaft gespeichert bleibt; nach der Welle zurück.
   // Wer selbst schiebt oder zoomt, übernimmt sofort und behält das Steuer bis zur nächsten Welle.
   const uv = (x, z) => { if (!KO) return [x, z]; const a = PI - turnAt * PI / 3, ox = Math.cos(a), oz = Math.sin(a), dx = x - KO.x, dz = z - KO.z; return [KO.ap + 24.2 - dx * ox - dz * oz, 6.5 + dx * oz - dz * ox]; };
-  let fahrt = null, nah = false, vorher = null;
+  let ziel = null, fahrt = null, nah = false, vorher = null;
   const fahre = (z, x, y, t) => { fahrt = { q: 0, a: [zoomF, panX, panZ, tief], b: [z, x, y, t] }; };
   function kampfkamera(dt) {
     const fight = !!S && S.phase === 'fight'; if (fight && !nah) { nah = true; let n = 0, u = 0, v = 0; for (const q of S.units) if (q.c >= 0) { const [a, b] = uv(q.x, q.z); if (a < 0 || a > VW || b < -3 || b > 16) continue; n++; u += a; v += b; } if (n && zoomF > .7) { vorher = [zoomF, panX, panZ, tief]; fahre(.62, u / n - .8 - CU0, v / n + .4 - CV0, .1); } }
     if (!fight && nah) { nah = false; if (vorher) fahre(...vorher); vorher = null; }
-    if (!fahrt) return; fahrt.q = calm ? 1 : Math.min(1, fahrt.q + dt / 1.3); const k = fahrt.q * fahrt.q * (3 - 2 * fahrt.q), w = fahrt.a.map((a, i) => a + (fahrt.b[i] - a) * k); [zoomF, panX, panZ, tief] = w; camDirty = true; if (fahrt.q >= 1) fahrt = null;
+    if (!fahrt || ziel) return; fahrt.q = calm ? 1 : Math.min(1, fahrt.q + dt / 1.3); const k = fahrt.q * fahrt.q * (3 - 2 * fahrt.q), w = fahrt.a.map((a, i) => a + (fahrt.b[i] - a) * k); [zoomF, panX, panZ, tief] = w; camDirty = true; if (fahrt.q >= 1) fahrt = null;
   }
   const selbst = () => { if (fahrt || vorher) tief = fahrt ? fahrt.b[3] : tief; fahrt = vorher = null; };
   function placeCam(dist) {
@@ -425,12 +425,17 @@ G.createView = function (canvas, floatLayer) {
   function commanders(dt) {
     if (!KO || !G.WORLD_SPOTS || !G.WORLD_SPOTS.commanders) return;
     if (!chiefs) chiefs = G.WORLD_SPOTS.commanders.map((p, i) => { const r = take('unit', 'speer+glocke', 3); r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = G.faceOut(p.x, p.z); r.root.scale.setScalar(FIG * 1.35); return { r, p, col: ownCol(i) }; });
-    chiefs.forEach((c, i) => { pose(c.r, 0, T + i * 1.7, 0, 0, 0); Qg.circleAt(c.p.x, c.p.y + .03, c.p.z, .42, .07, c.col, .95); });
+    chiefs.forEach((c, i) => { c.wink = Math.max(0, (c.wink || 0) - dt * 1.4); pose(c.r, 0, T + i * 1.7, c.wink, 0, 0); Qg.circleAt(c.p.x, c.p.y + .03, c.p.z, .42, .07, c.col, .95); });
     const who = drag ? S.cur : sel && sel.c >= 0 ? sel.owner : -1; if (who < 0 || !G.COMMANDERS[who]) return; const k = G.COMMANDERS[who], M = G.CFG.COMMAND, c = ownCol(who);
     for (const [q, a] of [[1, .9], [.5, .6], [.15, .35]]) Qg.circle(k.x, k.z, M.REACH - q * (M.REACH - M.FULL), .07, c, a, 96, .07);
   }
+  // Ziel eines Befehls (js/ui-kampf.js): Kreis am Zeiger, die Kamerafahrt wartet so lange
+  function zielkreis() { const { x, z, r, k } = ziel; if (x === undefined) return; const c = k === 'pfeile' ? COL.bad : COL.sel, lw = .1 * clamp(30 / ppu, 1, 1.6); Qg.circle(x, z, r, r, c, .2, 64, .07); Qg.circle(x, z, r + lw * .5, lw * 2.2, COL.back, .5, 64, .075); Qg.circle(x, z, r, lw, c, 1, 64, .085); Qo.circle(x, z, r, lw * .6, c, .3, 64, .085); Qg.circle(x, z, .16, .16, c, .9, 16, .085); }
+  // Lichtstimmung, solange ein Anführer ruft: Mondgrau, Geistergrün oder Glut
+  const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34] }; let stimm = 0, stimmKey = 'leitwolf';
+  function stimmung(dt) { const e = S && S.phase === 'fight' && S.bosse && S.enemies.find(o => o.boss && o.alive && (o.ruf > 0 || o.wall > 0)); if (e) stimmKey = e.key; stimm += ((e ? 1 : 0) - stimm) * Math.min(1, dt * 3); if (stimm < .01) return; const m = STIMMUNG[stimmKey]; now.mul.x *= 1 + (m[0] - 1) * stimm; now.mul.y *= 1 + (m[1] - 1) * stimm; now.mul.z *= 1 + (m[2] - 1) * stimm; }
   function overlays(dt) {
-    commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
+    if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
     const show = drag ? 'stark' : gridOn; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
     if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
@@ -511,13 +516,13 @@ G.createView = function (canvas, floatLayer) {
     if (S && S.phase === 'fight') { if (dt > 0) speed += (clamp((S.time - lastTime) / dt, 0, 5) - speed) * .25; } else speed = 1; if (S) lastTime = S.time || 0;
     if (S && CW && wasFight && S.phase !== 'fight') CW.clearFallen ? CW.clearFallen() : CW.clear(); wasFight = !!S && S.phase === 'fight'; // Gefallene versinken nach der Welle
     const fdt = dt * (speed < .05 ? 0 : speed); // Bewegung und Effekte folgen dem Spieltempo (Pause, 2x, 4x)
-    if (S) for (const f of S.fx) if (f.t === 'castle') shake = 1; else if (f.t === 'death' && f.scale > 1.8) shake = Math.max(shake, .5);
+    if (S) for (const f of S.fx) if (f.t === 'befehl' && chiefs && chiefs[f.p]) chiefs[f.p].wink = 1; else if (f.t === 'castle') shake = 1; else if (f.t === 'death' && f.scale > 1.8) shake = Math.max(shake, .5);
     shake = Math.max(0, shake - dt * 2.4); const ox = calm ? 0 : Math.sin(T * 61) * shake * .1, oy = calm ? 0 : Math.cos(T * 53) * shake * .08; if (post.fest) post.shake = [ox, oy]; else { cam.position.x += ox; cam.position.y += oy; } cam.updateMatrixWorld(); cam.matrixWorld.extractBasis(CR, CU, CF);
     if (S) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
       sweep(fdt); FX.fight = S.phase === 'fight'; FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
-    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt); Qg.flush(); Qo.flush(); if (undo) undo = undo(); landCheck(); if (!post.fest) shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; nebenher(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; if (!post.fest) { cam.position.x -= ox; cam.position.y -= oy; } if (real < .5) quality(real);
+    recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); stimmung(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt, S); Qg.flush(); Qo.flush(); if (undo) undo = undo(); landCheck(); if (!post.fest) shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; nebenher(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; if (!post.fest) { cam.position.x -= ox; cam.position.y -= oy; } if (real < .5) quality(real);
   }
 
   // ----- Auswahl mit der Maus: Strahl gegen G.height, kein Netz-Raycasting -----
@@ -627,7 +632,7 @@ G.createView = function (canvas, floatLayer) {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return tausch.length + wait.length + still.length + (CW && CW.waiting || 0); },
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
-    setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; },
+    setSide, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
     // Ziehen dreht leicht; ist man näher dran, verschiebt es das Bild
     orbit(dx, dy) { selbst(); if (KO || zoomF < .95 || reach) { panX -= dx * .02 * zoomF; panZ -= dy * .025 * zoomF; } else { yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); } camDirty = true; },
     zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, KO ? 2.4 : 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },

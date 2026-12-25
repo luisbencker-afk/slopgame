@@ -129,7 +129,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
   }
   const burst = (k, n, x, y, z, sp, up, t, s, g, c) => { if (calm) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * rnd(.4, 1); part(k, x + Math.cos(a) * .08, y, z + Math.sin(a) * .08, Math.cos(a) * v, up * rnd(.5, 1.1), Math.sin(a) * v, t * rnd(.7, 1.15), s * rnd(.6, 1.2), g, c); } };
   // Einmalige Rahmen für effects-neu.js: Explosionen, Fallen, Flöte, Licht
-  let kick = 0; const X = { E, Z, C, soft, P, gy, mid: e => mid(e), part, burst, bug: (...a) => bug(...a), kick: v => { if (!calm) kick = Math.max(kick, v); }, go: f => start(f), live: (f, dur) => { if (f.t !== 'fleck' || live.length < 200) begin(f, dur); }, fight: true, get calm() { return calm; }, get T() { return T; }, get voll() { return np / MAXP; } }, N = G.FX_NEU ? G.FX_NEU(X) : null;
+  let kick = 0; const X = { E, Z, C, soft, P, gy, mid: e => mid(e), part, burst, bug: (...a) => bug(...a), kick: v => { if (!calm) kick = Math.max(kick, v); }, go: f => start(f), live: (f, dur) => { if (f.t !== 'fleck' || live.length < 200) begin(f, dur); }, fight: true, get calm() { return calm; }, get T() { return T; }, get voll() { return np / MAXP; } }, N = G.FX_NEU ? G.FX_NEU(X) : null, KF = G.FX_KAMPF ? G.FX_KAMPF(X) : null; // KF: Anführer und Befehle, effects-kampf.js
   function particles(dt) {
     const drag = Math.exp(-dt * 3.2), light0 = Math.exp(-dt * .5);
     for (let i = np - 1; i >= 0; i--) {
@@ -188,7 +188,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
       case 'puff': burst(DUST, 9, x, y + .3, z, 1.5, 1, .75, .38, 0, soft(c ?? P.stone)); burst(CHIP, 3, x, y + .3, z, 1.3, 1.8, .6, .08, 8, soft(c ?? P.stone)); return;
       case 'death': { const s = Math.sqrt(f.scale || 1); burst(DUST, 7 + 5 * s, x, y + .15, z, 1.9 * s, .7, .95, .42 * s, 0, C(P.path)); burst(CHIP, 5 + 4 * s, x, y + .25, z, 1.5 * s, 2.4 * s, .85, .13 * s, 9, C(P.mud)); burst(WOOD, 3 + 2 * s, x, y + .5, z, 1.6 * s, 2.8, .9, .16, 9, C(P.leather)); if (N && s > 1.3) { N.boom(x, z, 1.2 * s, P.path, { dirt: 1, big: 1 }); } return; }
     }
-    if (N && N.start(f)) return;
+    if (N && N.start(f)) return; if (KF && KF.start(f)) return;
     if (!DUR[f.t] && f.t !== 'shot') return;
     // Feuer- und Bodentreffer sind Explosionen
     if (N && f.t === 'ring') { if (c === 0xe2642a) return N.boom(x, z, f.r, c, f); if ((c === 0x8a7a5a || c === 0xc9b48a) && f.r > 1.2) return N.boom(x, z, f.r, P.path, { dirt: 1 }); }
@@ -336,16 +336,16 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     group: root,
     // Text, Burgtreffer und Mitternacht gehen nie verloren, vom Rest höchstens START je Frame
     play(list) { let n = 0; calm = mq.matches; for (let i = 0; i < list.length; i++) { const f = list[i], must = f.t === 'proc' || f.t === 'castle' || f.t === 'midnight'; if (must || n++ < START) start(f); } list.length = 0; },
-    update(dt) {
+    update(dt, S) {
       dt = clamp(dt || 0, 0, .25); calm = mq.matches; T += dt; frame++; each(E, reset);
       ring0.n = 0; for (const o of live) if (o.t === 'ring') ring0.n++;
       for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.k >= 1) { if (o.t === 'shot') DRAW.shot(o, 1); live[i] = live[live.length - 1]; live.pop(); drop(o); continue; } (DRAW[o.t] || N.DRAW[o.t])(o, o.k); o.k += dt / o.dur; }
-      particles(dt); each(E, flush);
+      if (KF && S) KF.draw(S, dt); particles(dt); each(E, flush);
       if (stale) each(Z, reset); each(Z, flush); stale = true;
       const td = Math.min(dt, .04); textT += td; for (const o of texts) { if (!o.on) continue; o.t -= td; if (o.t <= 0) hide(o); else place(o); } // Texte laufen auch bei 4× lesbar langsam
       if (nightT > 0) { nightT = Math.max(0, nightT - td); const q = 1 - nightT / 1.3, a = calm ? Math.sin(q * PI) * .4 : Math.min(1, q * 7) * Math.min(1, (1 - q) * 1.7) * .72; night.style.visibility = nightT ? 'visible' : 'hidden'; night.style.opacity = a.toFixed(3); }
     },
-    clear() { while (live.length) drop(live.pop()); np = 0; each(E, reset); each(E, flush); each(Z, reset); each(Z, flush); stale = true; texts.forEach(hide); nightT = 0; night.style.opacity = '0'; night.style.visibility = 'hidden'; },
+    clear() { if (KF) KF.clear(); while (live.length) drop(live.pop()); np = 0; each(E, reset); each(E, flush); each(Z, reset); each(Z, flush); stale = true; texts.forEach(hide); nightT = 0; night.style.opacity = '0'; night.style.visibility = 'hidden'; },
     status, links, get kick() { const k = kick; kick = 0; return k; }, set fight(v) { X.fight = v; },
     get stats() { return { live: live.length, particles: np, quads: E.rib.n, statusQuads: Z.rib.n }; },
   };

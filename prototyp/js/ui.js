@@ -72,6 +72,8 @@ const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...
 let hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
 const ui = {};
 let net = null; // Online-Koop: { room, you, tick, aim, ... }, siehe unten bei „Online“
+const KB = G.UI_KAMPF({ h, say: (...a) => say(...a), S: () => S, V: () => V, layout: () => layout(), aktiv: () => inRun() || inSand() && !demo, wer: () => net ? net.you : S.cur, // Befehle und Anführer, ui-kampf.js
+  gib(k, x, z, then) { if (!net) return then(S.wirken(S.cur, k, x, z)); if (!G.NETZ.up || !net.live) return then({ err: 'Keine Verbindung. Einen Moment …' }); net.asked.set(++net.k, then); G.NETZ.send({ t: 'ruf', k: net.k, n: k, x, z }); } });
 
 const inRun = () => screen === 'run', inSand = () => screen === 'sand';
 const modal = () => !!document.querySelector('dialog[open]');
@@ -148,7 +150,7 @@ function buildHud() {
   ui.dock = h('section', { id: 'dock', 'aria-label': inSand() ? 'Übungsplatz' : 'Laden und Reserve' });
   ui.demo = h('section', { id: 'demo', hidden: true });
   ui.sides = KO ? h('nav', { id: 'sides', 'aria-label': 'Seiten der Burg' }) : null;
-  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo); hud.hidden = false;
+  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo); KB.bau(hud); hud.hidden = false;
   [ui.top, ui.dock, ui.demo].forEach(e => sizes.observe(e));
   ui.last = {};
 }
@@ -161,7 +163,7 @@ function tickHud() {
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle <= S.castleMax * .35);
   if (S.castle < prevCastle && inRun()) { ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); }
-  prevCastle = S.castle;
+  prevCastle = S.castle; KB.takt();
 }
 function setSpeed(v) { if (net) return G.NETZ.send({ t: 'tempo', v }); if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
 function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? paused : !paused && [0, 1, 2, 4][i] === speed))); }
@@ -173,8 +175,8 @@ function layout() {
   if (screen === 'title') bottom = Math.max(0, $('#title').offsetHeight - 80);
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
-    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
-    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
+    if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } KB.oben = top + 6; ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = bottom + 10 + 'px';
+    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + KB.hoehe + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
     ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
@@ -480,8 +482,9 @@ function bindInput(canvas) {
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
     if (screen === 'title') return;
-    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { if (drag) { endDrag(); render(); } pinch = 0; return; } }
+    if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { KB.halt(); if (drag) { endDrag(); render(); } pinch = 0; return; } }
     if (e.button === 2 || e.button === 1) { orbit = { x: e.clientX, y: e.clientY, id: e.pointerId }; try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ } return; }
+    if (KB.an) return KB.down(e);
     const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
     grab(e, u && mine(u) ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
   });
@@ -491,11 +494,11 @@ function bindInput(canvas) {
       if (touches.size === 2) { V.orbit(dx / 2, dy / 2); const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && d) V.zoom(pinch / d); pinch = d; return; }
     }
     if (orbit && orbit.id === e.pointerId) { V.orbit(e.clientX - orbit.x, e.clientY - orbit.y); orbit.x = e.clientX; orbit.y = e.clientY; return; }
-    dragMove(e);
+    KB.move(e); dragMove(e);
   });
   const up = e => { touches.delete(e.pointerId); if (orbit && orbit.id === e.pointerId) orbit = null; };
-  addEventListener('pointerup', e => { up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
-  addEventListener('pointercancel', e => { up(e); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
+  addEventListener('pointerup', e => { up(e); KB.up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
+  addEventListener('pointercancel', e => { up(e); KB.halt(); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
   canvas.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
   addEventListener('keydown', key);
 }
@@ -512,12 +515,12 @@ function key(e) {
   if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const onBtn = e.target.tagName === 'BUTTON';
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
-  else if (/^[1-5]$/.test(e.key)) buy(+e.key - 1);
+  else if (/^[1-5]$/.test(e.key)) KB.taste(e.key) || buy(+e.key - 1);
   else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
   else if (KO && /^[qe]$/i.test(e.key)) look(/q/i.test(e.key) ? -1 : 1);
   else if (KO && e.key === 'Tab' && inRun()) { e.preventDefault(); play((S.cur + (e.shiftKey ? KO - 1 : 1)) % KO); }
   else if (e.key === 'Delete' && sel) sell(sel);
-  else if (e.key === 'Escape') { if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
+  else if (e.key === 'Escape') { if (KB.an) KB.ab(); else if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
 }
 
 // ---------- Dialoge ----------
@@ -557,7 +560,7 @@ function openMenu() {
     musicRow(), densityRow(), keyList()]);
 }
 function keyList() {
-  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];

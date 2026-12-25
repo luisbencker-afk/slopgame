@@ -432,7 +432,7 @@ G.createView = function (canvas, floatLayer) {
   // Ziel eines Befehls (js/ui-kampf.js): Kreis am Zeiger, die Kamerafahrt wartet so lange
   function zielkreis() { const { x, z, r, k } = ziel; if (x === undefined) return; const c = k === 'pfeile' ? COL.bad : COL.sel, lw = .1 * clamp(30 / ppu, 1, 1.6); Qg.circle(x, z, r, r, c, .2, 64, .07); Qg.circle(x, z, r + lw * .5, lw * 2.2, COL.back, .5, 64, .075); Qg.circle(x, z, r, lw, c, 1, 64, .085); Qo.circle(x, z, r, lw * .6, c, .3, 64, .085); Qg.circle(x, z, .16, .16, c, .9, 16, .085); }
   // Lichtstimmung, solange ein Anführer ruft: Mondgrau, Geistergrün oder Glut
-  const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34] }; let stimm = 0, stimmKey = 'leitwolf';
+  const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34], ...(G.HEERE_BILD || {}).STIMMUNG }; let stimm = 0, stimmKey = 'leitwolf';
   function stimmung(dt) { const e = S && S.phase === 'fight' && S.bosse && S.enemies.find(o => o.boss && o.alive && (o.ruf > 0 || o.wall > 0)); if (e) stimmKey = e.key; stimm += ((e ? 1 : 0) - stimm) * Math.min(1, dt * 3); if (stimm < .01) return; const m = STIMMUNG[stimmKey]; now.mul.x *= 1 + (m[0] - 1) * stimm; now.mul.y *= 1 + (m[1] - 1) * stimm; now.mul.z *= 1 + (m[2] - 1) * stimm; }
   function overlays(dt) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }

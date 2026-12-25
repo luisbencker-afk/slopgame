@@ -13,6 +13,10 @@ G.TATEN = {
   wolf: { name: 'Wolfstöter', desc: 'Besiegt das Wolfsrudel.', lohn: erbe('beutel'), ok: e => e.won && e.g.heer === 'wolf' },
   toten: { name: 'Totenruhe', desc: 'Besiegt das Totenheer.', lohn: erbe('knappe'), ok: e => e.won && e.g.heer === 'toten' },
   legion: { name: 'Eisenbrecher', desc: 'Besiegt die Eiserne Legion.', lohn: erbe('becher'), ok: e => e.won && e.g.heer === 'legion' },
+  winter: { name: 'Tauwetter', desc: 'Besiegt die Weiße Schar im Winter.', ok: e => e.won && e.g.heer === 'winter' },
+  sumpf: { name: 'Trockengelegt', desc: 'Besiegt die Moorbrut im Sumpf.', ok: e => e.won && e.g.heer === 'sumpf' },
+  ruinen: { name: 'Kein Stein auf dem anderen', desc: 'Besiegt die Steinerne Garde in den Ruinen.', ok: e => e.won && e.g.heer === 'ruinen' },
+  heere: { name: 'Herr aller Lande', desc: 'Besiegt jedes der sechs Heere.', ok: () => Object.keys(G.HEERE).every(k => m.taten[k]) },
   mauer: { name: 'Unversehrte Mauern', desc: 'Siegt mit mindestens 90 % der Burgleben.', ok: e => e.won && e.g.castle >= e.g.castleMax * .9 },
   eide: { name: 'Drei Eide', desc: 'Siegt mit drei verschiedenen Schwüren.', ok: () => m.siege.length >= 3 },
   endlos: { name: 'Kein Ende in Sicht', desc: 'Erreicht Welle 15.', ok: e => e.wave >= 15 },
@@ -24,7 +28,7 @@ const name = k => G.def(k).name, num = n => Math.round(n).toLocaleString('de-DE'
 // Eine kurze Sage aus dem, was im Run wirklich passiert ist
 function sage(g, l, won) {
   const r = G.mulberry(g.trail + 17), eins = a => a[(r() * a.length) | 0], s = [], H = G.HEERE[g.heer], eide = [...new Set(g.players.map(p => p.schwur).filter(x => G.SCHWUERE[x]))];
-  s.push(`${H ? H.name : 'Der Wald'} ${eins(['zog gegen eure Mauern', 'kam mit dem ersten Nebel', 'brach aus den Bäumen'])}${eide.length ? `, und ihr standet unter dem ${eide.map(x => G.SCHWUERE[x].name).join(' und dem ')}` : ', und ihr standet ohne Schwur'}.`);
+  s.push(`${H ? H.name : 'Der Wald'} ${eins(H && H.kam || ['zog gegen eure Mauern', 'kam mit dem ersten Nebel', 'brach aus den Bäumen'])}${eide.length ? `, und ihr standet unter dem ${eide.map(x => G.SCHWUERE[x].name).join(' und dem ')}` : ', und ihr standet ohne Schwur'}.`);
   const f = l.wellen.find(w => w.neu); if (f) s.push(`${eins(['In', 'Vor'])} Welle ${f.w} trat zum ersten Mal ${eins(['eine Fusion', 'etwas Neues'])} an: ${name(f.neu)}.`);
   const b = [...g.units].sort((a, c) => c.total - a.total)[0]; if (b && b.total) s.push(`Keiner stritt härter als euer Trupp ${name(b.key)}: ${num(b.total)} Schaden.`);
   const x = [...l.wellen].sort((a, c) => c.burg - a.burg)[0]; if (x && x.burg >= 1 && (won || x.w !== g.wave)) s.push(`Am schwersten wog Welle ${x.w}. Sie kostete die Burg ${num(x.burg)} Leben${x.tot > 1 ? ` und warf ${x.tot} Trupps nieder` : ''}.`);

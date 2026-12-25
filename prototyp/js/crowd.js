@@ -17,7 +17,8 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.r
 const turn = d => { d %= TAU; return d > PI ? d - TAU : d < -PI ? d + TAU : d; };
 
 // ---------- Truppstärke ----------
-const FOE = { pluen: 10, schild: 22, wieder: 23, schuetz: 20, wolf: 20 }, ALLY = { skel: 7, shadow: 6, pavese: 5 };
+const FOE = { pluen: 10, schild: 22, wieder: 23, schuetz: 20, wolf: 20 }, HIER = k => (G.ENEMIES[k].ort || G.ORT || 'wald') === (G.ORT || 'wald'), /* HIER: kommt an diesem Schauplatz vor */ ALLY = { skel: 7, shadow: 6, pavese: 5 };
+for (const k in G.ENEMIES) if (G.ENEMIES[k].trupp) FOE[k] = G.ENEMIES[k].trupp; // neue Heere, heere-neu.js
 const typeOf = e => e.kind && !e.key ? 'ally' : G.ENEMIES[e.key] ? 'enemy' : 'unit';
 const kindOf = k => (G.def(k) || {}).kind;
 G.squadSize = e => { const t = typeOf(e); if (t !== 'unit') return (t === 'ally' ? ALLY[e.kind] : FOE[e.key]) || 1; const l = clamp(e.lvl || 1, 1, 3) - 1, p = G.parts(e.key); return Math.max(p.length > 1 ? 6 : 1, Math.round(p.reduce((a, c) => a + (MEN[c] || MEN.wache)[l], 0) / p.length * (e.riese ? .6 : 1))); }; // Riesen (Kuniberts Schwur): weniger, dafür größere Männer
@@ -259,7 +260,7 @@ G.createCrowd = function ({ scene }) {
   function warm(keys) {
     todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]), da = k => !(G.GLB && G.GLB.kommt(k)), /* noch unterwegs: erneuern() baut die Vorlagen nach dem Laden */ KL = G.CLASS_KEYS.filter(da), dann = (k, l) => { if (!temps['unit:' + k + ':' + l] && da(k)) spaeter.add(k + ':' + l); };
     if (keys) for (const k of keys) { if (G.def(k)) { G.parts(k).forEach(c => add(pick.man, c)); add(pick.captain, k, 1); } else if (FOE[k]) { add(pick.foe, k, 0); add(pick.mob, k, 0); if (k === 'pluen') add(pick.mob, k, 1); } else if (ALLY[k]) add(pick.ally, k); }
-    else { KL.forEach(c => add(pick.man, c)); KL.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) if (da(k)) { add(pick.foe, k, 0); add(pick.mob, k, 0); } if (da('pluen')) add(pick.mob, 'pluen', 1); KL.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) KL.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
+    else { KL.forEach(c => add(pick.man, c)); KL.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) if (HIER(k) && da(k)) { add(pick.foe, k, 0); add(pick.mob, k, 0); } if (da('pluen')) add(pick.mob, 'pluen', 1); KL.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) KL.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
   }
   let dran = null; const wunsch = [], neu = [];
   // Für `key` ist ein Modell angekommen: alle Vorlagen in Pausen neu bauen, bis dahin gelten die alten
@@ -346,7 +347,7 @@ G.createCrowd = function ({ scene }) {
   const cast = (draw) => { const was = []; for (const o of root.children) { was.push(o, o.visible); o.visible = false; } const on = []; for (const b of batches.values()) if (b.n) { on.push(b, b.s.material); b.s.visible = true; b.s.material = b.t.lo.depth; } if (cart.count) cart.visible = true; draw(); for (let i = 0; i < on.length; i += 2) on[i].s.material = on[i + 1]; for (let i = 0; i < was.length; i += 2) was[i].visible = was[i + 1]; };
   return {
     cast, group: root, begin, squad, end, warm, want, erneuern, idle, get neue() { return neu.length; }, get wanted() { return neu.length + wunsch.length + (dran ? 1 : 0); }, get waiting() { return neu.length + spaeter.size + wunsch.length + (dran ? 1 : 0); }, prime() { const z = new THREE.Matrix4().makeScale(0, 0, 0); for (const k in temps) put(temps[k], z, 1, 1, 1, 0, 0, 0, 0, 0, 0); }, /* jede Vorlage einmal unsichtbar klein: lädt Netze und Shader auf die Karte */ get warming() { return todo.length; }, isSquad: e => G.squadSize(e) > 1,
-    height: e => CV.man * CV.captain * CAPTAIN * (e.key === 'wolf' ? .9 : 1.25) * (G.ENEMIES[e.key] ? Math.min(1.15, e.scale || 1) : 1),
+    height: e => CV.man * CV.captain * CAPTAIN * (e.key === 'wolf' || e.beast ? .9 : 1.25) * (G.ENEMIES[e.key] ? Math.min(1.15, e.scale || 1) : 1),
     get density() { return density; }, set density(v) { v = clamp(+v || 1, .25, 1); if (v === density) return; density = v; for (const S of squads.values()) { S.men.length = 0; S.first = true; } }, // Trupps stellen sich sofort neu auf, ohne Gefallene
     clearFallen() { for (const m of fallen) m.gone = true; },
     clear() { squads.clear(); fallen.length = 0; begin(0); end(); },

@@ -113,6 +113,7 @@
     ring: f => (f.color === 0x9fe0cf && f.r === 1.4) || f.r === .9 ? undefined : RING[f.color], // Verschmelzen meldet ui.js selbst, .9 sind die Ringe beim Ziehen
     zap: 'blitz', spike: f => f.glow ? undefined : 'beben', castle: 'burg', midnight: 'dong', soul: 'schatten', hands: 'schatten', strings: 'schatten', dance: 'schatten',
     swarm: 'schwarm', rats: 'getrippel', notes: 'lockruf', shine: 'licht', beam: 'licht', flash: 'licht', ward: 'licht', cage: 'falle', snap: 'falle', snare: 'falle', dig: 'graben',
+    sog: 'feindhieb', lache: 'graben', zerfall: 'beben', segnen: 'feuer', satz: 'huschen', eisbann: 'frost', eisbruch: 'frost', brut: 'graben', mauerwurf: 'wucht', mauertreffer: 'beben', // Heere aus heere-neu.js
     proc: f => f.text && f.text.charCodeAt(0) === 43 ? 'gold' : RUFE[f.text],
   });
   const DANACH = { pfeil: 'einschlag' }; // Schüsse mit Flugzeit (f.dur) klingen am Ziel noch einmal

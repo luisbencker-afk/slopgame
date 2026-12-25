@@ -2,12 +2,13 @@
 // Beide bekommen dieselben Aktionen und müssen Schritt für Schritt denselben Stand haben. Befehle der Kommandanten kommen mitten in der Welle dazu,
 // bei der Kopie mit schwankender Verzögerung. Ein Dritter steigt am Ende ein und rechnet die Welle mit der Liste der Befehle nach. Aufruf: node netz.test.js [Spielerzahl] [Runs]
 const n = +process.argv[2];
-if (!n) { const { spawn } = require('child_process'); Promise.all([2, 3, 6].map(k => new Promise(res => spawn(process.execPath, [__filename, String(k), k > 3 ? '1' : '4'], { stdio: 'inherit' }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
+if (!n) { const { spawn } = require('child_process'); Promise.all([2, 3, 6].map(k => new Promise(res => spawn(process.execPath, [__filename, String(k), k > 3 ? '1' : k > 2 ? '4' : '5'], { stdio: 'inherit' }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
 else {
-  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
+  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'terrain-koop', 'acts-neu', 'heere-neu', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
   const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0, rufe = 0, phasen = 0; const used = new Set(), wege = new Set();
-  const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp, e.wall, e.ruf]), S.zonen, S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist])]);
+  const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp, e.wall, e.ruf]), S.zonen, S.lachen, S.brocken, S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist, u.kalt, u.frost])]);
   for (let seed = 1; seed <= RUNS && !bad; seed++) {
+    G.ORT = ['wald', 'winter', 'sumpf', 'ruinen'][(seed + n) % 4]; // reihum alle Schauplätze, damit auch deren Heere gleich laufen
     const S = G.createGame({ seed, heer: true }), R = G.mulberry(seed + 5), all = [S, G.createGame({ seed, heer: true })];
     const act = (p, name, args) => { const l = all.map(s => G.TAT(s, p, name, args)); if (JSON.stringify(l[0].err) !== JSON.stringify(l[1].err)) { bad++; console.log('FEHLER Aktion', name, l.map(x => x.err)); } return l[0]; };
     for (let p = 0; p < n; p++) if (act(p, 'erbe', [['beutel', 'becher', 'knappe'][(p + seed) % 3]]).err || !act(p, 'erbe', ['beutel']).err) { bad++; console.log('FEHLER Erbstück'); }

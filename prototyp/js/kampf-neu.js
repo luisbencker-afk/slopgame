@@ -6,8 +6,8 @@
 const Math = G.MATH, SEK = 60; // Schritte je Sekunde
 G.KAMPF_NEU = X => {
   const { S, C, fx, hit, dist, clamp, P, out, rng } = X; let tote = [], letzte = {};
-  S.auftraege = []; S.zonen = []; S.schritt = 0;
-  const leeren = () => { S.zonen = []; tote = []; };
+  S.auftraege = []; S.zonen = []; S.schritt = 0; let N = null; // N: Regeln der neuen Heere (heere-neu.js)
+  const leeren = () => { S.zonen = []; tote = []; if (N) N.leeren(); };
   const start = () => { leeren(); S.auftraege = []; S.schritt = 0; letzte = {}; };
 
   // ---------- Befehle ----------
@@ -37,7 +37,7 @@ G.KAMPF_NEU = X => {
   // ---------- Anführer ----------
   const frei = p => p.x > .3 && p.z > .3 && p.x < C.W - .3 && p.z < C.H - .3 && !G.blocked(p.x | 0, p.z | 0);
   const beim = (e, i, n) => { const a = i / n * 2 * Math.PI, o = out(e, 1); for (const r of [2, 1.2]) { const p = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; if (frei(p)) return p; } return { x: e.x, z: e.z }; };
-  const fiel = e => { if (S.bosse && !e.fly && !e.big && !e.boss) { tote.push({ key: e.key, x: e.x, z: e.z }); if (tote.length > 40) tote.shift(); } };
+  const fiel = e => { if (N) N.fiel(e); if (S.bosse && !e.fly && !e.big && !e.boss) { tote.push({ key: e.key, x: e.x, z: e.z }); if (tote.length > 40) tote.shift(); } };
   const PHASE = {
     leitwolf: { tu: (e, B) => { for (let i = 0; i < B.ZAHL; i++) S.spawn('wolf', undefined, undefined, e.side); fx('bossRudel', { x: e.x, z: e.z, n: B.ZAHL }); } },
     // Gräber stehen schon mit dem Ruf fest, damit man sieht, wo sie aufstehen: die nächsten Gefallenen beim König, fehlen welche, neben ihm
@@ -50,6 +50,7 @@ G.KAMPF_NEU = X => {
       for (const o of [e, ...nah()]) o.wall = B.DAUER; fx('bossWall', { x: e.x, z: e.z, r: B.R, dur: B.DAUER });
     } },
   };
+  if (G.HEERE_NEU) { N = G.HEERE_NEU({ ...X, frei, beim, schutz }); Object.assign(PHASE, N.PHASE); }
   // Aus stepEnemy: true, solange der Anführer nur ruft und sonst nichts tut
   const boss = (e, dt) => {
     const B = G.BOSS[e.key], F = PHASE[e.key]; if (!S.bosse || S.endless || !B || !F || e.phase === 2) return false;
@@ -58,10 +59,10 @@ G.KAMPF_NEU = X => {
   };
 
   const step = dt => {
-    for (const a of S.auftraege) if (a.at === S.schritt) beginnen(a); S.schritt++;
-    if (S.zonen.length) S.zonen = S.zonen.filter(q => zone(q, dt));
+    for (const a of S.auftraege.filter(a => a.at === S.schritt).sort((a, b) => a.p - b.p || (a.k < b.k ? -1 : 1))) beginnen(a); /* feste Folge, egal wer zuerst ankam */ S.schritt++;
+    if (S.zonen.length) S.zonen = S.zonen.filter(q => zone(q, dt)); if (N) N.step(dt);
     if (S.bosse) for (const e of S.enemies) if (e.wall > 0 && (e.wall -= dt) <= 0) { e.wall = 0; if (e.boss) fx('bossWallEnde', { x: e.x, z: e.z }); }
   };
-  return { start, leeren, step, schutz, boss, fiel };
+  return { start, leeren, step, schutz, boss, fiel, traf: N ? N.traf : () => {}, eigen: N ? N.eigen : () => false };
 };
 }

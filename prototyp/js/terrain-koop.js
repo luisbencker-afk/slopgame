@@ -137,7 +137,18 @@ if (G.KOOP) {
   const atGate = (x, z) => G.GATES.some(g => Math.hypot(x - g.x, z - g.z) < 1.3);
   G.blocked = memo((c, r) => { if (!inside(c, r)) return true; const x = c + .5, z = r + .5, p = G.prog(x, z); return p < -1.6 || p > 23.4 && !atGate(x, z) || !inPlay(x, z) || G.isRock(c, r) || G.isSteep(c, r); });
   const wet = memo((c, r) => { let n = 0; for (const a of [.2, .5, .8]) for (const b of [.2, .5, .8]) if (G.waterDist(c + a, r + b) < .72) n++; return n >= 4; });
-  G.canBuild = memo((c, r) => { const x = c + .5, z = r + .5, p = G.prog(x, z); return p >= 3 + noise(x * .4, z * .4 + 30) * .8 && p <= 22.9 && (N === 6 || G.reach(x, z) > .8) && !G.blocked(c, r) && !wet(c, r); });
+  // Bauland: depth = Tiefe des Feldes (−9 = nie bebaubar), front = ab welcher Tiefe die Seite bauen darf.
+  // Ausgleich: Seiten mit wenig Platz dürfen weiter vorn bauen, Seiten mit viel Platz weniger weit, bis alle fast gleich viele Stellplätze haben
+  const depth = new Float32Array(C.W * C.H).fill(-9), owner = new Uint8Array(C.W * C.H), front = Array(N).fill(3);
+  for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) { const x = c + .5, z = r + .5, p = G.prog(x, z), k = c * C.H + r; owner[k] = G.sideOf(x, z); if (p > 1 && p <= 22.9 && (N === 6 || G.reach(x, z) > .8) && !G.blocked(c, r) && !wet(c, r)) depth[k] = p - noise(x * .4, z * .4 + 30) * .8; }
+  const free = k => depth[k] >= front[owner[k]];
+  G.canBuild = (c, r) => inside(c, r) && free(c * C.H + r);
+  for (let n = 0; n < 90; n++) {
+    const room = Array(N).fill(0); for (let c = 0; c < C.W - 1; c++) for (let r = 0; r < C.H - 1; r++) { const k = c * C.H + r; if (free(k) && free(k + 1) && free(k + C.H) && free(k + C.H + 1)) room[G.sideOf(c + 1, r + 1)]++; }
+    const lo = Math.min(...room), hi = Math.max(...room), a = room.indexOf(lo), b = room.indexOf(hi); if (hi <= lo * 1.07) break;
+    if (n % 2 === 0 && front[a] > 1.8) front[a] -= .2; else if (front[b] < 8) front[b] += .2; else break;
+  }
+  G.FRONT = front;
 
   // ---------- Boni: gleiche Regeln wie solo, nur entlang der Seite gemessen ----------
   G.terrain = memo((c, r) => {
@@ -159,8 +170,10 @@ if (G.KOOP) {
     const seen = new Set(), todo = G.GATES.slice(0, 1).map(g => [g.x | 0, g.z | 0]); for (const [c, r] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + a) * 128 + r + b; if (!seen.has(k) && !G.blocked(c + a, r + b)) { seen.add(k); todo.push([c + a, r + b]); } }
     let cut = 0, all = 0; for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (!G.blocked(c, r)) { all++; if (!seen.has(c * 128 + r)) cut++; }
     const gates = G.GATES.every(g => seen.has((g.x | 0) * 128 + (g.z | 0))), lo = Math.min(...room), hi = Math.max(...room);
-    return { room, high, cut, ok: gates && cut < all * .01 && lo > 190 && hi / lo < 1.35 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
+    return { room, high, cut, open: gates, uneven: hi / Math.max(1, lo), ok: gates && cut < all * .01 && lo > 190 && hi / lo <= 1.1 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
   };
-  let tries = 0; do build(G.MAPSEED * 13 + tries * 7919); while (!G.mapCheck().ok && ++tries < 24); G.MAPTRIES = tries;
+  // Besteht keiner der Entwürfe, gilt der gerechteste mit offenen Wegen
+  let tries = 0, best = null; for (; tries < 24; tries++) { const s = G.MAPSEED * 13 + tries * 7919; build(s); const m = G.mapCheck(); if (m.ok) { best = null; break; } if (m.open && (!best || m.uneven < best.uneven)) best = { s, uneven: m.uneven }; }
+  if (best) build(best.s); G.MAPTRIES = tries;
 }
 }

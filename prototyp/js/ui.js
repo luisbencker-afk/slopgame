@@ -585,10 +585,12 @@ const SHAPE = { balduin: 'wache', isolde: 'bogen', knut: 'assa', mechthild: 'alc
 // Beute und Händel: wer sie bringt, oder welcher Gegner davon stärker wird
 const BRINGS = { b_gold: 'assa', b_leben: 'imker', b_schaden: 'speer', b_ruestung: 'wache', b_burg: 'toten', b_wurf: 'glocke', b_trupp: 'bogen', s_gold: 'wache+assa', s_reichweite: 'bogen+speer', s_burg: 'wache+toten', s_drill: 'wache+speer', s_sold: 'alch', s_tempo: 'glocke',
   f_eile: 'wolf', f_blut: 'schild', f_klauen: 'leitwolf', f_schar: 'pluen', f_rinde: 'koloss', f_tor: 'hauptmann', f_ahnen: 'koenig' };
+// Gemalte Kartenbilder in assets/karten (werkzeug/ladebild/karten.py), nach Beute oder Ahne benannt
+const MALT = new Set(['b_burg', 'b_wurf', 'mechthild']);
 function boonCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
-  return h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}`, style: `--i:${i}`, onclick: pick },
-    h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
+  const [good, curse] = splitCurse(b), bild = [id, b.g].find(k => MALT.has(k)), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  return h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}${bild ? ' malt' : ''}`, style: `--i:${i}`, onclick: pick },
+    bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))));
 }
 // Lichtpunkte, die beim Segen und beim Handel aufsteigen

@@ -25,6 +25,12 @@
     "man:imker": {"datei": "imker-trupp.glb", "fern": "imker-fern.glb", "hoehe": 1.56},
     "foe:schuetz": {"datei": "schuetz.glb", "feld": "schuetz-trupp.glb", "fern": "schuetz-fern.glb", "hoehe": 1.08},
     "foe:schild": {"datei": "schild.glb", "feld": "schild-trupp.glb", "fern": "schild-fern.glb", "hoehe": 1.16},
-    "foe:wieder": {"datei": "wieder.glb", "feld": "wieder-trupp.glb", "fern": "wieder-fern.glb", "hoehe": 1.17}
+    "foe:wieder": {"datei": "wieder.glb", "feld": "wieder-trupp.glb", "fern": "wieder-fern.glb", "hoehe": 1.17},
+    "foe:wolf": {"datei": "wolf.glb", "feld": "wolf-trupp.glb", "fern": "wolf-fern.glb", "hoehe": 0.91, "tier": true},
+    "foe:leitwolf": {"datei": "leitwolf.glb", "feld": "leitwolf-hauptmann.glb", "fern": "leitwolf-fern.glb", "hoehe": 1.12, "tier": true},
+    "foe:hauptmann": {"datei": "hauptmann.glb", "feld": "hauptmann-hauptmann.glb", "fern": "hauptmann-fern.glb", "hoehe": 1.79},
+    "foe:koloss": {"datei": "koloss.glb", "feld": "koloss-hauptmann.glb", "fern": "koloss-fern.glb", "hoehe": 1.47},
+    "foe:koenig": {"datei": "koenig.glb", "feld": "koenig-hauptmann.glb", "fern": "koenig-fern.glb", "hoehe": 1.79},
+    "foe:kraehe": {"datei": "kraehe.glb", "feld": "kraehe-trupp.glb", "fern": "kraehe-fern.glb", "hoehe": 1.02, "luft": 0.75}
   }
 }

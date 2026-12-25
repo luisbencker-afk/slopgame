@@ -11,5 +11,6 @@ for n in sys.argv[3:]:
     if foe: L['foe:'+n]=dict(datei=f(''),feld=f(teile[1]),fern=f('-fern'),hoehe=h)
     else: L['unit:'+n]=dict(datei=f(''),feld=f('-hauptmann'),fern=f('-fern'),hoehe=h); L['man:'+n]=dict(datei=f('-trupp'),fern=f('-fern'),hoehe=h)
     if n in('wolf','leitwolf'): L['foe:'+n]['tier']=True
+    if n=='kraehe': L['foe:'+n]['luft']=.75 # fliegt: Abstand vom Boden
     print(n,'Höhe',h,'MB',round(sum(os.path.getsize(A+'/'+f(s)) for s in teile)/1e6,2))
 open(p,'w').write('{\n  "figuren": {\n'+',\n'.join('    '+json.dumps(k,ensure_ascii=False)+': '+json.dumps(v,ensure_ascii=False) for k,v in L.items())+'\n  }\n}\n')

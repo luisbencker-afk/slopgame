@@ -12,7 +12,7 @@ if (!n) {
 
   // Karte: jede Seite hat genug Plätze, die Wege sind frei, Koordinaten passen zusammen
   const room = Array(n).fill(0); for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (G.canPlace(c, r)) room[G.sideOf(c + 1, r + 1)]++;
-  ok(Math.min(...room) > 180 && Math.max(...room) / Math.min(...room) < 1.35, 'Seiten ungleich groß: ' + room);
+  ok(Math.min(...room) > 180 && Math.max(...room) / Math.min(...room) <= 1.1, 'Seiten ungleich groß: ' + room);
   for (let i = 0; i < n; i++) { const [x, z] = G.toWorld(i, 12, 4), [a, b] = G.toLocal(i, x, z); ok(Math.abs(a - 12) + Math.abs(b - 4) < 1e-6, 'Umrechnung'); ok(G.sideOf(x, z) === i, 'Seite ' + i); ok(Math.abs(G.prog(...G.toWorld(i, 23.2, 6.5)) - 23.2) < .01, 'Tiefe am Tor'); }
 
   // Ohne Verteidigung kommt jede Gruppe an, an jedem Tor

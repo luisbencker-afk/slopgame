@@ -39,7 +39,7 @@ async function eintrag(id, e, gleich) {
   // Maß nehmen: stehende Figur auf `hoehe`, Füße auf den Boden, Mitte über den Ursprung
   const o = figur(id), v = new THREE.Vector3(), box = new THREE.Box3(); o.userData.animate(o, {}); o.updateMatrixWorld(true);
   o.traverse(m => { if (!m.isMesh) return; const P = m.geometry.attributes.position, st = Math.max(1, P.count / 4000 | 0), I = m.isSkinnedMesh && m.geometry.attributes.skinIndex, W = I && m.geometry.attributes.skinWeight; for (let i = 0; i < P.count; i += st) { v.fromBufferAttribute(P, i); if (I) { const j = gelenk(I, W, i); v.applyMatrix4(m.bindMatrix).applyMatrix4(m.skeleton.boneInverses[j]).applyMatrix4(m.skeleton.bones[j].matrixWorld); } else v.applyMatrix4(m.matrixWorld); box.expandByPoint(v); } });
-  const s = (e.hoehe || 1.1) / Math.max(1e-6, box.max.y - box.min.y); Object.assign(Q[id], { mass: [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z].map(v => v * s), s, y: -box.min.y * s, x: e.mittig === false ? 0 : -(box.min.x + box.max.x) / 2 * s, z: e.mittig === false ? 0 : -(box.min.z + box.max.z) / 2 * s });
+  const s = (e.hoehe || 1.1) / Math.max(1e-6, box.max.y - box.min.y); Object.assign(Q[id], { mass: [box.max.x - box.min.x, box.max.y - box.min.y, box.max.z - box.min.z].map(v => v * s), s, y: -box.min.y * s + (e.luft || 0), x: e.mittig === false ? 0 : -(box.min.x + box.max.x) / 2 * s, z: e.mittig === false ? 0 : -(box.min.z + box.max.z) / 2 * s });
 }
 const wert = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i); // auch für verschränkte Daten
 const best = (W, i) => { let b = 0; for (let k = 1; k < 4; k++) if (wert(W, i, k) > wert(W, i, b)) b = k; return b; }, gelenk = (I, W, i) => wert(I, i, best(W, i));

@@ -235,7 +235,7 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 
 ## Koop-Karte (js/terrain-koop.js)
 
-Aktiv nur mit `G.KOOP` (2 bis 6 Seiten), im Browser `index.html?koop=3&karte=123`. Auf claude.ai kommen Adressparameter nicht an, dort liegt die Wahl in `sessionStorage` (`goto` in `js/ui.js`). Ohne `G.KOOP` bleibt alles bei der Solo-Karte, Solo rechnet Zahl für Zahl wie vorher.
+Aktiv nur mit `G.KOOP` (2 bis 6 Seiten, 1 = Zufallskarte im Solo, siehe unten), im Browser `index.html?koop=3&karte=123`. Auf claude.ai kommen Adressparameter nicht an, dort liegt die Wahl in `sessionStorage` (`goto` in `js/ui.js`). Ohne `G.KOOP` bleibt alles bei der Solo-Karte, Solo rechnet Zahl für Zahl wie vorher.
 
 - **Karte:** 76 × 76 Felder, sechseckige Burg in der Mitte, ringsum eine durchgehende Landschaft. Jede Seite hat ein Sechstel. Unbenutzte Seiten sind Wald. Keine toten Flächen zwischen den Seiten einbauen.
 - **Kartensamen `G.MAPSEED`:** erzeugt Hügel, Wege, Bachring, Nebenarme, Teiche, Zuläufe und Felsen. Gleicher Samen und gleiche Seitenzahl ergeben dieselbe Karte. `G.mapCheck()` verwirft Entwürfe mit ungleichem Platz, zu wenig Anhöhen oder versperrten Wegen.
@@ -333,3 +333,18 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - **Elemente:** Mechthild (Feuer), Isolde (Frost), Till und Tilda (Blitz) wirken in `element()` bei jedem direkten Treffer, Balduin (Stein) in `hurt()`, der Namenlose (Schatten) in `die()`. Zahlen in `G.SCHWUR`. Für die Darstellung: `e.kalt`, `e.frost` (Sekunden), `a.schwur` an Schatten.
 - **Angebot:** `S.schwuere()` liefert drei der acht, je Spieler andere, stabil nach dem Laden.
 - Runs ohne Schwur und Heer sind bis aufs Bit wie vorher. Tests: `test/schwur.test.js`, Gleichlauf in `test/netz.test.js`.
+
+## Wege zwischen den Wellen (js/data.js: `G.WEGE`, `G.WEG`; Bild in js/wege.js)
+
+- **Gabelung:** nach Welle 2, 4 und 7 (`G.WEG.NACH`) steht statt der Beute die Wahl zwischen zwei Wegen an: `S.offerKind === 'weg'`, `S.offers = ['w_…', 'w_…']`. Danach kommen erst wieder die Geister, nie zwei Dialoge hintereinander. `S.gabelung(w)` rechnet das Angebot aus `S.trail`, in jedem Run kommt jeder Weg vor.
+- **Wahl:** wie jeder Segen über `S.chooseBlessing(id)`, online also über die Abstimmung (`wahl`, `segen`). `S.weg` gilt für genau eine Welle, `S.fund` nennt danach die Beute des Blutmonds.
+- **Nur neue Runs mit Heer** (`S.wege`), nicht auf dem Übungsplatz. `wege`, `weg` und `fund` stehen im Spielstand, `weg` und `fund` auch im Fingerabdruck.
+- **Bild:** `G.createWegBild` mischt Licht und Dunst, zeichnet Schwaden und Mond und stellt über `world.flut(0..1)` das Wasser höher. Erst wenn der Übergang steht, setzt es einmal `post.stale`, damit die feste Landschaft neu entsteht. Zum Ansehen: `G.CFG_VIEW.weg = 'w_blut'` in der Konsole.
+- **Test:** `test/wege.test.js`, Gleichlauf in `test/netz.test.js`.
+
+## Zufallskarten im Solo
+
+- `G.KOOP = 1` ist die Koop-Karte mit einer einzigen Seite, samt Kommandant und Burghof. `G.KOOP > 1` heißt mehrere Spieler, `G.KOOP` allein nur „gewürfelte Karte“. Die feste Karte aus `js/terrain.js` gilt ohne `G.KOOP`.
+- **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
+- **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
+- **Test:** `test/solokarte.test.js [Anzahl]`.

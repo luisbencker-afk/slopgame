@@ -3,6 +3,7 @@
 Mechanik-Prototyp eines Roguelike-Tower-Defense im düsteren Mittelalter: Trupps aufstellen, aufwerten, verschmelzen und die Burg zehn Wellen lang gegen den Wald halten.
 
 - **Spielen:** im Ordner `prototyp` einen lokalen Webserver starten (zum Beispiel `npx serve prototyp`) und die angezeigte Adresse öffnen. Per Doppelklick auf `index.html` läuft das Spiel mit einfacheren, berechneten Oberflächen.
+- **Karten:** Jeder Solo-Run beginnt auf einer neu gewürfelten Karte. Über „Karte wählen“ gibt es dieselbe Nummer noch einmal oder die alte, feste Karte.
 - **Koop:** auf der Startansicht „Koop“ wählen, 2 bis 6 Seiten, vorerst an einem Rechner. Jede Karte wird neu ausgewürfelt, dieselbe Kartennummer ergibt bei gleicher Seitenzahl dieselbe Landschaft.
 - **Online spielen:** `cd server && npm install && npm start`, dann `http://localhost:8080` öffnen und „Online spielen“ wählen. Einer eröffnet einen Raum, die anderen kommen mit Code oder Einladungslink dazu (2 bis 6 Spieler). Im selben WLAN geht das über die Adresse des Rechners. Über einen reinen Dateiserver wie `npx serve` gibt es nur Solo und Koop an einem Rechner.
 - **Ins Internet stellen:** Der Server ist ein einzelner Node-Prozess. `render.yaml` richtet ihn bei Render ein, das `Dockerfile` läuft bei jedem Container-Anbieter. Immer nur eine Instanz starten, die Räume liegen im Speicher; ein Neustart beendet laufende Spiele.

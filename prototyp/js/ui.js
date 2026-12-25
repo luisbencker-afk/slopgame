@@ -1,7 +1,7 @@
 // Bedienung: Schleife, Eingaben, alle Tafeln und Dialoge. Spielregeln stehen in sim.js.
 {
 const $ = s => document.querySelector(s);
-const KO = G.KOOP || 0, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
+const KO = G.KOOP > 1 ? G.KOOP : 0, SOLOKARTE = G.KOOP === 1, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
 const ACCENT = 0x9fe0cf;
 const DEMO_MIX = { pluen: 5, wolf: 2, schuetz: 2, koloss: 1 };
 const FUSION_KEYS = Object.keys(G.FUSIONS);
@@ -124,6 +124,14 @@ function coopMenu() {
   dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
     h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr, h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
     h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(n => btn([h('b', {}, String(n)), ' Seiten'], () => goto({ koop: n, karte: pick() }), n === (KO || 2) ? 'main' : ''))))], { label: 'Koop' });
+}
+
+// Solo: dieselbe Nummer ergibt immer dieselbe Landschaft
+function mapMenu() {
+  const nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 6, autocomplete: 'off', placeholder: 'zufällig' }), go = e => { e.preventDefault(); const k = parseInt(nr.value, 10); goto({ koop: 1, karte: k > 0 ? k : newMap() }); };
+  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, 'Jeder Run beginnt auf einer neu ausgewürfelten Karte. Mit einer Kartennummer bekommt ihr dieselbe Landschaft noch einmal.'), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, String(G.MAPSEED))),
+    h('form', { class: 'field', onsubmit: go }, h('label', { for: 'karte' }, 'Kartennummer'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn main' }, 'Karte laden')), h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
+    h('div', { class: 'stack' }, btn('Die alte Karte', () => goto({ karte: 'alt' })))], { label: 'Karte wählen' });
 }
 
 // ---------- Kopfzeile ----------
@@ -312,7 +320,7 @@ function unitCard(u) {
     (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
     h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
-    KO && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
+    G.KOOP && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, KO && h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
     g && h('p', { class: 'ground' }, h('b', {}, g.name), ': ' + boni(g)),
     h('div', { class: 'acts' }, prep && mine(u) && btn(inSand() ? 'Entfernen' : `Verkaufen: ${S.value(u)} Gold`, () => sell(u)), innerWidth < 760 && btn(cardOpen ? 'Weniger' : 'Werte und Fusionen', () => { cardOpen = !cardOpen; renderCard(); })),
     list.length > 0 && h('div', { class: 'more' }, h('h3', {}, 'Mögliche Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), h('div', {}, list)),
@@ -423,7 +431,7 @@ function aim() {
     const rg = rangeAt(res ? res.key : drag.key, res ? res.lvl : drag.lvl, cell.c, cell.r), info = boni(g) + (rg ? `. Reichweite ${dec(rg)}` : '');
     if (tip) land = `${g.name}: ${info}`; else tip = [g.name, info[0].toUpperCase() + info.slice(1)];
   }
-  if (KO && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
+  if (G.KOOP && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
   Object.assign(drag, { cell, slot, valid });
   V.setDrag({ key: drag.key, lvl: drag.lvl, cell, valid, combine: res });
   (ui.slots || []).forEach((s, i) => s.classList.toggle('over', i === slot));
@@ -555,7 +563,7 @@ function openMenu() {
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
     sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
-    musicRow(), densityRow(), keyList()]);
+    SOLOKARTE && h('p', { class: 'dim' }, `Karte ${G.MAPSEED}`), musicRow(), densityRow(), keyList()]);
 }
 function keyList() {
   return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['R', 'Neu würfeln'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera drehen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
@@ -704,7 +712,7 @@ function openSand(save) {
 }
 function leaveSand() { demo = null; pal = null; const p = parked; parked = null; if (p) { enter('run', p); if (p.phase === 'bless') openBless(); } else showTitle(); }
 // Aufstellung ohne feste Feldmaße: Mitte des bebaubaren Bereichs, sonst der nächste freie Platz
-const midfield = () => { const C = G.CFG; if (KO) return G.toWorld(0, 11, 6.5).map(v => Math.round(v - foot() / 2)); return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
+const midfield = () => { const C = G.CFG; if (G.KOOP) return G.toWorld(0, 11, 6.5).map(v => Math.round(v - foot() / 2)); return [Math.round(C.BUILD_MIN + (C.BUILD_MAX - C.BUILD_MIN) * .45), Math.floor((C.H - foot()) / 2)]; };
 function putNear(g, key, lvl, c, r) {
   const C = G.CFG, spots = [];
   for (let x = C.BUILD_MIN; x <= C.BUILD_MAX; x++) for (let y = 0; y < C.H; y++) if (canStand(x, y)) spots.push([Math.hypot(x - c, y - r), x, y]);
@@ -782,12 +790,18 @@ function openEnd(won) {
 const bestOf = g => { const l = [...g.units].sort((a, b) => b.total - a.total).slice(0, 5), m = Math.max(1, ...l.map(u => u.total)); return l.map(u => h('li', {}, face(u.key, 96), h('span', {}, `${nameOf(u.key)} ${u.lvl}`), h('b', {}, num(u.total)), h('span', { class: 'bar' }, h('i', { style: `width:${u.total / m * 100}%` })))); };
 
 // ---------- Ansichten ----------
+let gespielt = false;
 function enter(to, game) {
+  if (to === 'run') gespielt = true;
   screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
   document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
 }
+// Solo merkt sich der Spielstand die Karte, in der Adresse stünde sie nur dem nächsten Run im Weg
+const keepWish = q => { try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', q); else history.replaceState(null, '', q ? '?' + q : location.pathname); } catch { /* aus einer Datei geöffnet */ } };
+const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { return -1; } }; // -1: kein Run
 function newRun(here) {
-  if (KO && here !== true) return goto({ koop: KO, karte: newMap(), los: 1 }); // jeder Koop-Run bekommt eine neue Karte
+  if (here !== true && (G.KOOP || !G.WISH || G.WISH.get('karte') !== 'alt')) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte, außer man blieb bewusst auf der alten
+  if (SOLOKARTE) keepWish('');
   parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor, heer: true }); if (KO) V.setSide(0); enter('run', g); persist();
   if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); schwoeren();
 }
@@ -795,6 +809,8 @@ function newRun(here) {
 function schwoeren() { if (net || !KO) return openSchwur(); const i = S.players.findIndex(p => !p.schwur); if (i >= 0 && S.wave === 1 && S.phase === 'prep') { play(i); return openSchwur(); } return false; }
 function resume() {
   if (KO) try { const d = JSON.parse(mem.run); if (d.karte !== G.MAPSEED || d.koop !== KO) return goto({ koop: d.koop, karte: d.karte, weiter: 1 }); } catch { /* unten gemeldet */ }
+  else if (runMap() >= 0 && runMap() !== (SOLOKARTE ? G.MAPSEED : 0)) return goto(runMap() ? { koop: 1, karte: runMap(), weiter: 1 } : { karte: 'alt', weiter: 1 });
+  if (SOLOKARTE) keepWish('');
   const g = G.createGame({ ancestor: mem.ancestor });
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (schwoeren()) return; else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
@@ -807,7 +823,9 @@ function showTitle() {
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `Karte ${G.MAPSEED}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(true)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(true), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), musicRow()].filter(Boolean));
+  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `Karte ${G.MAPSEED}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
+  const frisch = !!KO || !gespielt && runMap() !== (SOLOKARTE ? G.MAPSEED : 0); // auf dieser Karte lief noch kein Run
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), musicRow()].filter(Boolean));
   layout();
 }
 
@@ -953,8 +971,8 @@ function start(data) {
   addEventListener('resize', () => { V.resize(); if (screen !== 'title') render(); else layout(); });
   addEventListener('pagehide', () => { if (screen !== 'title') persist(); });
   V.resize(); showTitle();
-  const q = G.WISH, auto = KO && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
-  if (auto) { q.delete(auto); try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', String(q)); else history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } }
+  const q = G.WISH, auto = q && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
+  if (auto) { q.delete(auto); keepWish(String(q)); }
   if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
   else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);

@@ -127,7 +127,8 @@ Schnittstelle: weiterhin `S.offers` (ids), `S.chooseBlessing(id)`, `S.blessings`
 - Neue Datei **js/terrain.js** (geladen nach data.js, vor sim.js; gehört dem Welt-Agenten) ist einzige Quelle für: `G.height, G.streamX, G.inWater, G.ROCKS, G.isRock, G.isSteep(c,r), G.canBuild, G.terrain`. sim.js und data.js definieren davon nichts mehr. `G.blocked(c,r)` = für Gegner unpassierbar (Fels oder Steilwand), für Wegsuche und Bewegung. `G.GATE = {x, z}` = Burgtor, dorthin laufen die Gegner.
 - Gelände natürlich statt Kuppeln: zusammenhängender, unregelmäßiger Höhenzug mit Sattel, sanften Auf- und steilen Abhängen, eine Terrasse, ein Hohlweg, eine flache Aue am Bach mit Furt und Holzbrücke, langer Anstieg zur Burg. Höhen etwa −0.5 bis 2.6.
 - Neue Geländeart `furt`/`ufer` am Bach (Gegner im Wasser langsamer), sonst wie bisher.
-- Raster ist kein Kasten mehr: sonst kaum sichtbar, am Rand weich ausgeblendet. Ist ein Trupp gewählt oder wird gezogen, liegt es überall gedimmt und ist um den Trupp und den Zeiger kräftig (`world.gridAt`, Werte `gridDim`, `gridNear`, `gridFar` in `LOOK`).
+- Raster: nur im Umkreis des Zeigers (beim Ziehen um das Zielfeld), sonst unsichtbar; am Rand weich ausgeblendet (`world.gridAt([x,z,stärke])`, Werte `grid`, `gridStrong`, `gridNear`, `gridFar` in `LOOK`). Auf Schnee bei Tag dunkle Linien.
+- Wege der Gegner: Ist ein Trupp auf dem Feld gewählt, laufen Pfeile auf den Wegen seiner Seite zum Tor (`js/wegpfeile.js`). `S.pfade(seite)` liefert dafür die Felder, die die Gegner wirklich gehen (nur lesen; `S.wege` ist etwas anderes: die Wegwahl nach einer Welle). Prüfung: `test/wegpfeile.test.js`.
 
 ## Leben auf der Karte (js/life.js, geladen nach models-world.js)
 `G.M.life()` → `{group, update(t, {phase, threat}), clear()}`; view.js hängt group in die Szene. Reine Stimmung ohne Einfluss auf Regeln.

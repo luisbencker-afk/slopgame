@@ -254,6 +254,7 @@ G.createView = function (canvas, floatLayer) {
   const FX = G.createEffects ? G.createEffects({ scene: fxRoot, floatLayer, project }) : plainFx(), traps = G.createTraps && G.F ? G.createTraps({ scene }) : null;
   const CW = G.createCrowd ? G.createCrowd({ scene }) : null, squad = o => !!CW && CW.isSquad(o); // Trupps; ohne crowd.js Einzelfiguren
   const tex = atlas(), Qg = new Quads(scene, tex, 5000, true, 1), Qo = new Quads(scene, tex, 1500, false, 8);
+  const pfeile = G.WEGPFEILE && G.WEGPFEILE(scene, { ton: K.show, calm });
   Qg.mesh.layers.set(1); Qg.tone = K.show; Qo.mesh.layers.set(2); fxRoot.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) o.layers.set(1); }); scene.traverse(o => { if (o.isLight) { o.layers.enable(1); o.layers.enable(3); } });
 
   let S = null, w = 1, h = 1, ins = { top: 0, right: 0, bottom: 0, left: 0 }, yaw = 0, pitch = 0, tief = 0, zoomF = 1, panX = 0, panZ = 0, camDirty = true, ppu = 40;
@@ -472,18 +473,18 @@ G.createView = function (canvas, floatLayer) {
   // Lichtstimmung, solange ein Anführer ruft: Mondgrau, Geistergrün oder Glut
   const STIMMUNG = { leitwolf: [.4, .5, .76], koenig: [.38, .6, .5], hauptmann: [.82, .47, .34], ...(G.HEERE_BILD || {}).STIMMUNG }; let stimm = 0, stimmKey = 'leitwolf';
   function stimmung(dt) { const e = S && S.phase === 'fight' && S.bosse && S.enemies.find(o => o.boss && o.alive && (o.ruf > 0 || o.wall > 0)); if (e) stimmKey = e.key; stimm += ((e ? 1 : 0) - stimm) * Math.min(1, dt * 3); if (stimm < .01) return; const m = STIMMUNG[stimmKey]; now.mul.x *= 1 + (m[0] - 1) * stimm; now.mul.y *= 1 + (m[1] - 1) * stimm; now.mul.z *= 1 + (m[2] - 1) * stimm; }
-  // Raster: überall gedimmt, kräftig um den gewählten Trupp (A) und um Zeiger oder Ziehziel (B). Beide gleiten weich nach
-  const fleckA = [0, 0, 0], fleckB = [0, 0, 0]; let maus = null;
+  // Raster: nur im Umkreis des Zeigers oder Ziehziels, gleitet weich nach und blendet aus, wenn der Zeiger das Feld verlässt
+  const fleck = [0, 0, 0]; let maus = null;
   canvas.addEventListener('pointermove', e => { maus = e.pointerType === 'touch' ? null : [e.clientX, e.clientY]; }); canvas.addEventListener('pointerleave', () => { maus = null; });
-  function flecken(dt) {
+  function umkreis(dt, an) {
     const zu = (f, x, z) => { const k = calm ? 1 : Math.min(1, dt * 18); if (x === undefined) { f[2] = Math.max(0, f[2] - (calm ? 1 : dt * 6)); return; } if (f[2] <= 0) { f[0] = x; f[1] = z; } f[0] += (x - f[0]) * k; f[1] += (z - f[1]) * k; f[2] = Math.min(1, f[2] + (calm ? 1 : dt * 6)); };
-    const s = sel && sel.c >= 0 ? sel : null; zu(fleckA, s ? s.c + HALF : undefined, s ? s.r + HALF : 0);
-    const c = drag ? drag.cell : null, p = !drag && maus ? pickCell(...maus) : null; zu(fleckB, c ? c.c + HALF : p ? p.x : undefined, c ? c.r + HALF : p ? p.z : 0);
-    if (world.gridAt) world.gridAt(fleckA, fleckB);
+    const c = drag ? drag.cell : null, p = an && !drag && maus ? pickCell(...maus) : null; zu(fleck, c ? c.c + HALF : p ? p.x : undefined, c ? c.r + HALF : p ? p.z : 0);
+    if (world.gridAt) world.gridAt(fleck);
   }
   function overlays(dt) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
-    const show = drag || gridOn && sel ? 'stark' : gridOn; if (show !== gridWas) { gridWas = show; world.setGrid(show); } if (show === 'stark') flecken(dt); else fleckA[2] = fleckB[2] = 0;
+    const an = drag || gridOn && sel ? 'stark' : gridOn; umkreis(dt, an); const show = an || fleck[2] > 0 && gridWas; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
+    if (pfeile) pfeile.update(dt, T, S, sel && sel.c >= 0 && S.units.includes(sel) ? sel.owner || 0 : -1);
     if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
     const c = drag && drag.cell;

@@ -1,5 +1,5 @@
 // Welt: Boden, Bach, Felsen, Licht, Himmel, Nebel und Zusammenbau. Bäume und Bauten kommen aus world-nature.js und world-buildings.js.
-// G.M.world({ renderer }) → { group, sun, hemi, env, fog:{color,near,far}, sky, update(t,{crows,sway}), setGrid(false | true | 'stark'), gridAt([x,z,stärke],[x,z,stärke]), setQuality(k) }
+// G.M.world({ renderer }) → { group, sun, hemi, env, fog:{color,near,far}, sky, update(t,{crows,sway}), setGrid(false | true | 'stark'), gridAt([x,z,stärke]), setQuality(k) }
 //  - Höhen, Bach, Felsen und Wege kommen aus js/terrain.js, Oberflächen aus js/surfaces.js
 //  - env: Umgebungslicht für scene.environment (nur mit renderer) · sun.target und hemi liegen in group · fog.color und sky sind lineare THREE.Color
 //  - crows: Anzahl oder true (= 14), sway: 0..1 oder true (= 1); beide werden weich eingeblendet
@@ -22,7 +22,7 @@ const LOOK = {
   shafts: .17,                          // Lichtbahnen am Waldrand
   mistSheets: .2, smoke: .2,            // Deckkraft der ziehenden Nebelschwaden und der Rauchsäulen
   ghostLight: 1.4,                      // fahles Licht vor dem Kapellenfenster
-  grid: .6, gridStrong: .9, gridDim: .2, gridNear: 1.6, gridFar: 6.5, // Raster: Ruhezustand; bei Auswahl und Ziehen volle Linien, überall gedimmt (gridDim), um Trupp und Zeiger kräftig (Felder: voll bis Near, gedimmt ab Far)
+  grid: .55, gridStrong: .9, gridNear: 1.4, gridFar: 4.6, // Raster: nur im Umkreis des Zeigers (Felder: voll bis Near, ab Far weg). In Ruhe zart, bei Auswahl und Ziehen kräftig
 };
 const BI = G.BILD || null; if (BI) Object.assign(LOOK, BI.look); // Schauplatz: js/orte-bild.js
 const TOSUN = new THREE.Vector3(...LOOK.sunFrom).normalize();
@@ -219,22 +219,23 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
       const c2 = new THREE.BufferGeometry(); c2.setAttribute('position', g.attributes.position); c2.setIndex(o); const w = new THREE.Mesh(c2, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); w.position.y = -.07; w.castShadow = true; w.name = 'gelaendeschatten'; group.add(w); } lap('boden');
   }
 
-  // ---------- Raster: folgt dem Boden, läuft an Rändern und Hindernissen weich aus. Ruhig nur Eckmarken, beim Ziehen volle Linien ----------
+  // ---------- Raster: folgt dem Boden, läuft an Rändern und Hindernissen weich aus. Zu sehen nur im Umkreis des Zeigers ----------
   const can = (q, r) => q >= 0 && r >= 0 && q < W && r < H && G.canBuild(q, r), corner = (q, r) => { let n = 0; for (const a of [-1, 0]) for (const b of [-1, 0]) if (can(q + a, r + b)) n++; let far = 1; for (const a of [-2, 1]) for (const b of [-2, 1]) if (!can(q + a, r + b)) far -= .12; return [0, .12, .4, .75, 1][n] * far; };
-  const gridMesh = (color, opacity, span) => { // span: Anteil jeder Kante ab der Ecke (.5 = durchgehend)
+  const gridMesh = (color, opacity) => {
     const v = [], a = [], put = (x, z, al) => { v.push(x, G.height(x, z) + .13, z); a.push(1, 1, 1, al); };
-    const edge = (q, r, dx, dz) => { if (!can(q, r) && !can(q - dz, r - dx) || Math.abs(G.land(q, r) - G.land(q + dx, r + dz)) > .95) return; const A = corner(q, r), B = corner(q + dx, r + dz), n = 6, w = .024, al = t => (A + (B - A) * t) * (span >= .5 ? 1 : clamp(1 - Math.min(t, 1 - t) / span, 0, 1));
+    const edge = (q, r, dx, dz) => { if (!can(q, r) && !can(q - dz, r - dx) || Math.abs(G.land(q, r) - G.land(q + dx, r + dz)) > .95) return; const A = corner(q, r), B = corner(q + dx, r + dz), n = 6, w = .024, al = t => A + (B - A) * t;
       for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; if (al(t0) + al(t1) < .01) continue;
         const x0 = q + dx * t0, z0 = r + dz * t0, x1 = q + dx * t1, z1 = r + dz * t1, ox = dz * w, oz = dx * w, Q = [[x0 - ox, z0 + oz, al(t0)], [x1 - ox, z1 + oz, al(t1)], [x0 + ox, z0 - oz, al(t0)], [x1 + ox, z1 - oz, al(t1)]]; for (const k of [0, 1, 2, 2, 1, 3]) put(...Q[k]); } };
     for (let q = 0; q <= W; q++) for (let r = 0; r <= H; r++) { edge(q, r, 1, 0); edge(q, r, 0, 1); }
     const g = tri(v); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 4));
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); m.visible = false; m.renderOrder = 1; group.add(m); return m;
   };
-  const gridSoft = gridMesh(mix(P.linen, P.straw, .4), LOOK.grid, .22), gridHard = gridMesh(P.bone, LOOK.gridStrong, .5);
-  const spots = { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() } }; // je Lichtfleck x, z, Stärke
-  gridHard.material.onBeforeCompile = s => { Object.assign(s.uniforms, spots);
+  const grid = gridMesh(P.bone, LOOK.grid); let gridArt = false, nacht = 0; const hell = grid.material.color.clone(), dunkel = new THREE.Color(.02, .045, .11), schnee = G.ORT === 'winter'; // auf Schnee bei Tag dunkle Linien (Winter meldet auch tags .7 Dunkelheit)
+  const gridTon = () => { const n = schnee ? clamp((nacht - .8) * 6, 0, 1) : nacht; if (schnee) grid.material.color.copy(dunkel).lerp(hell, n); grid.material.opacity = gridArt === 'stark' ? LOOK.gridStrong : LOOK.grid * (1 - .3 * n); };
+  const umkreis = { uA: { value: new THREE.Vector3() } }; // Zeiger: x, z, Stärke
+  grid.material.onBeforeCompile = s => { Object.assign(s.uniforms, umkreis);
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vGrid;\nvoid main() { vGrid = position.xz;');
-    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 uA, uB; varying vec2 vGrid; float fleck(vec3 s) { return s.z * (1. - smoothstep(${LOOK.gridNear.toFixed(2)}, ${LOOK.gridFar.toFixed(2)}, distance(vGrid, s.xy))); }\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.a *= mix(${LOOK.gridDim.toFixed(2)}, 1., max(fleck(uA), fleck(uB)));`); };
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform vec3 uA; varying vec2 vGrid;\nvoid main() {`).replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.a *= uA.z * (1. - smoothstep(${LOOK.gridNear.toFixed(2)}, ${LOOK.gridFar.toFixed(2)}, distance(vGrid, uA.xy)));`); };
 
 
 
@@ -547,6 +548,6 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst
   const setQuality = k => { const n = { ultra: 4096, hoch: 2048, mittel: 2048, niedrig: 1024 }[k]; if (!n) return; if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } SURF.load({ mittel: 1024, niedrig: 512 }[k] || 2048); shafts.visible = k === 'ultra' || k === 'hoch'; for (const p of parts) if (p.setQuality) p.setQuality(k); };
-  return Object.assign(out, { flut, mood: night => { gridSoft.material.opacity = LOOK.grid * (1 - .7 * Math.min(1, night)) * (KO ? .6 : 1); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridHard.visible = v === 'stark'; gridSoft.visible = !!v && v !== 'stark'; }, gridAt: (a, b) => { spots.uA.value.fromArray(a); spots.uB.value.fromArray(b); } });
+  return Object.assign(out, { flut, mood: night => { nacht = Math.min(1, night); gridTon(); for (const p of parts) if (p.materials && p.materials.lampe) p.materials.lampe.color.setScalar(.22 + 1.1 * Math.min(1, night * 2.5)); shafts.material.uniforms.uK.value = 1 - .75 * night; mist.material.uniforms.uO.value = LOOK.mistSheets * (1 - .35 * night); }, fog: { color: lin(LOOK.haze), near: LOOK.fogNear, far: LOOK.fogFar }, sky: lin(LOOK.haze), update, setQuality, setGrid: v => { gridArt = v; grid.visible = !!v; gridTon(); }, gridAt: a => { umkreis.uA.value.fromArray(a); } });
 };
 });

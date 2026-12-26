@@ -496,6 +496,13 @@ G.createGame = function (opts = {}) {
     if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93;
     S.enemies.push(e); return e;
   };
+  // Wege, die die Gegner einer Seite nehmen: Felder vom Waldrand bis zum Tor, nur zum Anzeigen (js/wegpfeile.js)
+  S.pfade = side => (G.KOOP ? lanes[side] || [] : [0, 1]).map(lane => {
+    const R = G.ROUTES[lane], d = flows[lane], W = C.W; let c = -1;
+    for (let i = 1; i < R.length && c < 0; i++) for (let k = 0; k <= 10 && c < 0; k++) { const x = R[i - 1][0] + (R[i][0] - R[i - 1][0]) * k / 10, z = R[i - 1][1] + (R[i][1] - R[i - 1][1]) * k / 10, n = (z | 0) * W + (x | 0); if (x >= 0 && z >= 0 && x < W && z < C.H && (!G.KOOP || G.prog(x, z) >= .3) && d[n] < 1e8) c = n; }
+    const o = []; while (c >= 0 && o.length < 400) { const x = c % W, z = (c / W) | 0; o.push([x + .5, z + .5]); let b = -1, m = d[c]; for (const [e, f] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const x2 = x + e, z2 = z + f, n = z2 * W + x2; if (x2 >= 0 && z2 >= 0 && x2 < W && z2 < C.H && d[n] < m) { m = d[n]; b = n; } } c = b; }
+    return o;
+  }).filter(o => o.length > 2);
   // Eintrittspunkt am Waldrand: wo der Weg das Spielfeld betritt, seitlich gestreut
   const entry = lane => {
     const R = G.ROUTES[lane]; for (let i = 1; i < R.length; i++) for (let k = 0; k <= 10; k++) { const x = R[i - 1][0] + (R[i][0] - R[i - 1][0]) * k / 10, z = R[i - 1][1] + (R[i][1] - R[i - 1][1]) * k / 10; if (G.prog(x, z) < .3) continue;

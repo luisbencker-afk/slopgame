@@ -407,3 +407,14 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Regel je Ort** (nur aus `G.ORTE`, wirkt in `js/terrain-koop.js` und über `G.WASSER` im Lauftempo): Eis macht Gegner schneller, Moor ist breiter und bremst stärker, Ruinen haben gesperrte Mauerreste (`G.MAUERN`) mit Deckung daneben. Der Weg „Hochwasser“ gilt überall gleich.
 - **Bild:** `G.BILD` (im Waldland `null`) beschreibt Licht, Boden, Wasser, Überzug aller Welt-Materialien, Bäume, Pflanzenmengen, Zusatzbauten und Teilchen; Felder stehen im Kopf der Datei. Es gibt keine zusätzlichen Bilddateien, alles ist selbst gerechnet.
 - **Skripte in Node:** `orte` vor `terrain-koop` laden. **Test:** `test/orte.test.js`.
+
+## Reise: Wegekarte, Ahnenbaum, Lehrbriefe (js/reise.js, js/ui-reise.js, style-reise.css)
+- **Ein:** nur mit `createGame({ heer, reise: true })` auf Zufallskarten und im Koop. Alte Stände, die alte Karte und der Übungsplatz laufen wie bisher mit zehn Wellen.
+- **Karte:** `G.reiseKarte(S.trail)` liefert Knoten und Kanten für elf Etappen, immer gleich für denselben Samen. Der Knoten bestimmt Wetter (`w`), Tageszeit (`std`, abfragen über `S.stunde()`, nicht über `S.wave`) und Kopfgeld (`kg`).
+- **Ablauf:** Alles läuft über Phase `bless` und `S.chooseBlessing`, online also über die Abstimmung. `S.offerKind`: `beute`, `anfuehrer`, `karte`, `geister`, `truhe`, `lager`, `ereignis`. Der Händler ist Phase `prep` mit `S.reise.markt`; dort rückt `S.startWave` ohne Kampf weiter.
+- **Akte:** Etappe 1–3, 4–7, 8–11 mit eigenem Ort und Heer. Ist `S.umzug()` wahr, muss die neue Landschaft geladen werden: solo per `goto`, online über `Raum.umzug`. `S.load` sucht jedem Trupp dann den nächsten freien Platz auf seiner Seite.
+- **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist.
+- **Zahlen:** `G.REISE`, `G.BAUM`, `G.FUNDE`, `G.EREIGNISSE`, `G.FINSTER`. **Test:** `test/reise.test.js`, mit `-v` auch Siegquoten.
+
+## Aufstellung je Klasse (js/crowd.js: `PLATZ`)
+Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` aus. Fusionen stehen wie der Elternteil mit derselben Kampfweise. Reine Darstellung, die Regeln kennen nur die Mitte des Trupps.

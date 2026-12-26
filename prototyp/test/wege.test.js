@@ -32,7 +32,7 @@ const mit = (id, S = nach(neu(), 2)) => { S.offers = [id, id === 'w_ruhe' ? 'w_b
 }
 { // Abstimmung im Raum: Mehrheit, bei Gleichstand die frühere Stimme
   const { Raum, rules } = require('../../server/raum.js'); const R = new Raum('TESTX'), ws = [0, 1, 2].map(i => ({ readyState: 1, post: [], send(t) { this.post.push(JSON.parse(t)); }, close() {} })); ws.forEach((w, i) => R.join(w, 'Spieler' + i)); R.begin(7, ws[0]); ws.forEach(w => R.got(w, { t: 'da' }));
-  const S = R.S; S.wave = 2; S.phase = 'fight'; S.step(1 / 60); S.enemies = []; ok(S.phase === 'bless' && S.offerKind === 'weg', 'Gabelung im Raum'); const [a, b] = S.offers;
+  R.S = R.G.createGame({ seed: 7, heer: true }); const S = R.S; S.wave = 2; /* ohne Reise: Dort hängt das Wetter an den Knoten der Karte, siehe reise.test.js */ S.phase = 'fight'; S.step(1 / 60); S.enemies = []; ok(S.phase === 'bless' && S.offerKind === 'weg', 'Gabelung im Raum'); const [a, b] = S.offers;
   R.got(ws[0], { t: 'wahl', id: 'w_quatsch' }); ok(R.seats[0].vote === undefined, 'nur Angebotenes zählt'); R.got(ws[0], { t: 'wahl', id: a }); R.got(ws[1], { t: 'wahl', id: b }); ok(S.phase === 'bless', 'wartet auf alle'); R.got(ws[2], { t: 'wahl', id: b }); ok(S.phase === 'prep' && S.weg === b && ws[0].post.some(m => m.t === 'segen' && m.id === b), 'Mehrheit entscheidet'); const U = R.G.createGame({ seed: 5 }); ok(U.load(S.save()) && R.G.fingerprint(S) === R.G.fingerprint(U), 'gleicher Fingerabdruck nach dem Laden'); U.weg = null; ok(R.G.fingerprint(S) !== R.G.fingerprint(U), 'Fingerabdruck kennt den Weg'); R.stop();
 }
 for (const heer of Object.keys(G.HEERE)) ok(['won', 'lost'].includes(bot(4, 0, 0, { heer, schwur: 'ohne' }).phase), 'Run läuft durch: ' + heer);

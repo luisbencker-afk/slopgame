@@ -38,6 +38,10 @@ const ICONS = {
   medal: 'M8 3l4 7 4-7M12 10a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 13.500v4',
   w_ruhe: 'M19 14.500A8 8 0 119.500 5a6.500 6.500 0 009.500 9.500z', w_blut: 'M12 3a9 9 0 100 18 9 9 0 000-18zM9 8.500h.01M14.500 11h.01M10 15h.01', w_nebel: 'M3 8c3-2 5 2 9 0s6-2 9 0M3 13c3-2 5 2 9 0s6-2 9 0M6 18c2-1.500 4 1 6 0s4-1 6 0', w_flut: 'M12 3c3 4 5 6 5 9a5 5 0 01-10 0c0-3 2-5 5-9zM3 20c3-2 5 2 9 0s6-2 9 0',
   ahne: 'M4 18L3 7l5 4 4-7 4 7 5-4-1 11zM4 21h16',
+  karte: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  k_kampf: 'M4 3l11 12M20 3L9 15M5.500 12.500l6 6M18.500 12.500l-6 6M7.500 16.500L4 20M16.500 16.500L20 20', k_elite: 'M5 10C3 6 3 4 4 2c1 3 3 4 5 4h6c2 0 4-1 5-4 1 2 1 4-1 8M6 9c-1 7 3 12 6 13 3-1 7-6 6-13M9 12.500l2 1M15 12.500l-2 1M10 18h4',
+  k_markt: 'M9 7C5 10 3 14 4 18c1 3 15 3 16 0 1-4-1-8-5-11zM8.500 3h7L14 7h-4zM12 11v7M14.500 12.500c-3-1.500-5 .8-2.500 2s2.500 3-2.500 2', k_schrein: 'M5 21V11a7 7 0 0114 0v10l-2.500-2-2.200 2L12 19l-2.300 2-2.200-2zM9.500 11v1.500M14.500 11v1.500',
+  k_lager: 'M12 3c1 4 5 5 5 10a5 5 0 01-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM4 21l16-3M4 18l16 3', k_frage: 'M8 8.500C8 3 16.500 3 16.500 8c0 3.500-4.500 3.500-4.500 7.500M12 20v.200', k_truhe: 'M3 11h18v9H3zM3 11c0-4 2-6 5-6h8c3 0 5 2 5 6M10.500 10h3v4.500h-3z',
 };
 const icon = n => {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
@@ -160,7 +164,7 @@ function buildHud() {
   const back = inSand() && btn(parked ? h('span', {}, 'Zurück', h('span', { class: 'label' }, ' zum Run')) : 'Verlassen', leaveSand, 'back');
   ui.abort = inSand() && btn('Abbrechen', () => S.abort(), 'warn', { 'aria-label': 'Welle abbrechen' });
   ui.top = h('header', { id: 'top' }, h('span', { class: 'stat wave' }, ui.wave), inRun() && ui.castleBox, inRun() && ui.goldBox, ui.menBox, ui.restBox,
-    h('div', { class: 'tools' }, ui.bless, h('div', { class: 'seg', role: 'group', 'aria-label': 'Tempo' }, ui.speed),
+    h('div', { class: 'tools' }, inRun() && S.reise && btn([icon('karte'), h('span', { class: 'label' }, 'Karte')], () => { if (S.reise && !S.endless && !S.nacht) REISE.karte(); }, '', { 'aria-label': 'Wegekarte ansehen' }), ui.bless, h('div', { class: 'seg', role: 'group', 'aria-label': 'Tempo' }, ui.speed),
       btn([icon('book'), h('span', { class: 'label' }, 'Fusionsbuch')], () => openBook(), '', { 'aria-label': 'Fusionsbuch' }),
       ui.abort, !back && btn(icon('menu'), openMenu, '', { 'aria-label': 'Menü' })), back);
   ui.omen = h('section', { id: 'omen', 'aria-label': 'Nächste Welle' });
@@ -177,7 +181,7 @@ const put = (el, key, val) => { if (ui.last[key] !== val) { ui.last[key] = val; 
 function tickHud() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
-  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
+  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : unterwegs() ? `Etappe ${S.regeln.knoten().z + 1}/${G.REISE.ZEILEN}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
   put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.fielded()}/${S.cap()}`);
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle < S.castleMax * .25);
@@ -237,9 +241,11 @@ function ghostLine() {
 }
 // Gegner mit Figur, Name und Menge
 const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
+const unterwegs = () => !!S.reise && S.regeln.an(), amMarkt = () => !!S.reise && !!S.reise.markt; // Reise über die Wegekarte, js/reise.js
 function renderOmen() {
-  ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return;
-  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && h('p', { class: 'visit danger' }, icon('skull'), `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.nacht === 1 ? 3 : (S.wave - 1) % 6]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return; const kn = unterwegs() ? S.regeln.knoten() : null;
+  if (amMarkt()) return ui.omen.replaceChildren(h('h2', {}, 'Beim Händler'), h('p', { class: 'visit market' }, icon('coin'), 'Fusionen und Trupps auf Stufe 2. Hier wird nicht gekämpft: Kauft ein und zieht dann weiter.'));
+  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && h('p', { class: 'visit danger' }, icon('skull'), kn ? `${G.HEERE[S.heer].name}. Am Ende der Karte wartet: ${G.ENEMIES[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), kn && kn.kg && h('p', { class: 'visit' }, icon('coin'), h('span', {}, h('b', {}, 'Kopfgeld'), `: ${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`)), kn && REISE.nacht(kn) && h('p', { class: 'visit' }, icon('w_ruhe'), `Nacht: Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.stunde()]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -269,7 +275,7 @@ function renderDock() {
     h('div', { class: 'wurf' }, btn([h('span', { class: 'dinge', 'aria-hidden': 'true' }), h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
       btn([icon('eis'), h('span', {}, S.eis ? 'Auftauen' : 'Einfrieren')], frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf' })),
     h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, 'Reserve', h('b', {}, `${S.bench.filter(Boolean).length}/${S.bench.length}`)), ui.slots),
-    btn([h('span', { class: 'dinge horn', 'aria-hidden': 'true' }), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
+    btn([h('span', { class: 'dinge horn', 'aria-hidden': 'true' }), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
@@ -301,7 +307,7 @@ function warnBare(l) {
     h('div', { class: 'end' }, btn(net ? 'Trotzdem bereit' : 'Trotzdem beginnen', () => { shut(); startWave(true); }))]);
 }
 function startWave(sure) {
-  if (S.phase !== 'prep') return;
+  if (S.phase !== 'prep') return; if (amMarkt()) { if (net) { endDrag(); return G.NETZ.send({ t: 'bereit', v: !me().ready }); } return weiterziehen(); }
   if (!S.units.length && !net) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
   const empty = sure === true || net && me().ready ? [] : bare(); if (empty.length) return warnBare(empty);
   if (!S.units.length) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
@@ -311,6 +317,7 @@ function startWave(sure) {
   else S.startWave();
   marched();
 }
+function weiterziehen() { endDrag(); report = null; sel = null; pal = null; cardOpen = false; S.startWave(); prevPhase = S.phase; changed(); openBless(); } // vom Händler geht es ohne Kampf auf die Karte
 function marched() { treff = null; if (inRun()) G.CHRONIK.vor(S); paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
 
 // ---------- Kontexthinweise der ersten Welle ----------
@@ -512,7 +519,7 @@ function moveTo(u, to) {
   const other = to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r), a = u.key, b = other && other.key;
   act('move', [G.refOf(S, u), to.bench !== undefined ? { bench: to.bench } : { c: to.c, r: to.r }], r => {
     if (r.err) { say(r.err.replace('Einheiten', 'Trupps'), 'bad'); return render(); }
-    sel = null; if (r.res) joined(r.res, a, b); else if (to.bench === undefined) hint(hintStep < 2 ? 2 : 3);
+    sel = null; if (r.hinweis) say(r.hinweis, 'bad'); if (r.res) joined(r.res, a, b); else if (to.bench === undefined) hint(hintStep < 2 ? 2 : 3);
     changed();
   });
 }
@@ -612,14 +619,14 @@ function openMenu() {
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('div', { class: 'stack' },
     btn('Weiterspielen', shut, 'main'), btn('Übungsplatz', () => { shut(); openSand(); }), btn('Zur Startansicht', () => { shut(); persist(); showTitle(); }),
     !canSave && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor dieser Welle.'),
-    sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); mem.run = null; store.set(); S = null; showTitle(); })),
+    sureBtn('Run aufgeben', 'Wirklich aufgeben?', () => { shut(); if (canSave) persist(); aufgeben(); store.set(); S = null; showTitle(); })),
     SOLOKARTE && h('p', { class: 'dim' }, G.kartenName(G.MAPSEED)), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
   return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['G', 'Laden einfrieren, auftauen'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera verschieben'], ['Mausrad drücken', 'Kamera drehen und kippen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
-const RANKS = [['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
+const RANKS = [['fund', 'Fundstücke'], ['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
 const rankOf = b => RANKS.some(r => r[0] === b.rank) ? b.rank : 'gold';
 const rankName = b => RANKS.find(r => r[0] === rankOf(b))[1];
 const TIER = { a: 'Für alle Trupps', u: 'Ultimativer Segen' };
@@ -648,7 +655,7 @@ const BRINGS = { b_gold: 'assa', b_leben: 'imker', b_schaden: 'speer', b_ruestun
 const MALT = new Set([...Object.keys(G.BOONS), ...Object.keys(G.CURSES), ...Object.keys(G.GHOSTS), 'ahne']);
 // Wirkung auf den eigenen Stand, erst beim Zeigen auf die Karte; am Handy bei langem Drücken, das dann nichts auswählt
 function wirktText(id) {
-  const w = !G.BLESSINGS[id] && S.wirkung(id); if (!w) return null; const z = n => n.toLocaleString('de-DE', { maximumFractionDigits: /Sekunden/.test(w.was) ? 2 : /Reichweite/.test(w.was) ? 1 : 0 });
+  const w = !G.BLESSINGS[id] && S.blessing(id).rank !== 'fund' && S.wirkung(id); if (!w) return null; const z = n => n.toLocaleString('de-DE', { maximumFractionDigits: /Sekunden/.test(w.was) ? 2 : /Reichweite/.test(w.was) ? 1 : 0 });
   return h('span', { class: 'wirkt' }, w.u && h('span', {}, w.los && w.mehr ? 'Einer von ' + (w.mehr + 1) + ' Trupps' : `${nameOf(w.u.key)} ${w.u.lvl}`), h('b', {}, `${w.was}: ${z(w.von)} → ${z(w.auf)}`), w.u && !w.los && w.mehr > 0 && h('span', {}, w.mehr === 1 ? 'und ein weiterer Trupp' : `und ${w.mehr} weitere Trupps`));
 }
 function halten(el) {
@@ -658,10 +665,10 @@ function halten(el) {
   el.addEventListener('click', e => { if (lang) { lang = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); el.addEventListener('contextmenu', e => e.preventDefault()); return el;
 }
 function boonCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), bild = [id.split(':')[0], b.g].find(k => MALT.has(k)), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  const [good, curse] = splitCurse(b), bild = [b.bild, id.split(':')[0], b.g].find(k => MALT.has(k)), cls = id.split(':')[1], own = b.ghost && ((BODY[b.g] || ['ahne:' + b.g])[0]), ahn = own && G.M.ahne(own), key = ahn ? own : b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
   return halten(h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}${bild ? ' malt' : ''}`, style: `--i:${i}`, onclick: pick },
     bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (ahn || G.def(key) || G.ENEMIES[key]) ? face(key, ahn ? 1024 : 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
-    h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))), wirktText(id)));
+    h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : b.rank === 'fund' ? b.source : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.price && h('span', { class: 'curse' }, b.price), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))), wirktText(id)));
 }
 // Gabelung: welcher Weg gilt für die nächste Welle (S.weg)? Vorteil oben, Preis darunter
 const wegCard = (id, b, pick, i) => h('button', { type: 'button', class: 'boon geist malt weg', style: `--i:${i}`, onclick: pick }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
@@ -671,13 +678,15 @@ const embers = n => h('div', { class: 'embers', 'aria-hidden': 'true' }, Array.f
 // ---------- Schwur ----------
 // Vor der ersten Welle: Welches Heer kommt, und welchem Ahnen schwört ihr? Online schwört jeder für sich
 function openSchwur() {
-  if (!inRun() || !S.heer || !S.canSwear() || $('#dBless')) return false; const H = G.HEERE[S.heer];
+  if (!inRun() || !S.heer || !S.canSwear() || $('#dBless')) return false;
+  if (S.reise && !S.reise.tag && !S.players[S.cur].baum) { const q = G.CHRONIK.baum; act('baum', [q.stand.baum, q.stand.lehr, q.stufe], r => { if (r.err) return say(r.err, 'bad'); changed(); openSchwur(); }); return true; } // erst wirkt der Ahnenbaum, dann folgt der Schwur
+  const Z = S.reise, H = G.HEERE[S.heer];
   const erbe = G.CHRONIK.erbe(); let stueck = erbe.includes(G.CHRONIK.wahl) ? G.CHRONIK.wahl : null;
   const swear = id => stueck && !S.players[S.cur].erbe ? act('erbe', [stueck], () => eid(id)) : eid(id), eid = id => act('schwur', [id], r => {
     if (r.err) return say(r.err, 'bad'); const d = $('#dBless'); if (d) { d.close(); d.remove(); }
     if (id !== 'ohne') say(`${G.GHOSTS[id].name} hört euren Schwur.`, 'boo'); if (KO && !net) { if (schwoeren()) return persist(); play(0); } if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); changed(); hint(0);
   });
-  const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
+  const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${Z ? G.HEERE[Z.akte[2].heer].boss : H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, Z ? `${H.desc} Danach führt der Weg weiter: ${Z.akte.slice(1).map(a => G.ORTE[a.ort].name).join(', dann ')}. Am Ende wartet: ${G.ENEMIES[G.HEERE[Z.akte[2].heer].boss].name}.${Z.finster ? ` Finsternis Stufe ${Z.finster}.` : ''}${Z.tag ? ' Karte des Tages: Alle spielen dieselbe, ohne Ahnenbaum.' : ''}` : `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
     !!G.KOOP && h('p', { class: 'ort' }, h('b', {}, `Schauplatz: ${G.ORTE[G.ORT].name}. `), G.ORTE[G.ORT].regel),
     h('div', { class: 'spirits' }, G.CHRONIK.angebot(S).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
       h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
@@ -687,18 +696,21 @@ function openSchwur() {
 }
 const schwurOf = () => G.SCHWUERE[S.schwur];
 // ---------- Chronik ----------
+const REISE = G.UI_REISE({ h, btn, icon, face, dialog: (...a) => dialog(...a), dhead: (...a) => dhead(...a), shut: () => shut(), say, sureBtn, nameOf, S: () => S });
 const NAME = G.UI_NAME({ h, btn, icon, num }); // Rätsel um den Namenlosen: js/namenlos-ui.js
 const lohn = t => { const l = G.TATEN[t].lohn; return !l ? 'Nur der Ruhm zählt.' : l.art === 'schwur' ? `Neu: ${G.SCHWUERE[l.id].name}.` : `Neues Erbstück: ${G.ERBE[l.id].name}.`; };
 const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; if (d.geheim && !da) return NAME.tat(); return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
-function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { class: 'sage' }, h('p', {}, e.text), e.wort ? NAME.satz(e.wort) : '', e.taten.length ? h('ul', { class: 'taten' }, e.taten.map(tat)) : ''); }
+function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { class: 'sage' }, h('p', {}, e.text), e.wort ? NAME.satz(e.wort) : '', e.lohn ? h('p', { class: 'record' }, `+${e.lohn.ruhm} Ruhm für euren Ahnenbaum.${e.lohn.frei ? ` Neu: Finsternis Stufe ${e.lohn.frei}.` : ''}`) : '', e.taten.length ? h('ul', { class: 'taten' }, e.taten.map(tat)) : ''); }
 function openChronik() {
   const R = G.CHRONIK.runs, n = Object.keys(G.TATEN).filter(t => G.CHRONIK.taten[t]).length;
   dialog('dChronik', [h('h2', {}, 'Chronik'), NAME.tafel(), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
     R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
 }
+const FENSTER = { lager: ['Am Lagerfeuer', 'Was tut ihr heute Nacht?', 'Lager'], truhe: ['Eine alte Truhe', 'Wählt ein Fundstück. Es wirkt den ganzen Run.', 'Fundstück'], anfuehrer: ['Der Anführer ist gefallen', 'Nehmt ein Fundstück oder führt einen seiner Haufen als Gefangene mit.', 'Beute'], ereignis: ['', 'Was tut ihr?', 'Ereignis'] };
 function openBless() {
   if ($('#dBless')) return;
-  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch', weg = S.offerKind === 'weg';
+  if (S.offerKind === 'karte') { let fest = false; const d = REISE.karte(id => { if (net) return G.NETZ.send({ t: 'wahl', id }); if (fest) return; fest = true; blessed(id); }); if (net) { d.stimmen = showVotes; showVotes(); } return; }
+  const offers = S.offers.map(id => [id, S.blessing(id)]), ghosts = (S.offerKind || (offers.every(o => rankOf(o[1]) === 'gold') ? 'geister' : 'beute')) === 'geister', deal = S.offerKind === 'fluch', weg = S.offerKind === 'weg', F = FENSTER[S.offerKind], ereignis = S.offerKind === 'ereignis' && G.EREIGNISSE[S.offers[0].split('_')[1]], muss = ereignis || S.offerKind === 'lager';
   let fixed = false;
   const done = (id, el) => { // Der Gewählte flammt auf, die anderen verwehen, dann geht es weiter
     if (net) return G.NETZ.send({ t: 'wahl', id }); // online stimmen alle ab, siehe segen bei „Online“
@@ -706,16 +718,18 @@ function openBless() {
     d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && blessed(id), id ? 900 : 450);
   };
   const g = S;
-  const d = dialog('dBless', [h('h2', {}, weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'),
+  const d = dialog('dBless', [h('h2', {}, ereignis ? ereignis.name : F ? F[0] : weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, F ? F[1] : weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'), ereignis && h('p', { class: 'lagebericht' }, ereignis.text),
     h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : ghosts && b.ghost && !MALT.has(b.g) ? ghostCard(id, b, e => done(id, e.currentTarget), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
-    !weg && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
-  if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.wave) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
+    !weg && !muss && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: F ? F[2] + ' wählen' : weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
+  if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.stunde() + 1) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }
 function blessed(id, stay) {
-  const b = id && S.blessing(id), was = S.wave - 1; S.chooseBlessing(id); clearTimeout(wait); if ($('#dBless') && !stay) $('#dBless').close();
-  if (id) say(G.WEGE[id] ? `Euer Weg: ${b.name}.` : id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost || G.WEGE[id] ? 'boo' : '');
-  if (S.lastReport.length) report = { title: `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked, fund: S.fund && S.blessing(S.fund) };
-  hideHint(); mem.hints = 1; changed();
+  const b = id && S.blessing(id), was = S.wave - 1, art = S.offerKind, reist = unterwegs(); S.chooseBlessing(id); clearTimeout(wait); if ($('#dBless') && !stay) $('#dBless').close();
+  if (id && art !== 'karte') say(art === 'ereignis' ? `${b.name}: ${b.desc}` : art === 'lager' ? `${b.name}: ${b.desc}` : G.WEGE[id] ? `Euer Weg: ${b.name}.` : id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost || G.WEGE[id] ? 'boo' : '');
+  if (S.lastReport.length) report = { title: reist ? 'Kampf überstanden' : `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked, fund: S.fund && S.blessing(S.fund) };
+  hideHint(); mem.hints = 1; changed(); if (!reist) return;
+  if (S.umzug()) { const d = JSON.parse(S.save()); if (!net) goto({ koop: KO || 1, karte: d.karte, weiter: 1 }); return; } // neuer Akt: andere Landschaft, die Seite lädt sie. Online meldet der Server die neue Karte, siehe onRoom
+  const g = S; if (S.phase === 'bless') wait = setTimeout(() => S === g && S.phase === 'bless' && openBless(), stay ? 950 : 200);
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
 function byRank(ids) {
@@ -724,7 +738,7 @@ function byRank(ids) {
   return RANKS.map(([key, name]) => [key, name, all.filter(x => rankOf(x[1]) === key)]).filter(g => g[2].length);
 }
 const rankHead = (key, name, note) => h('h3', { class: 'rhead ' + key }, name, h('small', {}, note));
-const ORIGIN = { gold: 'Segen der Geister', silber: 'aus dem Gefolge', bronze: 'aus der Beute', fluch: 'Handel mit dem Wald' };
+const ORIGIN = { fund: 'von unterwegs', gold: 'Segen der Geister', silber: 'aus dem Gefolge', bronze: 'aus der Beute', fluch: 'Handel mit dem Wald' };
 function openBlessings() {
   dialog('dList', [dhead('Eure Boni', 'dList'), schwurOf() && [rankHead('gold', 'Schwur', G.GHOSTS[S.schwur].name), h('ul', { class: 'blist' }, h('li', {}, h('span', { class: 'sig' }, icon(S.schwur)), h('div', {}, h('b', {}, schwurOf().name), h('p', {}, schwurOf().desc), h('span', { class: 'curse' }, schwurOf().price))))], byRank(S.blessings).map(([key, name, list]) => [rankHead(key, name, ORIGIN[key]), h('ul', { class: 'blist' }, list.map(([, b, n]) => {
     const [good, curse] = splitCurse(b);
@@ -751,9 +765,10 @@ function openToggles() {
 
 // ---------- Fusionsbuch ----------
 let bookKey = 'bogen+assa', bookCls = null;
+const gesperrt = k => { const l = inRun() ? S.players[S.cur].lehr : G.CHRONIK.baum.stand.lehr, fehlt = l ? G.parts(k).filter(c => !l.includes(c)) : []; return fehlt.length > 0 && h('p', { class: 'curse' }, `Noch gesperrt: Lehrbrief für ${fehlt.map(nameOf).join(' und ')} fehlt. Ihn gibt es am Ahnenbaum.`); };
 function bookDetail(k) {
   const d = G.def(k), fus = !!G.FUSIONS[k]; if (V.zeigt) V.zeigt(k);
-  return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), attackText(k, d), h('p', {}, d.desc), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
+  return h('div', { class: 'detail' }, face(k, 256, 'big'), h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? partsText(k) : 'Grundklasse'), attackText(k, d), h('p', {}, d.desc), fus && gesperrt(k), statList(d), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main'));
 }
 function openBook(k) {
   if (k) bookKey = k; if (k && G.FUSIONS[k]) bookCls = null;
@@ -846,7 +861,7 @@ function openEnd(won) {
   const g = S; if (net) return netEnd(won);
   if (won) {
     if (!g.nacht) record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
-    return NAME.frage(g, dialog('dEnd', [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
+    return NAME.frage(g, dialog('dEnd', [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} ${g.reise ? 'Elf Etappen' : 'Zehn Wellen'}, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
       h('p', { class: 'will' }, 'Doch hinter den Bäumen regt sich mehr. Eure Trupps und Boni bleiben, die Wellen werden härter, und alle drei Wellen kommt ein Anführer.'),
       h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), btn('Neuer Run', () => { shut(); newRun(); }), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' }), () => { shut(); g.elfte(); prevPhase = 'won'; persist(); });
   }
@@ -874,11 +889,14 @@ function enter(to, game) {
 // Solo merkt sich der Spielstand die Karte, in der Adresse stünde sie nur dem nächsten Run im Weg
 const keepWish = q => { try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', q); else history.replaceState(null, '', q ? '?' + q : location.pathname); } catch { /* aus einer Datei geöffnet */ } };
 const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { return -1; } }; // -1: kein Run
-function newRun(here) {
+const heute = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+function aufgeben() { const g = mem.run && G.CHRONIK.baum.aufgegeben(mem.run); mem.run = null; if (g && g.ruhm) say(`Aufgegeben. Trotzdem ${g.ruhm} Ruhm für euren Ahnenbaum.`, 'boo'); } // auch ein abgebrochener Run bringt seinen Ruhm
+function newRun(here) { aufgeben();
   if (here !== true && (G.KOOP || !G.WISH || G.WISH.get('karte') !== 'alt')) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte, außer man blieb bewusst auf der alten
   if (SOLOKARTE) keepWish('');
-  parked = null; demo = null; hintStep = -1; const g = G.createGame({ ancestor: mem.ancestor, heer: true }); if (KO) V.setSide(0); enter('run', g); persist();
-  if (mem.ancestor) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); schwoeren();
+  parked = null; demo = null; hintStep = -1; const tag = !KO && G.WISH && /^\d{4}-\d\d-\d\d$/.test(G.WISH.get('tag') || '') ? G.WISH.get('tag') : 0; if (tag) G.WISH.delete('tag'); // Karte des Tages: überall gleich, darum ohne Ahnenbaum und Ahnen
+  const g = G.createGame({ ancestor: tag ? null : mem.ancestor, heer: true, reise: !!G.KOOP, ...(tag ? { tag, seed: +tag.replace(/-/g, '') } : {}) }); if (KO) V.setSide(0); enter('run', g); persist();
+  if (mem.ancestor && !tag) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); schwoeren();
 }
 // Im Koop an einem Rechner schwört jede Seite nacheinander
 function schwoeren() { if (net || !KO) return openSchwur(); const i = S.players.findIndex(p => !p.schwur); if (i >= 0 && S.wave === 1 && S.phase === 'prep') { play(i); return openSchwur(); } return false; }
@@ -890,6 +908,7 @@ function resume() {
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (schwoeren()) return; else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
 }
+const tagesKnopf = () => { const t = heute(), w = G.CHRONIK.baum.stand.tage[t], f = () => goto({ koop: 1, karte: G.tagesKarte(t), los: 1, tag: t }), n = `Karte des Tages${w ? `, bisher ${w}/11` : ''}`; return mem.run ? sureBtn(n, 'Alten Run verwerfen?', f) : btn(n, f); };
 function showTitle() {
   screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
   document.body.classList.remove('fighting'); document.body.classList.add('on-title'); $('#hud').hidden = true; $('#title').hidden = false; sizes.observe($('#title'));
@@ -900,7 +919,7 @@ function showTitle() {
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `${G.kartenName(G.MAPSEED)}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
   else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
   const frisch = !!KO || !gespielt && runMap() !== (SOLOKARTE ? G.MAPSEED : 0); // auf dieser Karte lief noch kein Run
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), G.NETZ.can && btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn(`Ahnenbaum, ${G.CHRONIK.baum.stand.ruhm} Ruhm`, () => REISE.baum(showTitle)), !KO && tagesKnopf(), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
   layout();
 }
 
@@ -934,14 +953,14 @@ function connect(code) {
     fehler: m => say(m.text, 'bad'), raum: onRoom, stand: onState,
     nein(m) { const f = net.asked.get(m.k); net.asked.delete(m.k); if (f === true) { say(m.err, 'bad'); resync(); } else if (f) f({ err: m.err }); },
     tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k); if (f === true) { net.asked.delete(m.k); return; } if (net.sync) return; const r = G.TAT(S, m.p, m.n, m.a); if (r.err) return resync(); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
-    welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; S.startWave(); net.tick = 0; net.aim = 0; marched(); },
+    welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; if (amMarkt()) return weiterziehen(); S.startWave(); net.tick = 0; net.aim = 0; marched(); },
     takt(m) { net.aim = m.tick; speed = m.speed; paused = m.paused; showSpeed(); if (m.by !== undefined && m.by !== net.you) say(paused ? `${net.room.players[m.by].name} hält die Zeit an.` : `${net.room.players[m.by].name}: Tempo ${speed}×.`); },
     ruf(m) { // gilt bei allen ab demselben Schritt; kommt er hier zu spät an, holt resync() den Kampf samt aller Befehle neu
       const f = m.p === net.you && net.asked.get(m.k); if (f) net.asked.delete(m.k); if (!net.live || net.sync || S.phase !== 'fight') return; const r = S.wirken(m.p, m.n, m.x, m.z, m.at); if (r.err) return resync(); if (f) f(r); else say(`${who(m.p)}: ${G.BEFEHLE[m.n].name}!`);
     },
     ende(m) { if (!net.live || net.sync) return; while (S.phase === 'fight') { S.step(1 / 60); net.tick++; } if (net.tick !== m.tick || m.fp && G.fingerprint(S) !== m.fp) { console.warn('Stand wich vom Server ab und wird neu geladen'); resync(); } },
     segen(m) { // Der Stand gilt sofort, das Bild darf noch ausklingen
-      if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
+      if (!net.live || S.phase !== 'bless') return; const d = $('#dBless'), el = d && d.querySelector('.spirits') && d.querySelector('.spirits').children[S.offers.indexOf(m.id)], slow = d && d.classList.contains('visit') && !calmly();
       if (slow) { d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => d.isConnected && d.close(), m.id ? 900 : 450); } blessed(m.id, slow);
     },
     weiter() { if (!net.live) return; shut(); clearTimeout(wait); S.goOn(); prevPhase = 'won'; },
@@ -989,7 +1008,7 @@ function openLobby() {
 // Wer hat welchen Segen gewählt? Es gilt die Mehrheit, bei Gleichstand die frühere Stimme
 function showVotes() {
   const d = $('#dBless'); if (!d || !net || S.phase !== 'bless') return; const ps = net.room.players, mark = id => ps.map((p, i) => p.on && p.vote === id ? h('span', { class: 'vote', style: `--own:${pCol(i)}` }, h('i'), who(i)) : null).filter(Boolean);
-  [...d.querySelector('.spirits').children].forEach((c, i) => { c.querySelectorAll('.votes').forEach(x => x.remove()); c.setAttribute('aria-pressed', String(me().vote === S.offers[i])); const l = mark(S.offers[i]); if (l.length) c.append(h('span', { class: 'votes' }, l)); });
+  (d.classList.contains('reise') ? S.offers.map(id => d.querySelector(`[data-k="${id}"]`)) : [...d.querySelector('.spirits').children]).forEach((c, i) => { c.querySelectorAll('.votes').forEach(x => x.remove()); c.setAttribute('aria-pressed', String(me().vote === S.offers[i])); const l = mark(S.offers[i]); if (l.length) c.append(h('span', { class: 'votes' }, l)); });
   const skip = d.querySelector('.skip'); if (skip) { skip.querySelectorAll('.votes').forEach(x => x.remove()); const l = mark(null); if (l.length) skip.append(h('span', { class: 'votes' }, l)); }
   d.querySelector('.sub').textContent = me().vote === undefined ? 'Stimmt ab: Die Mehrheit entscheidet, bei Gleichstand die frühere Stimme.' : waiting('vote') + '.';
 }
@@ -998,7 +1017,7 @@ function netMenu() {
     net.you === net.room.host && sureBtn('Run für alle beenden', 'Wirklich für alle beenden?', () => G.NETZ.send({ t: 'lobby' })), sureBtn('Raum verlassen', 'Wirklich verlassen?', () => leaveNet(true)), h('p', { class: 'dim' }, 'Das Spiel läuft im Hintergrund weiter. Wer den Raum verlässt, kann mit dem Code zurückkommen.')), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function netEnd(won) {
-  const g = S; NAME.frage(g, dialog('dEnd', won ? [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} Zehn Wellen, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g))]
+  const g = S; NAME.frage(g, dialog('dEnd', won ? [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} ${g.reise ? 'Elf Etappen' : 'Zehn Wellen'}, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g))]
     : [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, NAME.text(g, false) || `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), h('ul', { class: 'bars' }, bestOf(g))], { lock: true, label: won ? 'Sieg' : 'Niederlage' }), won && (() => G.NETZ.send({ t: 'nacht' })),
     h('div', { class: 'stack' }, won && btn('Weiterkämpfen: Endlos', () => G.NETZ.send({ t: 'weiter' }), 'main') || '', btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), won ? '' : 'main'), btn('Raum verlassen', () => leaveNet(true))));
 }
@@ -1011,7 +1030,7 @@ function phaseChange() {
     if (p === 'prep') { if (demo) demo.done = true; else if (S.result !== 'stopped') report = { title: 'Welle vorbei', rows: S.lastReport, leak: S.leaked }; }
     render(); return;
   }
-  persist(); render(); const g = S;
+  persist(); render(); const g = S; if (p === 'bless' && S.kopf != null && unterwegs()) say(S.kopf ? `Kopfgeld verdient: +${G.REISE.RUHM.kopf} Ruhm.` : 'Das Kopfgeld ist verfallen.', S.kopf ? 'boo' : '');
   if (p !== 'prep' && p !== 'fight') for (const t of G.CHRONIK.nach(g, net ? net.you : undefined)) say(`Neue Tat: ${G.TATEN[t].name}. ${lohn(t)}`, 'boo');
   if (p === 'bless') wait = setTimeout(() => S === g && g.phase === 'bless' && openBless(), 900);
   if (p === 'won' || p === 'lost') { if (p === 'lost' && !net) mem.run = null; store.set(); wait = setTimeout(() => S === g && openEnd(p === 'won'), g.nacht === 2 && !g.endless ? 3200 : 1400); if (g.nacht === 2) NAME.benenne(); }

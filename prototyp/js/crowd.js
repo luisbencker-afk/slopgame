@@ -161,29 +161,47 @@ const pick = {
 
 // ---------- Formationen: Plätze [nach vorn, zur Seite], Platz 0 gehört dem Hauptmann ----------
 const forms = {};
+// Jede Klasse steht anders und füllt ihre 2 × 2 Felder (Mitte 0, Kante 1) bis RAND aus. m = Männer ohne Hauptmann; Platz 1 trägt die Fahne, die letzten Plätze fallen zuerst weg
+const RAND = .8, reihe = (k, f, breit = RAND, off = 0, bogen = 0) => Array.from({ length: k }, (_, i) => { const q = k > 1 ? (i / (k - 1) * 2 - 1) * breit : 0; return [f - bogen * q * q, q + off]; }).sort((a, b) => Math.abs(a[1]) - Math.abs(b[1])), kreis = (k, r, w0 = 0) => Array.from({ length: k }, (_, i) => { const w = w0 + i / k * TAU; return [Math.cos(w) * r, Math.sin(w) * r]; });
+const PLATZ = {
+  wache: m => { const a = Math.min(7, Math.ceil(m * .55)); return [[.8, 0], ...reihe(a, .38), ...reihe(m - a, -.32, m - a > 6 ? .82 : .66)]; },                                                    // Schildwall: vorn Schulter an Schulter, dahinter die zweite Reihe
+  speer: m => { const a = Math.ceil(m / 3), b = Math.ceil((m - a) / 2); return [[.82, 0], ...reihe(a, .36, .72), ...reihe(b, -.2, .72), ...reihe(m - a - b, -.76, .72)]; },         // tiefes Karree mit Gassen
+  bogen: m => { const a = Math.ceil(m / 2); return [[.1, 0], ...reihe(a, .74, .84, 0, .6), ...reihe(m - a, -.22, .7, 0, .7)]; },                                                   // zwei weite Bögen, der Hauptmann dazwischen
+  assa: m => { const l = [[.84, 0]]; for (let i = 0; i < m; i++) { const r = (i >> 1) + 1, t = r / Math.ceil(m / 2), s = i % 2 ? 1 : -1; l.push([.84 - 1.6 * t + (s > 0 ? .1 : 0), s * (.1 + .72 * t)]); } return l; }, // Keil, die Spitze zum Feind
+  toten: m => { const l = []; for (let i = 0; i <= m; i++) { const w = i * 2.39996 + 2.2, r = .84 * Math.sqrt((i + .5) / (m + .5)); l.push([Math.cos(w) * r, Math.sin(w) * r]); } let b = 0; l.forEach((p, i) => { if (p[0] - Math.abs(p[1]) * .5 > l[b][0] - Math.abs(l[b][1]) * .5) b = i; }); l.unshift(l.splice(b, 1)[0]); return l; },              // loser Haufen
+  alch: m => { const a = m >> 1; return [[.66, 0], ...kreis(a, .3, .6).map(p => [p[0] - .2, p[1] - .52]), ...kreis(m - a, .3, 0).map(p => [p[0] - .2, p[1] + .52])]; },              // zwei Kesselgruppen
+  imker: m => { const a = Math.max(1, m - 6); return [[.06, 0], ...kreis(m - a, .78), ...kreis(a, a > 1 ? .42 : 0, .5).map(p => a > 1 ? p : [-.4, 0])]; },                             // Wabe: Sechseck um den Hauptmann
+  falle: m => { const l = [[.8, 0]], e = [[.62, -.76], [.62, .76], [-.74, -.76], [-.74, .76], [-.74, 0], [-.06, -.8], [-.06, .8], [-.4, -.4], [-.4, .4], [.3, -.4], [.3, .4], [-.06, 0], [.66, -.3], [.66, .3], [-.74, -.4]]; return [...l, ...e.slice(0, m)]; }, // offenes Viereck um die Fallen
+  floete: m => { const l = [[.8, 0]], c = []; for (let k = 2, r = m; r > 0; k++) { c.push(Math.min(r, k)); r -= c[c.length - 1]; } c.forEach((k, i) => l.push(...reihe(k, .8 - (i + 1) * 1.58 / c.length, k > 1 ? .3 + .5 * (i + 1) / c.length : 0))); return l; },                 // der Spieler vorn, der Zug fächert hinter ihm auf
+  licht: m => [[0, 0], ...kreis(m, .8, Math.PI / m)],                                                                                                                               // weiter Lichtkreis
+};
 function form(role, n) {
-  const id = role + n; if (forms[id]) return forms[id]; const l = [];
+  const id = role + n; if (forms[id]) return forms[id]; if (PLATZ[role]) return forms[id] = PLATZ[role](n - 1).slice(0, n); const l = [];
   const row = (k, f, gap, off = 0) => { const s = []; for (let i = 0; i < k; i++) s.push([f, (i - (k - 1) / 2) * gap + off]); return s.sort((a, b) => Math.abs(a[1]) - Math.abs(b[1])); };
   // Platz 0 Hauptmann, Platz 1 Fahne; die hinteren Glieder stehen am Ende der Liste und dünnen zuerst aus
   const ranks = (sizes, f0, pitch, gap, shift = 0) => sizes.forEach((k, i) => l.push(...row(k, f0 - i * pitch, gap, shift * (i % 2 ? .25 : -.25) * gap)));
   const split = (m, per) => { const o = []; while (m > 0) { o.push(Math.min(per, m)); m -= per; } return o; };
   if (role === 'line' || role === 'order') { const weit = n > 10 && n < 18, per = n > 17 ? 6 : 4, c = split(n - 1, per); l.push([.74, 0]); ranks(c, .4, Math.min(.36, 1.08 / Math.max(1, c.length - 1)), weit ? .45 : SPAN / 5 * (per < 6 ? 1.1 : 1)); if (weit) for (const p of l.slice(1)) p[0] = .4 - (.4 - p[0]) * 1.2; }
   else if (role === 'loose') { const q = n > 13 ? 3 : 2, c = []; for (let i = 0, m = n - 1; i < q; i++) { const k = Math.ceil(m / (q - i)); c.push(k); m -= k; } l.push([.74, 0]); ranks(c, .34, .45, n < 18 ? .45 : Math.min(.36, SPAN / (c[0] - .5)), 1); }
-  else if (role === 'karren') { l.push([.66, 0]); for (let i = 1; i < n; i++) { const w = i / n * TAU; l.push([Math.cos(w) * .66, Math.sin(w) * .62]); } } // um den Glockenkarren
+  else if (role === 'karren') { l.push([.66, 0]); for (let i = 1; i < n; i++) { const w = i / n * TAU; l.push([Math.cos(w) * .76, Math.sin(w) * .76]); } } // um den Glockenkarren
   else if (role === 'bund') { l.push([.06, 0]); const m = n - 1, a = m > 8 ? Math.round(m * .36) : 0, b = m - a; for (let i = 0; i < b; i++) { const w = (i + .5) / b * TAU, r = (a ? .72 : .52) + (i % 3 - 1) * .05; l.push([Math.cos(w) * r, Math.sin(w) * r]); } for (let i = 0; i < a; i++) { const w = i / a * TAU + .3; l.push([Math.cos(w) * .38, Math.sin(w) * .38]); } } // lockere Gruppe um den Hauptmann
   else if (role === 'scatter') { l.push([.8, 0]); let m = n - 1, k = 2; while (m > 0) { const c = Math.min(m, k, 6); l.push(...row(c, 1.07 - k * .27, .32)); m -= c; k++; } }
   else if (role === 'wand') { for (let i = 0; i < n; i++) l.push([(i - (n - 1) / 2) * .38, 0]); }
   else { const w = n > 7 && n < 13 ? .88 : Math.min(.8, .2 * Math.sqrt(n) + .02); for (let i = 0; i < n; i++) { const a = i * 2.39996 + .5, r = w * Math.sqrt((i + .35) / n); l.push([Math.cos(a) * r, Math.sin(a) * r * 1.02]); } let b = 0; l.forEach((p, i) => { if (p[0] - Math.abs(p[1]) * .5 > l[b][0] - Math.abs(l[b][1]) * .5) b = i; }); const p = l[b]; l[b] = l[0]; l[0] = p; }
   return forms[id] = l;
 }
+G.aufstellung = (key, lvl) => { const n = G.squadSize({ key, lvl }); return form(roleOf(key, n), n); };
 // Feldzeichen: oben Klassenfarbe, unten Zweitfarbe; bei Fusionen je eine Hälfte pro Klasse. Kräftiger als die Kleidung, weil sie aus der Ferne trennen müssen.
 // Alchemist (Glut) und Imker (Honig mit Schwarz) tragen fast dieselbe Kleidung und bekommen deshalb eigene Farben
 const FLAG = {}; for (const c of G.CLASS_KEYS) { const k = new THREE.Color(G.CLASSES[c].color); FLAG[c] = [k.clone().multiplyScalar(1.35).getHex(), k.clone().multiplyScalar(.8).getHex()]; }
 Object.assign(FLAG, { alch: [0xc4552a, P.leatherDark], imker: [0xe0b040, P.black], glocke: [P.linen, P.bronze], assa: [0x6d5a86, P.black], toten: [P.bone, 0x4a5a50], falle: [0x3f9a8c, P.leatherDark], floete: [0xc03a58, 0xd0a040], licht: [0x5078d0, 0xffdc90] });
 for (const k in FLAG) FLAG[k] = FLAG[k].map(h => K.lin(h));
 const JIT = { line: .022, order: .022, loose: .03, bund: .04, karren: .02, mob: .06, scatter: .035, wand: 0 };
+const MASSE = { wache: 1, speer: 1, bogen: 1, assa: 1, toten: 1, karren: 1 }; // hier bleibt der Hauptmann so groß wie bisher
 const ROLE = { ranged: 'loose', leap: 'scatter', support: 'bund', melee: 'line' };
-const roleOf = (key, n) => key === 'glocke' ? 'karren' : n > 12 || kindOf(key) === 'leap' ? ROLE[kindOf(key)] || 'line' : 'bund';
+// Fusionen stehen wie der Elternteil, dessen Kampfweise sie haben
+const roleOf = (key, n) => { if (key === 'glocke') return 'karren'; const p = G.parts(key).filter(k => PLATZ[k]); return p.find(k => kindOf(k) === kindOf(key)) || p[0] || altRolle(key, n); };
+const altRolle = (key, n) => n > 12 || kindOf(key) === 'leap' ? ROLE[kindOf(key)] || 'line' : 'bund';
 
 // Glockenkarren der Glöckner: zweirädrig, Fahrtrichtung +z; die Glocke hängt drehbar bei BELL_Y
 const BELL_Y = .92; let cartGeo = null;
@@ -253,7 +271,7 @@ G.createCrowd = function ({ scene }) {
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };
   const tplOf = (S, m, lvl) => S.type === 'ally' ? pick.ally(S.e.kind) : S.type === 'enemy' ? (m.i === 0 ? pick.foe(S.e.key, 0) : pick.mob(S.e.key, m.i)) : m.i === 0 ? pick.captain(S.e.key, lvl) : S.eigen && temps[S.eigen] ? temps[S.eigen] : pick.man(S.parts[m.i % S.parts.length], m.i % 3 === 1);
   const STUFE = [1, 1, 1.06, 1.14], KOPF_ORT = { x: 0, y: 0, z: 0 }, aura = G.createAura ? G.createAura(root) : null; // höhere Stufe: größerer Hauptmann, dazu die Aura (aura.js)
-  const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' ? 1.12 : 1) * (S.type === 'unit' ? STUFE[S.lvl] || 1 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : S.e.riese ? 1.4 : 1);
+  const scaleOf = (S, m) => S.key2 === 'pavese' ? .62 : CV.man * (m.i === 0 && S.type !== 'ally' ? CAPTAIN * CV.captain * (S.type === 'enemy' ? .95 : S.role === 'bund' || S.type === 'unit' && !MASSE[S.role] ? 1.12 : 1) * (S.type === 'unit' ? STUFE[S.lvl] || 1 : 1) : m.flag ? MAN * CV.captain : MAN) * (S.type === 'enemy' ? Math.min(1.15, S.e.scale || 1) : S.e.riese ? 1.4 : 1);
 
   // ----- Vorlagen vorab bauen: je Bild etwa 4 ms, damit beim ersten Auftritt nichts stockt -----
   // todo: muss vor der ersten Schlacht stehen, entsteht hinter dem Ladebild. spaeter: höhere Stufen und Fusionen, entstehen danach in Pausen (idle), Gewünschtes (want) zuerst
@@ -311,7 +329,7 @@ G.createCrowd = function ({ scene }) {
     const atk = o.attack || 0; if (atk > S.was + .05) { S.hot = 1.4; M.forEach((m, k) => { if (!S.melee || k < n * .55) m.wait = k === 0 ? 0 : Math.random() * (S.melee ? .45 : .16); }); } S.was = atk; S.hot = Math.max(0, S.hot - dt);
     if (e.hp < S.hp - (e.maxHp || 1) * .012 && M.length) { M[Math.random() * M.length | 0].flash = .1; M[0].flash = Math.max(M[0].flash, .05); } S.hp = e.hp;
     // Nahkampf: vordere Glieder rücken bis an die Mitte zwischen beiden Trupps vor, hintere schließen auf; niemand überschreitet sie
-    const jit = JIT[S.role]; let near = 0, lim = 9; if (e.tgt && e.tgt.x !== undefined && !o.ghost) { const ax = e.tgt.x - x, az = e.tgt.z - z, D = Math.hypot(ax, az), al = ax * fx + az * fz; if (D < 2.6 && al > D * .6) { lim = al / 2 - .07; near = 1; } }
+    const jit = JIT[S.role] ?? .035; let near = 0, lim = 9; if (e.tgt && e.tgt.x !== undefined && !o.ghost) { const ax = e.tgt.x - x, az = e.tgt.z - z, D = Math.hypot(ax, az), al = ax * fx + az * fz; if (D < 2.6 && al > D * .6) { lim = al / 2 - .07; near = 1; } }
     S.fa += ((near && S.hot > 0 && S.melee ? clamp(lim - form0[Math.min(2, n - 1)][0], -.3, .55) : 0) - S.fa) * Math.min(1, dt * 3); const close = S.fa !== 0 && near ? 1 : 0;
     const hurry = jump > .5 ? 1 : 0; if (hurry) S.rush = .5; S.rush = Math.max(0, (S.rush || 0) - dt);
     for (let k = 0; k < M.length; k++) {

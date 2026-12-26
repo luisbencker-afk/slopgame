@@ -4,7 +4,7 @@
 const n = +process.argv[2];
 if (!n) { const { spawn } = require('child_process'); Promise.all([[2, 5, 22], [2, 3, 1000022], [3, 4, 2000023], [6, 1, 3000026]].map(([k, runs, karte]) => new Promise(res => spawn(process.execPath, [__filename, String(k), String(runs)], { stdio: 'inherit', env: { KARTE: karte, ...process.env } }).on('exit', res)))).then(l => { process.exitCode = l.some(Boolean) ? 1 : 0; }); }
 else {
-  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
+  globalThis.G = { KOOP: n, MAPSEED: +process.env.KARTE || n + 20 }; for (const f of ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim', 'netz-regeln']) require('../js/' + f + '.js');
   const RUNS = +process.argv[3] || 4; let bad = 0, waves = 0, rufe = 0, phasen = 0, naechte = 0; const used = new Set(), wege = new Set();
   const live = S => JSON.stringify([S.castle, S.enemies.map(e => [e.key, e.x, e.z, e.hp, e.wall, e.ruf, e.eid, e.entsteht, e.revive]), S.zonen, S.lachen, S.brand, S.brocken, S.units.map(u => [u.x, u.z, u.hp, u.alive, u.geist, u.kalt, u.frost])]);
   for (let seed = 1; seed <= RUNS && !bad; seed++) {

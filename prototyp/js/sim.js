@@ -99,7 +99,7 @@ G.createGame = function (opts = {}) {
     const W = G.SCHWUR, eid = S.players[u.owner ?? S.cur].schwur; if (eid === 'mechthild') hp *= W.FEUER.HP; else if (eid === 'zwilling') hp *= W.STURM.HP; else if (eid === 'isolde') dmg *= W.FROST.DMG;
     if (S.ancestor && has('ahne') && line(u, S.ancestor.cls)) { dmg *= 1.4; hp *= 1.2; }
     hp *= 1 + .03 * count('b_leben') + .1 * count('s_leben', u); dmg *= 1 + .03 * count('b_schaden') + .08 * count('s_schaden', u); hp *= 1 + .18 * count('f_klauen'); dmg *= 1 + .16 * count('f_blut');
-    if (d.kind === 'melee') armor += count('b_ruestung');
+    if (d.kind === 'melee') armor += count('b_ruestung') + (has('u_helm') ? 2 : 0);
     return { hp: Math.round(hp), dmg, block, armor, int: d.int * (eid === 'balduin' ? W.STEIN.INT : 1) / (1 + .04 * count('s_tempo') + .12 * count('f_rinde')), range: (d.range + (d.kind === 'ranged' ? .5 * count('s_reichweite') : 0)) * (d.kind === 'ranged' && S.weg === 'w_nebel' ? G.WEG.NEBEL.SICHT : 1), kind: d.kind };
   };
   S.makeUnit = (key, lvl = 1, owner = S.cur) => ({ id: nid++, key, lvl, owner, unit: 1, c: -1, r: -1, x: 0, z: 0, alive: true, hp: 1, maxHp: 1, done: 0, fing: 0, half: 0, total: 0 });
@@ -111,7 +111,7 @@ G.createGame = function (opts = {}) {
   const reset = u => {
     const s = S.stats(u), t = G.terrainAt(u.c, u.r), fits = !t.melee || s.kind === 'melee', near = S.commandAt(u.owner, u.c, u.r);
     if (near) { s.dmg *= 1 + C.COMMAND.DMG * near; s.hp = Math.round(s.hp * (1 + C.COMMAND.HP * near)); } u.command = near;
-    s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg;
+    s.range = reachAt(s.range, u.c, u.r); if (fits) s.dmg *= t.dmg; if (t.key === 'hoehe' && has('u_geweih')) s.dmg *= 1.15;
     Object.assign(u, { geist: false, ladung: 0, wut: 0, riese: oath(u.owner, 'kunibert'), s, ground: { armor: fits ? t.armor : 0, heal: t.heal }, maxHp: s.hp, hp: s.hp, x: u.c + HALF, z: u.r + HALF, alive: true, cd: rng() * 0.4 + 0.1, tgt: null, out: false, eng: 0,
       haste: 0, hasteF: 1, inv: 0, guard: 0, dying: 0, grave: 0, temp: 0, n: 0, still: 0, kalt: 0, frost: 0, store: 0, bellCd: 0, souls: 0, moths: 1, beam: 0, k: 0, reels: 0, fresh: 0, landed: 0, used: {}, back: 0, reach: 0 });
   };
@@ -127,10 +127,12 @@ G.createGame = function (opts = {}) {
   S.cap = () => S.sandbox ? 40 : (oath(S.cur, 'kunibert') ? G.SCHWUR.RIESE : C.cap(S.wave)) + count('f_schar');
   S.fielded = () => N < 2 ? S.units.length : S.units.filter(mineNow).length; // eigene Trupps auf dem Feld, die Obergrenze gilt je Spieler
 
+  // Lehrbriefe (js/reise.js): Eine Fusion geht, sobald der Spieler beide Klassen gelernt hat. Ohne Eintrag gehen alle
+  S.kennt = (key, p = S.cur) => { const l = S.players[p] && S.players[p].lehr; return !l || G.parts(key).every(k => l.includes(k)); };
   S.canCombine = (a, b) => {
     if (!a || !b || a === b || a.owner !== b.owner) return null;
     if (a.key === b.key && a.lvl === b.lvl && a.lvl < C.MAX_LVL) return { type: 'level', key: a.key, lvl: a.lvl + 1 };
-    if (G.CLASSES[a.key] && G.CLASSES[b.key] && a.key !== b.key && a.lvl >= C.FUSION_LVL && b.lvl >= C.FUSION_LVL)
+    if (G.CLASSES[a.key] && G.CLASSES[b.key] && a.key !== b.key && a.lvl >= C.FUSION_LVL && b.lvl >= C.FUSION_LVL && S.kennt(G.fuseKey(a.key, b.key), a.owner))
       return { type: 'fuse', key: G.fuseKey(a.key, b.key), lvl: a.lvl === 3 && b.lvl === 3 ? 2 : 1 };
     return null;
   };
@@ -156,7 +158,7 @@ G.createGame = function (opts = {}) {
     if (other === u) return { ok: 1 };
     if (other && !mineNow(other)) return { err: 'Hier steht schon ein Trupp eines Mitspielers.' };
     if (to.bench === undefined && !other && !(to = S.snap(u, to.c, to.r))) return { err: 'Hier ist kein Platz für einen Trupp.' };
-    if (other) { const res = S.combine(u, other); if (res) return { ok: 1, res, unit: other }; }
+    if (other) { const res = S.combine(u, other); if (res) return { ok: 1, res, unit: other }; } const fremd = other && G.CLASSES[u.key] && G.CLASSES[other.key] && u.key !== other.key && u.lvl >= C.FUSION_LVL && other.lvl >= C.FUSION_LVL;
     if (to.bench === undefined && onBench >= 0 && !other && S.fielded() >= S.cap()) return { err: `Höchstens ${S.cap()} Trupps auf dem Feld.` };
     const from = { c: u.c, r: u.r }; if (other && to.bench === undefined) to = { c: other.c, r: other.r };
     removeUnit(u); if (other) removeUnit(other);
@@ -165,7 +167,7 @@ G.createGame = function (opts = {}) {
       else { w.c = t.c; w.r = t.r; S.units.push(w); reset(w); }
     };
     put(u, to); if (other) put(other, onBench >= 0 ? { bench: onBench } : from);
-    return { ok: 1 };
+    return fremd ? { ok: 1, hinweis: 'Für diese Fusion fehlt euch noch ein Lehrbrief.' } : { ok: 1 };
   };
   S.place = (key, lvl, c, r, owner) => { if (!free(null, c, r)) return null; const u = S.makeUnit(key, lvl, owner); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
   S.value = u => G.parts(u.key).length > 1 ? 10 * Math.pow(2, u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
@@ -174,16 +176,17 @@ G.createGame = function (opts = {}) {
   // ---------- Laden ----------
   const inPool = k => S.pool.includes(k) && k !== S.banned, classPool = () => S.pool.filter(inPool);
   // Ein Angebot ist 'klasse' (Stufe 1) oder 'schlüssel:stufe'. Bessere Ware kostet mindestens so viel wie selbst kombiniert, sonst wird man durch Kaufen zu schnell stark
-  S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1] }; };
+  S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: (G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1]) - (S.reise && S.reise.markt && REISE.selbst('k3') ? G.REISE.RABATT : 0) }; };
   const odds = k => { const m = C.MARKET[k]; return S.wave < m.FROM ? 0 : Math.min(m.MAX, m.START + m.STEP * (S.wave - m.FROM)); };
-  const fusionWare = lvl => { const ok = Object.keys(G.FUSIONS).filter(k => G.parts(k).every(inPool)), mine = [...S.units.filter(mineNow), ...S.bench].filter(u => u && ok.includes(u.key) && u.lvl < C.MAX_LVL).map(u => u.key); return (mine.length && rng() < .4 ? pick(mine) : pick(ok)) + ':' + lvl; };
+  const fusionWare = lvl => { const ok = Object.keys(G.FUSIONS).filter(k => G.parts(k).every(inPool) && S.kennt(k)); if (!ok.length) return pick(classPool()) + ':2'; const mine = [...S.units.filter(mineNow), ...S.bench].filter(u => u && ok.includes(u.key) && u.lvl < C.MAX_LVL).map(u => u.key); return (mine.length && rng() < .4 ? pick(mine) : pick(ok)) + ':' + lvl; };
   // fresh: neue Welle; was in ihr zum ersten Mal ausliegt, ist sicher einmal dabei. Eingefrorene Ware (S.eis) bleibt liegen, nur leere Plätze und Verbanntes werden ersetzt
   S.rollShop = fresh => {
     // leichte Hilfe: ein Angebot passt immer zu etwas, das ihr schon habt
     const own = [...S.units.filter(mineNow), ...S.bench].filter(u => u && G.CLASSES[u.key] && u.key !== S.banned).map(u => u.key);
     const alt = S.eis ? S.shop : [];
-    S.shop = Array.from({ length: C.SHOP }, (_, i) => {
+    S.shop = Array.from({ length: C.SHOP + (REISE.selbst('k5') ? 1 : 0) }, (_, i) => {
       if (alt[i] && !G.parts(S.offer(alt[i]).key).includes(S.banned)) return alt[i];
+      if (S.reise && S.reise.markt) return i < 2 ? fusionWare(1) : (i === 2 && own.length ? pick(own) : pick(classPool())) + ':2'; // Händler: Fusionen und Trupps auf Stufe 2
       const last = fresh && i === C.SHOP - 1, neu = k => last && S.wave === C.MARKET[k].FROM, q = S.wave < C.MARKET.lvl2.FROM ? 1 : rng(), f2 = odds('fuse2'), f = f2 + odds('fuse'), l2 = f + odds('lvl2');
       if (neu('fuse2') || (i && q < f2)) return fusionWare(2);
       if (neu('fuse') || (i && q < f)) return fusionWare(1);
@@ -458,7 +461,8 @@ G.createGame = function (opts = {}) {
   const bossWave = w => S.endless && w > C.WAVES && (w - C.WAVES) % C.ENDLESS.BOSS === 0, ORT = () => S.heer && G.HEERE[S.heer].ort, EIGEN = b => Object.keys(G.ENEMIES).filter(k => G.ENEMIES[k].ort === ORT() && !G.ENEMIES[k].boss === !b && k !== 'brocken'), BOSSES = () => [...(ORT() ? EIGEN(1) : []), 'leitwolf', 'hauptmann', 'koenig']; // Heere mit eigenem Ort mischen sich auch im Endlos-Modus ein
   S.bossWave = bossWave;
   // Endlos: aus Wellennummer und trail gewürfelt, damit Vorschau, Welle und Spielstand übereinstimmen
-  S.composition = w => {
+  S.composition = w => { const l = grund(w); return REISE.an() && w === S.wave ? REISE.komposition(l) : l; };
+  const grund = w => {
     if (S.nacht === 1 && w > C.WAVES) return G.NACHT.WELLE;
     if (!S.endless || w <= C.WAVES) {
       const l = (S.heer ? G.HEERE[S.heer].waves : G.WAVES)[(w - 1) % G.WAVES.length]; if (S.weg !== 'w_flut' || w !== S.wave) return l;
@@ -486,6 +490,7 @@ G.createGame = function (opts = {}) {
     const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
     e.maxHp = e.hp *= (1 + .15 * count('f_blut')) * (d.boss ? 1 + .25 * count('f_ahnen') : 1); e.dmg *= 1 + .15 * count('f_klauen'); e.spd *= 1 + .12 * count('f_eile'); e.armor += 3 * count('f_rinde');
     if (S.weg === 'w_blut') { e.maxHp = e.hp *= G.WEG.BLUT.HP; e.dmg *= G.WEG.BLUT.DMG; } else if (S.weg === 'w_nebel') { e.spd *= G.WEG.NEBEL.SPD; if (e.range) e.range *= G.WEG.NEBEL.SICHT; }
+    if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93;
     S.enemies.push(e); return e;
   };
   // Eintrittspunkt am Waldrand: wo der Weg das Spielfeld betritt, seitlich gestreut
@@ -495,11 +500,11 @@ G.createGame = function (opts = {}) {
     return { x: R[1][0], z: R[1][1] };
   };
   S.startWave = comp => {
-    if (S.phase !== 'prep') return false;
+    if (S.phase !== 'prep') return false; if (S.reise && S.reise.markt) { REISE.weiter(); return true; } // vom Händler geht es ohne Kampf weiter
     if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
-    snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; KAMPF.start();
+    snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; S.riegel = has('u_riegel'); KAMPF.start();
     S.units.forEach(u => { u.done = u.fing = u.half = 0; u.hasteVon = null; reset(u); });
-    S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); });
+    S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); }); REISE.start();
     queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
     (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => {
     const list = []; for (const [k, n] of Object.entries(c)) for (let i = 0; i < n; i++) list.push(k);
@@ -619,6 +624,7 @@ G.createGame = function (opts = {}) {
       e.alive = false; e.gone = true;
       if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 2; { const g = homeOf(e.side), p = out(g, 1); fx('proc', { x: p.x, z: p.z, text: 'Das Tor hält!' }); } }
       if (e.nacht && S.gateT > 0) { let p = null; for (let m = 7; m > 2 && !(p && !G.blocked(p.x | 0, p.z | 0)); m--) p = out(homeOf(e.side), m); e.alive = true; e.gone = false; e.x = p.x; e.z = p.z; return; } // das Tor hält und wirft ihn zurück, vorbei kommt er nicht
+      if (S.riegel && !(S.gateT > 0) && !e.nacht) { S.riegel = false; const p = out(homeOf(e.side), 1); fx('proc', { x: p.x, z: p.z, text: 'Der Riegel hält!' }); return; }
       if (!(S.gateT > 0)) { S.castle = Math.max(0, S.castle - e.siege); S.leaked += e.siege; fx('castle', { x: G.KOOP ? e.x : undefined, z: e.z, n: e.siege, side: e.side, key: e.key }); }
     }
   }
@@ -666,7 +672,7 @@ G.createGame = function (opts = {}) {
     for (const e of [...S.enemies]) stepEnemy(e, dt);
     spread(dt);
     S.enemies = S.enemies.filter(e => !e.gone); S.allies = S.allies.filter(a => a.alive);
-    if (S.castle <= 0 && !S.sandbox) return end('lost');
+    if (S.castle <= 0 && !S.sandbox && !REISE.haelt()) return end('lost');
     if (S.sandbox && S.castle <= 0) S.castle = S.castleMax;
     if (!queue.length && !S.enemies.length) end('won');
   };
@@ -677,11 +683,11 @@ G.createGame = function (opts = {}) {
     S.units.forEach(reset);
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }
-    if (S.wave === C.WAVES && !S.endless) { S.phase = 'won'; return; } if (S.nacht === 1) { S.nacht = 2; S.phase = 'won'; return; }
+    if (REISE.an()) REISE.sieg(); if (S.wave === C.WAVES && !S.endless) { S.phase = 'won'; return; } if (S.nacht === 1) { S.nacht = 2; S.phase = 'won'; return; }
     advance(weg);
   }
   // Was der Spieler am Zug nach dieser Welle sicher bekommt, als [Name, Gold]. Anzeige und Auszahlung nutzen dieselbe Liste
-  S.einkommen = (weg = S.weg) => [['Grundsold', S.schwur === 'knut' ? 0 : C.income(S.wave)], [G.CURSES.f_eile.name, 4 * count('f_eile')], [has('knut_a') ? G.BLESSINGS.knut_a.name : '', has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0], [G.BOONS.s_sold.name, count('s_sold')], [G.WEGE.w_blut.name, weg === 'w_blut' ? G.WEG.BLUT.GOLD : 0]].filter(x => x[1]);
+  S.einkommen = (weg = S.weg) => [['Grundsold', S.schwur === 'knut' ? 0 : C.income(S.wave)], [G.CURSES.f_eile.name, 4 * count('f_eile')], [has('knut_a') ? G.BLESSINGS.knut_a.name : '', has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0], [G.BOONS.s_sold.name, count('s_sold')], [G.WEGE.w_blut.name, weg === 'w_blut' ? G.WEG.BLUT.GOLD : 0], ...REISE.gold()].filter(x => x[1]);
   // Nach der letzten Welle folgt der Sieg und keine Auszahlung
   S.zahltag = () => !S.sandbox && S.nacht !== 1 && (S.wave !== C.WAVES || S.endless);
   function advance(weg) {
@@ -717,8 +723,8 @@ G.createGame = function (opts = {}) {
   const recruits = () => owned().filter(u => G.CLASSES[u.key] && u.lvl === 1);
   // Nach den Wellen in C.GHOST_WAVES kommen die Geister, sonst gibt es Beute; selten mischt sich ein Geist darunter
   S.rollBlessings = () => {
-    const done = S.wave - 1; if (S.wege && !S.endless && G.WEG.NACH.includes(done)) { S.offerKind = 'weg'; return S.gabelung(done); }
-    S.offerKind = C.GHOST_WAVES.includes(done) ? 'geister' : 'beute';
+    const done = S.wave - 1; if (REISE.an()) { const l = REISE.beute(); if (l) return l; } else if (S.wege && !S.endless && G.WEG.NACH.includes(done)) { S.offerKind = 'weg'; return S.gabelung(done); }
+    S.offerKind = C.GHOST_WAVES.includes(done) && !REISE.an() ? 'geister' : 'beute';
     if (S.endless && done >= C.WAVES) { const k = (done - C.WAVES) % C.ENDLESS.BOSS; S.offerKind = k === 0 ? 'fluch' : k === C.ENDLESS.BOSS - 1 ? 'geister' : 'beute'; }
     if (S.nacht === 1) S.offerKind = 'geister';
     if (S.offerKind === 'fluch') { const l = Object.keys(G.CURSES).filter(k => (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)), o = []; while (o.length < 3) o.push(...l.splice((rng() * l.length) | 0, 1)); return o; }
@@ -735,7 +741,7 @@ G.createGame = function (opts = {}) {
   // Zwei Wege zur Wahl, aus dem gespeicherten Würfel: nach dem Laden dieselben, und in jedem Run kommt jeder Weg mindestens einmal vor
   S.gabelung = done => { const r = G.mulberry(S.trail * 17 + 8231), l = Object.keys(G.WEGE), o = []; while (l.length) o.push(l.splice((r() * l.length) | 0, 1)[0]); const i = G.WEG.NACH.indexOf(done); return i === 0 ? [o[0], o[1]] : i === 1 ? [o[2], o[3]] : [o[(r() * 2) | 0], o[2 + ((r() * 2) | 0)]]; };
   // Wellen bis zum nächsten sicheren Geisterbesuch, 1 = nach dieser Welle, 0 = keiner mehr
-  S.nextGhost = () => { if (S.endless && S.wave > C.WAVES) return C.ENDLESS.BOSS - (S.wave - C.WAVES) % C.ENDLESS.BOSS; const w = C.GHOST_WAVES.find(x => x >= S.wave); return w ? w - S.wave + 1 : 0; };
+  S.nextGhost = () => { if (REISE.an()) return 0; if (S.endless && S.wave > C.WAVES) return C.ENDLESS.BOSS - (S.wave - C.WAVES) % C.ENDLESS.BOSS; const w = C.GHOST_WAVES.find(x => x >= S.wave); return w ? w - S.wave + 1 : 0; };
   // Was eine Beute oder ein Handel jetzt ändern würde, als { was, von, auf, u, mehr }. Rechnet nur und ändert nichts; null, wenn es nichts zu vergleichen gibt
   S.wirkung = id => {
     const k = id.split(':')[0], mein = owned().filter(mineNow), probe = f => { S.blessings.push(id); try { return f(); } finally { S.blessings.pop(); } }, summe = () => S.einkommen().reduce((a, x) => a + x[1], 0);
@@ -749,7 +755,7 @@ G.createGame = function (opts = {}) {
     const [feld, was] = { b_leben: ['hp', 'Leben'], s_leben: ['hp', 'Leben'], f_klauen: ['hp', 'Leben'], b_schaden: ['dmg', 'Schaden'], s_schaden: ['dmg', 'Schaden'], f_blut: ['dmg', 'Schaden'], b_ruestung: ['armor', 'Rüstung'], s_reichweite: ['range', 'Reichweite'], s_tempo: ['int', 'Sekunden je Angriff'], f_rinde: ['int', 'Sekunden je Angriff'] }[k] || []; if (!feld) return null;
     const l = mein.map(u => ({ u, von: S.stats(u)[feld] })); probe(() => l.forEach(x => { x.auf = S.stats(x.u)[feld]; })); const t = l.filter(x => x.auf !== x.von).sort((a, b) => Math.abs(b.auf - b.von) - Math.abs(a.auf - a.von)); return t.length ? { was, von: t[0].von, auf: t[0].auf, u: t[0].u, mehr: t.length - 1 } : null;
   };
-  const known = id => G.WEGE[id] ? true : id === 'ahne' ? !!S.ancestor : !!(G.BLESSINGS[id] || G.BOONS[id.split(':')[0]] || G.CURSES[id]);
+  const known = id => G.WEGE[id] || REISE.bild(id) ? true : id === 'ahne' ? !!S.ancestor : !!(G.BLESSINGS[id] || G.BOONS[id.split(':')[0]] || G.CURSES[id]);
   // Einmalige Belohnungen wirken sofort und tauchen nicht in S.blessings auf
   const ONCE = {
     b_gold: () => each(() => { S.gold += 4; }), s_gold: () => each(() => { S.gold += 8; }), b_wurf: () => each(() => { S.freeRolls += 2; }),
@@ -761,9 +767,9 @@ G.createGame = function (opts = {}) {
     const [k, cls] = id.split(':'), b = G.BOONS[k] || G.CURSES[k];
     return { ...b, cls, source: b.rank === 'fluch' ? 'Handel mit dem Wald' : b.rank === 'silber' ? 'Gefolge' : 'Beute', desc: b.line ? b.desc.replace('LINIE', cls ? G.CLASSES[cls].name + ' samt Fusionen' : 'Eure häufigste Klasse samt Fusionen') : b.desc };
   };
-  S.blessing = id => G.WEGE[id] ? { ...G.WEGE[id], rank: 'weg', source: 'Gabelung' } : G.BOONS[id.split(':')[0]] || G.CURSES[id] ? boon(id) : id === 'ahne' && S.ancestor
+  S.blessing = id => REISE.bild(id) || (G.WEGE[id] ? { ...G.WEGE[id], rank: 'weg', source: 'Gabelung' } : G.BOONS[id.split(':')[0]] || G.CURSES[id] ? boon(id) : id === 'ahne' && S.ancestor
     ? { rank: 'gold', source: S.ancestor.name,  g: 'ahne', tier: 'k', name: 'Euer eigenes Blut', desc: `${G.CLASSES[S.ancestor.cls].name}-Linie: +40 % Schaden, +20 % Leben.`, ghost: { name: S.ancestor.name, death: `Euer letzter Burgherr. Fiel in Welle ${S.ancestor.wave}.` } }
-    : { ...G.BLESSINGS[id], rank: 'gold', source: G.GHOSTS[G.BLESSINGS[id].g].name, ghost: G.GHOSTS[G.BLESSINGS[id].g] };
+    : { ...G.BLESSINGS[id], rank: 'gold', source: G.GHOSTS[G.BLESSINGS[id].g].name, ghost: G.GHOSTS[G.BLESSINGS[id].g] });
   S.addBlessing = id => {
     if (G.WEGE[id]) { if (S.offerKind !== 'weg') return; S.weg = id; if (id === 'w_ruhe') S.castle = Math.min(S.castleMax, S.castle + G.WEG.BURG); return S.units.forEach(reset); }
     if (ONCE[id]) return ONCE[id]();
@@ -775,9 +781,17 @@ G.createGame = function (opts = {}) {
     if (id === 'namenlos_k') { S.chosen = S.topClass(); S.banned = pick(S.pool.filter(k => k !== S.chosen)); each(() => S.rollShop()); }
     S.units.forEach(reset);
   };
-  const wall = () => { S.castleMax = Math.max(25, FULL - 15 * count('f_tor')); S.castle = Math.min(S.castle, S.castleMax); };
+  const voll = () => FULL + REISE.mauer(), wall = () => { S.castleMax = Math.max(25, voll() - 15 * count('f_tor')); S.castle = Math.min(S.castle, S.castleMax); };
   S.dropBlessing = id => { const i = S.blessings.indexOf(id); if (i >= 0) S.blessings.splice(i, 1); wall(); if (id === 'namenlos_k') S.chosen = S.banned = null; S.units.forEach(reset); };
-  S.chooseBlessing = id => { if (S.phase !== 'bless') return; S.phase = 'prep'; S.offers = []; if (id) S.addBlessing(id); each(() => { S.eis = false; }); };
+  S.chooseBlessing = id => { if (S.phase !== 'bless') return; if (REISE.an()) return REISE.wahl(id); S.phase = 'prep'; S.offers = []; if (id) S.addBlessing(id); each(() => { S.eis = false; }); };
+
+  // ---------- Reise über die Wegekarte (js/reise.js) ----------
+  const silber = () => { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); return G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; };
+  const REISE = G.REISE_REGELN({ S, C, N, rng, pick, each, has, rollGold, silber, reset, summon, out, homeOf, free, classPool, wall, voll }); S.regeln = REISE; S.baum = REISE.baum;
+  if (opts.reise && S.heer && !S.sandbox) REISE.neu(opts.tag);
+  S.umzug = () => !!(S.reise && G.KOOP && REISE.an() && soll() !== G.MAPSEED); const soll = () => REISE.an() ? S.reise.akte[G.aktVon(REISE.knoten().z)].karte : G.MAPSEED;
+  // Tageszeit 0..5 (siehe G.DAYTIME), auf der Reise vom Knoten, sonst von der Welle
+  S.stunde = () => { const k = REISE.knoten(); return k ? k.std : S.nacht === 1 ? 3 : (S.wave - 1) % 6; };
 
   // ---------- Schwur ----------
   // Jeder Spieler einmal, vor der ersten Welle. 'ohne' = bewusst keiner
@@ -799,13 +813,14 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, ...(S.wege ? { wege: 1, weg: S.weg, fund: S.fund } : {}), ...(S.nacht ? { nacht: S.nacht } : {}), schwur: S.schwur, erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, ...(S.eis ? { eis: true } : {}), phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: G.MAPSEED, players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : G.KOOP ? { karte: G.MAPSEED } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, ...(S.wege ? { wege: 1, weg: S.weg, fund: S.fund } : {}), ...(S.nacht ? { nacht: S.nacht } : {}), schwur: S.schwur, ...(S.reise ? { reise: S.reise, umzug: S.umzug() ? 1 : 0, baum: S.players[0].baum, lehr: S.players[0].lehr } : {}), erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, ...(S.eis ? { eis: true } : {}), phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: soll(), players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : G.KOOP ? { karte: soll() } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
     if (!d || d.v !== 2 || (d.koop || 1) !== N || (d.karte || 0) !== (G.KOOP ? G.MAPSEED : 0) || !(d.castle > 0) || !['prep', 'bless', 'won'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
-    if (d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
+    if (!d.umzug && d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
+    REISE.laden(d); (N > 1 ? d.players : [d]).forEach((p, i) => { S.players[i].baum = Array.isArray(p.baum) ? p.baum : undefined; S.players[i].lehr = Array.isArray(p.lehr) ? p.lehr : undefined; });
     S.pool = Array.isArray(d.pool) && d.pool.length ? d.pool.filter(k => G.CLASSES[k]) : G.CLASS_KEYS.slice(0, 8); // Stände von vor dem Aufgebot kennen nur die ersten acht
     S.heer = G.HEERE[d.heer] ? d.heer : null; S.bosse = d.bosse ? 1 : 0; S.nacht = d.nacht === 1 || d.nacht === 2 ? d.nacht : 0; S.wege = !!d.wege; S.weg = G.WEGE[d.weg] ? d.weg : null; S.fund = d.fund || null; // Runs von vor den Wegen laufen ohne weiter
     if (N < 2) { S.eis = d.eis === true; S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; S.players[0].erbe = d.erbe; } // Runs von vor den Schwüren laufen ohne weiter
@@ -813,7 +828,8 @@ G.createGame = function (opts = {}) {
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });
     if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; S.eis = p.eis === true; if (p.dice !== undefined) S.players[i].dice = p.dice; S.schwur = p.schwur === undefined ? 'ohne' : p.schwur; S.players[i].erbe = p.erbe; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
-    d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
+    if (d.umzug) d.units.forEach(([k, l, c, r, t, o = 0]) => { const q = REISE.platz(c, r), w = S.players[o], i = w.bench.indexOf(null), u = q ? S.place(k, l, q[0], q[1], o) : S.makeUnit(k, l, o); u.total = t; if (!q) { if (i >= 0) w.bench[i] = u; else w.gold += S.value(u); } });
+    else d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
     if (d.wuerfel !== undefined) dice.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;
   };

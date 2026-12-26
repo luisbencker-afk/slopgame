@@ -2,7 +2,7 @@
 // Kämpfe rechnet er nicht mit, dafür sind kleine Server zu schwach: Das tun die Rechner der Mitspieler, bis aufs letzte Bit gleich (js/math.js).
 // Er gibt nur die Uhr vor. Wer zuerst fertig ist, meldet das Ergebnis, alle anderen vergleichen ihres damit.
 const vm = require('vm'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'sim', 'netz-regeln'];
+const JS = path.join(__dirname, '../prototyp/js'), FILES = ['math', 'data', 'terrain', 'orte', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim', 'netz-regeln'];
 const scripts = FILES.map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const rules = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop | 0}, MAPSEED: ${karte | 0} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 const ORTE = (() => { const ctx = vm.createContext({}); vm.runInContext('globalThis.G = {}', ctx); scripts[FILES.indexOf('orte')].runInContext(ctx); return ctx.G; })(); // Schauplätze und ihre Kartennummern
@@ -66,20 +66,22 @@ class Raum {
   // Sind sich alle Anwesenden einig, geht es weiter
   check() {
     const S = this.S, l = this.online; if (this.phase !== 'spiel' || !l.length) return;
-    if (S.phase === 'prep' && S.units.length && l.every(s => s.ready)) {
-      const fp = this.G.fingerprint(S); S.startWave(); S.fx.length = 0; this.tick = 0; this.paused = false; this.last = Date.now(); this.fresh(); this.all({ t: 'welle', fp }); clearInterval(this.timer); this.timer = setInterval(() => { this.mark(); this.beat(); }, 2000);
+    if (S.phase === 'prep' && (S.units.length || S.reise && S.reise.markt) && l.every(s => s.ready)) {
+      const fp = this.G.fingerprint(S); S.startWave(); S.fx.length = 0; this.tick = 0; this.paused = false; this.last = Date.now(); this.fresh(); this.all({ t: 'welle', fp }); if (S.phase !== 'fight') return; clearInterval(this.timer); this.timer = setInterval(() => { this.mark(); this.beat(); }, 2000);
     } else if (S.phase === 'bless' && l.every(s => s.vote !== undefined)) { // Mehrheit; bei Gleichstand zählt die früheste Stimme
       const n = new Map(); for (const s of [...l].sort((a, b) => a.at - b.at)) n.set(s.vote, (n.get(s.vote) || 0) + 1);
-      const id = [...n].reduce((a, b) => b[1] > a[1] ? b : a)[0]; S.chooseBlessing(id); S.fx.length = 0; this.all({ t: 'segen', id }); this.fresh();
+      const id = [...n].reduce((a, b) => b[1] > a[1] ? b : a)[0]; S.chooseBlessing(id); S.fx.length = 0; this.all({ t: 'segen', id }); if (S.umzug()) this.umzug(); this.fresh();
     }
   }
+  // Neuer Akt der Reise (js/reise.js): Der Stand zieht auf die nächste Karte um, die Mitspieler laden sie und melden sich mit 'da' zurück
+  umzug() { const alt = this.S.save(); this.karte = JSON.parse(alt).karte; this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed }); if (!this.S.load(alt)) throw Error('Umzug fehlgeschlagen'); for (const s of this.seats) s.loaded = false; }
   fresh() { for (const s of this.seats) { s.ready = false; s.vote = undefined; } this.tell(); }
 
   // ---------- Spiel ----------
   begin(karte, ws, ort) { // karte: Nummer oder 0 für eine zufällige; ort: Schlüssel aus G.ORTE (js/orte.js) oder leer für einen zufälligen
     const seats = this.online; if (seats.length < 2) return this.send(ws, { t: 'fehler', text: 'Zum Beginnen braucht es mindestens zwei Spieler.' });
     this.seats = seats; this.koop = seats.length; this.karte = ORTE.neueKarte(String(ort), karte, () => crypto.randomInt(0, 2 ** 40) / 2 ** 40); this.seed = crypto.randomInt(1, 1e9);
-    this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
+    this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true, reise: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
   toLobby() { this.stop(); this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
   stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', rufe: S.phase === 'fight' ? S.auftraege : [], tick: this.now(), speed: this.speed, paused: this.paused }); }

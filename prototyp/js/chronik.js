@@ -3,6 +3,9 @@
 {
 const KEY = 'ahnenwacht.chronik', leer = () => ({ taten: {}, runs: [], lauf: null, siege: [], name: {} }); // name: gefundene Buchstaben, siehe G.NAME in namenlos.js
 let m = leer(); try { m = Object.assign(m, JSON.parse(localStorage.getItem(KEY))); } catch { /* kein Speicher */ }
+// Fortschritt der Reise (js/reise.js): ruhm = Guthaben, baum = gelernte Fähigkeiten, lehr = gelernte Klassen, finster = höchste freie Stufe, stufe = zuletzt gewählte, gezahlt = Runs, deren Ruhm schon gutgeschrieben ist, tage = Karten des Tages
+const Z = G.REISE, anfang = () => ({ ruhm: 0, baum: [], lehr: [...Z.START], finster: 0, stufe: 0, gezahlt: [], tage: {} });
+if (Z && !m.reise) { m.reise = anfang(); const n = Object.keys(m.taten).length; m.reise.ruhm = n * Z.RUHM.tat; if (n || m.runs.length) m.reise.lehr = [...G.CLASS_KEYS]; } // wer schon gespielt hat, behält seine Fusionen und bekommt Ruhm für alte Taten
 const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* gesperrt */ } };
 const schwur = id => ({ art: 'schwur', id }), erbe = id => ({ art: 'erbe', id });
 // e: { won, wave, g: Spielstand, lauf }
@@ -24,7 +27,8 @@ G.TATEN = {
 };
 const offen = (art, id) => Object.entries(G.TATEN).every(([t, d]) => !d.lohn || d.lohn.art !== art || d.lohn.id !== id || m.taten[t]);
 const id = g => g.trail + ':' + g.players.length, lauf = g => { if (!m.lauf || m.lauf.id !== id(g)) m.lauf = { id: id(g), wellen: [], seen: [] }; return m.lauf; };
-const pruefen = e => { const neu = []; for (const [t, d] of Object.entries(G.TATEN)) if (!m.taten[t] && d.ok(e)) { m.taten[t] = 1; neu.push(t); } return neu; };
+const pruefen = e => { const neu = []; for (const [t, d] of Object.entries(G.TATEN)) if (!m.taten[t] && d.ok(e)) { m.taten[t] = 1; neu.push(t); if (Z) m.reise.ruhm += Z.RUHM.tat; } return neu; };
+const gutschrift = (rid, r, won) => { const q = m.reise; if (!Z || !r || q.gezahlt.includes(rid)) return null; const n = Math.round(r.ruhm * (1 + Z.FINSTER_RUHM * r.finster)); q.gezahlt = [rid, ...q.gezahlt].slice(0, 30); q.ruhm += n; const frei = won && r.finster >= q.finster && q.finster < G.FINSTER.length ? ++q.finster : 0; return { ruhm: n, frei }; };
 const name = k => G.def(k).name, num = n => Math.round(n).toLocaleString('de-DE');
 // Eine kurze Sage aus dem, was im Run wirklich passiert ist
 function sage(g, l, won) {
@@ -41,6 +45,17 @@ const NA = G.NAME, fehlt = k => !!NA[k] && !m.name[k], dran = k => fehlt(k) && (
 // Wer mit einem Schwur Welle NA.AB übersteht, hört von diesem Ahnen einen Buchstaben, höchstens einen je Run. eigen: Platz des Spielers im Online-Spiel
 const lausche = (g, l, w, eigen) => { if (l.wort || w < NA.AB || g.phase === 'lost') return; const p = (eigen === undefined ? g.players : [g.players[eigen]]).find(p => dran(p.schwur)); if (p) { l.wort = p.schwur; m.name[p.schwur] = 1; } };
 G.CHRONIK = {
+  // Ahnenbaum und Lehrbriefe. lerne/lehre kaufen mit Ruhm und liefern true, wenn es geklappt hat
+  baum: Z && {
+    get stand() { return m.reise; }, hat: k => m.reise.baum.includes(k), offen: k => !G.BAUM[k].ab || G.BAUM[k].ab.some(a => m.reise.baum.includes(a)),
+    lerne(k) { const q = m.reise, b = G.BAUM[k]; if (!b || q.baum.includes(k) || !this.offen(k) || q.ruhm < b.kost) return false; q.ruhm -= b.kost; q.baum.push(k); sichern(); return true; },
+    lehre(k) { const q = m.reise; if (!G.CLASSES[k] || q.lehr.includes(k) || q.ruhm < Z.LEHR) return false; q.ruhm -= Z.LEHR; q.lehr.push(k); sichern(); return true; },
+    verteile() { const q = m.reise; q.ruhm += q.baum.reduce((s, k) => s + (G.BAUM[k] ? G.BAUM[k].kost : 0), 0); q.baum = []; sichern(); },
+    vonVorn() { const q = m.reise; m.reise = { ...anfang(), gezahlt: q.gezahlt, tage: q.tage }; sichern(); },
+    set stufe(n) { m.reise.stufe = Math.max(0, Math.min(m.reise.finster, n)); sichern(); }, get stufe() { return Math.min(m.reise.stufe, m.reise.finster); },
+    // Ein aufgegebener Run (Spielstand als Text) bringt seinen Ruhm trotzdem
+    aufgegeben(save) { try { const d = JSON.parse(save), g = d.reise && gutschrift(d.trail + ':' + (d.koop || 1), d.reise, false); if (g) sichern(); return g; } catch { return null; } },
+  },
   // Der Name, soweit er bekannt ist: reihe = acht Plätze { ahne, wort, da }, voll = man kann ihn rufen, gerufen = er ist begraben
   name: { get reihe() { const g = !!m.taten.name; return NA.AHNEN.map(k => ({ ahne: k, wort: NA.WORT[NA[k].platz], da: g || !fehlt(k), satz: fehlt(k) ? '' : NA[k].satz })); }, get voll() { return !!m.taten.name || !NA.AHNEN.some(fehlt); }, get gerufen() { return !!m.taten.name; } },
   // Drei Schwüre zur Wahl. Ahnen, die noch schweigen, stehen vorn: zwei von drei Plätzen, solange es sie gibt. Bleibt beim Neuladen gleich
@@ -57,7 +72,7 @@ G.CHRONIK = {
   },
   ende(g, won) { // Sage und Taten dieses Runs; derselbe Run steht nur einmal im Buch
     const l = lauf(g), text = sage(g, l, won), top = [...g.units].sort((a, b) => b.total - a.total)[0], e = { id: l.id, won: won || m.runs.some(x => x.id === l.id && x.won), wave: g.nacht ? G.CFG.WAVES : g.wave, ...(g.nacht ? { nacht: g.nacht } : {}), heer: g.heer, schwur: g.schwur, top: top ? top.key : null, text, n: g.players.length };
-    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; sichern(); return { text, taten, wort: l.wort && !g.endless && !g.nacht ? l.wort : null };
+    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; const lohn = g.reise ? gutschrift(l.id, g.reise, won) : null; if (g.reise && g.reise.tag) { const t = m.reise.tage, w = won ? 11 : g.reise.weg.length; t[g.reise.tag] = Math.max(t[g.reise.tag] || 0, w); } sichern(); return { text, taten, lohn, wort: l.wort && !g.endless && !g.nacht ? l.wort : null };
   },
 };
 }

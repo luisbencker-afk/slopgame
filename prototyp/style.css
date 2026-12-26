@@ -46,7 +46,7 @@
 #dock, #demo { position: absolute; inset: auto 0 0; padding: 20px var(--pad) calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(#070b1200, #070b12cc 20px, #070b12f5); }
 .fighting #dock { display: none; }
 .run-dock { --hh: clamp(120px, 17.5vh, 180px); display: grid; grid-template: var(--hh) / minmax(0, 1fr) 112px auto clamp(150px, 14vw, 210px); gap: clamp(8px, 1vw, 16px); max-width: 1640px; margin: auto; }
-.shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.shop { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; } /* immer eine Reihe, auch mit dem sechsten Angebot aus dem Ahnenbaum */
 .roll { flex-direction: column; gap: 5px; line-height: 1.1; } .roll svg { width: 32px; height: 32px; stroke-width: 1.5; } .roll .price { color: var(--gold); } .roll .free { color: #c4f5e7; } .roll:disabled .price { color: var(--blood); }
 .reserve { display: grid; grid-template-columns: repeat(4, calc(var(--hh) / 2 + 4px)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .cap { display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: 700; line-height: 1.15; font-size: 16px; } .cap b { font-size: 21px; color: var(--head); font-variant-numeric: lining-nums; }

@@ -57,7 +57,7 @@
 .paar { position: absolute; z-index: 2; left: 50%; bottom: -3px; translate: -50% 0; display: flex; align-items: center; gap: 2px; padding: 1px 4px; background: #140d08f0; border: 1px solid #a87a35; pointer-events: none; } .paar b, .paar small { font-size: 13px; line-height: 1; color: #ffe2a0; font-weight: 800; } .offer .paar .wappen { flex-direction: row; } .offer .paar .wappen i { width: 16px; height: 17px; padding: 2px; } .paar.reif { border-color: #ffd56b; background: #17604a; box-shadow: 0 0 8px #ffcf5a; }
 .offer[aria-disabled=true] .paar { opacity: .75; } .matrix .zu img { filter: grayscale(1) brightness(.5); } .matrix .zu { position: relative; }
 @media (max-width: 860px) { .fgitter { grid-template-columns: minmax(0, 1fr); } }
-.shop .offer .who { padding-bottom: 22px; min-height: 58px; display: flex; align-items: flex-end; justify-content: center; }
+.shop .offer:has(.paar) .who { padding-bottom: 22px; min-height: 58px; display: flex; align-items: flex-end; justify-content: center; }
 @media (max-width: 760px) { #top .tools > .buchknopf { display: none; } } /* auf dem Handy über „Eure Fusionen“ erreichbar */
 @media (min-width: 1000px) { #dBook { --cell: clamp(44px, calc((100vw - 640px) / 11), 76px); } }
 
@@ -85,3 +85,6 @@
 /* Vorhang beim Wechsel in einen neuen Akt (ui.js, tausche) */
 #umzug { position: fixed; inset: 0; z-index: 900; display: grid; place-items: center; text-align: center; background: linear-gradient(#060a12e6, #060a12b3 45%, #060a12f2), var(--karte, none) center 30% / cover, #0b0f16; transition: opacity .8s; }
 #umzug.auf { opacity: 0; pointer-events: none; } #umzug div { animation: fade .5s both; } #umzug small { display: block; font-size: 22px; color: #d8c8a8; } #umzug b { font: 700 clamp(48px, 9vmin, 96px)/1.1 var(--title); color: #ffdf9a; text-shadow: 0 2px 6px #000, 0 0 50px #000; }
+/* Sechs Angebote (Ahnenbaum): schmalere Karten, lange Namen etwas kleiner */
+@media (max-width: 1400px) { .run-dock .shop:has(> :nth-child(6)) .who { font-size: 15px; } }
+@media (max-width: 760px) { .run-dock .shop:has(> :nth-child(6)) .who { font-size: 12px; } }

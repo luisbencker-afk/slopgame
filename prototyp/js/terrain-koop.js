@@ -93,12 +93,10 @@ if (G.KOOP) {
     for (const { line, w } of G.WATERS) { const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
   let water = null; G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (water || (water = table('wasser', 0, 0, C.W, C.H, .2, wetness)))(x, z) : wetness(x, z);
 
-  // ---------- Wege: je Seite zwei eigene, an jeder Grenze einer für jede der beiden Seiten ----------
-  G.ROUTE_SIDE = []; G.ROUTES = []; const route = (side, pts) => { G.ROUTES.push(pts); G.ROUTE_SIDE.push(side); };
-  for (let i = 0; i < N; i++) { const m = rng() < .5 ? 1 : -1; for (const s of [-m, m]) {
-    const a = rr(3.5, 9) * s, b = rr(.6, 1.7), q = rr(0, 6), f = rr(.24, .4), pts = []; for (const p of [-12, -6, -2, 1.5, 5, 8.5, 12, 15.5, 18.8]) pts.push(at(i, p, a * Math.pow(clamp(1 - p / 23, 0, 1), .8) + Math.sin(p * f + q) * b * clamp((23 - p) / 8, 0, 1)));
-    route(i, [...pts, W2(i, [21.4, 6.5 + rr(-.6, .6)]), W2(i, [23.8, 6.5])]); } }
-  for (const b of BORDERS) { const t0 = rr(-.04, .04); for (const [side, s] of [[b, -1], [b + 1, 1]]) { const w = rr(.1, .17), pts = []; for (const [p, k] of [[-12, 0], [-5, 0], [0, .1], [4, .5], [8, 1], [12, 1.3], [16, 1.9]]) pts.push(at(b + .5 + t0 + s * w * k, p, rr(-.7, .7))); route(side % 6, [...pts, at(side - s * .13, 19.6), W2(side % 6, [21.7, 6.5]), W2(side % 6, [23.8, 6.5])]); } }
+  // ---------- Berge (js/berge.js) stehen zuerst, dann suchen sich die Wege ihren Lauf dazwischen (js/wegsuche.js) ----------
+  const swell = rr(.3, .8), berge = G.BERGE({ N, rng, rr, at, lineD, smooth }), { HILLS, hill } = berge; G.MOUNDS = berge.MOUNDS;
+  const hoehe = (x, z) => { let h = 0; for (const H of HILLS) { const q = hill(H, x, z); if (q > .01) h = smax(h, q, .35); } return h; };
+  Object.assign(G, G.WEGSUCHE({ N, BORDERS, rng, rr, at, W2, clamp, prog: G.prog, reach: G.reach, ringAt, nass: wetness, hoehe }));
 
   // Brücken und Furten: wo Wege den Bachring kreuzen
   const cross = L => { for (let i = 1; i < L.length; i++) for (let k = 0; k < 20; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 20, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 20, a = Math.atan2(z - O, x - O); if (G.prog(x, z) > bend(a)) return { x, z, a }; } return { x: L[3][0], z: L[3][1], a: 0 }; };
@@ -109,13 +107,6 @@ if (G.KOOP) {
 
   // Allein: Entwürfe mit viel zu kurzem oder langem Weg fallen schon hier durch, bevor das teure Gelände entsteht
   if (N === 1 && !last) { let sum = 0; for (const L of G.ROUTES) for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], ds = (Math.abs(bx - ax) + Math.abs(bz - az)) / 8; for (let k = 0; k < 8; k++) { const x = ax + (bx - ax) * (k + .5) / 8, z = az + (bz - az) * (k + .5) / 8; if (G.prog(x, z) > .3) sum += ds * (wetness(x, z) < .72 && bridgeAt(x, z) < 0 ? NASS : 1); } } G.roughWay = sum / 2; if (Math.abs(sum / 2 / SOLO.ROUGH - 1) > .07) return false; }
-
-  // ---------- Hügel: drei je Seite, reihum über den ganzen Ring verteilt, also auch auf den Grenzen. Eine Flanke steil, die andere begehbar ----------
-  const HILLS = []; G.MOUNDS = []; const swell = rr(.3, .8);
-  for (let k = 0; k < 18; k++) { const t = k / 3 + rr(-.13, .13), big = k % 3 === (k / 3 | 0) % 2 ? 1 : 0, p = rr(9.5, 17), [x, z] = at(t, p), dir = rr(0, PI), len = big ? rr(2, 5) : rr(.5, 3), turn = rr(-.8, .8), pts = [[x, z]];
-    for (const s of [1, -1]) { const a = dir + turn * s + (s < 0 ? PI : 0), q = [x + Math.cos(a) * len / 2, z + Math.sin(a) * len / 2]; s > 0 ? pts.push(q) : pts.unshift(q); }
-    HILLS.push({ x, z, pts, h: big ? rr(1.75, 2.4) : rr(1, 1.9), flat: big ? rr(1.1, 1.7) : rr(.8, 1.3), cliff: rr(0, 6.28), steep: rr(1.1, 1.7), soft: rr(2.6, 4) }); if (Math.abs(t - Math.round(t)) > .3) G.MOUNDS.push({ x, z }); }
-  const hill = (H, x, z) => { if (Math.abs(x - H.x) > 9 || Math.abs(z - H.z) > 9) return 0; const d = lineD(H.pts, x, z) - H.flat; if (d <= 0) return H.h; const a = .5 + .5 * Math.cos(Math.atan2(z - H.z, x - H.x) - H.cliff), w = H.soft + (H.steep - H.soft) * smooth(.45, .8, a); return H.h * (1 - smooth(0, w, d)); };
 
   // ---------- Höhen ----------
   function raw(x, z) {

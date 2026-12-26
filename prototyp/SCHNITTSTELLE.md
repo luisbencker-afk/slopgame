@@ -253,7 +253,7 @@ Aktiv nur mit `G.KOOP` (2 bis 6 Seiten, 1 = Zufallskarte im Solo, siehe unten), 
 - **Kartensamen `G.MAPSEED`:** erzeugt Hügel, Wege, Bachring, Nebenarme, Teiche, Zuläufe und Felsen. Gleicher Samen und gleiche Seitenzahl ergeben dieselbe Karte. `G.mapCheck()` verwirft Entwürfe mit ungleichem Platz, zu wenig Anhöhen oder versperrten Wegen.
 - **Richtung nie über x rechnen:** `G.prog(x,z)` ist die Tiefe (0 Waldrand, 23,2 Tor, solo = x), `G.outward(x,z)` zeigt zum Wald (solo −1, 0), `G.faceOut` die Blickrichtung dorthin, `G.sideOf` die Seite, `G.toWorld(i, x, z)` rechnet Solo-Koordinaten auf Seite i um.
 - **Wasser:** `G.waterDist(x,z)` < 0,72 ist nass. Gegner waten langsamer, bauen geht dort nicht.
-- **Kommandant:** `G.command(spieler, x, z)` 0..1, Werte in `G.CFG.COMMAND`. Er steht auf dem Torhaus und stärkt nur eigene Trupps, auch auf fremden Seiten.
+- **Kommandant:** `G.command(spieler, x, z)` 0..1, Werte in `G.CFG.COMMAND`. Er steht auf dem Torhaus (Modell `unit:kommandant`, Umhang in Spielerfarbe) und stärkt nur eigene Trupps, auch auf fremden Seiten.
 - **Spieler:** `S.players[i]` = Gold, Reserve, Laden, Gratiswürfe. `S.gold`, `S.bench` usw. meinen immer den Spieler `S.cur`. Trupps tragen `owner`, bewegen und verkaufen darf nur der Besitzer. Die Obergrenze gilt je Spieler (`S.fielded()`). Burg und Boni sind gemeinsam.
 - **Wellen:** `S.sideComp(w)` gibt die Schar je Seite, `S.pressed(w)` die Seite, die es am härtesten trifft.
 - **Darstellung:** `V.setSide(i)` dreht die Kamera zur Seite. Mauerstück, Tor und Eckturm werden einmal gebaut und sechsmal aufgestellt (`bau-ring-*`), Pflanzen liegen in Kacheln, damit nur der sichtbare Teil gezeichnet wird. `js/life.js` läuft nur im Solo, im Koop übernimmt `js/life-koop.js`.

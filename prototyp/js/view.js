@@ -427,15 +427,14 @@ G.createView = function (canvas, floatLayer) {
   }
   // Kommandanten: stehen auf dem Torhaus ihrer Seite. Beim Ziehen und Auswählen zeigt der Boden, wie weit der Bonus reicht
   // Niederlage: Die Mauer stürzt ein (world.schaden, Stufe 5), die Hauptleute kippen über die Zinne, fallen und bleiben im Schutt liegen. Alles folgt der Uhr von world.schaden.zeit
-  let sturz = null; const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), HK = 1.15, KIPP = .85; // HK: Höhe des Schwerpunkts, KIPP: Sekunde, in der die Füße den Halt verlieren
-  const GLIEDER = { armL: [[-2.3, 0, .5], [0, 1.25, .85]], armR: [[-1.1, 0, -.7], [0, -1.25, -.6]], beinL: [[.5, 0, 0], [-.08, .3, .22]], beinR: [[-.45, 0, 0], [-.3, -.2, -.12]], kopf: [[-.35, 0, 0], [.1, -.55, .12]], glocke: [[.25, 0, 0], [.1, .5, -.75]] }; // Drehung im Fall und im Liegen
-  const GLOCKE = [2.7, -.1, .75]; // die Glocke reißt vom Galgen ab und bleibt neben ihm liegen (Maße des Modells)
-  const glieder = (c, a, b) => { if (!c.k) { c.k = []; c.r.m.traverse(o => { if (o.isBone && GLIEDER[o.name]) c.k.push([o, o.quaternion.clone(), GLIEDER[o.name], o.position.clone()]); }); } for (const [o, q, [f, l], p] of c.k) { if (o.name === 'glocke') o.position.set(p.x + GLOCKE[0] * b, p.y + GLOCKE[1] * b, p.z + (GLOCKE[2] + (c.glocke || 0)) * b); _e.set(...f.map((v, i) => v * a * (1 - b) + l[i] * b)); o.quaternion.copy(q).multiply(_q.setFromEuler(_e)); } };
+  let sturz = null; const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), HK = 1.35, KIPP = .85; // HK: Höhe des Schwerpunkts, KIPP: Sekunde, in der die Füße den Halt verlieren
+  const GLIEDER = { armL: [[-2.3, 0, .5], [0, 1.25, .85]], armR: [[-1.1, 0, -.7], [-.35, -1.4, 0]], beinL: [[.5, 0, 0], [-.08, .3, .22]], beinR: [[-.45, 0, 0], [-.3, -.2, -.12]], kopf: [[-.35, 0, 0], [.1, -.55, .12]] }; // Drehung im Fall und im Liegen
+  const glieder = (c, a, b) => { if (!c.k) { c.k = []; c.r.m.traverse(o => { if (o.isBone && GLIEDER[o.name]) c.k.push([o, o.quaternion.clone(), GLIEDER[o.name], o.position.clone()]); }); } for (const [o, q, [f, l]] of c.k) { _e.set(...f.map((v, i) => v * a * (1 - b) + l[i] * b)); o.quaternion.copy(q).multiply(_q.setFromEuler(_e)); } };
   function endlage(c, i) { // er dreht sich im Fall und liegt auf dem Rücken, Füße zur Burg, längs am Hang des Schutts; so hoch, dass nur wenige Ecken eintauchen
     const B = world.schaden, L = B.liege(i), dx = Math.sin(L.a), dz = Math.cos(L.a), g = (a, b) => B.grund(L.x + dx * a + dz * b, L.z + dz * a - dx * b, i), m = (a, b) => (g(a - .2, b) + g(a, b) + g(a + .2, b)) / 3, D = new THREE.Vector3(dx, (m(2, 0) - m(.1, 0)) / 1.9, dz).normalize(), X = new THREE.Vector3(dz, (m(1, .5) - m(1, -.5)), -dx).normalize(), Z = new THREE.Vector3().crossVectors(D, X).normalize(); if (Z.y < 0) Z.negate(); X.crossVectors(D, Z);
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, D, Z)).multiply(_q2.setFromEuler(_e.set(0, -.18, 0))), root = c.r.root, d = [], gl = []; pose(c.r, 0, c.t, 0, 0, 0); glieder(c, 1, 1); root.position.set(0, 0, 0); root.quaternion.copy(q); root.updateMatrixWorld(true);
-    root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, n = Math.max(1, P.count / 90 | 0); if (o.isSkinnedMesh) o.skeleton.update(); for (let j = 0; j < P.count; j += n) { _v.fromBufferAttribute(P, j); if (o.isSkinnedMesh) o.boneTransform(j, _v); _v.applyMatrix4(o.matrixWorld); (o.isSkinnedMesh && o.skeleton.bones[o.geometry.attributes.skinIndex.getX(j)].name === 'glocke' ? gl : d).push(B.grund(L.x + _v.x, L.z + _v.z, i) - _v.y); } });
-    d.sort((a, b) => b - a); gl.sort((a, b) => b - a); if (gl.length) c.glocke = (gl[gl.length * .06 | 0] - d[d.length * .03 | 0]) / (root.scale.x * (c.r.m.children[0] || c.r.m).scale.x); c.lage = { q, p: new THREE.Vector3(L.x, d[d.length * .03 | 0], L.z) };
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, D, Z)).multiply(_q2.setFromEuler(_e.set(0, -.18, 0))), root = c.r.root, d = []; pose(c.r, 0, c.t, 0, 0, 0); glieder(c, 1, 1); root.position.set(0, 0, 0); root.quaternion.copy(q); root.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, n = Math.max(1, P.count / 90 | 0); if (o.isSkinnedMesh) o.skeleton.update(); for (let j = 0; j < P.count; j += n) { _v.fromBufferAttribute(P, j); if (o.isSkinnedMesh) o.boneTransform(j, _v); _v.applyMatrix4(o.matrixWorld); d.push(B.grund(L.x + _v.x, L.z + _v.z, i) - _v.y); } });
+    d.sort((a, b) => b - a); c.lage = { q, p: new THREE.Vector3(L.x, d[d.length * .03 | 0], L.z) };
   }
   function stuerzen(c, i) {
     if (!c.lage) { c.t = T; endlage(c, i); } const B = world.schaden, root = c.r.root, { q: Q, p: P } = c.lage, a = G.faceOut(c.p.x, c.p.z), ox = Math.sin(a), oz = Math.cos(a), rang = KO ? (i - side + G.KOOP) % G.KOOP : 0, t = B.zeit > 90 ? 99 : B.zeit + B.VOR - Math.min(.4, rang * .1); pose(c.r, 0, c.t, 0, 0, 0);
@@ -457,10 +456,12 @@ G.createView = function (canvas, floatLayer) {
     if (!calm && z < 1.4) shake = Math.max(shake, z < 0 ? .45 : 1.3 - z * .8); sturz.z = z;
   }
   function aufstehen() { if (!sturz) return; [zoomF, panX, panZ, tief] = sturz.blick; fahrt = null; camDirty = true; sturz = null; if (chiefs) for (const c of chiefs) { for (const [o, q, , p] of c.k || []) { o.quaternion.copy(q); o.position.copy(p); } for (const [o, s] of c.fest || []) { o.layers.set(0); o.castShadow = s; } c.r.root.rotation.set(0, 0, 0); give(c.r); } chiefs = null; }
-  let chiefs = null; const ownCol = i => K.lin(G.CFG.PLAYERS[i][1]).toArray();
+  let chiefs = null; const KGR = 1.35, ownCol = i => K.lin(G.CFG.PLAYERS[i][1]).toArray(); // KGR: so viel größer als ein Trupp steht er auf dem Tor
+  // Mantel, Helmbusch und Bahn (Werkstoff „wappen“) in der Farbe seines Spielers, satter als im Bodenkreis; sein Stahl ist dunkler als der seiner Leute
+  const faerben = (r, i) => r.m.traverse(o => { const art = o.isMesh && (/wappen|silber/.exec(o.material.name) || [])[0]; if (!art) return; if (!o.userData.wappen) { const a = o.material, q = o.userData.wappen = a.clone(); q.onBeforeCompile = a.onBeforeCompile; q.customProgramCacheKey = a.customProgramCacheKey; } o.material = o.userData.wappen; if (art === 'silber') o.material.color.setRGB(.60, .62, .67); else o.material.color.setRGB(...ownCol(i).map(v => .04 + .56 * Math.pow(v, 1.3))); });
   function commanders(dt) {
     if (!KO || !G.WORLD_SPOTS || !G.WORLD_SPOTS.commanders) return;
-    if (!chiefs) chiefs = G.WORLD_SPOTS.commanders.map((p, i) => { const r = take('unit', 'speer+glocke', 3); r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = G.faceOut(p.x, p.z); r.root.scale.setScalar(FIG * 1.35); return { r, p, col: ownCol(i) }; });
+    if (!chiefs) chiefs = G.WORLD_SPOTS.commanders.map((p, i) => { const r = take('unit', 'kommandant'); faerben(r, i); r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = G.faceOut(p.x, p.z); r.root.scale.setScalar(FIG * KGR); return { r, p, col: ownCol(i) }; });
     if (world.schaden && world.schaden.stufe > 4) return chiefs.forEach(stuerzen);
     chiefs.forEach((c, i) => { c.wink = Math.max(0, (c.wink || 0) - dt * 1.4); pose(c.r, 0, T + i * 1.7, c.wink, 0, 0); Qg.circleAt(c.p.x, c.p.y + .03, c.p.z, .42, .07, c.col, .95); });
     const who = drag ? S.cur : sel && sel.c >= 0 ? sel.owner : -1; if (who < 0 || !G.COMMANDERS[who]) return; const k = G.COMMANDERS[who], M = G.CFG.COMMAND, c = ownCol(who);
@@ -591,7 +592,7 @@ G.createView = function (canvas, floatLayer) {
 
   // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert. Ab 400 Pixeln näher heran: Brustbild bis zur Hüfte. -----
   const cache = {}, veraltet = new Set(); let ps = null; // veraltet: gilt weiter, bis das neue Bild gemalt ist
-  const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
+  const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) || key === 'kommandant' ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
   // Kleine Bilder von Einheiten kommen aus einer leichteren Fassung, die danach wieder verschwindet: halbe Bauzeit, kein Speicher
   const KLEIN = 160, leicht = (key, px) => px <= KLEIN && artOf(key) === 'unit' && !!(G.F && G.F.mid && G.M && G.M.unit) && !(pool['unit' + key + 1] || []).length, bauLeicht = key => G.F.mid(() => getModel('unit', key, 1), .7);
   function portrait(key, px = 96) { px = groesse(px); const id = key + px; if (!cache[id] || veraltet.has(id)) { cache[id] = malen(key, px).toDataURL(); veraltet.delete(id); } return cache[id]; }
@@ -658,7 +659,7 @@ G.createView = function (canvas, floatLayer) {
     const art = artOf(key), feld = was === 'feld'; if (feld && CW) CW.erneuern(key);
     for (const l of [1, 2, 3]) { const id = art + key + l; stand[id] = (stand[id] || 0) + 1; delete pool[id]; }
     for (const [id, v] of views) if (v.r && !v.sq && v.kind === art && v.r.id.replace(/\d+$/, '') === art + key) { give(v.r); dropTomb(v); views.delete(id); }
-    if (art === 'unit') { if (ghost && drag && drag.key === key) { give(ghost); ghost = null; ghostId = ''; } if (chiefs && key === 'speer+glocke') { chiefs.forEach(c => give(c.r)); chiefs = null; } }
+    if (art === 'unit') { if (ghost && drag && drag.key === key) { give(ghost); ghost = null; ghostId = ''; } if (chiefs && key === 'kommandant') { chiefs.forEach(c => give(c.r)); chiefs = null; } }
     const ab = feld ? 0 : key.includes('+') ? 128 : 256; for (const id in cache) if (id.startsWith(key) && /^\d+$/.test(id.slice(key.length)) && +id.slice(key.length) >= ab) veraltet.add(id); // kleine Bilder sehen mit dem großen Modell gleich aus
     for (const i of document.querySelectorAll('img[data-bild]')) { const [k, px] = i.dataset.bild.split(' '); if (k === key && px >= ab) portraitLater(key, +px, src => { if (src) i.src = src; }); }
     if (feld && G.CLASSES[key] && !cache[key + 128] && ![...wait, ...still].some(w => w.id === key + 128)) still.push(neuesBild(key + 128, key, 128, []));
@@ -675,8 +676,8 @@ G.createView = function (canvas, floatLayer) {
     }
     // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
     for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }
-    if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
-    for (const k of L.namen()) if (!k.includes('+') && !((G.ENEMIES[k] || {}).ort && G.ENEMIES[k].ort !== G.ORT && G.ENEMIES[k].ort !== naechster)) L.hole(k, 5); // Gegner anderer Schauplätze erst, wenn sie kommen
+    if (KO) L.hole('kommandant', 1); // auf den Torhäusern
+    for (const k of L.namen()) if (k !== 'kommandant' && !k.includes('+') && !((G.ENEMIES[k] || {}).ort && G.ENEMIES[k].ort !== G.ORT && G.ENEMIES[k].ort !== naechster)) L.hole(k, 5); // Gegner anderer Schauplätze erst, wenn sie kommen
   }
   if (G.GLB && G.GLB.hole) { G.GLB.ruhe = () => !S || S.phase !== 'fight'; const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.melden((key, was) => tausch.push([key, was])); bedarf(); setInterval(bedarf, 500); }, 250); }
 

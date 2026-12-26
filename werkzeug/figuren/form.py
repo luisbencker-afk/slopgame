@@ -212,13 +212,14 @@ def sauber(v,t,h): # lose Splitter und eingeschlossene Hohlräume weg, sie koste
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     k,l=connected_components(coo_matrix((np.ones(len(t)*2),(np.r_[t[:,0],t[:,1]],np.r_[t[:,1],t[:,2]])),shape=(len(v),)*2),directed=False); lt=l[t[:,0]]
     vol=np.bincount(lt,np.einsum('ij,ij->i',v[t[:,0]],np.cross(v[t[:,1]],v[t[:,2]])),k); lo=np.full((k,3),1e9); hi=-lo; np.minimum.at(lo,l,v); np.maximum.at(hi,l,v); gr=(hi-lo).max(1)*h
-    gut=(np.sign(vol)==np.sign(vol[np.argmax(np.abs(vol))]))&(gr>.035); t=t[gut[lt]]; u,i=np.unique(t,return_inverse=True); return v[u],i.reshape(-1,3).astype(t.dtype)
+    gut=(np.sign(vol)==np.sign(vol[np.argmax(np.abs(vol))]))&(gr>min(.035,gr.max()*.5)); t=t[gut[lt]]; u,i=np.unique(t,return_inverse=True); return v[u],i.reshape(-1,3).astype(t.dtype)
 def bau(n):
     f,g,h,m=T[n]; h*=F; t=time.time(); ax=[np.arange(a,b+h,h,dtype=np.float32) for a,b in g]; X,Y,W=np.meshgrid(*ax,indexing='ij'); d=np.asarray(f(X,Y,W),np.float32); d=np.pad(d,1,constant_values=.5)
     if not(d.min()<0): return n,None,None,m,'LEER'
     v,t3,_,_=marching_cubes(d,0); v,t3=sauber(v,t3,h); from scipy.ndimage import map_coordinates as mc
     G=np.stack([mc(d,(v+e).T,order=1,mode='nearest')-mc(d,(v-e).T,order=1,mode='nearest') for e in np.eye(3)],1); l=np.linalg.norm(G,axis=1)+1e-6; N=G/l[:,None]; l=np.maximum(l/(2*h),.35); f=lambda q:mc(d,(v+N*q/h).T,order=1,mode='nearest')/l/abs(q)
     tief=np.minimum(cl(f(.028),0,1),.25+.75*cl(f(.075),0,1)); kante=cl(1+f(-.022),0,1) # Vertiefung dunkel, Kante blank
+    if np.einsum('ij,ij->i',v[t3[:,0]],np.cross(v[t3[:,1]],v[t3[:,2]])).sum()>0: t3=t3[:,::-1] # je nach Fassung von skimage zeigen die Flächen nach innen oder außen; unten wird noch einmal gedreht
     a=np.stack([tief,kante],1).astype(np.float32); v=(v-1)*h+np.array([a for a,_ in g]); return n,(v.astype(np.float32),a),t3[:,::-1].astype(np.int32),m,f'{len(t3)//1000}k {time.time()-t:.1f}s'
 if __name__=='__main__':
     nur=sys.argv[2].split(',') if len(sys.argv)>2 else list(T); alt=dict(np.load('teile.npz')) if len(sys.argv)>2 else {}

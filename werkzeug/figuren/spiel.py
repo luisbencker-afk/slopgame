@@ -15,7 +15,28 @@ gew=dict(helm=2.2,horn=1.5,tuch=1.2,brust=.8,guertel=.6,schnalle=.8,schurz=3.2,k
 tief={}
 def aktiv(o,rest=()):
     bpy.ops.object.select_all(action='DESELECT'); [r.select_set(True) for r in rest]; o.select_set(True); bpy.context.view_layer.objects.active=o
+def huelle(L): # SICHT in der Klasse: Innenseiten der Bleche und alles Verdeckte entfernen, damit Dreiecke und Bildfläche außen landen
+    import bmesh; from mathutils import Vector; from mathutils.bvhtree import BVHTree
+    P,F=[],[]
+    for l in L.values(): k=len(P); P+=[v.co.copy() for v in l.data.vertices]; F+=[[k+i for i in p.vertices] for p in l.data.polygons]
+    baum=BVHTree.FromPolygons(P,F); R=[]
+    for i in range(72): z=1-2*(i+.5)/72; r=math.sqrt(1-z*z); R.append(Vector((r*math.cos(i*2.39996),r*math.sin(i*2.39996),z)))
+    for n,l in L.items():
+        bm=bmesh.new(); bm.from_mesh(l.data); bm.normal_update(); weg=[]
+        for f in bm.faces:
+            N=f.normal; M=f.calc_center_median()+N*.004
+            if sum(1 for r in R if N.dot(r)>.12 and baum.ray_cast(M,r)[0] is None)<2: weg.append(f)
+        w=set(weg); weg=[f for f in weg if all(g in w for e in f.edges for g in e.link_faces)] # ein Rand bleibt stehen
+        bmesh.ops.delete(bm,geom=weg,context='FACES'); bm.to_mesh(l.data); bm.free()
+VOR=FIG.get('SICHT') and not TRUPP
+if VOR:
+    vor={}
+    for n,o in hoch.items():
+        l=o.copy(); l.data=o.data.copy(); sc.collection.objects.link(l); m=l.modifiers.new('d','DECIMATE'); m.ratio=min(1,4*netto*gew.get(n,.6)/G/len(l.data.polygons)); aktiv(l); bpy.ops.object.modifier_apply(modifier='d'); vor[n]=l
+    a=sum(len(l.data.polygons) for l in vor.values()); huelle(vor); print('sichtbar',sum(len(l.data.polygons) for l in vor.values()),'von',a,f'{time.time()-T0:.0f}s',flush=True)
 for n,o in hoch.items():
+    if VOR: o=vor[n]
+    if not len(o.data.polygons): continue
     l=o.copy(); l.data=o.data.copy(); l.name=n+'_t'; sc.collection.objects.link(l); m=l.modifiers.new('d','DECIMATE'); m.ratio=min(1,netto*gew.get(n,.6)/G/len(l.data.polygons)); aktiv(l); bpy.ops.object.modifier_apply(modifier='d')
     if TRUPP: # lose Splitter entfernen, dann harte Kanten statt verschmierter Normalen
         import bmesh; bm=bmesh.new(); bm.from_mesh(l.data); bm.verts.ensure_lookup_table(); offen=set(bm.verts); weg=[]
@@ -29,6 +50,9 @@ for n,o in hoch.items():
             if np.linalg.norm(np.ptp(q,axis=0))<.13: weg+=ins
         bmesh.ops.delete(bm,geom=weg,context='VERTS'); bm.to_mesh(l.data); bm.free(); aktiv(l); bpy.ops.object.shade_smooth_by_angle(angle=.75)
     tief[n]=l
+if VOR:
+    [bpy.data.objects.remove(o) for o in vor.values()]
+    for n in [n for n in hoch if n not in tief]: print('ganz verdeckt:',n); bpy.data.objects.remove(hoch.pop(n))
 print('Dreiecke',sum(len(l.data.polygons) for l in tief.values()),f'{time.time()-T0:.0f}s',flush=True)
 # gemeinsames UV-Bild
 aktiv(list(tief.values())[0],tief.values()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15,island_margin=.0015); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,margin=.0018); bpy.ops.object.mode_set(mode='OBJECT'); print('UV',f'{time.time()-T0:.0f}s',flush=True)
@@ -49,7 +73,7 @@ sc.cycles.samples=2; backen('EMIT','farbe')
 for k,b in bi.items(): b.filepath_raw=f'{ziel}-{k}.png'; b.file_format='PNG'; b.save(); b.pack()
 # Werkstoffe: gleiches Bild, eigene Metall- und Rauheitswerte
 W={}
-for k,(met,rau) in dict(silber=(1,.36),bronze=(1,.36),kupfer=(1,.38),stoff=(0,.8),holz=(.2,.6),dunkel=(.9,.45),leder=(0,.6),fell=(0,.9),knochen=(0,.6),haut=(0,.6),rot=(0,.85),stroh=(0,.9),eiche=(0,.7),gruen=(0,.85),violett=(0,.85),blau=(0,.85),glas=(.2,.15),glut=(0,.4),eis=(.05,.22),licht=(0,.35),pelz=(0,.92),stein=(0,.88),moor=(0,.42),fels=(0,.85)).items():
+for k,(met,rau) in dict(silber=(1,.36),bronze=(1,.36),kupfer=(1,.38),stoff=(0,.8),holz=(.2,.6),dunkel=(.9,.45),leder=(0,.6),fell=(0,.9),knochen=(0,.6),haut=(0,.6),rot=(0,.85),wappen=(0,.85),stroh=(0,.9),eiche=(0,.7),gruen=(0,.85),violett=(0,.85),blau=(0,.85),glas=(.2,.15),glut=(0,.4),eis=(.05,.22),licht=(0,.35),pelz=(0,.92),stein=(0,.88),moor=(0,.42),fels=(0,.85)).items():
     m=W[k]=bpy.data.materials.new('mini-'+k); m.use_nodes=True; t=m.node_tree; b=t.nodes['Principled BSDF']; b.inputs['Metallic'].default_value=met; b.inputs['Roughness'].default_value=rau; f=t.nodes.new('ShaderNodeTexImage'); f.image=bi['farbe']; t.links.new(f.outputs[0],b.inputs['Base Color']); q=t.nodes.new('ShaderNodeTexImage'); q.image=bi['normal']; nm=t.nodes.new('ShaderNodeNormalMap'); t.links.new(q.outputs[0],nm.inputs['Color']); t.links.new(nm.outputs[0],b.inputs['Normal'])
 # Knochen: starr, jedes Teil hängt an genau einem
 ar=bpy.data.armatures.new('Skelett'); A=bpy.data.objects.new('Skelett',ar); sc.collection.objects.link(A); aktiv(A); bpy.ops.object.mode_set(mode='EDIT')

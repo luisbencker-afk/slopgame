@@ -2,7 +2,7 @@
 // G.reiseKarte(samen) → { liste: { id: Knoten }, kant: [[von, nach]] }, folgt allein aus S.trail. Zeile z: 0 erster Kampf, 1..8 Wahl, 9 Lagerfeuer, 10 Boss
 //   Knoten: { id: 'k_z_s', z, s, art, dx, dy, w: Wetter aus G.WEGE, std: Tageszeit 0..5 (2 und 3 sind Nacht), kg: Kopfgeld, e: Ereignis }
 // S.reise (im Spielstand): { akte: [{ ort, heer, karte }], pos, weg: [ids], ruhm, rast, finster, gefangen: [Gegner], lager, markt, schleich, retter, tag }
-// Drei Akte mit eigenem Ort und Heer. Wechselt der Akt, ist S.umzug() wahr: Die Seite (oder der Server) lädt den Spielstand auf der neuen Karte, siehe S.load
+// Drei Akte mit eigenem Ort und Heer. Steht im neuen Akt der erste Kampf an, ist S.umzug() wahr (Schrein, Lager und Händler davor brauchen die neue Landschaft nicht): Die Seite (oder der Server) lädt den Spielstand auf der neuen Karte, siehe S.load
 {
 const Z = G.REISE = {
   ZEILEN: 11, SPALTEN: 5, AKTE: [0, 3, 7], // erste Zeile jedes Akts
@@ -127,7 +127,7 @@ G.REISE_REGELN = X => {
   }
   const mehr = (l, n) => { const o = { ...l }, k = Object.keys(o).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].big).sort((a, b) => o[b] - o[a])[0]; o[k] += n; return o; };
   return {
-    an, knoten, neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
+    an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
     haelt: () => { const R = S.reise; if (!an() || !R.retter) return false; R.retter = 0; S.castle = 20; S.gateT = 4; return true; },
     komposition(l) { const k = knoten(), f = S.reise.finster; if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
     gegner(e) { const k = knoten(), f = S.reise.finster; let hp = f > 0 ? 1.1 : 1, dmg = f > 3 ? 1.1 : 1; if (k.art === 'elite') { hp *= Z.ELITE.HP; dmg *= Z.ELITE.DMG; } e.maxHp = e.hp *= hp; e.dmg *= dmg; if (G.isNight(k.std + 1)) e.spd *= Z.NACHT.SPD; },
@@ -142,6 +142,11 @@ G.REISE_REGELN = X => {
       const vorher = X.voll(); p.baum = Object.keys(G.BAUM).filter(k => ids.includes(k)); p.lehr = G.CLASS_KEYS.filter(k => Z.START.includes(k) || lehr.includes(k)); R.finster = M.max(R.finster, finster);
       S.gold += (selbst('k1') ? 3 : 0) + (selbst('k4') ? 3 : 0); if (selbst('k2')) S.freeRolls += 2; if (selbst('b5')) R.retter = 1; if (selbst('i5')) R.schleich = 1;
       X.wall(); S.castle += X.voll() - vorher; if (selbst('k5')) S.shop.push(pick(X.classPool())); return { ok: 1 };
+    },
+    // Lehrbriefe mitten im Run: Klassen lernen, damit eine Fusion sofort geht. Den Ruhm zieht die Oberfläche ab (chronik.js)
+    brief(ks) {
+      const p = S.players[S.cur]; if (!S.reise || !p.lehr || S.phase !== 'prep' || !Array.isArray(ks) || !ks.length || !ks.every(k => G.CLASS_KEYS.includes(k) && !p.lehr.includes(k))) return { err: 'Diesen Lehrbrief gibt es gerade nicht.' };
+      p.lehr = G.CLASS_KEYS.filter(k => p.lehr.includes(k) || ks.includes(k)); return { ok: 1 };
     },
     laden(d) { const r = d.reise, K = r && Array.isArray(r.akte) && r.akte.length === 3 && r.akte.every(a => a && G.HEERE[a.heer]) && G.reiseKarte(S.trail); S.reise = K && K.liste[r.pos] ? r : null; },
     // Neuer Akt: Jeder Trupp nimmt den nächsten freien Platz auf seiner Seite, sonst geht er in die Reserve, sonst gibt es sein Gold

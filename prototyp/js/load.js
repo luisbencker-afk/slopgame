@@ -1,9 +1,10 @@
-// Ladebild: bei jedem Start eines von drei gemalten Motiven (assets/ui/lade-*.jpg, Skript: werkzeug/ladebild) mit einer kurzen Sage, Titel und schmalem Balken.
+// Ladebild: bei jedem Start eines von vier gemalten Motiven (assets/ui/lade-*.jpg, Skript: werkzeug/ladebild) mit einer kurzen Sage, Titel und schmalem Balken.
 // Läuft vor allen anderen Skripten und braucht keins davon. LOADVIEW.set(0..1), LOADVIEW.done()
 (() => {
   const el = document.getElementById('load'); if (!el) return;
   const img = el.querySelector('img'), bar = el.querySelector('.load-bar i'), text = el.querySelector('p'); let top = 0, got = 0;
   const SAGEN = [
+    ['burg', 'Die Nacht der Feuer', 'Dreimal brannte die Burg, und dreimal stand am Morgen noch einer auf der Mauer.'],
     ['hirsch', 'Der Hirschkönig', 'Als der letzte Baum des alten Waldes fiel, stand er auf. Seither zählt er die Schläge der Äxte.'],
     ['ahne', 'Die Ahnen', 'Wer die Burg im Leben hielt, hält sie auch im Tod. Nachts hört man ihre Schwerter auf dem Stein.'],
     ['wolf', 'Die Graue Mutter', 'Man nahm ihr sieben Junge. Sie kam mit siebenhundert zurück.'],

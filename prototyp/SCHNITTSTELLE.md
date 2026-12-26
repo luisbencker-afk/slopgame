@@ -44,11 +44,21 @@ shot(x,z,tgt,x2,z2,dur,color,arc) · bolt(x,z,x2,z2) · slash(x,z,x2,z2) · thru
 - `V.portrait(key, px)` → dataURL der Figur (gecacht), für Karten in der Bedienung
 - `V.schwenk(dx,dy)` (Mausrad gedrückt) dreht und kippt bei festem Abstand, `V.schieb(dx,dy)` (rechte Maustaste) verschiebt nur, `V.orbit(dx,dy)` (zwei Finger) wählt nah dran und auf schmalen Bildschirmen das Verschieben, sonst das Drehen; `V.zoom(factor)`. Alles begrenzt, im Solo und im Koop gleich; `V.setInsets({top,right,bottom,left})`: Pixel, die die Bedienung verdeckt, damit das Feld im freien Bereich liegt
 
+## UI-Baukasten (js/ui-baukasten.js: `G.UI`, style-baukasten.css)
+Alle Fenster und Leisten bestehen aus denselben Bausteinen. Neue Fenster holen sie mit `const { h, btn, dialog } = G.UI` und bringen nur Anordnung und Inhalt mit, keine eigenen Knöpfe, Rahmen oder Regler. Der Baukasten kennt weder Spielstand noch Ablauf.
+- Elemente: `h(tag, props, ...kinder)`, `icon(name)` (Pfade in `ICONS`), `face(schlüssel, px)` (Porträt, Quelle setzt ui.js in `G.UI.bild`), `wappen(schlüssel)`, `grund(schlüssel)` (Bildgrund in Fahnenfarben), `num`, `dec`.
+- Bedienen: `btn(text, fn, klasse)` mit `main`, `warn`, `x`; `sureBtn` (zweimal tippen); `segment(name, [[wert, text]], jetzt, fn)` für die Auswahl aus wenigen; `regler(name, start, fn, { min, max, step })` und `schalter(name, an, fn)`, beide mit `.stelle(wert)` von außen. Eingabefelder sind gewöhnliche `h('input')` in `.field`.
+- Anzeigen: `wert(symbol, klasse, props, ...kinder)` (Schild der Kopfzeile, mit `onclick` ein Knopf), `toast(text, 'bad' | 'boo', oben)`; im Spiel `say` aus ui.js nehmen, das kennt die richtige Höhe.
+- Fenster: `dialog(id, inhalt, { lock, onclose, label })`, `dhead(titel, id)`, `shut()`, `modal()`. In ui.js bricht das dortige `dialog` zusätzlich ein laufendes Ziehen ab.
+- Nur Klassen: `.toggle` (Schaltkarte), `.stackable` und `.mix` (Zählkarten), `.offer` und `.slot` (Karten), `.fus` (Zeile), `.bar`, `.stack`, `.opt` (Einstellungszeile), `#tip` und `#info` (Tooltips).
+- Farben, Rahmen und Flächen stehen als Variablen in `:root` von style-baukasten.css. Die Datei lädt vor style.css; dort steht nur, was eine einzelne Ansicht betrifft.
+- Scrollbars sind überall gleich. `scrollbar-width` und `scrollbar-color` nirgends setzen, sonst zeigt Chrome wieder die graue Leiste.
+
 ## Bedienung (js/ui.js)
 Startet alles, besitzt die Schleife (requestAnimationFrame, fester Sim-Schritt, Tempo Pause/1×/2×/4×) und alle Eingaben.
 
-Gestaltung (`style.css`, Farben und Flächen als Variablen am Anfang der Datei):
-- Fantasy wie in großen Rollenspielen: geschmiedete Rahmen, Eichenbohlen, Pergament, roter Lack. Kein flacher Look, keine Leuchtränder. Abschnitt „Werkstoffe“ in `style.css` bestimmt das Material, der Teil davor die Anordnung.
+Gestaltung (Bausteine und Variablen in `style-baukasten.css`, Ansichten in `style.css`):
+- Fantasy wie in großen Rollenspielen: geschmiedete Rahmen, Eichenbohlen, Pergament, roter Lack. Kein flacher Look, keine Leuchtränder. `style-baukasten.css` bestimmt das Material, `style.css` die Anordnung.
 - Rahmen, Münzen, Holz und Lack in `assets/ui/*.webp` sind gerendertes Relief aus `werkzeug/schmiede.py` (Python mit numpy, scipy, pillow; Holz und Putz aus den Poly-Haven-Texturen). Würfel, Horn und die Gegenstände der Werte (`w-*.webp`) sind eigene 3D-Bilder aus `werkzeug/werte.html`.
 - Gold = Auswahl, Fusion. Roter Lack = Hauptknopf. Grüne Edelsteine = passt zusammen. Eisen = leer oder zu teuer. Rot = Gefahr oder zu teuer. Weißer Ring = Tastaturfokus.
 - Kleinste Schrift 14px, Kontrast mindestens 4,5:1.
@@ -58,12 +68,12 @@ Gestaltung (`style.css`, Farben und Flächen als Variablen am Anfang der Datei):
 
 ## 3D-Modelle (aufgeteilt, gemeinsamer Stil)
 Alle Modelle benutzen ausschließlich js/kit.js (`G.K`): Palette, Materialien, Grundformen, Körperbau, Haltung. Stilregeln stehen oben in kit.js.
-Ladereihenfolge: three.js, data.js, sim.js, kit.js, models-units.js, models-foes.js, models-world.js, view.js, ui.js.
+Ladereihenfolge: three.js, data.js, sim.js, kit.js, figures.js, geraet.js, models-world.js, figures-glb.js, crowd.js, view.js, ui.js.
 
 | Datei | liefert |
 |---|---|
-| js/models-units.js | `G.M.unit(key, lvl)` für alle 11 Klassen und 55 Fusionen |
-| js/models-foes.js | `G.M.enemy(key)` und `G.M.ally(kind)` |
+| js/figures-glb.js | `G.M.unit(key, lvl)`, `G.M.mann(key)`, `G.M.enemy(key)`, `G.M.ally(kind)`: alle Figuren aus `assets/figuren` |
+| js/geraet.js | `G.M.ding(art)`: Knochenwall (`wall`) und Setzschild (`pavese`), dazu die Teile der Fallen in `G.F.gear` |
 | js/models-world.js | `G.M.world()` → `{group, sun, update(t, {crows, sway}), setGrid(bool)}`: Gelände, Wald, Bach, Felsen, Burg, Dorf, Licht, Nebelwerte in `fog`, Raster |
 | js/view.js | Kamera, Figuren verwalten, Balken, Zustände, Effekte, Auswahl, Porträts. Baut selbst KEINE Modelle |
 
@@ -160,7 +170,7 @@ Ziel: Manor-Lords-Stimmung, spätes Herbstlicht. Nichts darf mehr nach harten Dr
 - `js/world-nature.js` = `G.buildNature(ctx)` (Natur-Agent): Bäume, Büsche, Gras, Laub, Totholz, Schilf, Blumen.
 - `js/world-buildings.js` = `G.buildBuildings(ctx)` (Bauten-Agent): Burg, Mauern, Tor, Palas, Kapelle, Dorf, Brücke, Zäune, Karren, Bildstock, Fackelhalter.
 - `ctx = { K, SURF, P, OX, OZ, rng, ground(x,z), pathDist(x,z), laneDist(x,z), slope(x,z), group, TIME, sun }`, Koordinaten wie im heutigen models-world.js. Rückgabe `{ group, update(time, dt, o), ...Lagepunkte }`; Bauten liefern die Werte für `G.WORLD_SPOTS` und die Fackel- und Fensterlichter, Lage und Maße von Tor, Wehrgang und Häusern bleiben gleich.
-- Ladereihenfolge: ..., kit, surfaces, models-units, models-foes, world-nature, world-buildings, models-world, life, ...
+- Ladereihenfolge: ..., kit, surfaces, figures, geraet, world-nature, world-buildings, models-world, life, ...
 
 **Rahmen**
 - Spielbarkeit zuerst: Trupps und Balken heben sich klar vom Boden ab, Boden im Spielfeld ruhiger als am Rand. Bebaubarkeit und Höhen aus terrain.js bleiben unverändert, sichtbarer Boden höchstens 0.08 daneben.
@@ -257,7 +267,6 @@ Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) 
 | Datei | Inhalt | geladen |
 |---|---|---|
 | `js/acts-neu.js` | Verhalten, Fallen, Zustände: `G.ACTS_NEU(X)` → `{ acts, step, die }` | vor `sim.js` |
-| `js/models-neu.js` | Ausrüstung und Figuren: `G.M_NEU(helfer)` → `{ W, CL, FU }` | nach `figures.js`, vor `models-units.js` |
 | `js/effects-neu.js` | Effekte: `G.FX_NEU(X)`, Fallen auf dem Feld: `G.createTraps({ scene })` → `{ group, update(liste, dt, T), warm(), clear() }` | vor `effects.js` |
 | `js/tips-neu.js` | Texte für die Tooltips, ergänzt `G.TIPS` | nach `tips.js` |
 
@@ -271,7 +280,7 @@ Fallensteller (`falle`), Rattenfänger (`floete`) und Laternenträger (`licht`) 
 
 ## Ladebild und Auswahl
 - `js/load.js` läuft vor allen anderen Skripten: `LOADVIEW.set(0..1)`, `LOADVIEW.done()`. Das Bild ist eine Aufnahme aus dem Spiel (`assets/ui/burg-nacht.jpg`), bewegt wird nur `transform` und `opacity`.
-- Die Ahnen (`ghostCard` in `js/ui.js`) stehen als Geister über dem sichtbaren Schlachtfeld, `BODY` nennt ihre Figur; solange sie da sind, trägt `body` die Klasse `haunted`. Beute und Handel nutzen die Karte `boonCard` mit einer Figur aus `V.portrait`. Welche Figur zu welcher Beute gehört, steht in `BRINGS`. Neue Einträge dort ergänzen, sonst erscheint nur ein Symbol.
+- Solange die Ahnen da sind, trägt `body` die Klasse `haunted`. Segen, Beute und Handel nutzen die Karte `boonCard` mit einer Figur aus `V.portrait`. Welche Figur zu welcher Beute gehört, steht in `BRINGS`. Neue Einträge dort ergänzen, sonst erscheint nur ein Symbol.
 
 ## Online-Koop (server/, js/netz.js, js/netz-regeln.js, js/math.js)
 Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext je Raum) und ordnet alle Aktionen. Übertragen werden nur Aktionen, jeder Rechner simuliert die Kämpfe selbst. Das klappt nur, wenn die Logik überall bis aufs letzte Bit gleich rechnet. **Regeln für alle, die `sim.js`, `acts-neu.js`, `terrain*.js` oder `data.js` ändern:**
@@ -287,7 +296,8 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 **Ablauf:** Welle startet, wenn alle Anwesenden bereit sind. Über Boni entscheidet die Mehrheit, bei Gleichstand die frühere Stimme. Tempo und Pause gelten für alle. Fällt jemand aus, dürfen die anderen dessen Seite steuern, bis der Platz wieder besetzt ist. Ahnen gibt es online noch nicht.
 
 ## Fertige Modelle (GLB aus Unreal, Blender …)
-- `js/figures-glb.js` ersetzt Figuren durch Modelle aus `assets/figuren/liste.json`. Namen, Felder und Export: `assets/figuren/LIESMICH.md`. Fehlt ein Modell oder ist es kaputt, bleibt die gebaute Figur.
+- `js/figures-glb.js` liefert alle Klassen, Fusionen, Gegner und Helfer aus `assets/figuren/liste.json`. Namen, Felder und Export: `assets/figuren/LIESMICH.md`. Gebaute Figuren gibt es nicht mehr. Solange ein Modell lädt, steht ein schon geladenes für es ein (Klasse der Fusion, sonst Wache oder Plünderer); scheitert ein Modell, folgt nach 10 Sekunden der nächste Versuch. Über `file://` gibt es keine Figuren, das Spiel sagt es (`G.GLB.fehler`).
+- Wer eine Klasse, Fusion oder einen Gegner ergänzt, liefert das Modell gleich mit. `test/figuren.html` lädt alle und meldet Fehlendes.
 - Trupps bekommen eine verkleinerte Fassung (`G.K.simplify` in `kit.js`, Haken `userData.glb` in `template()` von `crowd.js`).
 
 ## Online: Rechnung und Tempo (gilt vor älteren Angaben oben)
@@ -298,14 +308,16 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 - Außer in `ultra` wird die Schattenkarte nur bei Änderungen neu gerechnet; bewegte Figuren werfen dort keinen Kartenschatten. Die gefundene Stufe merkt sich der Browser (`ahnenwacht.stufe`), die Auflösung passt sich laufend an.
 
 ## Köpfe und Hände
-`F.human(o)` ruft für jeden Menschen `F.gesicht(head, c)`, `F.haar(head, c)` und `F.hand(hand, side, c)` auf. `c.look` = `F.LOOK` (Vorgaben) + `o.look`; `head.userData.look` ist dasselbe Objekt, damit auch Kopfbedeckungen es lesen können. `F.lookOf(key)` liefert die Eigenheiten je Klasse, Fusion oder Ahne.
+Nur noch für die Burgleute im Hof (`js/life.js`).
+
+`F.human(o)` ruft für jeden Menschen `F.gesicht(head, c)`, `F.haar(head, c)` und `F.hand(hand, side, c)` auf. `c.look` = `F.LOOK` (Vorgaben) + `o.look`; `head.userData.look` ist dasselbe Objekt, damit auch Kopfbedeckungen es lesen können.
 
 | Datei | Inhalt |
 |---|---|
 | `js/figures-gesicht.js` | Schädel, Hals, Ohren, Augen, Lider, Nase, Mund, Falten, Narben. `F.punkt(look, x, y)` → `[x, y, z, nx, ny, nz]` auf der Haut vorn (z > 0), für alles, was auf dem Gesicht liegt |
 | `js/figures-haar.js` | Haupthaar, Brauen, Bärte |
 | `js/figures-hand.js` | Hände und Griffe |
-| `js/figures-looks.js` | `F.LOOK`, `F.looks` (reine Daten) |
+| `js/figures-looks.js` | `F.LOOK` (Vorgaben) |
 
 - Kopf örtlich: Blick +z, x nach links der Figur. Schädelmitte `[0, .08, .005]`, halbe Maße `.0625 × .085 × .0725`. Marken beim Standardkopf: Augen `±.024, .083`, Brauen `y .101`, Nasenspitze `0, .058, .088`, Mund `y .03`, Kinn `y -.004`, Ohren `±.063, .075, -.002`. Formwerte verschieben Marken höchstens um .008, sonst passen Helme nicht.
 - Hand örtlich: Gelenk in der Faustmitte, Unterarm kommt von +y, Griffachse der Waffe legt `hold` fest.
@@ -317,15 +329,17 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
   `haar: { form, farbe }` form: `glatze kranz kurz zottel lang zopf geflochten strubbel tonsur dutt knoten` · `bart: { form, farbe }` form: `keiner stoppel schnauz voll lang geflochten gabel ziegen backen` · `asym` 0..1
   `griff` wird von `js/figures-hand.js` gelesen: `{ R, L }` je `faust stab dolch zeige offen flach floete spann`
 - Stufen: `F.fine` false = Schatten und schwache Rechner; `F.mq < 1` = Mannschaft; `F.rich()` = Hauptleute, Porträts, Ahnen. Rahmen je Figur in voller Güte: Kopf samt Haar 15.000 Dreiecke, Hand 2.500. Mannschaft: Kopf samt Haar 820, Hand 120. Darunter: Kopf 160, Hand 24.
-- Prüfung: `test/figuren.html` baut alles in jeder Güte und meldet NaN, fehlende Gelenke, gesprengte Rahmen und veränderte Grundformen. Geometrien aus `F.GEO` nie direkt ändern, immer klonen.
+- Geometrien aus `F.GEO` nie direkt ändern, immer klonen.
 - Bilder: `test/koepfe.html` (Nahaufnahmen, Schalter stehen in der Datei).
 
 ## Schadensstufen der Burg (js/world-schaden.js)
 - `G.buildSchaden(T)` wird am Ende von `js/world-buildings.js` gerufen und liefert `schaden` = { schnitt, stoff, material, fertig, folge(S), update(t), setQuality(k), stufe }. `js/models-world.js` reicht es als `world.schaden` weiter.
 - `js/view.js` ruft je Bild `world.schaden.folge(S)`; bei `true` (Stufe hat gewechselt) wird `post.stale` gesetzt. Weder Regeln noch Spielstand kennen die Stufe, sie folgt immer aus `S.castle / S.castleMax`.
-- Schwellen und Namen in `G.SCHADEN`: 0 heil ab 90 %, 1 angeschlagen ab 70 %, 2 beschädigt ab 45 %, 3 schwer beschädigt ab 20 %, 4 fast zerstört darunter. `G.SCHADEN.fest = 0..4` hält eine Stufe zum Prüfen fest, `null` gibt sie frei.
+- Schwellen und Namen in `G.SCHADEN`: 0 heil ab 90 %, 1 angeschlagen ab 70 %, 2 beschädigt ab 45 %, 3 schwer beschädigt ab 20 %, 4 fast zerstört darunter, 5 gefallen bei 0 oder `S.phase === 'lost'`. `G.SCHADEN.fest = 0..5` hält eine Stufe zum Prüfen fest, `null` gibt sie frei.
 - Alle Teile entstehen beim Aufbau, ein Wechsel ändert nur Zeichenbereiche (`setDrawRange`), Sichtbarkeit und Uniforms. `feld(k, x, y, z)` sagt in Metern, wie tief ein Punkt ab Stufe k im Ausbruch liegt; angebrochene Steine schneidet der Baustoff daran mit rauer Kante ab. Wer Turm 0, die Mauer daneben oder das Torhaus umbaut, prüft die Orte in `KERBEN`, `KRATER`, `ZINNEN`, `ECKE`, `LOCH` und `MF` (Rußfahnen).
 - `js/life.js` und `js/life-koop.js` fragen `G.SCHADEN.posten(z)`, wo Wachen auf der Mauer stehen dürfen (`null` = Abschnitt geräumt), und `G.SCHADEN.uTuch`, wie weit die Fahnen auf den Masten abgerissen sind.
+- Stufe 5: Mauer und Torhaus brechen von z 2,3 bis 6,6 bis zum Boden weg, auf allen Seiten der Burg. Die Uhr des Einsturzes ist `world.schaden.zeit` (-99 steht, -.35 bis 3 Einsturz in Sekunden, 99 liegt schon, etwa nach dem Laden oder bei reduzierter Bewegung); solange er läuft, liefert `folge(S)` 2, dann braucht jedes Bild eine neue Landschaft. `warte(s)` verzögert ihn, bis die Kamera da ist, `grund(x, z, seite)` ist der Boden samt Schutt, `liege(seite)` der Platz des Hauptmanns. `G.SCHADEN.offen` = das Tor ist weg, `G.SCHADEN.halt = .5` hält den Einsturz bei dieser Sekunde an.
+- Den Sturz der Hauptleute, Kamera und Beben macht `js/view.js` (Block „Niederlage“). Das Ganze dauert höchstens 3 s ab `'lost'`, das Fenster in `js/ui.js` wartet 3,2 s. Steigt das Burgleben wieder, stellt `aufstehen()` Figuren und Blick zurück. Effekt `{ t: 'truemmer', x, y, z, n }`: Staub und Splitter in Welthöhe y.
 - Testseite `test/burgturm.html`: `?leben=30`, `&nah=1`, `&q=mittel`, `&stunde=3`, `&koop=3&karte=123`; in der Konsole `leben(30)`, `nah()`, `mauer()`, `weit()`, `dauer()`.
 
 ## Gespeicherte Landschaft (js/view.js, Klasse Post)
@@ -413,8 +427,15 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Karte:** `G.reiseKarte(S.trail)` liefert Knoten und Kanten für elf Etappen, immer gleich für denselben Samen. Der Knoten bestimmt Wetter (`w`), Tageszeit (`std`, abfragen über `S.stunde()`, nicht über `S.wave`) und Kopfgeld (`kg`).
 - **Ablauf:** Alles läuft über Phase `bless` und `S.chooseBlessing`, online also über die Abstimmung. `S.offerKind`: `beute`, `anfuehrer`, `karte`, `geister`, `truhe`, `lager`, `ereignis`. Der Händler ist Phase `prep` mit `S.reise.markt`; dort rückt `S.startWave` ohne Kampf weiter.
 - **Akte:** Etappe 1–3, 4–7, 8–11 mit eigenem Ort und Heer. Ist `S.umzug()` wahr, muss die neue Landschaft geladen werden: solo per `goto`, online über `Raum.umzug`. `S.load` sucht jedem Trupp dann den nächsten freien Platz auf seiner Seite.
-- **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist.
+- **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist, `S.fehlt(a, b)` nennt die fehlenden Klassen zweier fertiger Trupps. Die Aktion `brief` lernt sie mitten im Run; bezahlt wird in der Oberfläche über `G.CHRONIK.baum.lehreJetzt`.
 - **Zahlen:** `G.REISE`, `G.BAUM`, `G.FUNDE`, `G.EREIGNISSE`, `G.FINSTER`. **Test:** `test/reise.test.js`, mit `-v` auch Siegquoten.
 
 ## Aufstellung je Klasse (js/crowd.js: `PLATZ`)
 Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` aus. Fusionen stehen wie der Elternteil mit derselben Kampfweise. Reine Darstellung, die Regeln kennen nur die Mitte des Trupps.
+
+## Wegekarte, Fusionsübersicht und Wappen
+
+- `js/karte-bild.js`: `G.KARTENBILD({ W, H, samen, orte, grenzen })` setzt je Akt ein Gemälde aus `assets/karten` untereinander, mit dunklen Übergängen, und liefert eine Bildadresse. `js/ui-reise.js` legt Wege, Stationen und die Tafel darüber.
+- Weiterziehen: `REISE.zieh` lässt die Gruppe auf der Karte wandern, danach folgt sofort das nächste Fenster. `S.umzug()` ist erst wahr, wenn im neuen Akt ein Kampf ansteht. Schrein, Lager, Truhe, Ereignis und Händler laden keine Landschaft.
+- `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach Lehrbriefen und vorhandenen Trupps, `marke(klasse)` zeigt im Laden freie Partner.
+- `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.

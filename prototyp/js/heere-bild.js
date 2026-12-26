@@ -2,9 +2,6 @@
 {
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), CHIP = 0, DUST = 1, GLOW = 2;
 const EIS = 0x9fc8e6, GIFT = 0x8a9a3c, STAUB = 0xc9a878;
-// Ersatz, falls ein fertiges Modell fehlt oder nicht lädt (file://): die gebaute Figur, die am ehesten passt
-const ERSATZ = { frostg: 'wieder', luchs: 'wolf', witwe: 'koenig', leiche: 'wieder', unke: 'wolf', hydra: 'leitwolf', steinw: 'schild', brocken: 'schild', priester: 'schuetz', mauerlos: 'hauptmann' };
-if (G.M && G.M.enemy) { const alt = G.M.enemy; G.M.enemy = (key, v) => alt(ERSATZ[key] || key, v); }
 G.HEERE_BILD = { FARBE: { witwe: EIS, hydra: GIFT, mauerlos: 0xb08a5c }, STIMMUNG: { witwe: [.46, .64, .9], hydra: [.56, .62, .36], mauerlos: [.76, .6, .44] } };
 G.FX_HEERE = X => {
   const { E, C, P, gy, part, burst } = X, R = E.rib;

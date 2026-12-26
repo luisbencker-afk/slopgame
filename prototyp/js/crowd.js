@@ -10,7 +10,7 @@ G.M = G.M || {};
 const K = G.F, Z = K.gear, P = K.PAL, PI = Math.PI, TAU = PI * 2;
 // Größe der Männer: man = einfacher Mann, Hauptmann und Fahnenträger stehen im festen Verhältnis dazu. 1 wäre die alte Größe.
 // Truppweite, Balkenhöhe und Abstände hängen daran; zur Laufzeit änderbar.
-G.CFG_VIEW = Object.assign({ man: .55, captain: .68 / .55, flag: .92 }, G.CFG_VIEW);
+G.CFG_VIEW = Object.assign({ man: .55, captain: .68 / .55, flag: 1.05 }, G.CFG_VIEW);
 const CV = G.CFG_VIEW, MAN = .76, CAPTAIN = .95; // Grundmaße; Einzelfiguren stehen in view.js bei 1.38
 const MAXFALLEN = 500, SPAN = 1.6;    // Breite eines Trupps in Feldern; der Zwischenraum zum Nachbarn ist größer als der Abstand der Glieder
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a);
@@ -24,70 +24,8 @@ const kindOf = k => (G.def(k) || {}).kind;
 G.squadSize = e => { const t = typeOf(e); if (t !== 'unit') return (t === 'ally' ? ALLY[e.kind] : FOE[e.key]) || 1; const l = clamp(e.lvl || 1, 1, 3) - 1, p = G.parts(e.key); return Math.max(p.length > 1 ? 6 : 1, Math.round(p.reduce((a, c) => a + (MEN[c] || MEN.wache)[l], 0) / p.length * (e.riese ? .6 : 1))); }; // Riesen (Kuniberts Schwur): weniger, dafür größere Männer
 const MEN = { wache: [13, 14, 16], speer: [13, 14, 16], bogen: [13, 14, 15], assa: [10, 12, 14], toten: [10, 12, 14], alch: [8, 10, 12], imker: [8, 10, 12], glocke: [5, 6, 7], falle: [9, 11, 13], floete: [8, 10, 12], licht: [7, 8, 9] }; // je Stufe; Fusionen nehmen die Mitte
 
-// ---------- Einfache Männer: gleiche Körper und Farben wie die Hauptleute, aber schlichte Ausrüstung ----------
 const UP = new THREE.Vector3(0, 1, 0), A = K.add;
 const rod = (g, c, a, b, w) => { const p = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(p), m = A(g, 'box', c, [0, 0, 0], [w, d.length(), w]); m.position.copy(p.addScaledVector(d, .5)); m.quaternion.setFromUnitVectors(UP, d.normalize()); };
-// Teil in Körperrichtung bauen und in die Hand legen (Armhaltung herausrechnen)
-const hold = (hand, rest, r, build) => {
-  const g = new THREE.Group(); g.quaternion.setFromEuler(new THREE.Euler(...rest)).invert().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r))); build(g); g.updateMatrix();
-  for (const m of [...g.children]) { m.updateMatrix(); new THREE.Matrix4().multiplyMatrices(g.matrix, m.matrix).decompose(m.position, m.quaternion, m.scale); hand.add(m); }
-};
-// Ausrüstung der einfachen Männer: dieselben Teile wie beim Hauptmann, nur schlichter zusammengestellt
-const flat = (T, c, b, n = 2) => { for (const s of [-1, 1]) Z.tiers(T, s, b, { c, rim: P.ironDark, top: null, s: .78, flare: .7 }); if (n) Z.lames(T, b, { rows: n, len: .17, c, rim: P.bronze, n: 11, r1: .185 }); };
-const arms = {
-  spear: g => Z.spear(g, { top: 1.12, bottom: -.42 }), sword: g => Z.blade(g, .46, .055), shield: (g, c) => Z.at(g, [0, .02, .04], [0, 0, 0], .74, h => Z.shield(h, c, P.ironDark)), round: (g, c) => Z.at(g, [0, .02, .04], [0, 0, 0], .82, h => Z.round(h, c, P.leatherDark)),
-  bow: g => Z.at(g, [0, .032, -.03], [0, 0, 0], .84, h => Z.bow(h)), dagger: g => Z.dagger(g, .28), flask: g => Z.flask(g, [0, .05, .02], .85, P.ember, false), bell: g => Z.bell(g, [0, .02, .02], .16),
-  smoker: g => { A(g, K.lathe([[0, -.03], [.05, -.03], [.052, .08], [.03, .13], [.012, .17], [0, .17]], { seg: 14 }), P.bronze, [0, .02, .05]); }, shovel: g => Z.shovel(g, .5), lantern: g => Z.lantern(g, [0, 0, 0], .85),
-  staff: g => { Z.shaft(g, -.45, .56, .018); Z.bell(g, [0, .72, 0], .13); }, axe: g => Z.axe(g, .4), flail: g => Z.flail(g),
-  haken: g => Z.hakenstab(g, .56), eisen: g => { Z.chain(g, [[0, .02, 0], [0, -.1, .01]], .011, P.ironDark); Z.at(g, [0, -.32, .02], [PI / 2, 0, PI / 2], .85, h => Z.eisen(h, 0)); }, lampe: g => Z.lampe(g, { up: .62, s: 1.5, licht: P.warm }),
-  schelle: g => { A(g, K.lathe([[.1, -.018], [.108, -.016], [.108, .016], [.1, .018]], { seg: 20 }), P.wood, [0, .1, 0], [1, 1, 1], [PI / 2, 0, 0]); A(g, 'cyl', P.bone, [0, .1, 0], [.2, .008, .2], [PI / 2, 0, 0]); for (let i = 0; i < 6; i++) A(g, 'ball', P.bronze, [Math.cos(i * TAU / 6) * .108, .1 + Math.sin(i * TAU / 6) * .108, 0], [.03, .03, .034]); }, kerzen: g => { Z.shaft(g, -.3, .3, .015); A(g, K.tube([[-.1, .36, 0], [-.07, .3, 0], [0, .29, 0], [.07, .3, 0], [.1, .36, 0]], .009, { seg: 6 }), P.ironDark); for (const x of [-.1, 0, .1]) Z.kerze(g, [x, x ? .35 : .3, 0], 1.1, .08); },
-  fork: g => { Z.shaft(g, -.4, .64, .017); A(g, K.tube([[-.07, .88, 0], [-.066, .7, 0], [0, .64, 0], [.066, .7, 0], [.07, .88, 0]], [.004, .011, .013, .011, .004], { seg: 7 }), P.iron); A(g, K.tube([[0, .62, 0], [0, .9, 0]], [.012, .003], { seg: 6 }), P.iron); },
-};
-const H = Z.hats, Bu = 1.08;
-const SOLDIER = {
-  wache:  { style: 'swing', body: 'mail', bulk: 1.16, hat: h => H.kettle(h), R: ['sword', [-.55, 0, -.25], [.45, 0, 0]], L: ['shield', [-.9, 0, .35], [0, .35, 0]], wear: (T, c, b) => { flat(T, P.iron, b); Z.tabard(T, c, b, .25, .17); }, rare: { beard: 0x6b5138, hat: h => { H.nasal(h); }, L: ['round', [-.9, 0, .35], [0, .35, 0]] } },
-  bogen:  { style: 'shoot', body: 'gambeson', hat: (h, c) => H.hood(h, c), R: [null, [-1.35, 0, .7]], L: ['bow', [-1.42, 0, -.12], [0, 0, -.12]], wear: (T, c, b) => { Z.strap(T, 1, b); Z.at(T, [-.08, .2, -.17], [.12, 0, .38], .9, g => Z.quiver(g, c, 4)); Z.tiers(T, 1, b, { c: P.leather, rim: P.bronze, top: null, s: .75 }); }, rare: { hat: (h, c) => H.cap(h, c), beard: 0x8a6a44 } },
-  assa:   { style: 'swing', dark: .5, hunch: .2, hat: (h, c) => H.hood(h, c), R: ['dagger', [-.95, 0, -.3], [.95, 0, .25]], L: ['dagger', [-.7, 0, .4], [1.2, 0, -.25]], wear: (T, c, b) => { Z.cape(T, c, .46, .42, b); Z.strap(T, -1, b); Z.strips(T, b, .24, { n: 9, c: P.ironDark, c2: c }); Z.tiers(T, 1, b, { c: P.ironDark, rim: P.iron, top: null, s: .75 }); }, rare: { hat: (h, c) => H.hood(h, c, false) } },
-  speer:  { style: 'thrust', body: 'mail', hat: h => { H.nasal(h); }, R: ['spear', [-.75, 0, -.1], [.32, 0, 0]], L: [null, [-.95, 0, -.55]], wear: (T, c, b) => { flat(T, P.bronze, b, 3); Z.tabard(T, c, b, .22, .15); }, rare: { beard: 0x5b3a26, hat: (h, c) => { H.nasal(h); Z.plume(h, c, { y: .25, s: .8, n: 5 }); } } },
-  alch:   { style: 'throw', body: 'gambeson', hat: h => H.goggles(h), R: ['flask', [-1.35, 0, -.35], [0, 0, 0]], wear: (T, c, b) => { Z.tabard(T, P.leather, b, .26, .22); for (const x of [-.09, 0, .09]) Z.flask(T, [x, 0, .15], .4, x ? P.poison : P.ember, false); }, rare: { back: T => { Z.at(T, [0, .2, -.2], [0, 0, 0], 1, g => { for (const y of [-.13, .13]) A(g, K.lathe([[.115, y - .02], [.125, y], [.115, y + .02]], { seg: 14 }), P.ironDark); A(g, K.loft([[-.2, .09, .09], [-.1, .118, .118], [.1, .118, .118], [.2, .09, .09]], { seg: 14, sub: 2 }), P.woodDark); }); } } },
-  glocke: { style: 'ring', robe: 1, hat: (h, c) => H.hood(h, c), R: ['staff', [-.85, 0, -.16], [.05, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .42, b); Z.tabard(T, P.leatherDark, b, .3, .12); Z.bell(T, [0, .13, .16], .08); }, rare: { hat: h => H.tonsure(h), R: ['bell', [-1.3, 0, -.3], [0, 0, 0]] } },
-  imker:  { style: 'throw', robe: 1, hat: h => H.straw(h), beard: 0x9a8560, R: ['fork', [-.8, 0, -.16], [.1, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.strap(T, 1, b); }, rare: { beard: null, hat: h => H.wicker(h), R: ['smoker', [-1.1, 0, -.2], [0, 0, 0]] } },
-  toten:  { style: 'swing', hunch: .1, robe: 1, hat: h => H.broad(h), beard: 0x77746c, R: ['shovel', [-.8, 0, -.18], [.22, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.skull(T, [0, .03, .15], .7); }, rare: { L: ['lantern', [-1, 0, .3], [0, 0, 0]], hat: (h, c) => H.hood(h, c) } },
-  falle:  { style: 'set', body: 'gambeson', hat: h => H.fell(h), beard: 0x5a4632, R: ['haken', [-.8, 0, -.18], [.08, 0, 0]], L: ['eisen', [-.5, 0, .35], [0, .5, 0]], wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.strap(T, 1, b); Z.rolle(T, [.1, .1, -.18], .9, [0, .2, .2]); }, rare: { beard: null, hat: (h, c) => H.hood(h, c), wear: (T, c, b) => { Z.tabard(T, c, b, .22, .17); Z.fur(T, 0x5a4632, b, .9); Z.at(T, [0, .2, -.18], [PI / 2, 0, .3], .9, g => Z.eisen(g, 1)); } } },
-  floete: { style: 'flute', hat: (h, c) => H.feder(h, c), rest: { armR: [-1.5, 0, .5], armL: [-1.42, 0, -.56] }, kopf: h => Z.spiel(h), wear: (T, c, b) => { Z.mantle(T, c, .4, b); Z.tabard(T, 0x9a7a34, b, .24, .18); Z.ratte(T, [.17 * b, .37, -.01], .85, .5); }, rare: { kopf: null, rest: null, style: 'ring', hat: (h, c) => H.cap(h, c), R: ['schelle', [-1.3, 0, -.25], [0, 0, 0]], beard: 0x6b5138 } },
-  licht:  { style: 'lift', robe: 1, hat: (h, c) => H.hood(h, c), R: ['lampe', [-1.0, 0, -.22], [.03, 0, 0]], wear: (T, c, b) => { Z.mantle(T, c, .42, b); Z.strap(T, -1, b); Z.lantern(T, [.13, -.01, .15], .7, P.warm); }, rare: { L: ['lantern', [-1.1, 0, .3], [0, 0, 0]], R: ['kerzen', [-1.0, 0, -.3], [0, 0, 0]], beard: 0x9a948a } },
-};
-// Kleidung: Wolle, Leinen und Leder in eigenen Tönen; die Klassenfarbe sitzt nur als Akzent auf Wappenrock, Hut und Schild
-const WEAR = {
-  wache:  { coat: 0x7b776b, acc: 0x55708f, sleeves: 0x8b8776, legs: 0x4a4238 },
-  bogen:  { coat: 0x6e5a3e, acc: 0x587a3e, sleeves: 0x9a8c6c, legs: 0x4b4334 },
-  assa:   { coat: 0x57505f, acc: 0x7a5f8c, sleeves: 0x6d6570, legs: 0x3c3840 },
-  speer:  { coat: 0x9a8a6c, acc: 0xa04a30, sleeves: 0xa89a7c, legs: 0x56432f },
-  alch:   { coat: 0x6a3a28, acc: 0x9c4526, sleeves: 0x4c3a2e, legs: 0x3d3028 },
-  glocke: { coat: 0x8f8878, acc: 0xc2b594, sleeves: 0x7a7365, legs: 0x4f4a42 },
-  imker:  { coat: 0xa39668, acc: 0xb8a35c, sleeves: 0xb5ab8e, legs: 0x6a5a3e },
-  toten:  { coat: 0x565a52, acc: 0x7d917e, sleeves: 0x6b6d64, legs: 0x3f3b34 },
-  falle:  { coat: 0x6b5a42, acc: 0x3f7a72, sleeves: 0x7d6f56, legs: 0x463c2f },
-  floete: { coat: 0x8a6d3c, acc: 0x9a3348, sleeves: 0x8f7f5e, legs: 0x5c2f38 },
-  licht:  { coat: 0x5d6680, acc: 0x40609c, sleeves: 0x737a8c, legs: 0x3c4150 },
-};
-for (const c in WEAR) for (const k in WEAR[c]) WEAR[c][k] = K.tint(WEAR[c][k], k === 'acc' ? .22 : k === 'legs' ? .2 : .25); // view.js hellt Figuren auf, deshalb hier dunkler
-// Gesichter der einfachen Männer: je Fassung drei Köpfe aus denselben Netzen (kantig, hager, rund), daraus mischt der Vertexshader für jeden Mann einen eigenen; Haut, Haarfarbe und Bartlänge kommen je Mann dazu
-const KOPF = [
-  { alter: .5, breite: .45, lang: 0, kiefer: .9, kinn: .5, wangen: -.2, jochbein: .5, stirn: .8, ohren: .1, nase: { lang: .1, breit: .6, hoecker: .6, spitz: -.3, krumm: .5 }, augen: { gross: -.1, abstand: 0, schraeg: .1, offen: .65 }, mund: { breit: .2, voll: -.2, winkel: -.5, offen: 0 }, brauen: { dick: .6, hoehe: -.3, zorn: .5 }, asym: .5 },
-  { breite: -.7, lang: .9, kiefer: -.4, kinn: .7, wangen: -1, jochbein: 1, stirn: .2, ohren: .5, nase: { lang: .9, breit: -.5, hoecker: 1, spitz: .7, krumm: -.5 }, augen: { gross: 0, abstand: -.4, schraeg: -.4 }, mund: { breit: -.3, voll: -.7, winkel: -.7 }, brauen: { zorn: .1 } },
-  { breite: .8, lang: -.7, kiefer: .2, kinn: -.8, wangen: 1, jochbein: -.2, stirn: -.3, ohren: .7, nase: { lang: -.6, breit: .9, hoecker: -.4, spitz: -.9, krumm: .2 }, augen: { gross: .4, abstand: .4, schraeg: .1 }, mund: { breit: .6, voll: .5, winkel: .2 }, brauen: { zorn: -.2 } },
-], HAAR = 0x6b5138; // Haarfarbe der Vorlage, der Mann bekommt seine eigene
-// Haupthaar nur, wo der Hut es zeigt; Bart je Fassung [sonst, selten]
-const TRACHT = { wache: ['glatze', 'voll', 'gabel'], bogen: ['kurz', 'schnauz', 'voll'], assa: ['glatze', 'stoppel', 'ziegen'], speer: ['glatze', 'voll', 'geflochten'], alch: ['glatze', 'ziegen', 'voll'], glocke: ['kranz', 'voll', 'backen'], imker: ['zottel', 'lang', 'voll'], toten: ['lang', 'backen', 'voll'], falle: ['zottel', 'voll', 'gabel'], floete: ['zottel', 'schnauz', 'ziegen'], licht: ['kurz', 'voll', 'lang'] };
-const soldier = (cls, rare) => {
-  const d = rare ? { ...SOLDIER[cls], ...SOLDIER[cls].rare } : SOLDIER[cls], w = WEAR[cls], b = d.bulk || Bu, tr = TRACHT[cls], look = [0, 1, 2].map(i => K.mischen(K.mischen(K.mischen(K.LOOK, KOPF[0]), i ? KOPF[i] : {}), { haar: { form: tr[0], farbe: HAAR }, bart: { form: tr[rare ? 2 : 1], farbe: HAAR }, schmutz: .35, roete: .35 })), griff = {}; for (const s of ['R', 'L']) if (d[s]) griff[s] = d[s][0] ? K.griff(s, d[s][1], d[s][2]) : 'offen'; else if (!d.rest) griff[s] = 'offen'; const sz = d.style === 'shoot' && K.schuetze(b, .84); if (sz) Object.assign(griff, sz.griff);
-  const c = { skin: P.skin, face: true, griff, hair: HAAR, look: look[0], coat: w.coat, sleeves: d.body === 'mail' ? null : w.sleeves, trousers: w.legs, belt: P.leatherDark, bulk: b, hunch: d.hunch || 0, headSize: 1.1, body: d.body || 'coat', beard: HAAR, wrap: cls === 'bogen' || cls === 'speer' ? w.sleeves : false }, o = K.antlitz(K.human(c), c, [look[1], look[2]]), r = K.rig(o);
-  d.hat(r.head, w.acc); if (d.robe) Z.robe(r.torso, w.coat, .26, .38, b); d.wear(r.torso, w.acc, b); if (d.back) d.back(r.torso);
-  const rest = {}; for (const s of ['R', 'L']) { const g = d[s]; if (!g) { rest['arm' + s] = [-.3, 0, s === 'L' ? .15 : -.12]; continue; } rest['arm' + s] = g[1]; if (g[0]) hold(r['hand' + s], g[1], g[2], h => arms[g[0]](h, w.acc)); }
-  if (d.rest) Object.assign(rest, d.rest); if (sz) Object.assign(rest, sz.rest); if (d.kopf) d.kopf(r.head);
-  o.userData.rest = rest; K.bake(K.fine ? o : K.thin(o)); o.userData = { rig: K.rig(o), rest, style: d.style, height: 1.1 }; if (sz) o.userData.animate = K.sehne(sz.reach); return o;
-};
 
 // ---------- Vorlage: ein Netz, Gelenknummer je Ecke, Haltungstextur ----------
 const IDLE = 0, NI = 4, WALK = 4, NW = 8, HIT = 12, NH = 8, LIE = 20, ROWS = 21, GAIT = { wolf: TAU / 11 };
@@ -153,7 +91,7 @@ const GUTE = .7, mid = f => K.mid(f, .34); // Güte der Hauptleute und der Manns
 const pick = {
   captain: (key, lvl) => { const id = 'unit:' + key + ':' + lvl, Q = G.GLB && G.GLB.geladen; if (lvl > 1 && !temps[id] && Q && Q['unit:' + key] && !Q[id] && !Q['unit:' + key + ':1']) return temps[id] = pick.captain(key, 1); return pick.eigen(key, lvl); }, // fertiges Modell ohne eigene Stufen: eine Vorlage genügt
   eigen: (key, lvl) => pair('unit:' + key + ':' + lvl, 'unit:' + key, () => G.M.unit(key, lvl), f => K.mid(f, GUTE)),
-  man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => G.GLB && (G.GLB.figur('man:' + cls) || G.GLB.figur('unit:' + cls)) || soldier(cls, rare), mid),
+  man: (cls, rare) => pair('man:' + cls + (rare ? ':r' : ''), 'man:' + cls, () => G.M.mann(cls), mid),
   ally: kind => pair('ally:' + kind, 'ally:' + kind, () => G.M.ally(kind), mid),
   mob: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('mob:' + key + ':' + v, 'mob:' + key, () => G.M.enemy(key, v), mid); },
   foe: (key, v) => { v = key === 'pluen' ? v % 2 : 0; return pair('foe:' + key + ':' + v, 'foe:' + key, () => G.M.enemy(key, v), f => K.mid(f, .8)); },
@@ -191,11 +129,31 @@ function form(role, n) {
   return forms[id] = l;
 }
 G.aufstellung = (key, lvl) => { const n = G.squadSize({ key, lvl }); return form(roleOf(key, n), n); };
-// Feldzeichen: oben Klassenfarbe, unten Zweitfarbe; bei Fusionen je eine Hälfte pro Klasse. Kräftiger als die Kleidung, weil sie aus der Ferne trennen müssen.
-// Alchemist (Glut) und Imker (Honig mit Schwarz) tragen fast dieselbe Kleidung und bekommen deshalb eigene Farben
-const FLAG = {}; for (const c of G.CLASS_KEYS) { const k = new THREE.Color(G.CLASSES[c].color); FLAG[c] = [k.clone().multiplyScalar(1.35).getHex(), k.clone().multiplyScalar(.8).getHex()]; }
-Object.assign(FLAG, { alch: [0xc4552a, P.leatherDark], imker: [0xe0b040, P.black], glocke: [P.linen, P.bronze], assa: [0x6d5a86, P.black], toten: [P.bone, 0x4a5a50], falle: [0x3f9a8c, P.leatherDark], floete: [0xc03a58, 0xd0a040], licht: [0x5078d0, 0xffdc90] });
-for (const k in FLAG) FLAG[k] = FLAG[k].map(h => K.lin(h));
+// Feldzeichen: Farben und Sinnbild aus G.WAPPEN (wappen.js), je Trupptyp ein fertiges Fahnenbild in einem gemeinsamen Atlas.
+// Einfache Klasse: ein großes Sinnbild, unten ein Streifen Zweitfarbe. Fusion: obere Hälfte a, untere b. Die Bilder entstehen einmal für alle Spiele
+const FW = .72, FH = .62, SPALTEN = 12, ZEILEN = 6, FB = 2048, FZ = FB / SPALTEN, FY = 1024 / ZEILEN, feldNr = {}; let fahnen = null, stift = null; // FW × FH: Tuch in Fahnenmaß; FZ × FY: ein Bild im Atlas
+const hellig = h => { const c = new THREE.Color(h); return c.r * .3 + c.g * .59 + c.b * .11; };
+function sinnbild(x, w, mx, my, g) { // Mitte und Größe in Fahnenmaß; Rand hell um dunkle, dunkel um helle Zeichen
+  const p = new Path2D(w.pfad), l = w.linie && new Path2D(w.linie); x.save(); x.translate(mx, my); x.scale(g / 24, g / 24); x.translate(-12, -12); x.lineJoin = x.lineCap = 'round';
+  x.strokeStyle = hellig(w.zeichen) < .52 ? '#fff0cf' : '#17110d'; x.lineWidth = 1.7; x.stroke(p); if (l) { x.lineWidth = 3; x.stroke(l); }
+  x.fillStyle = x.strokeStyle = w.zeichen; x.fill(p, 'evenodd'); if (l) { x.lineWidth = 1.5; x.stroke(l); } x.restore();
+}
+function fahnenbild(key) {
+  let i = feldNr[key]; if (i !== undefined) return i; i = Object.keys(feldNr).length; if (i >= SPALTEN * ZEILEN) return 0; feldNr[key] = i;
+  const x = stift, [a, b] = G.parts(key).map(k => G.WAPPEN[k] || G.WAPPEN.wache), grund = (c, y, h) => { x.fillStyle = c; x.fillRect(0, y, FW, h); };
+  x.save(); x.translate(i % SPALTEN * FZ, (i / SPALTEN | 0) * FY); x.beginPath(); x.rect(0, 0, FZ, FY); x.clip(); x.scale(FZ / FW, FY / FH); // das Tuch ist breiter als hoch, das Bild quadratisch
+  if (b) { grund(a.farbe, 0, FH / 2); grund(b.farbe, FH / 2, FH / 2); grund('#17110d', FH / 2 - .007, .014); sinnbild(x, a, FW / 2, FH * .25, FH * .43); sinnbild(x, b, FW / 2, FH * .75, FH * .43); }
+  else { grund(a.farbe, 0, FH); grund(a.zweit, FH * .74, FH * .26); sinnbild(x, a, FW / 2, FH * .5, FH * .86); }
+  x.restore(); fahnen.needsUpdate = true; return i;
+}
+function fahnenAtlas() {
+  if (fahnen) return fahnen; const c = document.createElement('canvas'); c.width = FB; c.height = 1024; stift = c.getContext('2d'); fahnen = new THREE.CanvasTexture(c); fahnen.encoding = THREE.sRGBEncoding; fahnen.anisotropy = 4; // der Shader rechnet nach linear um, wie K.lin
+  for (const k of G.CLASS_KEYS) fahnenbild(k); for (const k in G.FUSIONS) fahnenbild(k); return fahnen;
+}
+// Tuch mit Bildkoordinaten: u vom Mast weg, v von oben nach unten
+const fahnenTuch = () => { const uv = [], g = K.sheet(18, 14, (u, v) => { uv.push(.03 + u * .94, .03 + v * .94); const l = FW * (1 - .03 * Math.sin(v * 9) - .13 * v * Math.pow(Math.sin(v * PI * 2.5), 2)); return [.045 * Math.sin(u * 8 + v * 1.6) * u, 1.845 - FH * v - .05 * u * u, -.14 - u * l]; }, .008); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv.concat(uv)), 2)); return g; };
+// aFeld: Nummer im Atlas. Von der Rückseite gesehen läuft u andersherum, damit das Sinnbild nie gespiegelt ist
+const fahnenStoff = () => { const t = fahnenAtlas(), m = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0x2a2a2a, roughness: .85, metalness: 0, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.vertexShader = 'attribute float aFeld;\n' + s.vertexShader.replace('#include <uv_vertex>', `mat4 tuchMat = modelViewMatrix * instanceMatrix; float seite = dot(tuchMat[0].xyz, (tuchMat * vec4(0., 1.5, -.55, 1.)).xyz); vUv = vec2((mod(aFeld, ${SPALTEN}.) + (seite < 0. ? uv.x : 1. - uv.x)) / ${SPALTEN}., 1. - (floor(aFeld / ${SPALTEN}. + .001) + uv.y) / ${ZEILEN}.);`); }; m.customProgramCacheKey = () => 'fahne'; return m; };
 const JIT = { line: .022, order: .022, loose: .03, bund: .04, karren: .02, mob: .06, scatter: .035, wand: 0 };
 const MASSE = { wache: 1, speer: 1, bogen: 1, assa: 1, toten: 1, karren: 1 }; // hier bleibt der Hauptmann so groß wie bisher
 const ROLE = { ranged: 'loose', leap: 'scatter', support: 'bund', melee: 'line' };
@@ -237,12 +195,13 @@ G.createCrowd = function ({ scene }) {
     const i = q.n++; matrix.toArray(q.m.instanceMatrix.array, i * 16); let k = i * 3; const C = q.m.instanceColor.array; C[k] = r; C[k + 1] = g; C[k + 2] = bl; k = i * 4; const A = q.pose.array; A[k] = a; A[k + 1] = b; A[k + 2] = f; A[k + 3] = c; q.mix.array[i * 2] = w; q.mix.array[i * 2 + 1] = ghost; q.kopf.array.set(kopf || BAU, i * 4);
   }
   const still = (color, geo, max, opacity) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: K.lin(color), roughness: .85, metalness: 0, transparent: opacity < 1, opacity, depthWrite: opacity === 1, side: THREE.DoubleSide, polygonOffset: opacity < 1, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }), max); m.frustumCulled = false; m.count = 0; m.castShadow = opacity === 1; root.add(m); return m; };
-  const blob = still(0x000000, new THREE.PlaneGeometry(.62, .62).rotateX(-PI / 2), 1400, .5), pole = still(P.woodDark, new THREE.BoxGeometry(.034, 1.15, .034).translate(0, 1.27, -.13), 64, 1), tuch = (y0, y1, rag) => K.sheet(18, 8, (u, v) => { const l = .64 * (1 - (rag ? .16 * Math.pow(Math.sin(v * PI * 1.5 + .4), 2) : .05 * Math.sin(v * 9))); return [.045 * Math.sin(u * 8 + v * .8) * u, y0 + (y1 - y0) * v - .05 * u * u, -.14 - u * l]; }, .008), clothA = still(0xffffff, tuch(1.845, 1.575, 0), 64, 1), clothB = still(0xffffff, tuch(1.575, 1.29, 1), 64, 1);
+  const blob = still(0x000000, new THREE.PlaneGeometry(.62, .62).rotateX(-PI / 2), 1400, .5), pole = still(P.woodDark, new THREE.BoxGeometry(.034, 1.28, .034).translate(0, 1.205, -.13), 64, 1), cloth = new THREE.InstancedMesh(fahnenTuch(), fahnenStoff(), 64), feld = new THREE.InstancedBufferAttribute(new Float32Array(64), 1); cloth.geometry.setAttribute('aFeld', feld); cloth.frustumCulled = false; cloth.count = 0; cloth.castShadow = true; root.add(cloth); const auge = new THREE.Vector3(0, 0, 1e4); cloth.onBeforeRender = (r, s, c) => auge.setFromMatrixPosition(c.matrixWorld);
   const cartMat = K.shine(K.bodyMat.clone()); const [cart, bell] = ['karren', 'glocke'].map(k => { const m = new THREE.InstancedMesh(bellCart()[k], cartMat, 24); m.frustumCulled = false; m.count = 0; m.castShadow = m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(72).fill(k === 'glocke' ? 1.7 : 1.3), 3); root.add(m); return m; }); // so aufgehellt wie die Figuren
-  const stills = [blob, pole, clothA, clothB, cart, bell], cc = new THREE.Color(); for (const m of [clothA, clothB]) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(192), 3);
+  const stills = [blob, pole, cloth, cart, bell];
   blob.material = new THREE.MeshBasicMaterial({ color: 0x000000, map: spot(), transparent: true, opacity: .8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }); blob.layers.set(1); blob.renderOrder = -1;
   const flat = (m, s) => { if (blob.count >= 1400) return; const x = m.x, z = m.z; if (Math.abs(x - m.bx) + Math.abs(z - m.bz) > .05) { m.bx = x; m.bz = z; m.rx = Math.atan((G.height(x, z + .15) - G.height(x, z - .15)) / .3) * -1; m.rz = Math.atan((G.height(x + .15, z) - G.height(x - .15, z)) / .3); } d.position.set(x, m.hy + .03, z); d.rotation.set(m.rx, 0, m.rz); d.scale.setScalar(s); d.updateMatrix(); blob.setMatrixAt(blob.count++, d.matrix); };
-  const flag = (e, sway) => { const i = pole.count; if (i >= 64) return; const [a, b] = G.parts(e.key); d.scale.setScalar(CV.flag); d.updateMatrix(); pole.setMatrixAt(i, d.matrix); d.rotation.y += sway; d.updateMatrix(); clothA.setMatrixAt(i, d.matrix); clothB.setMatrixAt(i, d.matrix); clothA.setColorAt(i, cc.copy(FLAG[a][0])); clothB.setColorAt(i, cc.copy(b ? FLAG[b][0] : FLAG[a][1])); pole.count = clothA.count = clothB.count = i + 1; };
+  // Der Wind dreht das Tuch so weit zur Kamera, dass das Sinnbild lesbar bleibt (höchstens .45 schräg); weich, damit es beim Kameraschwenk nicht springt
+  const flag = (e, m, sway) => { const i = pole.count; if (i >= 64) return; let q = turn(Math.atan2(auge.x - m.x, auge.z - m.z) - m.yaw - PI / 2); if (q > PI / 2) q -= PI; else if (q < -PI / 2) q += PI; q -= clamp(q, -.45, .45); m.wind = m.wind === undefined || calm ? q : m.wind + (q - m.wind) * Math.min(1, dt * 3); d.scale.setScalar(CV.flag); d.updateMatrix(); pole.setMatrixAt(i, d.matrix); d.rotation.y += m.wind + sway; d.updateMatrix(); cloth.setMatrixAt(i, d.matrix); const nr = fahnenbild(e.key); if (feld.array[i] !== nr) { feld.array[i] = nr; feld.needsUpdate = true; } pole.count = cloth.count = i + 1; };
 
   const hang = new THREE.Matrix4(), bigBell = new THREE.Vector3(1.25, 1.25, 1.25);
   // ----- Männer -----
@@ -266,7 +225,7 @@ G.createCrowd = function ({ scene }) {
     d.position.set(m.x, m.y + l * .07 * s / MAN - m.sink, m.z); d.scale.setScalar(s); if (t.beast) d.rotation.set(0, m.yaw, l * m.back * 1.45); else d.rotation.set(-l * m.back * PI / 2 * .97, m.yaw + l * m.roll, 0);
     if (e && e.stun > 0 && !calm && !lying) d.rotation.z += Math.sin(m.idle * 7) * .12; d.updateMatrix();
     put(m.lie >= 1 && !e ? t.lo : t, d.matrix, m.r * m.tr * fl * dim, m.g * m.tg * fl * dim, m.b * m.tb * fl * dim, a, b, f, m.from || 0, m.fade, +ghost, m.kopf); men++;
-    if (m.flag && !lying && e) flag(e, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if ((!ghost || ghost > 4) && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
+    if (m.flag && !lying && e) flag(e, m, calm ? 0 : Math.sin(m.idle * 2.1) * .22 + m.v * .1); if ((!ghost || ghost > 4) && !m.sink) flat(m, s / MAN * (lying ? 1.6 : 1.45));
   }
   const drop = (m, scale) => { m.scale = scale; m.atk = 0; m.fly = m.lie; fallen.push(m); if (fallen.length > MAXFALLEN) fallen.shift(); };
   const tplOf = (S, m, lvl) => S.type === 'ally' ? pick.ally(S.e.kind) : S.type === 'enemy' ? (m.i === 0 ? pick.foe(S.e.key, 0) : pick.mob(S.e.key, m.i)) : m.i === 0 ? pick.captain(S.e.key, lvl) : S.eigen && temps[S.eigen] ? temps[S.eigen] : pick.man(S.parts[m.i % S.parts.length], m.i % 3 === 1);
@@ -279,7 +238,7 @@ G.createCrowd = function ({ scene }) {
   function warm(keys) {
     todo.length = 0; const add = (f, ...a) => todo.push([f, ...a]), da = k => !(G.GLB && G.GLB.kommt(k)), /* noch unterwegs: erneuern() baut die Vorlagen nach dem Laden */ KL = G.CLASS_KEYS.filter(da), dann = (k, l) => { if (!temps['unit:' + k + ':' + l] && da(k)) spaeter.add(k + ':' + l); };
     if (keys) for (const k of keys) { if (G.def(k)) { G.parts(k).forEach(c => add(pick.man, c)); add(pick.captain, k, 1); } else if (FOE[k]) { add(pick.foe, k, 0); add(pick.mob, k, 0); if (k === 'pluen') add(pick.mob, k, 1); } else if (ALLY[k]) add(pick.ally, k); }
-    else { KL.forEach(c => add(pick.man, c)); KL.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) if (HIER(k) && da(k)) { add(pick.foe, k, 0); add(pick.mob, k, 0); } if (da('pluen')) add(pick.mob, 'pluen', 1); KL.forEach(c => add(pick.man, c, true)); for (const k in ALLY) add(pick.ally, k); for (const l of [2, 3]) KL.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
+    else { KL.forEach(c => add(pick.man, c)); KL.forEach(c => add(pick.captain, c, 1)); for (const k in FOE) if (HIER(k) && da(k)) { add(pick.foe, k, 0); add(pick.mob, k, 0); } if (da('pluen')) add(pick.mob, 'pluen', 1); KL.forEach(c => add(pick.man, c, true)); for (const k in ALLY) if (da(k)) add(pick.ally, k); for (const l of [2, 3]) KL.forEach(c => dann(c, l)); for (const k in G.FUSIONS) dann(k, 1); }
   }
   let dran = null; const wunsch = [], neu = [];
   // Für `key` ist ein Modell angekommen: alle Vorlagen in Pausen neu bauen, bis dahin gelten die alten

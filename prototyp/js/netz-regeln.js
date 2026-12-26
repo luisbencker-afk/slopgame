@@ -10,6 +10,7 @@ const DO = {
   schwur: (S, [id]) => S.swear(id),
   erbe: (S, [id]) => S.erben(id),
   baum: (S, [ids, lehr, finster]) => S.baum(ids, lehr, finster),
+  brief: (S, [ks]) => S.brief(ks),
   reroll: S => S.reroll() ? { ok: true } : { err: 'Nicht genug Gold.' },
   eis: (S, [an]) => typeof an === 'boolean' ? S.frieren(an) : WEG,
   sell: (S, [q]) => { const u = find(S, q); if (!u || u.owner !== S.cur) return WEG; const gold = S.value(u); S.sell(u); return { ok: true, gold }; },

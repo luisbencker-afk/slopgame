@@ -129,6 +129,8 @@ G.createGame = function (opts = {}) {
 
   // Lehrbriefe (js/reise.js): Eine Fusion geht, sobald der Spieler beide Klassen gelernt hat. Ohne Eintrag gehen alle
   S.kennt = (key, p = S.cur) => { const l = S.players[p] && S.players[p].lehr; return !l || G.parts(key).every(k => l.includes(k)); };
+  // Beide Trupps wären so weit, nur Lehrbriefe fehlen: [Klassen] oder null
+  S.fehlt = (a, b) => a && b && a !== b && a.owner === b.owner && G.CLASSES[a.key] && G.CLASSES[b.key] && a.key !== b.key && a.lvl >= C.FUSION_LVL && b.lvl >= C.FUSION_LVL && !S.kennt(G.fuseKey(a.key, b.key), a.owner) ? [a.key, b.key].filter(k => !S.kennt(k, a.owner)) : null;
   S.canCombine = (a, b) => {
     if (!a || !b || a === b || a.owner !== b.owner) return null;
     if (a.key === b.key && a.lvl === b.lvl && a.lvl < C.MAX_LVL) return { type: 'level', key: a.key, lvl: a.lvl + 1 };
@@ -158,7 +160,7 @@ G.createGame = function (opts = {}) {
     if (other === u) return { ok: 1 };
     if (other && !mineNow(other)) return { err: 'Hier steht schon ein Trupp eines Mitspielers.' };
     if (to.bench === undefined && !other && !(to = S.snap(u, to.c, to.r))) return { err: 'Hier ist kein Platz für einen Trupp.' };
-    if (other) { const res = S.combine(u, other); if (res) return { ok: 1, res, unit: other }; } const fremd = other && G.CLASSES[u.key] && G.CLASSES[other.key] && u.key !== other.key && u.lvl >= C.FUSION_LVL && other.lvl >= C.FUSION_LVL;
+    if (other) { const res = S.combine(u, other); if (res) return { ok: 1, res, unit: other }; } const fremd = S.fehlt(u, other);
     if (to.bench === undefined && onBench >= 0 && !other && S.fielded() >= S.cap()) return { err: `Höchstens ${S.cap()} Trupps auf dem Feld.` };
     const from = { c: u.c, r: u.r }; if (other && to.bench === undefined) to = { c: other.c, r: other.r };
     removeUnit(u); if (other) removeUnit(other);
@@ -167,7 +169,7 @@ G.createGame = function (opts = {}) {
       else { w.c = t.c; w.r = t.r; S.units.push(w); reset(w); }
     };
     put(u, to); if (other) put(other, onBench >= 0 ? { bench: onBench } : from);
-    return fremd ? { ok: 1, hinweis: 'Für diese Fusion fehlt euch noch ein Lehrbrief.' } : { ok: 1 };
+    return fremd ? { ok: 1, hinweis: 'Diese Fusion ist noch gesperrt. Tippt einen der beiden Trupps an, dort könnt ihr den Lehrbrief lernen.' } : { ok: 1 };
   };
   S.place = (key, lvl, c, r, owner) => { if (!free(null, c, r)) return null; const u = S.makeUnit(key, lvl, owner); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
   S.value = u => G.parts(u.key).length > 1 ? 10 * Math.pow(2, u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
@@ -787,9 +789,9 @@ G.createGame = function (opts = {}) {
 
   // ---------- Reise über die Wegekarte (js/reise.js) ----------
   const silber = () => { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); return G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; };
-  const REISE = G.REISE_REGELN({ S, C, N, rng, pick, each, has, rollGold, silber, reset, summon, out, homeOf, free, classPool, wall, voll }); S.regeln = REISE; S.baum = REISE.baum;
+  const REISE = G.REISE_REGELN({ S, C, N, rng, pick, each, has, rollGold, silber, reset, summon, out, homeOf, free, classPool, wall, voll }); S.regeln = REISE; S.baum = REISE.baum; S.brief = REISE.brief;
   if (opts.reise && S.heer && !S.sandbox) REISE.neu(opts.tag);
-  S.umzug = () => !!(S.reise && G.KOOP && REISE.an() && soll() !== G.MAPSEED); const soll = () => REISE.an() ? S.reise.akte[G.aktVon(REISE.knoten().z)].karte : G.MAPSEED;
+  S.umzug = () => REISE.an() && soll() !== G.MAPSEED; const soll = () => G.KOOP && REISE.an() && S.phase === 'prep' && REISE.zumKampf() ? S.reise.akte[G.aktVon(REISE.knoten().z)].karte : G.MAPSEED;
   // Tageszeit 0..5 (siehe G.DAYTIME), auf der Reise vom Knoten, sonst von der Welle
   S.stunde = () => { const k = REISE.knoten(); return k ? k.std : S.nacht === 1 ? 3 : (S.wave - 1) % 6; };
 

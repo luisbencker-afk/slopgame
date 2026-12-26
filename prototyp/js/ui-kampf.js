@@ -2,7 +2,7 @@
 // G.UI_KAMPF(X) wird in ui.js eingehängt. Der Befehl selbst läuft über X.gib: offline sofort, online über den Server.
 {
 G.UI_KAMPF = X => {
-  const { h, say } = X, KEYS = Object.keys(G.BEFEHLE); let box = null, boss = null, knopf = {}, ziel = null, zeiger = null, finger = null, balken = new Map(), hoch = 0, wartet = {};
+  const { h } = G.UI, { say } = X, KEYS = Object.keys(G.BEFEHLE); let box = null, boss = null, knopf = {}, ziel = null, zeiger = null, finger = null, balken = new Map(), hoch = 0, wartet = {};
   const S = () => X.S(), V = () => X.V(), kann = () => X.aktiv() && S().phase === 'fight';
   const rest = k => Math.min(G.BEFEHLE[k].CD, S().abkling(X.wer(), k));
   const zeige = () => V().setZiel(ziel && zeiger ? { k: ziel, r: G.BEFEHLE[ziel].R, ...V().pickCell(zeiger.x, zeiger.y) } : null);

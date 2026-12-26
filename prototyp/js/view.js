@@ -8,19 +8,10 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b
 const FIG = 1.38;          // Figuren größer, als ein Feld nahelegt, damit man sie aus der Ferne erkennt
 const _v = new THREE.Vector3();
 
-// ---------- Modelle holen, mit schlichtem Ersatz, falls eine Datei fehlt oder ein Modell scheitert ----------
+// ---------- Modelle holen: figures-glb.js und geraet.js ----------
 const warned = {};
-function plain(id, color, o = {}) {
-  const m = K.make('ersatz-' + id, () => { const h = K.human({ coat: K.tint(color), ...o }); K.add(K.rig(h).handR, 'box', K.PAL.iron, [0, .2, 0], [.04, .5, .04]); return h; });
-  m.userData.style = 'swing'; m.userData.height = 1.1; return m;
-}
 function getModel(kind, key, lvl) {
-  const fn = G.M && G.M[kind];
-  if (fn) try { const m = fn(key, lvl); if (m) return m; } catch (e) { if (!warned[key]) { warned[key] = 1; console.error('Modell ' + key + ' fehlerhaft, Ersatz wird gezeigt:', e); } }
-  if (kind === 'unit') { const p = G.parts(key); return plain(key, G.CLASSES[p[0]].color, p[1] ? { coat2: K.tint(G.CLASSES[p[1]].color) } : {}); }
-  if (kind === 'enemy') return plain(key, G.ENEMIES[key].color);
-  if (key === 'wall' || key === 'pavese') { const m = K.make('ersatz-' + key, () => { const r = K.node(null, 'root'); K.add(r, 'box', key === 'wall' ? K.PAL.bone : K.PAL.wood, [0, .4, 0], [.14, .8, .8]); return r; }); m.userData.height = .85; return m; }
-  return plain(key, key === 'shadow' ? 0x2a2433 : K.PAL.bone, key === 'patch' ? { bulk: 1.4 } : {});
+  try { return G.M[kind](key, lvl); } catch (e) { if (!warned[key]) { warned[key] = 1; console.error('Modell ' + key + ' fehlerhaft:', e); } const o = new THREE.Group(); o.userData = { rig: {}, height: 1.1, animate() {} }; return o; }
 }
 function plainWorld() {
   const group = new THREE.Group(), g = new THREE.PlaneGeometry(W + 48, H + 41, 210, 150); g.rotateX(-PI / 2); g.translate(MX, 0, MZ - 4);
@@ -288,16 +279,16 @@ G.createView = function (canvas, floatLayer) {
   // Wer selbst schiebt oder zoomt, übernimmt sofort und behält das Steuer bis zur nächsten Welle.
   const uv = (x, z) => { if (!KO) return [x, z]; const a = PI - turnAt * PI / 3, ox = Math.cos(a), oz = Math.sin(a), dx = x - KO.x, dz = z - KO.z; return [KO.ap + 24.2 - dx * ox - dz * oz, 6.5 + dx * oz - dz * ox]; };
   let ziel = null, fahrt = null, nah = false, vorher = null;
-  const fahre = (z, x, y, t) => { fahrt = { q: 0, a: [zoomF, panX, panZ, tief], b: [z, x, y, t] }; };
+  const fahre = (z, x, y, t, dauer = 1.3) => { fahrt = { q: 0, a: [zoomF, panX, panZ, tief], b: [z, x, y, t], dauer }; };
   function kampfkamera(dt) {
     const fight = !!S && S.phase === 'fight'; if (fight && !nah) { nah = true; let n = 0, u = 0, v = 0; for (const q of S.units) if (q.c >= 0) { const [a, b] = uv(q.x, q.z); if (a < 0 || a > VW || b < -3 || b > 16) continue; n++; u += a; v += b; } if (n && zoomF > .7) { vorher = [zoomF, panX, panZ, tief]; fahre(.62, u / n - .8 - CU0, v / n + .4 - CV0, .1); } }
     if (!fight && nah) { nah = false; if (vorher) fahre(...vorher); vorher = null; }
-    if (!fahrt || ziel) return; fahrt.q = calm ? 1 : Math.min(1, fahrt.q + dt / 1.3); const k = fahrt.q * fahrt.q * (3 - 2 * fahrt.q), w = fahrt.a.map((a, i) => a + (fahrt.b[i] - a) * k); [zoomF, panX, panZ, tief] = w; camDirty = true; if (fahrt.q >= 1) fahrt = null;
+    if (!fahrt || ziel) return; fahrt.q = calm ? 1 : Math.min(1, fahrt.q + dt / fahrt.dauer); const k = fahrt.q * fahrt.q * (3 - 2 * fahrt.q), w = fahrt.a.map((a, i) => a + (fahrt.b[i] - a) * k); [zoomF, panX, panZ, tief] = w; camDirty = true; if (fahrt.q >= 1) fahrt = null;
   }
   // Zum Tor schwenken: im Kampf fährt die Kamera nach der Welle zurück, davor beim zweiten Mal
-  let torVon = null;
+  let torVon = null; const torBlick = () => [reach ? .9 : Math.min(zoomF, .6), reach ? KO ? 9.5 : reach : CU0 * .62, KO ? 0 : G.GATE.z - CV0, .06];
   function zumTor(i) {
-    const hin = [reach ? .9 : Math.min(zoomF, .6), reach ? KO ? 9.5 : reach : CU0 * .62, KO ? 0 : G.GATE.z - CV0, .06], ab = [zoomF, panX, panZ, tief], dreht = KO && i !== undefined && i !== side; if (dreht) setSide(i);
+    const hin = torBlick(), ab = [zoomF, panX, panZ, tief], dreht = KO && i !== undefined && i !== side; if (dreht) setSide(i);
     if (S && S.phase === 'fight') { vorher = vorher || (dreht ? [ab[0], 0, 0, ab[3]] : ab); return fahre(...hin); }
     if (torVon && !dreht) { fahre(...torVon); torVon = null; } else { torVon = dreht ? [ab[0], 0, 0, ab[3]] : ab; fahre(...hin); }
   }
@@ -318,7 +309,7 @@ G.createView = function (canvas, floatLayer) {
       placeCam(hi); measure(); if (part || flat >= .18 || box[2] - box[0] > fw * .985) break;
     }
     placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = Math.min(.8, (1 - Math.min(1, zoomF)) * 1.6);
-    yaw = gier; pitch = nick; if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim, 6), rz = KO ? Math.max(8, 14 * lim) : Math.max(4, CV0 * lim); // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
+    yaw = gier; pitch = nick; if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim, sturz ? 10 : 6), rz = KO ? Math.max(8, 14 * lim) : Math.max(4, CV0 * lim); // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
@@ -431,10 +422,42 @@ G.createView = function (canvas, floatLayer) {
     const c = drag.cell; if (!reach && !KO || !c) return; const p = project(c.c + HALF, G.height(c.c + HALF, c.r + HALF), c.r + HALF), m = w * .14, d = p.x < m ? -1 : p.x > w - m ? 1 : 0; if (d) { panX += d * dt * 5; camDirty = true; } if (KO) { const e = p.y < ins.top + h * .1 ? -1 : p.y > h - ins.bottom - h * .08 ? 1 : 0; if (e) { panZ += e * dt * 6; camDirty = true; } }
   }
   // Kommandanten: stehen auf dem Torhaus ihrer Seite. Beim Ziehen und Auswählen zeigt der Boden, wie weit der Bonus reicht
+  // Niederlage: Die Mauer stürzt ein (world.schaden, Stufe 5), die Hauptleute kippen über die Zinne, fallen und bleiben im Schutt liegen. Alles folgt der Uhr von world.schaden.zeit
+  let sturz = null; const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), HK = 1.15, KIPP = .85; // HK: Höhe des Schwerpunkts, KIPP: Sekunde, in der die Füße den Halt verlieren
+  const GLIEDER = { armL: [[-2.3, 0, .5], [0, 1.25, .85]], armR: [[-1.1, 0, -.7], [0, -1.25, -.6]], beinL: [[.5, 0, 0], [-.08, .3, .22]], beinR: [[-.45, 0, 0], [-.3, -.2, -.12]], kopf: [[-.35, 0, 0], [.1, -.55, .12]], glocke: [[.25, 0, 0], [.1, .5, -.75]] }; // Drehung im Fall und im Liegen
+  const GLOCKE = [2.7, -.1, .75]; // die Glocke reißt vom Galgen ab und bleibt neben ihm liegen (Maße des Modells)
+  const glieder = (c, a, b) => { if (!c.k) { c.k = []; c.r.m.traverse(o => { if (o.isBone && GLIEDER[o.name]) c.k.push([o, o.quaternion.clone(), GLIEDER[o.name], o.position.clone()]); }); } for (const [o, q, [f, l], p] of c.k) { if (o.name === 'glocke') o.position.set(p.x + GLOCKE[0] * b, p.y + GLOCKE[1] * b, p.z + (GLOCKE[2] + (c.glocke || 0)) * b); _e.set(...f.map((v, i) => v * a * (1 - b) + l[i] * b)); o.quaternion.copy(q).multiply(_q.setFromEuler(_e)); } };
+  function endlage(c, i) { // er dreht sich im Fall und liegt auf dem Rücken, Füße zur Burg, längs am Hang des Schutts; so hoch, dass nur wenige Ecken eintauchen
+    const B = world.schaden, L = B.liege(i), dx = Math.sin(L.a), dz = Math.cos(L.a), g = (a, b) => B.grund(L.x + dx * a + dz * b, L.z + dz * a - dx * b, i), m = (a, b) => (g(a - .2, b) + g(a, b) + g(a + .2, b)) / 3, D = new THREE.Vector3(dx, (m(2, 0) - m(.1, 0)) / 1.9, dz).normalize(), X = new THREE.Vector3(dz, (m(1, .5) - m(1, -.5)), -dx).normalize(), Z = new THREE.Vector3().crossVectors(D, X).normalize(); if (Z.y < 0) Z.negate(); X.crossVectors(D, Z);
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, D, Z)).multiply(_q2.setFromEuler(_e.set(0, -.18, 0))), root = c.r.root, d = [], gl = []; pose(c.r, 0, c.t, 0, 0, 0); glieder(c, 1, 1); root.position.set(0, 0, 0); root.quaternion.copy(q); root.updateMatrixWorld(true);
+    root.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position, n = Math.max(1, P.count / 90 | 0); if (o.isSkinnedMesh) o.skeleton.update(); for (let j = 0; j < P.count; j += n) { _v.fromBufferAttribute(P, j); if (o.isSkinnedMesh) o.boneTransform(j, _v); _v.applyMatrix4(o.matrixWorld); (o.isSkinnedMesh && o.skeleton.bones[o.geometry.attributes.skinIndex.getX(j)].name === 'glocke' ? gl : d).push(B.grund(L.x + _v.x, L.z + _v.z, i) - _v.y); } });
+    d.sort((a, b) => b - a); gl.sort((a, b) => b - a); if (gl.length) c.glocke = (gl[gl.length * .06 | 0] - d[d.length * .03 | 0]) / (root.scale.x * (c.r.m.children[0] || c.r.m).scale.x); c.lage = { q, p: new THREE.Vector3(L.x, d[d.length * .03 | 0], L.z) };
+  }
+  function stuerzen(c, i) {
+    if (!c.lage) { c.t = T; endlage(c, i); } const B = world.schaden, root = c.r.root, { q: Q, p: P } = c.lage, a = G.faceOut(c.p.x, c.p.z), ox = Math.sin(a), oz = Math.cos(a), rang = KO ? (i - side + G.KOOP) % G.KOOP : 0, t = B.zeit > 90 ? 99 : B.zeit + B.VOR - Math.min(.4, rang * .1); pose(c.r, 0, c.t, 0, 0, 0);
+    const kippt = u => { const k = clamp((u - .25) / (KIPP - .25), 0, 1), s = clamp(u / .4, 0, 1); root.position.set(c.p.x + ox * (.4 * s * s + .12 * k), c.p.y - .16 * k * k, c.p.z + oz * (.4 * s * s + .12 * k)); root.quaternion.setFromEuler(_e.set(.95 * k * k + Math.sin(u * 17) * .05 * s * (1 - k), a, Math.sin(u * 11) * .07 * s * (1 - k))); };
+    if (t < KIPP) { kippt(Math.max(0, t)); glieder(c, clamp((t - .15) / .5, 0, 1), 0); return; }
+    if (!c.flug) { kippt(KIPP); const w = 1.9 / (KIPP - .25), C = new THREE.Vector3(0, HK, 0).applyQuaternion(root.quaternion).add(root.position), E = new THREE.Vector3(0, HK, 0).applyQuaternion(Q).add(P), vy = -HK * Math.sin(.95) * w * .75, h = C.y - E.y; c.flug = { q: root.quaternion.clone(), C, E, vy, D: Math.max(.2, (vy + Math.sqrt(Math.max(0, vy * vy + 19.62 * h))) / 9.81) }; } // Wurfbahn des Schwerpunkts bis zur Endlage
+    const F = c.flug, u = t - KIPP, k = Math.min(1, u / F.D), n = u - F.D; glieder(c, 1, clamp((u - F.D * .5) / .4, 0, 1)); if (k >= 1 && !c.unten) { c.unten = true; if (t < 9) { shake = Math.max(shake, calm ? 0 : .9); FX.play([{ t: 'truemmer', x: F.E.x, y: F.E.y - .2, z: F.E.z, n: 1.3 }]); } }
+    if (n > .6 && !c.fest) { c.fest = []; root.traverse(o => { if (o.isMesh) { c.fest.push([o, o.castShadow]); o.layers.enable(3); o.castShadow = true; } }); post.stale = true; } // liegt still: gehört jetzt zur gespeicherten Landschaft und wirft dort Schatten
+    root.quaternion.copy(F.q).slerp(Q, k * (1.5 - .5 * k)); const hup = n > 0 && n < .24 ? Math.sin(n / .24 * PI) * .11 : 0; if (hup) root.quaternion.multiply(_q.setFromEuler(_e.set(-hup * .5, 0, hup * .5)));
+    _v.set(0, HK, 0).applyQuaternion(root.quaternion); root.position.set(lerp(F.C.x, F.E.x, k), k < 1 ? F.C.y + F.vy * u - 4.905 * u * u : F.E.y + hup, lerp(F.C.z, F.E.z, k)).sub(_v);
+  }
+  // Ablauf: Kamera zum Tor, falls es nicht gut zu sehen ist, Beben und Staubstöße. Der nächste Run beginnt wieder mit dem alten Blick
+  function burgfall() {
+    const B = world.schaden; if (!B || B.stufe < 5) { aufstehen(); return; } const z = B.zeit;
+    if (!sturz) { sturz = { z: -9, blick: fahrt ? fahrt.b : [zoomF, panX, panZ, tief] }; if (z < 0 || calm && S.phase === 'lost') { const p = KO ? loc(23.2 + .8, 6.5) : [GATE.x + .8, GATE.z], f = KO ? loc(20.6, 6.5) : [GATE.x - 2.4, GATE.z], drin = ([x, q], y) => { const s = project(x, G.height(x, q) + y, q); return s.x > ins.left + w * .08 && s.x < w - ins.right - w * .08 && s.y > ins.top + h * .06 && s.y < h - ins.bottom - h * .06; };
+      if (zoomF < .8 && drin(p, 5.4) && drin(f, 0)) fahrt = null; else { const [a, b, c, d] = torBlick(); fahre(reach ? a : Math.min(zoomF, .66), reach ? b : Math.max(b, 9.6), c - 3.6, d, .8); B.warte(.45); } vorher = torVon = null; } }
+    const an = q => sturz.z < q && z >= q && z < 9, stoss = (u, v, y, n) => { const [x, q] = KO ? loc(u + 2, v + 2) : [GATE.x - 21.2 + u, GATE.z - 4.5 + v]; FX.play([{ t: 'truemmer', x, y: G.land(GATE.x + .9, GATE.z) + y, z: q, n }]); };
+    if (an(-B.VOR)) for (const [v, y] of [[3.4, 2.7], [5.6, 2.6], [2, 1.8]]) stoss(21.6, v, y, .35); if (an(0)) for (let v = 1.5; v < 8; v += 1.3) stoss(21.7, v, v > 3 && v < 6 ? 2.6 : 1.7, .8); if (an(.45)) for (let v = 1.5; v < 8; v += 1.3) stoss(21.3, v, .4, .9);
+    if (!calm && z < 1.4) shake = Math.max(shake, z < 0 ? .45 : 1.3 - z * .8); sturz.z = z;
+  }
+  function aufstehen() { if (!sturz) return; [zoomF, panX, panZ, tief] = sturz.blick; fahrt = null; camDirty = true; sturz = null; if (chiefs) for (const c of chiefs) { for (const [o, q, , p] of c.k || []) { o.quaternion.copy(q); o.position.copy(p); } for (const [o, s] of c.fest || []) { o.layers.set(0); o.castShadow = s; } c.r.root.rotation.set(0, 0, 0); give(c.r); } chiefs = null; }
   let chiefs = null; const ownCol = i => K.lin(G.CFG.PLAYERS[i][1]).toArray();
   function commanders(dt) {
     if (!KO || !G.WORLD_SPOTS || !G.WORLD_SPOTS.commanders) return;
     if (!chiefs) chiefs = G.WORLD_SPOTS.commanders.map((p, i) => { const r = take('unit', 'speer+glocke', 3); r.root.position.set(p.x, p.y, p.z); r.root.rotation.y = G.faceOut(p.x, p.z); r.root.scale.setScalar(FIG * 1.35); return { r, p, col: ownCol(i) }; });
+    if (world.schaden && world.schaden.stufe > 4) return chiefs.forEach(stuerzen);
     chiefs.forEach((c, i) => { c.wink = Math.max(0, (c.wink || 0) - dt * 1.4); pose(c.r, 0, T + i * 1.7, c.wink, 0, 0); Qg.circleAt(c.p.x, c.p.y + .03, c.p.z, .42, .07, c.col, .95); });
     const who = drag ? S.cur : sel && sel.c >= 0 ? sel.owner : -1; if (who < 0 || !G.COMMANDERS[who]) return; const k = G.COMMANDERS[who], M = G.CFG.COMMAND, c = ownCol(who);
     for (const [q, a] of [[1, .9], [.5, .6], [.15, .35]]) Qg.circle(k.x, k.z, M.REACH - q * (M.REACH - M.FULL), .07, c, a, 96, .07);
@@ -506,15 +529,15 @@ G.createView = function (canvas, floatLayer) {
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const lamp = (x, y, z, r) => { if (lit >= LAMPS) return; const l = lamps[lit]; l.x = x; l.y = y; l.z = z; l.r = r; l.on = smooth(0, .3, now.night - .05 - .25 * ((lit * .618) % 1)); lit++; };
   function lanterns() {
-    lit = 0; if (now.night < .02) { post.lamps = 0; return; } const camp = life && life.camp && life.camp(); if (camp) lamp(camp.x, camp.y + .4, camp.z, 3.4); if (KO) { for (const s of [-1, 1]) { const [x, z] = loc(22.7, 6.5 + s * 1.5); lamp(x, G.height(x, z) + 1.7, z, 3); } if (!near) near = [...((G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || [])].sort((a, b) => Math.hypot(a.x - MX, a.z - MZ) - Math.hypot(b.x - MX, b.z - MZ)).slice(0, LAMPS - 2); }
-    else for (const s of [-1, 1]) lamp(GATE.x - .5, G.height(GATE.x - .5, GATE.z) + 1.7, GATE.z + s * 1.5, 3);
+    lit = 0; if (now.night < .02) { post.lamps = 0; return; } const camp = life && life.camp && life.camp(); if (camp) lamp(camp.x, camp.y + .4, camp.z, 3.4); const steht = !world.schaden || world.schaden.stufe < 5; if (KO) { if (steht) for (const s of [-1, 1]) { const [x, z] = loc(22.7, 6.5 + s * 1.5); lamp(x, G.height(x, z) + 1.7, z, 3); } if (!near) near = [...((G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || [])].sort((a, b) => Math.hypot(a.x - MX, a.z - MZ) - Math.hypot(b.x - MX, b.z - MZ)).slice(0, LAMPS - 2); }
+    else if (steht) for (const s of [-1, 1]) lamp(GATE.x - .5, G.height(GATE.x - .5, GATE.z) + 1.7, GATE.z + s * 1.5, 3);
     for (const l of near || (G.WORLD_SPOTS && G.WORLD_SPOTS.lamps) || []) lamp(l.x, l.y, l.z, 3.1);
     post.lamps = lit; const U = post.end.uniforms; for (let i = 0; i < lit; i++) { const l = lamps[i], f = calm ? 1 : 1 + .03 * Math.sin(T * 7 + i * 2.1) + .02 * Math.sin(T * 13 + i); _v.set(l.x, l.y, l.z).applyMatrix4(cam.matrixWorldInverse); U.uL.value[i].set(_v.x, _v.y, _v.z, l.r * f); U.uLF.value[i] = l.on; }
   }
 
   function clear() {
     for (const v of views.values()) { give(v.r); dropTomb(v); } views.clear(); for (const v of corpses) give(v.r); corpses.length = 0; if (ghost) { give(ghost); ghost = null; ghostId = ''; }
-    sel = drag = null; omenKey = ''; shake = 0; FX.clear(); if (traps) traps.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
+    sel = drag = null; omenKey = ''; shake = 0; aufstehen(); FX.clear(); if (traps) traps.clear(); if (CW) CW.clear(); if (life && life.clear) life.clear();
   }
   // Schattenkarte: nur auf der höchsten Stufe laufend, sonst wenn sich an Burg und Landschaft etwas geändert hat (Laden, Stufenwechsel) und alle paar Sekunden
   renderer.shadowMap.autoUpdate = false;
@@ -542,7 +565,7 @@ G.createView = function (canvas, floatLayer) {
       readOmens(); if (CW) CW.begin(fdt); for (const u of S.units) if (u.c >= 0) draw(u, 'unit', u.key, dt, fdt); for (const a of S.allies) if (a.alive) draw(a, 'ally', a.kind, dt, fdt); for (const e of S.enemies) if (!e.gone) draw(e, 'enemy', e.key, dt, fdt);
       sweep(fdt); FX.fight = S.phase === 'fight'; if (G.KLANG) G.KLANG.bild(S, project, w); FX.play(S.fx); S.fx.length = 0; shake = Math.max(shake, calm ? 0 : FX.kick || 0); if (traps) traps.update(S.traps, fdt, T); FX.links(S.enemies); overlays(dt); if (CW) { first(); CW.end(); }
     } else if (CW && !primed) { CW.begin(0); first(); CW.end(); } // Vorlagen entstehen schon hinter dem Titelbild, nicht im ersten Bild der Schlacht
-    if (world.schaden && world.schaden.folge(S)) post.stale = true; // Schadensstufe folgt dem Burgleben (js/world-schaden.js)
+    if (world.schaden) { const f = world.schaden.folge(S); if (f) post.stale = true; if (f === 2) { post.held = null; if (drawn % 8 === 0) post.shot = false; } if (S) burgfall(); } // Schadensstufe folgt dem Burgleben (js/world-schaden.js). Beim Einsturz (2) braucht jedes Bild eine neue Landschaft
     recover(); world.update(T, omen); if (life) { mood.phase = S ? S.phase : 'prep'; mood.threat = threat(); mood.night = now.night; life.update(T, mood); } daylight(dt); stimmung(dt); cam.matrixWorldInverse.copy(cam.matrixWorld).invert(); lanterns(); post.day = now; (G.NACHT || (G.NACHT = { value: 0 })).value = now.night; if (magic) { mood.phase = S ? S.phase : 'title'; mood.dusk = now.mag; mood.lamps = lamps; mood.lit = lit; magic.update(T, mood); } FX.update(fdt, S); Qg.flush(); Qo.flush(); if (undo) undo = undo(); landCheck(); if (!post.fest) shade(); renderer.info.reset(); post.begin(); post.render(scene, cam, Lv, sun, cam.position.distanceTo(KO ? _v.set(loc(12, -3)[0], 0, loc(12, -3)[1]) : _v.set(MX, 0, -3)) + 4); post.finish(); while (muted.length) muted.pop().castShadow = true; nebenher(); if (undo) { undo(); undo = null; } cpu += (performance.now() - t0 - cpu) * .05; drawn++; if (!post.fest) { cam.position.x -= ox; cam.position.y -= oy; } if (real < .5) quality(real);
   }
 
@@ -561,9 +584,9 @@ G.createView = function (canvas, floatLayer) {
     if (best) return best; const c = pickCell(cx, cy); return c ? S.unitAt(c.c, c.r) : null;
   }
 
-  // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert. Ab 400 Pixeln näher heran: Brustbild bis zur Hüfte. Auch Ahnen ('ahne:isolde') -----
+  // ----- Porträts: kleines Renderziel im selben Renderer, durchsichtig, gespeichert. Ab 400 Pixeln näher heran: Brustbild bis zur Hüfte. -----
   const cache = {}, veraltet = new Set(); let ps = null; // veraltet: gilt weiter, bis das neue Bild gemalt ist
-  const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) || key.startsWith('ahne:') ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
+  const artOf = key => G.ENEMIES[key] ? 'enemy' : G.def(key) ? 'unit' : 'ally', groesse = px => clamp(Math.round(px), 16, 1024);
   // Kleine Bilder von Einheiten kommen aus einer leichteren Fassung, die danach wieder verschwindet: halbe Bauzeit, kein Speicher
   const KLEIN = 160, leicht = (key, px) => px <= KLEIN && artOf(key) === 'unit' && !!(G.F && G.F.mid && G.M && G.M.unit) && !(pool['unit' + key + 1] || []).length, bauLeicht = key => G.F.mid(() => getModel('unit', key, 1), .7);
   function portrait(key, px = 96) { px = groesse(px); const id = key + px; if (!cache[id] || veraltet.has(id)) { cache[id] = malen(key, px).toDataURL(); veraltet.delete(id); } return cache[id]; }
@@ -575,7 +598,7 @@ G.createView = function (canvas, floatLayer) {
     }
     // Vierfach überabgetastet, kleine Bilder sechzehnfach; verkleinert wird auf der Grafikkarte
     const n = px > 256 ? px : px * 2, max = renderer.capabilities.maxTextureSize, big = Math.min(n * 2, max), rt = post.target(big, big, { depthBuffer: true }), out = new THREE.WebGLRenderTarget(n, n, { depthBuffer: false });
-    ps.sc.environment = scene.environment; const unit = G.def(key) || key.startsWith('ahne:'), weg = leicht(key, px), r = weg ? fassen('', bauLeicht(key), key) : take(artOf(key), key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = m.geometry.attributes.aSurf ? ps.f : ps.m; }); pose(r, 0, .3, 0, 0, 0);
+    ps.sc.environment = scene.environment; const unit = G.def(key), weg = leicht(key, px), r = weg ? fassen('', bauLeicht(key), key) : take(artOf(key), key), old = r.ms.map(m => m.material); r.ms.forEach(m => { if (m.material.vertexColors) m.material = m.geometry.attributes.aSurf ? ps.f : ps.m; }); pose(r, 0, .3, 0, 0, 0);
     const glb = r.m.userData.glb, head = !glb && r.man && r.m.userData.rig.head, near = head && unit && px >= 400;
     r.root.position.set(0, 0, 0); r.root.scale.setScalar(1); const yaw = near ? .5 : .6, turn = glb ? glb.blick : r.fixed ? .9 : unit && r.style === 'shoot' ? .3 : -yaw; // Schützen drehen sich andersherum, sonst steht der Bogen vor dem Gesicht
     r.root.rotation.y = turn; if (head) { head.rotation.y -= turn * .44; head.rotation.x -= .06; } ps.sc.add(r.root); r.root.updateMatrixWorld(true); // Kopf zur Kamera
@@ -609,11 +632,11 @@ G.createView = function (canvas, floatLayer) {
   }
   // Hauptleute, die als Nächstes auftreten können: höhere Stufe eigener Trupps und Verschmelzungen, die schon möglich sind
   function wuensche() { const want = (k, l) => G.GLB && G.GLB.kommt(k) || CW.want(k, l), l = [...S.units, ...S.bench].filter(Boolean); for (const u of l) want(u.key, u.lvl || 1); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const f = S.canCombine(l[i], l[j]); if (f && f.key) want(f.key, f.lvl || 1); } }
-  // Das nächste Bild, dessen Modell da ist, nach vorn holen: Ist ein fertiges Modell unterwegs, wird die alte Figur gar nicht erst gemalt
+  // Das nächste Bild, dessen Modell da ist, nach vorn holen: Was noch unterwegs ist, wartet
   function bereit() { const i = wait.findIndex(w => !(G.GLB && G.GLB.kommt && G.GLB.kommt(w.key))); if (i > 0) wait.unshift(wait.splice(i, 1)[0]); return i >= 0; }
   function nebenher() {
     if (CW && !primed || rest-- > 0 || renderer.getContext().isContextLost()) return; const t0 = performance.now(), ruhig = !S || S.phase !== 'fight';
-    const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k))); // in der Schlacht nur, was gerade auf dem Feld steht
+    const i = ruhig ? 0 : tausch.findIndex(([k, was]) => was === 'feld' && (S.units.some(u => u.key === k) || S.enemies.some(e => !e.dead && e.key === k) || S.allies.some(a => a.alive && a.kind === k))); // in der Schlacht nur, was gerade auf dem Feld steht
     if (tausch.length && i >= 0) tauschen(...tausch.splice(i, 1)[0]);
     else if (CW && CW.neue) CW.idle(); // erst das Feld, dann die Bilder
     else if (bereit()) bildSchritt(wait);
@@ -621,8 +644,8 @@ G.createView = function (canvas, floatLayer) {
     else { if (S && CW && CW.want && T - wunschZeit > .5) { wunschZeit = T; wuensche(); } if (CW && CW.wanted) CW.idle(); else if (still.length) bildSchritt(still); else if (!(CW && CW.idle && CW.idle())) { rest = 30; return; } }
     const ms = performance.now() - t0; rest = drawn < 6 ? 0 : wait.length ? Math.min(3, ms / 25 | 0) : Math.min(14, 2 + ms / 4 | 0);
   }
-  // Vorrat: die Klassen des Ladens, dann die Ahnen, sonst stockt der erste Segen
-  if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) if (!(G.GLB && G.GLB.kommt(k))) still.push(neuesBild(k + 128, k, 128, [])); if (G.M.ahne) for (const g of [...Object.keys(G.GHOSTS), 'till', 'tilda']) if (G.M.ahne('ahne:' + g)) still.push(neuesBild('ahne:' + g + 1024, 'ahne:' + g, 1024, [])); }
+  // Vorrat: die Klassen des Ladens
+  if (G.M && G.M.unit) { for (const k of G.CLASS_KEYS) if (!(G.GLB && G.GLB.kommt(k))) still.push(neuesBild(k + 128, k, 128, [])); }
 
   // ----- Fertige Modelle nach Bedarf (figures-glb.js). Liest den Spielstand nur, Regeln und Netz merken davon nichts -----
   // Ein Modell ist angekommen: Vorlagen, einzelne Figuren und Bilder dieser Figur erneuern. In der Schlacht nur für Figuren auf dem Feld
@@ -636,12 +659,13 @@ G.createView = function (canvas, floatLayer) {
     if (feld && G.CLASSES[key] && !cache[key + 128] && ![...wait, ...still].some(w => w.id === key + 128)) still.push(neuesBild(key + 128, key, 128, []));
   }
   // Was gebraucht wird, nach Dringlichkeit: 0 steht da, 1 Aufgebot und nächste Welle, 2 mögliche Fusionen, danach Karten und der Rest
+  const HELFER = ['skel', 'shadow', 'patch'];
   function bedarf() {
     const L = G.GLB, karte = S && !S.sandbox, foe = (k, r) => L.hole(k, r, G.squadSize({ key: k }) === 1); // einzelne Große stehen in voller Güte da
     if (S) {
       const hat = S.players.map(p => p.bench.filter(Boolean)); for (const u of S.units) hat[u.owner || 0].push(u); if (drag && G.def(drag.key)) L.hole(drag.key, 0);
       for (const l of hat) { const kl = [...new Set(l.map(u => u.key))]; for (const k of kl) L.hole(k, 0, karte); const e = kl.filter(k => G.CLASSES[k]); if (karte) for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) L.hole(G.fuseKey(e[i], e[j]), 2); }
-      for (const e of S.enemies) foe(e.key, 0);
+      for (const e of S.enemies) foe(e.key, 0); for (const a of S.allies) L.hole(a.kind, 0); if (hat.some(l => l.some(u => /toten/.test(u.key)))) for (const k of HELFER) L.hole(k, 1);
       if (karte) { for (const k of S.pool) { L.hole(k, 1); L.hole(k, 3, true); } for (const w of [S.wave, S.wave + 1]) for (const k in S.composition(w)) { const e = G.ENEMIES[k], r = w === S.wave ? 1 : 2; foe(k, r); if (e.zerfall) foe(e.zerfall, r); if (e.folgt) foe(e.folgt, r); if (e.ort && e.calls) foe(e.calls, r); } }
     }
     // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch

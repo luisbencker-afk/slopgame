@@ -1,5 +1,6 @@
 // Die Reise: Karte, jede Station, Akte, Ahnenbaum, Lehrbriefe, Kopfgeld, Gefangene, Speichern, Umzug auf dem Server. Mit -v: Siegquoten alt gegen neu
 const { put, C, ok, run, done, bot, verbose } = require('./common.js'); const { Raum, rules } = require('../../server/raum.js');
+require('../js/netz-regeln.js');
 const Z = G.REISE, neu = (seed = 3, o = {}) => G.createGame({ seed, heer: 'legion', reise: true, ...o });
 { // Karte: immer durchgehend, ohne Kreuzung, mit allem, was dazugehört
   for (let i = 1; i <= 400; i++) {
@@ -45,11 +46,19 @@ function siegtNur(S) { if (!S.units.length) for (const z of [4, 6, 8]) put(S, 'w
   const H = neu(); H.baum(['b5'], [], 0); put(H, 'wache', 1, 15, 6); H.startWave(); H.castle = 0; H.step(1 / 60); ok(H.phase === 'fight' && H.castle === 20, 'letztes Aufgebot'); H.castle = 0; H.step(1 / 60); ok(H.phase === 'lost', 'nur einmal');
   const F = neu(), O = neu(); F.baum([], [], 5); F.phase = O.phase = 'fight'; ok(Math.abs(F.spawn('schild').hp / O.spawn('schild').hp - 1.1) < 1e-9, 'Finsternis');
 }
+{ // Lehrbrief mitten im Run: Totengräber auf dem Feld, Alchemist in der Reserve
+  const S = neu(); S.baum([], [], 0); const t = put(S, 'toten', 2, 15, 6), a = S.bench[0] = S.makeUnit('alch', 2, 0); ok(!S.canCombine(a, t) && String(S.fehlt(a, t)) === 'toten', 'nennt den fehlenden Lehrbrief');
+  ok(G.TAT(S, 0, 'brief', [['alch']]).err && G.TAT(S, 0, 'brief', [['quatsch']]).err && G.TAT(S, 0, 'brief', [[]]).err && G.TAT(S, 0, 'brief', []).err, 'nur fehlende Klassen'); ok(G.TAT(S, 0, 'brief', [['toten']]).ok && !S.fehlt(a, t), 'gelernt');
+  ok(kopie(S).players[0].lehr.includes('toten'), 'übersteht das Laden'); const r = G.TAT(S, 0, 'combine', [G.refOf(S, a), G.refOf(S, t)]); ok(r.ok && r.res.key === G.fuseKey('alch', 'toten') && S.units.some(u => u.key === r.res.key), 'verschmolzen');
+}
+{ // Neuer Akt: Erst ein Kampf braucht die neue Landschaft
+  const S = neu(); S.reise.akte.forEach((a, i) => { a.karte = G.MAPSEED + i * 7; }); const l = Object.values(G.reiseKarte(S.trail).liste).filter(k => G.aktVon(k.z) === 1), k0 = l.find(k => k.art !== 'kampf' && k.art !== 'elite' && k.art !== 'markt'), k1 = l.find(k => k.art === 'kampf'), KO = G.KOOP; G.KOOP = 1; S.reise.pos = k0.id; S.phase = 'bless'; ok(!S.umzug(), 'Station ohne Kampf lädt nicht'); S.phase = 'prep'; ok(!S.umzug(), 'auch danach nicht'); S.reise.pos = k1.id; ok(S.umzug(), 'Kampf lädt'); G.KOOP = KO;
+}
 { // Zwei Spieler online: abstimmen, Händler, Umzug in den zweiten Akt, danach gleicher Stand auf neuer Karte
   const R = new Raum('TESTR'), ws = [0, 1].map(() => ({ readyState: 1, post: [], send(t) { this.post.push(JSON.parse(t)); }, close() {} })); ws.forEach((w, i) => R.join(w, 'S' + i)); R.begin(7, ws[0]); const da = () => ws.forEach(w => R.got(w, { t: 'da' })); da(); let S = R.S; ok(S.reise && S.reise.akte[0].karte === 7, 'Raum reist');
   R.got(ws[0], { t: 'tat', n: 'baum', a: [['b1'], ['assa'], 0] }); R.got(ws[1], { t: 'tat', n: 'baum', a: [['b1', 'k1'], [], 0] }); ok(S.castleMax === 160 && S.players[1].gold === C.START_GOLD + 3 && S.players[0].lehr.includes('assa') && !S.players[1].lehr.includes('assa'), 'jeder mit eigenem Baum');
   let [x, z] = R.G.toWorld(0, 15, 6), q = null; for (let i = 0; !q && i < 40; i++) q = S.snap({ id: -1 }, (x | 0) + i % 7 - 3, (z | 0) + (i / 7 | 0) - 3); S.place('wache', 2, q.c, q.r, 0);
-  const K = R.G.reiseKarte(S.trail), z2 = Object.values(K.liste).find(k => k.z === 2), z3 = K.kant.find(e => e[0] === z2.id)[1]; S.reise.pos = z2.id; S.phase = 'bless'; S.offerKind = 'karte'; S.offers = K.kant.filter(e => e[0] === z2.id).map(e => e[1]);
+  const K = R.G.reiseKarte(S.trail), kampfweg = K.kant.find(e => K.liste[e[0]].z === 2 && K.liste[e[1]].art === 'kampf'), z2 = K.liste[kampfweg[0]], z3 = kampfweg[1]; S.reise.pos = z2.id; S.phase = 'bless'; S.offerKind = 'karte'; S.offers = K.kant.filter(e => e[0] === z2.id).map(e => e[1]);
   ws.forEach(w => R.got(w, { t: 'wahl', id: z3 })); ok(R.karte === S.reise.akte[1].karte && R.S !== S && R.S.units.length === 1 && R.S.units[0].lvl === 2 && R.G.canPlace(R.S.units[0].c, R.S.units[0].r) && R.G.sideOf(R.S.units[0].x, R.S.units[0].z) === 0, 'Umzug mit Trupps'); ok(!R.seats[0].loaded && ws[0].post.at(-1).karte === R.karte, 'Mitspieler laden neu'); da();
   const m = ws[1].post.filter(p => p.t === 'stand').at(-1), Gx = rules(2, R.karte), T = Gx.createGame({ seed: m.seed }); ok(T.load(m.save) && Gx.fingerprint(T) === R.G.fingerprint(R.S) && !R.S.umzug() && T.castleMax === 160, 'gleicher Stand beim Mitspieler');
 }

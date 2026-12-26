@@ -50,6 +50,9 @@ G.CHRONIK = {
     get stand() { return m.reise; }, hat: k => m.reise.baum.includes(k), offen: k => !G.BAUM[k].ab || G.BAUM[k].ab.some(a => m.reise.baum.includes(a)),
     lerne(k) { const q = m.reise, b = G.BAUM[k]; if (!b || q.baum.includes(k) || !this.offen(k) || q.ruhm < b.kost) return false; q.ruhm -= b.kost; q.baum.push(k); sichern(); return true; },
     lehre(k) { const q = m.reise; if (!G.CLASSES[k] || q.lehr.includes(k) || q.ruhm < Z.LEHR) return false; q.ruhm -= Z.LEHR; q.lehr.push(k); sichern(); return true; },
+    // Lehrbriefe im laufenden Run: Der dort schon verdiente Ruhm zählt mit. Das Guthaben darf bis zum Ende des Runs ins Minus, dann wird er gutgeschrieben
+    reicht: (ks, verdient = 0) => m.reise.ruhm + verdient - Z.LEHR * ks.filter(k => !m.reise.lehr.includes(k)).length,
+    lehreJetzt(ks) { const q = m.reise; for (const k of ks) if (G.CLASSES[k] && !q.lehr.includes(k)) { q.ruhm -= Z.LEHR; q.lehr.push(k); } sichern(); },
     verteile() { const q = m.reise; q.ruhm += q.baum.reduce((s, k) => s + (G.BAUM[k] ? G.BAUM[k].kost : 0), 0); q.baum = []; sichern(); },
     vonVorn() { const q = m.reise; m.reise = { ...anfang(), gezahlt: q.gezahlt, tage: q.tage }; sichern(); },
     set stufe(n) { m.reise.stufe = Math.max(0, Math.min(m.reise.finster, n)); sichern(); }, get stufe() { return Math.min(m.reise.stufe, m.reise.finster); },

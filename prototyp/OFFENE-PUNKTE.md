@@ -5,7 +5,7 @@ Stand 24.12.2026: in `main` übernommen, zusammen mit Online-Koop, GLB-Modellen 
 ## Was neu ist
 - Eigenes Gesicht je Klasse, Fusion, Ahne und menschlichem Gegner: `js/figures-gesicht.js`, Merkmale in `js/figures-looks.js`.
 - Neue Hände mit acht Griffen (`js/figures-hand.js`), Haare, Bärte, Brauen (`js/figures-haar.js`).
-- Alle 55 Fusionen durchgesehen und gerichtet (`js/models-units.js`, `js/models-neu.js`), Gegner überarbeitet (`js/models-foes.js`).
+- Alle Trupps, Gegner und Helfer kommen aus `assets/figuren` (`js/figures-glb.js`); die im Code gebauten Figuren sind gelöscht.
 - Krieger im Trupp unterscheiden sich in Kopfform, Haut, Haar und Bart (`js/crowd.js`), Dorfbewohner haben Gesichter (`js/life.js`).
 - Porträts bis 1024 Pixel, werden nach und nach im Hintergrund gemalt (`V.portraitLater` in `js/view.js`).
 - Bauweise und Felder: `SCHNITTSTELLE.md`, Abschnitt „Köpfe und Hände“.

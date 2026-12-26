@@ -1,5 +1,5 @@
 // Erzeugte Oberflächen: Holz, Eisen, Pergament, Leder, Stein, Rahmen und Runen. Alles wird einmal beim Laden
-// auf Canvas gerechnet und als CSS-Variable abgelegt. Fehlt diese Datei, greifen die Farben in style.css.
+// auf Canvas gerechnet und als CSS-Variable abgelegt. Fehlt diese Datei, greifen die Farben in style-baukasten.css.
 globalThis.G = globalThis.G || {};
 try {
 const mix = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v, step = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };

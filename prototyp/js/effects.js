@@ -185,6 +185,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
         const cx = f.x ?? (G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1), cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
         burst(DUST, 13, cx, cy + .35, z, 2.4, 1.5, 1.1, .55, 0, C(P.stone)); burst(CHIP, 8, cx, cy + .9, z, 2.2, 3.2, 1, .17, 9, C(P.stoneDark)); burst(WOOD, 6, cx, cy + .8, z, 2, 3, 1, .22, 9, C(P.wood)); return;
       }
+      case 'truemmer': { const n = f.n; burst(DUST, Math.ceil(14 * n), x, f.y, z, 2.2, .9, 1.3, .5 + .35 * n, 0, C(P.stone)); burst(CHIP, Math.ceil(9 * n), x, f.y, z, 2, 2.4, 1.1, .08, 9, C(P.stoneDark)); return; } // Einsturz der Burg und Aufschlag des Hauptmanns, y in Welthöhe
       case 'puff': burst(DUST, 9, x, y + .3, z, 1.5, 1, .75, .38, 0, soft(c ?? P.stone)); burst(CHIP, 3, x, y + .3, z, 1.3, 1.8, .6, .08, 8, soft(c ?? P.stone)); return;
       case 'death': { const s = Math.sqrt(f.scale || 1); burst(DUST, 7 + 5 * s, x, y + .15, z, 1.9 * s, .7, .95, .42 * s, 0, C(P.path)); burst(CHIP, 5 + 4 * s, x, y + .25, z, 1.5 * s, 2.4 * s, .85, .13 * s, 9, C(P.mud)); burst(WOOD, 3 + 2 * s, x, y + .5, z, 1.6 * s, 2.8, .9, .16, 9, C(P.leather)); if (N && s > 1.3) { N.boom(x, z, 1.2 * s, P.path, { dirt: 1, big: 1 }); } return; }
     }

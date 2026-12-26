@@ -1,8 +1,8 @@
 // Oberfläche zum Rätsel um den Namenlosen (Regeln: namenlos.js, Speicher: chronik.js): der Satz eines Ahnen unter der Sage, die Namenszeile in der Chronik,
 // die Frage nach der elften Nacht im Siegesdialog und der Ruf am Ende. Nirgends steht, wie man an die Buchstaben kommt.
 {
-G.UI_NAME = ({ h, btn, num }) => {
-  const N = () => G.CHRONIK.name, steine = l => h('div', { class: 'namensstein', role: 'img', 'aria-label': 'Ein Name, eingeritzt: ' + l.map(x => x.da ? x.wort : 'unlesbar').join(', ') }, l.map(x => h('span', { class: x.da ? 'da' : 'weg', 'aria-hidden': 'true' }, x.da ? x.wort : '')));
+G.UI_NAME = () => {
+  const { h, btn, num } = G.UI, N = () => G.CHRONIK.name, steine = l => h('div', { class: 'namensstein', role: 'img', 'aria-label': 'Ein Name, eingeritzt: ' + l.map(x => x.da ? x.wort : 'unlesbar').join(', ') }, l.map(x => h('span', { class: x.da ? 'da' : 'weg', 'aria-hidden': 'true' }, x.da ? x.wort : '')));
   return {
     satz: k => h('p', { class: 'ahnenwort' }, h('span', { class: 'initial', 'aria-hidden': 'true' }, G.NAME.WORT[G.NAME[k].platz]), h('span', {}, `„${G.NAME[k].satz}“`, h('small', {}, G.GHOSTS[k].name))),
     tafel() {

@@ -1,8 +1,8 @@
 # Fertige Modelle einsetzen (Unreal, Blender …)
 
 1. Modell als `.glb` in diesen Ordner legen.
-2. In `liste.json` eintragen, welche Figur es ersetzt. Alles, was nicht in der Liste steht, bleibt wie bisher.
-3. Spiel über einen Webserver öffnen und neu laden. Per Doppelklick (`file://`) darf der Browser keine Modelle nachladen, dann erscheinen die alten Figuren.
+2. In `liste.json` eintragen, welche Figur es darstellt. Jede Klasse, Fusion und jeder Gegner braucht einen Eintrag, gebaute Ersatzfiguren gibt es nicht mehr.
+3. Spiel über einen Webserver öffnen und neu laden. Per Doppelklick (`file://`) darf der Browser keine Modelle nachladen, das Spiel zeigt dann einen Hinweis.
 
 ```json
 { "figuren": {
@@ -20,7 +20,7 @@
 ## Namen
 - `unit:<klasse>` Hauptmann und Porträt, `unit:<klasse>:2` nur Stufe 2, `unit:<a>+<b>` Fusion (Schlüssel wie in `js/data.js`)
 - `man:<klasse>` Mannschaft; fehlt sie, gilt `unit:<klasse>`. `man:<a>+<b>` Mannschaft einer Fusion; fehlt sie, mischen sich die Männer beider Klassen
-- `foe:<gegner>` Gegner, `ally:<art>` Verbündete (`skel`, `shadow`, `patch`, `wall`, `pavese`)
+- `foe:<gegner>` Gegner, `ally:<art>` Helfer (`skel`, `shadow`, `patch`); Knochenwall und Setzschild baut `js/geraet.js`
 
 ## Felder
 | Feld | Bedeutung |
@@ -31,6 +31,7 @@
 | `teile` | Waffen und Schilde an einen Knochen hängen: `knochen`, `ort`, `drehen`, `mass` |
 | `tier` | `true` bei Vierbeinern, sie fallen zur Seite |
 | `luft` | Abstand vom Boden für alles, was fliegt, zum Beispiel `0.75` bei den Krähen (Vorgabe 0) |
+| `ton`, `licht` | Farbstich `[r, g, b]` und Farbe von Augen und Glut. So werden aus vorhandenen Modellen eigene Helfer (`ally:…`), ohne neue Datei |
 | `mittig` | `false`, wenn die Figur nicht über ihre Mitte ausgerichtet werden soll |
 
 ## Export aus Unreal

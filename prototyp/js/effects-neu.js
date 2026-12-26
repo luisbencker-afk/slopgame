@@ -105,8 +105,8 @@ G.createTraps = ({ scene }) => {
   const geo = f => { const g = K.node(null, 'root'); f(g); K.bake(g); return g.children.find(m => m.isMesh && !m.material.userData.glow).geometry; };
   const erde = (g, r, h, n = 16, c = P.mud) => { for (let i = 0; i < n; i++) { const a = i / n * TAU + sin(i * 7) * .15, q = r * (1 + .12 * sin(i * 5)); A(g, 'rock', [i % 4 ? c : K.tint(P.path, .35), 0], [cos(a) * q, h * .2, sin(a) * q], [.13 + .07 * Math.abs(sin(i * 3)), h * (1 + .5 * sin(i * 11)), .13], [0, i, 0]); } };
   const KIND = {
-    eisen: g => Zg.at(g, [0, .02, 0], [0, 0, 0], 2.3, h => Zg.eisen(h, 1)),
-    eisenZu: g => Zg.at(g, [0, .02, 0], [0, 0, 0], 2.3, h => Zg.eisen(h, 0)),
+    eisen: g => Zg.at(g, [0, .02, 0], [0, 0, 0], 2.7, h => Zg.eisen(h, 1)),
+    eisenZu: g => Zg.at(g, [0, .02, 0], [0, 0, 0], 2.7, h => Zg.eisen(h, 0)),
     draht: g => { for (const s of [-1, 1]) { A(g, K.tube([[0, -.1, s * .85], [.02, .3, s * .86], [0, .62, s * .85]], [.045, .042, .036], { seg: 8, sub: 3 }), P.woodDark); erde(g, .001, .08, 2); } Zg.seil(g, [[0, .2, -.85], [0, .17, 0], [0, .2, .85]], .009, P.linen); for (const s of [-1, 1]) Zg.at(g, [.02, .62, s * .85], [0, -PI / 2, 0], .72, h => Zg.armbrust(h)); for (const z of [-.4, .05, .45]) A(g, 'ball', P.bronze, [0, .17, z], [.05, .05, .05]); },
     pfahl: g => { for (let i = 0; i < 9; i++) { const z = (i % 5 - 2) * .27 + (i > 4 ? .13 : 0), x = i > 4 ? .22 : -.1, h = .5 + .12 * sin(i * 5); A(g, K.tube([[x, -.08, z], [x - .16, h * .6, z + .02 * sin(i * 3)], [x - .3, h, z]], [.05, .044, .002], { seg: 7, sub: 4 }), i % 3 ? P.wood : P.woodDark); } A(g, K.tube([[-.08, .14, -.75], [-.1, .16, 0], [-.08, .14, .75]], .032, { seg: 7, sub: 3 }), P.woodDark); erde(g, .32, .09, 9); },
     fass: g => { Zg.faesschen(g, [0, .1, 0], 1.75, [.16, .4, .12], true); erde(g, .22, .14, 11); },
@@ -115,21 +115,31 @@ G.createTraps = ({ scene }) => {
     grube: g => { erde(g, 1.12, .15, 36); A(g, 'cyl', [0x0a0807, 0], [0, .04, 0], [2.15, .03, 2.15]); for (let i = 0; i < 7; i++) { const a = i * 2.4; A(g, K.tube([[cos(a) * .9, .1, sin(a) * .9], [cos(a) * .3, .06 + i * .012, sin(a + .6) * .4]], .045, { seg: 6 }), i % 2 ? P.wood : P.woodDark); } },
     schelle: g => { for (const [x, z] of [[-.3, .1], [.28, .16], [0, -.32]]) { A(g, K.tube([[x, -.05, z], [x, .34, z]], .016, { seg: 6 }), P.wood); Zg.bell(g, [x, .33, z], .13); } },
   };
-  const mat = K.shine(K.bodyMat.clone()), M = {}, d = new THREE.Object3D(), born = new WeakMap(); d.rotation.order = 'YXZ';
+  const mat = K.shine(K.bodyMat.clone()), M = {}, d = new THREE.Object3D(), born = new WeakMap();
   const mesh = k => M[k] || (M[k] = (() => { const m = new THREE.InstancedMesh(geo(KIND[k]), mat, MAX); m.frustumCulled = false; m.count = 0; m.castShadow = m.receiveShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1.5), 3); root.add(m); return m; })());
-  const put = (k, x, y, z, ry, s) => { const m = mesh(k); if (m.count >= MAX) return; d.position.set(x, y, z); d.rotation.set(Math.atan2(G.height(x, z + .3) - G.height(x, z - .3), .6) * -cos(ry), ry, Math.atan2(G.height(x + .3, z) - G.height(x - .3, z), .6) * cos(ry)); d.scale.setScalar(s); d.updateMatrix(); m.setMatrixAt(m.count++, d.matrix); };
+  // Schein am Boden unter jeder scharfen Falle: ein Zeichenaufruf für alle, Stärke steckt in der Instanzfarbe; die Mitte bleibt frei, damit die Falle ihre Farbe behält
+  const RING = { eisen: .82, draht: 1.2, pfahl: 1, fass: .7, nest: .66, grab: .9, grube: 1.4 }, sc = G.K.show(0x8acee6);
+  const schein = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -6, uniforms: { c: { value: sc } },
+    vertexShader: 'varying vec2 q; varying float s; void main() { q = position.xz; s = instanceColor.r; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform vec3 c; varying vec2 q; varying float s; void main() { float r = length(q), a = (smoothstep(.4, .65, r) * smoothstep(1., .5, r) * .3 + smoothstep(.07, .02, abs(r - .9)) * .48) * s; if (a < .004) discard; gl_FragColor = vec4(c, a); }' }), MAX * 2);
+  schein.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 6), 3); schein.frustumCulled = false; schein.count = 0; schein.visible = false; root.add(schein);
+  const HOCH = new THREE.Vector3(0, 1, 0), nv = new THREE.Vector3(), dreh = new THREE.Quaternion();
+  const lege = (m, x, y, z, ry, s, w = .3) => { nv.set(G.height(x - w, z) - G.height(x + w, z), w * 2, G.height(x, z - w) - G.height(x, z + w)).normalize(); d.position.set(x, y, z); d.quaternion.setFromUnitVectors(HOCH, nv).multiply(dreh.setFromAxisAngle(HOCH, ry)); d.scale.setScalar(s); d.updateMatrix(); m.setMatrixAt(m.count++, d.matrix); }; // liegt am Hang flach auf, egal wie gedreht
+  const put = (k, x, y, z, ry, s) => { const m = mesh(k); if (m.count < MAX) lege(m, x, y, z, ry, s); };
   return {
     group: root,
     update(list, dt, T = 0) {
-      for (const k in M) M[k].count = 0;
+      for (const k in M) M[k].count = 0; schein.count = 0;
       for (const t of list || []) {
         if (!t.alive) continue; let a = born.get(t) || 0; born.set(t, a += dt); const id = t.id || 0, quer = t.kind === 'draht' || t.kind === 'pfahl', ry = quer ? sin(id * 7) * .22 : id * 2.4, q = Math.min(1, a * 3.5), rise = 1 - (1 - q) ** 3, fade = t.sprung ? clamp((t.ttl - .05) * 2.5, 0, 1) : clamp(t.ttl * 2, 0, 1); if (t.sprung && (t.kind === 'fass' || t.kind === 'nest')) continue;
         const y = G.height(t.x, t.z), hop = t.sprung ? Math.max(0, sin(Math.min(1, t.sprung * 4) * PI)) * .32 : t.click > 0 && t.kind !== 'grab' ? sin(t.click * 40) * .02 : 0, zu = t.kind === 'eisen' && t.sprung;
         put(zu ? 'eisenZu' : t.kind, t.x, y + hop - (1 - rise * fade) * .35, t.z, ry, (.8 + .2 * rise) * (fade < 1 ? .6 + .4 * fade : 1)); if (t.kind === 'eisen' && t.owner && t.owner.key === 'glocke+falle' && !zu) put('schelle', t.x, y, t.z, ry, 1);
+        if (!t.sprung && schein.count < MAX * 2) { const i = schein.count, r = RING[t.kind] || .9; lege(schein, t.x, y + .1, t.z, 0, r, r * .7); schein.instanceColor.setX(i, rise * fade * (t.wait > .3 ? .4 : .92 + .08 * sin(T * 2 + id))); } // lädt sie nach, glimmt es nur
       }
+      schein.visible = schein.count > 0; if (schein.count) schein.instanceMatrix.needsUpdate = schein.instanceColor.needsUpdate = true;
       for (const k in M) { const m = M[k]; m.visible = m.count > 0; if (m.count) m.instanceMatrix.needsUpdate = true; }
     },
-    warm() { for (const k in KIND) mesh(k); }, clear() { for (const k in M) { M[k].count = 0; M[k].visible = false; } },
+    warm() { for (const k in KIND) mesh(k); }, clear() { for (const k in M) { M[k].count = 0; M[k].visible = false; } schein.count = 0; schein.visible = false; },
   };
 };
 }

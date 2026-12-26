@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Titelbilder</title>
+<!-- Setzt die Menü- und Ladebilder (prototyp/assets/ui/lade-*.jpg, 1920 × 1080) aus den Gemälden in prototyp/assets/karten zusammen.
+     Von einem Server aus öffnen, der B:/Slop ausliefert, und jedes Bild als JPEG speichern. ?an=<Adresse> schickt sie per POST an ein Hilfsskript. -->
+<body style="margin:0;background:#000"><script>
+const q = new URLSearchParams(location.search), wo = q.get('bilder') || '../../prototyp/assets/karten/', W = 1920, H = 1080;
+const lade = n => new Promise((r, x) => { const i = new Image; i.onload = () => r(i); i.onerror = x; i.src = wo + n + '.jpg'; });
+// x, y, b: Lage und Breite des Gemäldes. farbe: Filter. rand: weicher Rand links, oben, rechts, unten (Anteil). Dahinter liegt dasselbe Bild groß, dunkel und unscharf
+async function male(name, { bild, x, y, b, farbe = 'none', rand = [.2, 0, .2, .14], grund = .5 }) {
+  const i = await lade(bild), k = document.createElement('canvas'), c = k.getContext('2d'), h = b, m = document.createElement('canvas'), g = m.getContext('2d'); k.width = W; k.height = H; m.width = b; m.height = h; k.style.cssText = 'width:49.5%;margin:1px';
+  c.fillStyle = '#050403'; c.fillRect(0, 0, W, H); c.filter = `${farbe === 'none' ? '' : farbe} blur(46px) brightness(${grund})`; c.drawImage(i, 0, 0, 800, 760, -160, y - 60, W + 320, h + 120); c.filter = 'none';
+  g.imageSmoothingQuality = 'high'; g.filter = farbe; g.drawImage(i, 0, 0, 800, 800, 0, 0, b, h); g.filter = 'none'; g.globalCompositeOperation = 'destination-in';
+  const weich = (x2, y2, a, e) => { if (!a && !e) return; const v = g.createLinearGradient(0, 0, x2, y2); v.addColorStop(0, a ? '#0000' : '#000'); if (a) { v.addColorStop(a * .5, '#0007'); v.addColorStop(a, '#000'); } if (e) { v.addColorStop(1 - e, '#000'); v.addColorStop(1 - e * .5, '#0007'); } v.addColorStop(1, e ? '#0000' : '#000'); g.fillStyle = v; g.fillRect(0, 0, b, h); }; weich(b, 0, rand[0], rand[2]); weich(0, h, rand[1], rand[3]);
+  c.drawImage(m, x, y); const v = c.createRadialGradient(x + b / 2, H * .45, H * .35, x + b / 2, H * .45, W * .62); v.addColorStop(0, '#0000'); v.addColorStop(1, '#050403e6'); c.fillStyle = v; c.fillRect(0, 0, W, H);
+  document.body.append(k); const u = await new Promise(r => k.toBlob(r, 'image/jpeg', .86)); if (q.get('an')) await fetch(q.get('an') + '/lade-' + name, { method: 'POST', body: new Blob([u], { type: 'text/plain' }) });
+}
+(async () => {
+  await male('burg', { bild: 'mechthild', x: 190, y: -110, b: 1400 });
+  await male('hirsch', { bild: 'f_rinde', x: 230, y: -150, b: 1450, farbe: 'hue-rotate(26deg) saturate(1.05) brightness(1.2) contrast(1.08)' });
+  await male('ahne', { bild: 'ahne', x: 330, y: -40, b: 1250, grund: .35 });
+  await male('wolf', { bild: 'f_eile', x: 130, y: -190, b: 1500, farbe: 'hue-rotate(205deg) saturate(.5) brightness(1.1) contrast(1.05)' });
+  document.title = 'fertig';
+})().catch(e => { document.title = 'Fehler ' + e; });
+</script>

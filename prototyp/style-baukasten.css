@@ -1,0 +1,178 @@
+/* UI-Baukasten: Farben, Schrift, Werkstoffe und alle Bausteine, aus denen Fenster und Leisten bestehen (js/ui-baukasten.js).
+   Wird vor style.css geladen. Hier steht, wie ein Baustein aussieht; wo er auf dem Bildschirm sitzt, steht bei der jeweiligen Ansicht in style.css.
+   Gold = Rahmen, Auswahl und Hauptsache, Grün = passt, Rot = Hauptknopf oder Gefahr, Eisen = leer oder gesperrt. Text steht auf dunklem Holz oder auf Pergament mit dunkler Tinte. Kleinste Schrift: 14px.
+   Rahmen und Flächen liegen in assets/ui, die Flächen --t-… malt js/ui-art.js. */
+
+/* ---------- Farben, Schrift, Werkstoffe ---------- */
+:root {
+  color-scheme: dark;
+  --night: #140d08; --line: #c8964a66; --bone: #f6ecd6; --head: #ffdf9a; --dim: #d8c8a8; --gold: #ffd166; --ghost: #9fe0cf; --blood: #ff9b86; --blood-bg: #5a1f18; --ink: #2a1a0c; --ink2: #503619;
+  --title: "Grenze Gotisch", "UnifrakturCook", "Old English Text MT", "Palatino Linotype", serif;
+  --body: "Alegreya Sans", "Gill Sans", "Trebuchet MS", "Segoe UI", sans-serif;
+  --pad: 12px; --r: 4px; --drop: 0 8px 22px #000a; --cut: 0 1px 2px #000;
+  /* Rahmen: r- Leisten, k- Karten */
+  --r-gold: url(assets/ui/r-leiste-gold.webp); --r-bronze: url(assets/ui/r-leiste-bronze.webp); --r-eisen: url(assets/ui/r-leiste-eisen.webp); --r-rot: url(assets/ui/r-leiste-rot.webp); --r-tafel: url(assets/ui/r-tafel.webp); --r-haupt: url(assets/ui/r-haupt.webp);
+  --k-gold: url(assets/ui/r-karte-gold.webp); --k-bronze: url(assets/ui/r-karte-bronze.webp); --k-eisen: url(assets/ui/r-karte-eisen.webp); --k-gruen: url(assets/ui/r-karte-gruen.webp);
+  /* Flächen */
+  --m-bohlen: url(assets/ui/bohlen.webp); --m-eiche: url(assets/ui/eiche.webp); --m-rot: url(assets/ui/lack-rot.webp); --m-gruen: url(assets/ui/lack-gruen.webp); --m-leiste: url(assets/ui/leiste.webp);
+  /* Edelstein in Münzfassung: Knauf von Regler und Schalter */
+  --stein: radial-gradient(circle at 44% 40%, #e6fff6 0 4%, #4fd3a8 13%, #147257 27%, #07301f 34%, #2a1806 36%, #0000 39%), url(assets/ui/muenze.webp) center / 100% 100% no-repeat;
+  --stein-aus: radial-gradient(circle at 44% 40%, #b9b2a6 0 4%, #6d665c 13%, #39342d 27%, #16120e 34%, #2a1806 36%, #0000 39%), url(assets/ui/muenze.webp) center / 100% 100% no-repeat;
+}
+
+/* ---------- Grundlage ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--bone); font: 500 17px/1.35 var(--body); overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+::selection { background: var(--ghost); color: #0f1a16; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1, h2, h3 { font-family: var(--title); font-weight: 700; line-height: 1; text-wrap: balance; color: var(--head); text-shadow: 0 2px 0 #1a0d04, 0 0 10px #000; }
+button, input { font: inherit; color: inherit; }
+svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } /* weiß: Gold und Türkis bedeuten schon etwas */
+.dim { color: var(--dim); }
+
+/* ---------- Scrollbar: Holzschiene, Bronzegriff mit Kerben ---------- */
+::-webkit-scrollbar { width: 14px; height: 14px; }
+::-webkit-scrollbar-track { background: linear-gradient(90deg, #000c, #0003 35% 65%, #000c), #2a1a0e; border: 1px solid #0a0503; box-shadow: inset 0 0 0 1px #8a643059; }
+::-webkit-scrollbar-track:horizontal { background: linear-gradient(#000c, #0003 35% 65%, #000c), #2a1a0e; }
+::-webkit-scrollbar-thumb { min-width: 44px; min-height: 44px; border: 1px solid #1d1006; border-radius: 3px; box-shadow: inset 0 0 0 1px #ffe2a04d; background: repeating-linear-gradient(#2a1606 0 1px, #ffe0a066 1px 2px, #0000 2px 4px) center / 6px 14px no-repeat, linear-gradient(90deg, #5c3a18, #c48a48 32%, #a06c33 60%, #4d2f12); }
+::-webkit-scrollbar-thumb:horizontal { background: repeating-linear-gradient(90deg, #2a1606 0 1px, #ffe0a066 1px 2px, #0000 2px 4px) center / 14px 6px no-repeat, linear-gradient(#c48a48, #a06c33 45%, #4d2f12); }
+::-webkit-scrollbar-thumb:hover { background: repeating-linear-gradient(#2a1606 0 1px, #fff0c099 1px 2px, #0000 2px 4px) center / 6px 14px no-repeat, linear-gradient(90deg, #8a5a22, #ffd587 32%, #d99c48 60%, #7a4c1c); }
+::-webkit-scrollbar-thumb:horizontal:hover { background: repeating-linear-gradient(90deg, #2a1606 0 1px, #fff0c099 1px 2px, #0000 2px 4px) center / 14px 6px no-repeat, linear-gradient(#ffd587, #d99c48 45%, #7a4c1c); }
+::-webkit-scrollbar-thumb:active { box-shadow: inset 0 0 0 1px #fff3c9; }
+@media (max-width: 759px) { ::-webkit-scrollbar { width: 10px; height: 10px; } }
+::-webkit-scrollbar-button { display: none; } ::-webkit-scrollbar-corner { background: #0000; }
+/* Nur wo es ::-webkit-scrollbar nicht gibt: Chrome ließe es sonst fallen, sobald scrollbar-width oder -color gesetzt ist. Darum beides auch nirgends sonst setzen */
+@supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: #b98a43 #2a1a0e; } }
+
+/* ---------- Rahmen: Eichenbohle in der Bronzeleiste, gemeinsam für alles Kleine ---------- */
+.btn, .toggle, .stackable, .mix, .stat, .toast, #tip, .fus.ready { border: 8px solid #6b4a22; border-image: var(--r-bronze) 36 / 22px round; border-radius: 0; background: linear-gradient(#ffdca01f, #0000003d), #5b3f27 var(--m-eiche) padding-box; box-shadow: 0 3px 7px #000a; }
+/* Tafel: Bohlen im schweren Rahmen, für Fenster, Truppkarte und Erklärung */
+dialog, #card, #info { border: 22px solid #6b4a22; border-image: var(--r-tafel) 132 / 66px round; border-radius: 0; background: radial-gradient(#0000 40%, #0009), #2a1b10 var(--m-bohlen) padding-box; box-shadow: 0 14px 40px #000c; padding: 8px 12px 12px; }
+/* Pergament: Auftrag, Hinweis, Texte der Karte */
+#hint, .blist, .ground, .keys, #demo .note, #card .more { --dim: var(--ink2); --gold: #7a3d00; --ghost: #0f4a3b; --blood: #8c160b; --head: var(--ink); --bone: var(--ink); --line: #5036194d; color: var(--ink); text-shadow: none; border: 10px solid #b8a47e; border-image: var(--t-f-parch) 24 / 13px round; border-radius: 0; background: #b8a47e var(--t-parch) padding-box; box-shadow: none; filter: drop-shadow(0 4px 5px #000a); }
+
+/* ---------- Knopf: gedrückt eingelassen, Hauptknopf rot lackiert ---------- */
+.btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; min-width: 44px; padding: 1px 10px; color: var(--bone); font-weight: 700; line-height: 1.15; text-align: center; text-shadow: 0 1px 2px #000, 0 0 6px #000; cursor: pointer; touch-action: manipulation; user-select: none; transition: border-color .15s, background-color .15s, filter .15s; }
+.btn:hover { border-image-source: var(--r-gold); filter: brightness(1.14); }
+.btn:active { transform: translateY(1px); box-shadow: none; filter: brightness(.82); }
+/* Vor den Farben, damit diese gelten */
+.btn:disabled { box-shadow: none; } .btn.x { color: inherit; }
+.btn.main { background: linear-gradient(#ff8a5a40, #00000059), #8c1c12 var(--m-rot) padding-box; color: #ffe08a; font-weight: 800; box-shadow: 0 3px 9px #000c, inset 0 0 18px #ff5a2a55; text-shadow: 0 2px 2px #2b0400, 0 0 8px #3a0800; }
+.btn.main:hover { filter: brightness(1.08); }
+.btn.warn { border-image-source: var(--r-rot); background: #5a1f18 var(--m-rot) padding-box; color: #ffe1d9; }
+.btn[aria-pressed=true] { border-image-source: var(--r-gold); background: #1d1209; box-shadow: inset 0 0 16px #ffb84a73; color: #ffdf8f; }
+.btn:disabled { border-image-source: var(--r-eisen); background: #2b241e var(--m-eiche) padding-box; color: #c4bba9; filter: none; cursor: default; }
+.btn.x { flex: none; padding: 0; border: 0; border-image: none; background: none; box-shadow: none; } .btn.x:hover { background: #0006; }
+
+/* ---------- Auswahl: Knöpfe nebeneinander (segment) ---------- */
+.seg { display: inline-flex; } .seg .btn { padding: 1px 6px; margin-left: -4px; } .seg .btn:first-child { margin-left: 0; } .seg .btn[aria-pressed=true], .seg .btn:hover { z-index: 1; } .seg .btn:focus-visible { z-index: 2; }
+
+/* ---------- Schieberegler: Holzschiene in Bronze, golden gefüllt, Edelstein als Knauf ---------- */
+.regler { -webkit-appearance: none; appearance: none; --f: 0; --knauf: 34px; width: 100%; height: 44px; margin: 0; padding: 0; border: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.regler::-webkit-slider-runnable-track { height: 20px; border: 6px solid #6b4a22; border-image: var(--r-bronze) 36 / 14px round; background: linear-gradient(#fff5, #fff0 45%, #0006) padding-box, linear-gradient(90deg, #a8651c, #ffc95c) 0 0 / calc(var(--knauf) / 2 - 6px + var(--f) * (100% + 12px - var(--knauf))) 100% no-repeat padding-box, linear-gradient(#050201, #2a170a) padding-box; box-shadow: 0 2px 5px #000a; }
+.regler::-moz-range-track { height: 8px; border: 6px solid #6b4a22; border-image: var(--r-bronze) 36 / 14px round; background: linear-gradient(90deg, #a8651c, #ffc95c) 0 0 / calc(var(--knauf) / 2 - 6px + var(--f) * (100% + 12px - var(--knauf))) 100% no-repeat padding-box, linear-gradient(#050201, #2a170a) padding-box; }
+.regler::-webkit-slider-thumb { -webkit-appearance: none; width: var(--knauf); height: var(--knauf); margin-top: calc(4px - var(--knauf) / 2); border-radius: 50%; background: var(--stein); filter: drop-shadow(0 2px 3px #000c); }
+.regler::-moz-range-thumb { width: var(--knauf); height: var(--knauf); border: 0; border-radius: 50%; background: var(--stein); }
+.regler:hover::-webkit-slider-runnable-track { border-image-source: var(--r-gold); } .regler:hover::-webkit-slider-thumb, .regler:active::-webkit-slider-thumb { filter: brightness(1.22) drop-shadow(0 2px 4px #000c); }
+.regler:focus-visible { outline: none; } .regler:focus-visible::-webkit-slider-thumb { outline: 3px solid #fff; outline-offset: 1px; } .regler:focus-visible::-moz-range-thumb { outline: 3px solid #fff; outline-offset: 1px; }
+.regler.stumm::-webkit-slider-runnable-track { border-image-source: var(--r-eisen); filter: saturate(.35) brightness(.8); } .regler.stumm::-webkit-slider-thumb { background: var(--stein-aus); } .regler.stumm::-moz-range-thumb { background: var(--stein-aus); }
+
+/* ---------- Schalter an/aus: der Knauf gleitet in der Fassung nach rechts ---------- */
+.schalter { position: relative; flex: none; width: 62px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+.schalter::before { content: ""; position: absolute; inset: 7px 0; border: 6px solid #6b4a22; border-image: var(--r-eisen) 36 / 14px round; background: linear-gradient(#0009, #0000), #1a100a padding-box; box-shadow: 0 2px 5px #000a; }
+.schalter::after { content: ""; position: absolute; left: 3px; top: 7px; width: 30px; height: 30px; border-radius: 50%; background: var(--stein-aus); filter: drop-shadow(0 2px 2px #000c); transition: transform .16s; }
+.schalter[aria-checked=true]::before { border-image-source: var(--r-gold); background: linear-gradient(#0006, #0000), #12453a var(--m-gruen) padding-box; } .schalter[aria-checked=true]::after { transform: translateX(26px); background: var(--stein); }
+.schalter:hover { filter: brightness(1.16); }
+
+/* Einstellungszeile: Name, Regler, Zahl, Schalter */
+.opt { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); font-weight: 700; } .opt p { flex-basis: 100%; font-weight: 500; font-size: 16px; }
+.opt.musik { flex-wrap: nowrap; gap: 10px; } .musik > span { flex: none; min-width: 58px; } .musik .regler { flex: 1 1 60px; min-width: 60px; } .musik output { flex: none; min-width: 42px; text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.opt.musik + .opt.musik { border-top: 0; margin-top: 0; padding-top: 0; }
+
+/* ---------- Eingabefeld: ausgehöhltes Holz im Eisenrahmen, beim Schreiben golden ---------- */
+input:not(:where([type=range])) { -webkit-user-select: text; user-select: text; width: 100%; min-height: 48px; padding: 0 10px; border: 8px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round; border-radius: 0; background: linear-gradient(#000000d9, #00000080 40%, #0000008c), #2a1b10 var(--m-bohlen) padding-box; box-shadow: 0 3px 7px #000a; font-size: 20px; color: var(--head); caret-color: var(--gold); }
+input:hover { border-image-source: var(--r-bronze); } input:focus { border-image-source: var(--r-gold); }
+input::placeholder { color: #b9ab92; opacity: 1; }
+input:focus-visible { outline-offset: 0; }
+.field { display: grid; gap: 6px; margin-top: 16px; } .field > label, .field > b { font-weight: 700; }
+.coderow { display: flex; gap: 8px; } .coderow input { flex: 1; min-width: 0; } .coderow .btn { flex: none; }
+
+/* ---------- Schaltkarte (an/aus mit Text) und Zählkarte (− Zahl +) ---------- */
+.toggle, .stackable, .mix { padding: 3px 6px; background: linear-gradient(#0006, #0006), #3a281b var(--m-eiche) padding-box; }
+.toggle, .stackable { line-height: 1.25; } .toggle small, .stackable small { display: block; margin-top: 2px; font-size: 15px; color: var(--dim); } .toggle .from { color: #a9d9cc; }
+.toggle { display: flex; gap: 10px; align-items: flex-start; text-align: left; cursor: pointer; } .toggle:hover { border-image-source: var(--r-gold); }
+.toggle::before { content: ""; flex: none; width: 30px; height: 30px; margin: -2px 0 0 -3px; background: var(--stein-aus); }
+.toggle[aria-pressed=true], .stackable.on { border-image-source: var(--r-gold); background: #11302a; } .toggle[aria-pressed=true]::before { background: var(--stein); }
+.stackable { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.stackable > div { display: flex; align-items: center; flex: none; } .stackable output { min-width: 32px; text-align: center; font-weight: 800; }
+.mix { display: flex; flex-direction: column; align-items: center; justify-content: space-between; min-width: 144px; line-height: 1.1; } .mix.on { border-image-source: var(--r-gold); }
+.mix > span { display: flex; flex: 1; align-items: center; gap: 6px; font-weight: 700; } .mix img { width: 46px; height: 46px; object-fit: contain; margin: -4px 0; }
+.mix div { display: flex; align-items: center; } .mix output { min-width: 38px; text-align: center; font-weight: 800; font-size: 20px; font-variant-numeric: lining-nums; }
+
+/* ---------- Wertanzeige mit Symbol (wert) und Balken ---------- */
+.stat { display: inline-flex; align-items: center; gap: 7px; height: 48px; padding: 0 7px; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; text-shadow: 0 1px 2px #000; }
+button.stat { font-family: inherit; color: inherit; cursor: pointer; position: relative; } button.stat:hover { filter: brightness(1.15); }
+.stat small { font-size: 16px; font-weight: 500; color: var(--dim); } .stat svg { color: var(--dim); }
+.stat.wave { border-image-source: var(--r-gold); font: 700 28px/1 var(--title); color: #ffe08a; }
+.stat.purse b, .stat.purse svg { color: var(--gold); } .stat .plus { color: #a6e3b4; font-weight: 700; } .stat .plus:empty { display: none; }
+.life { position: relative; width: 96px; height: 14px; border-radius: 2px; background: #0c0603; box-shadow: 0 0 0 2px #1a0f06, 0 0 0 3px #b98a43; overflow: hidden; }
+.life i { position: absolute; inset: 0; display: block; height: 100%; background: linear-gradient(#f0ff9e, #5fae34 45%, #2f6d18); transform-origin: left; } .life .glut { background: linear-gradient(#ffb08a, #e2391f 55%, #8c160b); transition: transform .7s ease-in; }
+.low { border-image-source: var(--r-rot); } .low .life i { background: #e2624a; } .low b, .low svg { color: var(--blood); }
+.bar, .gauge { height: 8px; border-radius: 2px; background: #0c0603; box-shadow: 0 0 0 1px #1a0f06, 0 0 0 2px #b98a43; overflow: hidden; } .bar i, .gauge i { display: block; height: 100%; background: linear-gradient(90deg, #b57a31, #ffcf87); }
+
+/* ---------- Karte: Nische mit schwerem Rahmen, Namensband, geprägte Münze. „Passt“ = grüne Edelsteine und Schein ---------- */
+.offer { --c: #9fb2c4; position: relative; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; padding: 0; overflow: visible; border: 9px solid #4a3420; border-image: var(--k-bronze) 84 / 44px round; border-radius: 0; background: radial-gradient(ellipse at 50% 34%, color-mix(in srgb, var(--c) 40%, #6b5138), #1c120b 62%, #0a0604) padding-box; box-shadow: 0 5px 10px #000b; color: var(--head); font-weight: 700; line-height: 1.05; cursor: pointer; touch-action: manipulation; transition: border-color .15s, filter .15s; }
+.offer:hover { filter: brightness(1.15); } .offer.better { --c: #dfe9f0; } .offer.fusion { --c: #f0b94f; }
+.offer.fusion, .offer.sel, .offer:hover { border-image-source: var(--k-gold); } .offer.better { border-image-source: var(--k-bronze); } .offer.fits { border-image-source: var(--k-gruen); box-shadow: 0 5px 10px #000b, inset 0 -30px 40px -12px #17b57c80; } .offer.fusion, .offer.sel { box-shadow: 0 5px 10px #000b, 0 0 18px #ff9a2a66; } .offer.fits.fusion { box-shadow: 0 5px 10px #000b, inset 0 -30px 40px -12px #17b57c80; }
+.offer .fig { position: absolute; inset: 0 0 24px; overflow: hidden; background: radial-gradient(ellipse 60% 62% at 50% 56%, color-mix(in srgb, var(--c) 42%, #0000), #0000); }
+.offer .fig[style] { background: radial-gradient(ellipse 95% 85% at 50% 40%, var(--w1), color-mix(in oklab, var(--w1) 55%, var(--w2)) 45%, color-mix(in oklab, var(--w2) 62%, #0d0805) 100%); } /* Farben der Fahne */
+.offer .fig img { position: absolute; left: 50%; top: 2%; height: 122%; aspect-ratio: 1; max-width: none; transform: translateX(-50%); pointer-events: none; filter: brightness(1.04) saturate(1.08) contrast(.94) drop-shadow(0 1px 5px #0009); }
+.offer .who { position: relative; width: 100%; padding: 16px 4px 6px; text-align: center; font-size: 17px; background: linear-gradient(#150c0600, #150c06e6 34%, #150c06); color: #fff0cc; text-shadow: var(--cut); hyphens: manual; } .offer.fusion .who { color: #ffd166; }
+.offer .pips { bottom: auto; position: relative; margin-bottom: -10px; z-index: 1; }
+.cost, .offer[aria-disabled=true] .cost { position: absolute; top: -13px; right: -13px; z-index: 1; display: grid; place-items: center; min-width: 32px; width: 42px; height: 42px; padding: 0 5px; background: url(assets/ui/muenze.webp) center / 100% 100% no-repeat; filter: drop-shadow(0 2px 3px #000c); color: #fff6d8; font-size: 20px; font-weight: 800; font-variant-numeric: lining-nums; text-shadow: 0 1px 2px #1c0d02, 0 0 4px #1c0d02, 0 0 7px #1c0d02; } .offer[aria-disabled=true] .cost { background-image: url(assets/ui/muenze-rot.webp); }
+.tag, .offer .tag { position: absolute; top: -9px; left: 50%; z-index: 1; display: flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 3px; background: #0d3a2e var(--m-gruen); box-shadow: 0 0 0 1px #06140f, 0 0 0 2px #a87a35, 0 2px 5px #000; color: #d3fff3; font-size: 14px; line-height: 1.2; transform: translateX(-50%); } .tag svg { width: 16px; height: 16px; stroke-width: 2.4; }
+.offer[aria-disabled=true]:not(.sel), .offer.gone { border-image: var(--k-eisen) 84 / 44px round; } .offer[aria-disabled=true]:not(.sel) { box-shadow: 0 3px 7px #000a; } .offer[aria-disabled=true] .fig { filter: grayscale(.8) brightness(.55); } .offer[aria-disabled=true] .fig img { filter: none; } .offer[aria-disabled=true] .who { color: #c9bda6; }
+.offer.gone { justify-content: center; background: #0d0704 padding-box; box-shadow: none; color: #c4b79e; font-weight: 500; cursor: default; filter: none; opacity: .75; }
+/* Kleine Karte: Platz in der Reserve */
+.slot { position: relative; min-width: 0; padding: 0; overflow: hidden; border: 6px solid #6b4a22; border-image: var(--r-eisen) 36 / 22px round; border-radius: 0; background: radial-gradient(#0000, #000b), #1a100a padding-box; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.slot.full { border-image-source: var(--r-bronze); background: radial-gradient(circle at 50% 42%, var(--w1), var(--w2) 85%) padding-box; cursor: grab; } .slot.full:hover { filter: brightness(1.12); }
+.slot.full:hover, .slot.sel, .slot.over { border-image-source: var(--r-gold); box-shadow: 0 0 14px #ffc24a; }
+.slot img { position: absolute; left: 50%; top: 0; height: 112%; aspect-ratio: 1; transform: translateX(-50%); pointer-events: none; filter: brightness(1.04) saturate(1.08) contrast(.94) drop-shadow(0 1px 5px #0009); }
+.pips { position: absolute; left: 0; right: 0; bottom: 4px; display: flex; justify-content: center; gap: 4px; pointer-events: none; }
+.pips i, .lvl i { width: 10px; height: 10px; transform: rotate(45deg) scale(.85); background: linear-gradient(135deg, #fffbe0, #f0b93a 55%, #9a6512); box-shadow: 0 0 0 2px #000c; }
+.partner { border-image-source: var(--r-gold) !important; box-shadow: 0 0 0 2px var(--ghost), 0 0 16px #9fe0cf99 !important; animation: glow 1s infinite alternate; }
+@keyframes glow { to { filter: brightness(1.3); } }
+
+/* ---------- Wappen je Trupptyp in den Farben der Fahne (js/wappen.js) ---------- */
+.wappen { position: absolute; z-index: 1; top: 9px; left: 5px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.wappen i { display: block; width: 26px; height: 28px; padding: 3px; background: linear-gradient(color-mix(in oklab, var(--w1) 80%, #2a2018), color-mix(in oklab, var(--w2) 80%, #1a120c)); border: 1px solid #1a0d04; outline: 1px solid #b08a4e; outline-offset: -2px; clip-path: polygon(0 0, 100% 0, 100% 78%, 50% 100%, 0 78%); }
+.wappen svg { display: block; width: 100%; height: 100%; margin-top: -1px; } .wappen .voll { fill: currentColor; fill-rule: evenodd; } .wappen .linie { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.slot .wappen { top: 1px; left: 1px; } .slot .wappen i { width: 19px; height: 21px; padding: 2px; } .head .wappen, .info-head .wappen { top: 3px; left: 3px; }
+@media (max-width: 759px) { .offer .wappen { top: 6px; left: 2px; } .offer .wappen i { width: 20px; height: 22px; padding: 2px; } }
+
+/* ---------- Zeile zum Anklicken: Fusionen in Truppkarte und Buch ---------- */
+.fus { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 4px 6px; border: 0; border-top: 1px solid #c8964a4d; background: none; text-align: left; line-height: 1.18; font-weight: 700; cursor: pointer; }
+.fus:hover { background: #ffffff14; } .fus img { width: 46px; height: 46px; object-fit: contain; flex: none; } .fus small { display: block; font-size: 15px; font-weight: 500; color: var(--dim); }
+.fus.ready { border-image-source: var(--r-gold); background: #12453a var(--m-gruen) padding-box; } .fus.ready:hover { filter: brightness(1.2); } .fus.ready img { border-radius: 50%; background: radial-gradient(#7fb8a8, #0d2a24 72%); } .fus.ready small { color: #c4f5e7; }
+.fus.ready.zu { border-image-source: var(--r-eisen); background: #1d1a16; cursor: help; } .fus.ready.zu img { filter: grayscale(.8) brightness(.6); background: none; }
+
+/* ---------- Fenster: Kopf mit Titel und Schließen, darunter Inhalt, unten ein Stapel Knöpfe ---------- */
+dialog { color: inherit; width: min(var(--w, 500px), calc(100vw - 12px)); max-width: none; max-height: calc(100dvh - 12px); overflow: auto; }
+dialog::backdrop { background: #05080ebf; } dialog:focus-visible { outline: none; } dialog[open] { animation: fade .25s; }
+.dhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 12px; } .dhead h2 { font-size: 38px; } .dhead .x { margin-right: -8px; }
+.stack { display: grid; gap: 10px; } .stack .btn { min-height: 50px; font-size: 18px; } dialog p + .stack, .field + .stack, .bars + .stack { margin-top: 18px; } .stack .btn.main { font-size: 20px; }
+@keyframes fade { from { opacity: 0; } }
+
+/* ---------- Tooltip: #tip am Zeiger beim Ziehen, #info als Tafel an Karten ---------- */
+#tip { position: fixed; left: 0; top: 0; width: max-content; max-width: min(340px, calc(100vw - 16px)); padding: 1px 8px 3px; pointer-events: none; z-index: 7; line-height: 1.28; }
+#tip b { display: block; } #tip.join { border-image-source: var(--r-gold); box-shadow: 0 0 0 1px var(--ghost), var(--drop); } #tip.join b { color: #c9f5e9; font: 700 24px/1.1 var(--title); margin-bottom: 3px; } #tip.no { border-image-source: var(--r-rot); background: #6e1a10 var(--m-rot) padding-box; }
+#tip .land { display: block; margin-top: 5px; color: var(--dim); }
+#info { position: fixed; inset: auto; margin: 0; width: min(390px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; color: var(--bone); font-size: 16px; line-height: 1.28; pointer-events: none; }
+#info p { margin-top: 6px; } #info b { color: var(--gold); } #info .dim { margin: 0; }
+
+/* ---------- Toast: kurze Meldung oben ---------- */
+#toasts { position: fixed; inset: 120px auto auto 50%; transform: translateX(-50%); display: grid; gap: 6px; justify-items: center; width: max-content; max-width: min(560px, calc(100% - 24px)); margin: 0; padding: 0 4px 8px; border: 0; background: none; color: inherit; overflow: visible; pointer-events: none; z-index: 5; }
+.toast { padding: 3px 14px; font-size: 18px; font-weight: 700; line-height: 1.25; animation: fade .2s; } .toast.bad { border-image-source: var(--r-rot); background: #6e1a10 var(--m-rot) padding-box; color: #ffe4dd; } .toast.boo { border-image-source: var(--r-gold); background: #12453a var(--m-gruen) padding-box; color: #dcfff5; }

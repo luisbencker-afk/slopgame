@@ -107,6 +107,7 @@ G.M.life = () => {
   const smoke = I.smoke = pool(K.GEO.ball, 9, { mat: new THREE.MeshLambertMaterial({ color: K.lin(mix(P.linen, P.iron, .5)), transparent: true, opacity: .22, depthWrite: false }) }); smoke.renderOrder = 3;
   // Fester Kleinkram und Runen, werden beim Anordnen gebacken
   const fixed = new THREE.Mesh(EMPTY, plain); fixed.castShadow = fixed.receiveShadow = true; group.add(fixed);
+  const torMast = new THREE.Mesh(EMPTY, plain), amTor = p => Math.abs(p.z - G.GATE.z) < 2.6 && Math.abs(p.x - G.GATE.x) < 2.5; torMast.castShadow = torMast.receiveShadow = true; group.add(torMast); // Fahnenmasten am Tor fallen mit der Burg
   const runeMat = new THREE.MeshBasicMaterial({ color: K.show(P.ghost), transparent: true, opacity: .5, depthWrite: false }), runes = new THREE.Mesh(EMPTY, runeMat); group.add(runes);
 
   // Ahnen: durchscheinend, unten verwehend, Rand heller
@@ -208,7 +209,7 @@ G.M.life = () => {
       { const n = node(g, camp.x, camp.z); for (let i = 0; i < 7; i++) K.add(n, 'rock', i % 2 ? P.stone : P.stoneDark, [Math.cos(i * .9) * .2, .03, Math.sin(i * .9) * .2], [.12, .1, .12], [i, i, 0]); for (let i = 0; i < 3; i++) K.add(n, 'cyl', P.woodDark, [0, .06, 0], [.05, .34, .05], [PI / 2 - .25, i * 2.1, 0]); K.add(n, 'cyl', P.bark, [.42, .07, .25], [.13, .5, .13], [PI / 2, .5, 0]); }
       for (const c of chop) { const n = node(g, c.x, c.z, .6); K.add(n, 'cyl', P.bark, [0, .07, .3], [.22, .24, .22]); K.add(n, 'cyl', P.wood, [0, .23, .3], [.08, .14, .08], [0, 0, .12]); for (let i = 0; i < 6; i++) K.add(n, 'cyl', i % 2 ? P.wood : P.bark, [.42 + (i % 3) * .1 - (i > 2 ? .05 : 0), .05 + (i > 2 ? .09 : 0), .1], [.1, .36, .1], [PI / 2, 0, 0]); }
       if (bell.frame) { const n = K.node(g, '', [bell.x, bell.y, bell.z]); n.rotation.y = ry; for (const a of [-1, 1]) for (const b of [-1, 1]) K.add(n, 'box', P.woodDark, [a * .23, -.36, b * .23], [.06, .95, .06]); K.add(n, 'box', P.woodDark, [0, .03, 0], [.52, .06, .06]); for (const y of [-.52, .1]) for (const b of [-1, 1]) { K.add(n, 'box', P.wood, [0, y, b * .23], [.54, .07, .08]); K.add(n, 'box', P.wood, [b * .23, y, 0], [.08, .07, .54]); } K.add(n, new THREE.ConeGeometry(.5, .6, 4), P.slate, [0, .42, 0], [1, 1, 1], [0, PI / 4, 0]); }
-      for (const p of poles) { K.add(g, 'cyl', P.woodDark, [p.x, p.y + .75, p.z], [.04, 1.5, .04]); K.add(g, 'rock', P.bronze, [p.x, p.y + 1.52, p.z], [.08, .08, .08]); }
+      for (const p of poles) if (!amTor(p)) { K.add(g, 'cyl', P.woodDark, [p.x, p.y + .75, p.z], [.04, 1.5, .04]); K.add(g, 'rock', P.bronze, [p.x, p.y + 1.52, p.z], [.08, .08, .08]); }
     });
     const STROKES = [[[0, 0, .2, 0], [.035, .05, .1, .7], [.035, -.03, .1, .7]], [[-.04, 0, .2, 0], [.03, .03, .1, -.8], [.04, 0, .2, 0]], [[0, 0, .2, 0], [-.035, .06, .1, -.7], [.035, .06, .1, .7]]];
     runes.geometry = geoOf(g => stones.forEach((s, i) => { const n = node(g, s.x, s.z, s.a); n.rotation.z = (hash(i + 7) - .5) * .25; for (const [x, y, l, r] of STROKES[i % 3]) K.add(n, 'box', 0xffffff, [x, .3 + y, .08], [.024, l, .012], [0, 0, r]); }));
@@ -218,6 +219,7 @@ G.M.life = () => {
     const wisps = []; for (let i = 0; i < WISPS; i++) { let x, z; if (i < 6) { x = -.7 - hash(i) * 1.1; z = D * (i + .3) / 6; } else if (i < 9) { x = W * (.14 + (i - 6) * .16); z = -1.3 - hash(i) * .7; } else { z = i < 12 ? -1.6 + (i - 9) * 1.1 : D + .4 + (i - 12) * 1.1; x = G.streamX(z); } wisps.push({ x, z, y: H(x, z) + .5, q: hash(i + 60) * 6.3 }); }
     const stone = stones[stones.length > 1 ? 1 : 0], perch = [{ x: crow.x, y: H(crow.x, crow.z) + 1.08, z: crow.z }]; if (stone) perch.push({ x: stone.x, y: stone.y + .56, z: stone.z });
     const ravens = perch.map((p, i) => ({ ...p, away: 0, i, a: .6 - i }));
+    torMast.geometry = geoOf(g => { for (const p of poles) if (amTor(p)) { K.add(g, 'cyl', P.woodDark, [p.x, p.y + .75, p.z], [.04, 1.5, .04]); K.add(g, 'rock', P.bronze, [p.x, p.y + 1.52, p.z], [.08, .08, .08]); } });
     L = { W, D, lane, folk, guards, poles, camp, anc, bell, kitchen, hens, sheep, deer, dog: { s: folk[0].s, x: 0, y: 0, z: 0, face: 0, v: 0, ph: 0, show: 1 }, cart: { s: cartS + .5, side: 0, dir: 1, roll: 0 }, wisps, ravens, eyes: Array.from({ length: EYES }, () => ({ n: -1, x: 0, y: 0, z: 0 })) };
   };
 
@@ -328,7 +330,8 @@ G.M.life = () => {
     }
 
     { // Banner, Glocke, Feuer, Küchenrauch
-      for (let i = 0; i < L.poles.length; i++) { const p = L.poles[i]; put(I.banner, set(R, p.x, p.y + 1.24, p.z, 0, -.25, 0, 1)); }
+      const offen = !!(G.SCHADEN && G.SCHADEN.offen); torMast.visible = !offen;
+      for (let i = 0; i < L.poles.length; i++) { const p = L.poles[i]; put(I.banner, set(R, p.x, p.y + 1.24, p.z, 0, -.25, 0, offen && amTor(p) ? 0 : 1)); }
       const b = L.bell, q = time - bellAt, sw = calm || q > 12 ? 0 : Math.sin(q * 5.2) * .85 * Math.min(1, q * 2) * Math.exp(-q * .28); put(I.bell, set(R, b.x, b.y, b.z, 0, 0, sw, 1));
       const c = L.camp, f = Math.sin(t * 11) * .5 + Math.sin(t * 17.3) * .5; put(fire, set(R, c.x, c.y + .2, c.z, f * .1, 0, .06, .2, .36 + f * .05, .2)); put(fire, set(R, c.x + .06, c.y + .15, c.z + .05, 0, 1, -.15 - f * .08, .14, .25, .14)); put(fire, set(R, c.x - .01, c.y + .14, c.z + .07, 0, 2, f * .08, .12, .2 + f * .03, .12));
       const k = L.kitchen; for (let i = 0; i < 9; i++) { const u = (t * .08 + i / 9) % 1, s = (.13 + u * .6) * Math.min(1, (1 - u) * 3.5, u * 9); put(smoke, set(R, k.x + u * u * 1.7 + Math.sin(u * 7 + i) * .1, k.y + u * 3, k.z - u * .4, i, u * 2 + i, 0, s, s * .85, s)); }

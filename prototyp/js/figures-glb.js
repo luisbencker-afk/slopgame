@@ -1,8 +1,8 @@
-// Fertige Modelle aus Unreal, Blender usw. als GLB. Liste: assets/figuren/liste.json, Anleitung: assets/figuren/LIESMICH.md
+// Alle Figuren des Spiels: fertige Modelle aus Unreal, Blender usw. als GLB. Liste: assets/figuren/liste.json, Anleitung: assets/figuren/LIESMICH.md
 // Für Porträts und einzelne Figuren gilt das Modell in voller Güte. Für die Trupps (crowd.js) wird es verkleinert: Farbe aus den Texturen in die Ecken, jede Ecke an ihren stärksten Knochen.
 // G.GLB.laden (Promise, scheitert nie; nur was zum Start nötig ist) · G.GLB.hole(key, rang, karte) lädt nach, melden(f) ruft danach f(key, 'feld'|'karte') · G.GLB.figur(id) → Object3D wie aus G.M.unit oder null · id: 'unit:wache', 'unit:wache:2', 'unit:wache+bogen', 'man:wache', 'foe:pluen', 'ally:skel'
 {
-const DIR = 'assets/figuren/', Q = {}, TAU = Math.PI * 2, GANG = TAU / 9, files = {};
+const WURZEL = G.WURZEL || '', DIR = WURZEL + 'assets/figuren/', /* G.WURZEL: '../' auf den Testseiten */ Q = {}, TAU = Math.PI * 2, GANG = TAU / 9, files = {};
 const NAMEN = { stehen: /idle|stehen|stand|breath/i, laufen: /walk|laufen|jog|run|gehen/i, angriff: /attack|angriff|slash|swing|strike|punch|shoot|fire|hit/i };
 const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(Error(src + ' fehlt')); document.head.append(s); });
 // Der Lader legt je Werkstoff eine eigene Textur an, auch bei gleichem Bild. Eine genügt, sonst liegt es mehrfach auf der Grafikkarte
@@ -14,7 +14,7 @@ const glut = g => g.scene.traverse(m => { if (m.isMesh && /^mini-(glut|licht)$/.
 // Holen darf man jederzeit, zerlegt wird im Hintergrund nur außerhalb der Schlacht: Das hält das Bild kurz an
 const warte = ms => new Promise(r => setTimeout(r, ms));
 const holen = async (f, noch = 1) => { let a; try { a = await fetch(DIR + f); } catch (x) { a = null; } if (a && a.ok) return a.arrayBuffer(); if (noch && (!a || a.status >= 500)) { await warte(3000); return holen(f, noch - 1); } throw Error(f + (a ? ' fehlt (' + a.status + ')' : ': keine Verbindung')); };
-const datei = f => files[f] || (files[f] = (async () => { const b = await holen(f); while (!G.GLB.ruhe() && !eilt()) await warte(200); const g = await new Promise((ok, no) => new THREE.GLTFLoader().parse(b, DIR, ok, e => no(Error(f + ': ' + (e && e.message || 'nicht lesbar'))))); teilen(g); echt(g); glut(g); return g; })());
+const datei = f => files[f] || (files[f] = (async () => { const b = await holen(f); while (!G.GLB.ruhe() && !eilt()) await warte(200); const g = await new Promise((ok, no) => new THREE.GLTFLoader().parse(b, DIR, ok, e => no(Error(f + ': ' + (e && e.message || 'nicht lesbar'))))); teilen(g); echt(g); glut(g); return g; })().catch(e => { delete files[f]; throw e; }));
 
 // Kopie samt Skelett; clone() allein ließe alle Kopien am selben Skelett hängen
 const kopie = src => { const map = new Map(), o = src.clone(true), a = [], b = []; src.traverse(x => a.push(x)); o.traverse(x => b.push(x)); a.forEach((x, i) => map.set(x, b[i])); a.forEach((x, i) => { if (x.isSkinnedMesh) b[i].bind(new THREE.Skeleton(x.skeleton.bones.map(k => map.get(k)), x.skeleton.boneInverses), x.bindMatrix); b[i].frustumCulled = false; }); return o; };
@@ -29,6 +29,7 @@ async function eintrag(id, e, gleich) {
     if (Q[id + '|feld']) { Q[id] = Q[id + '|feld']; return; }
   }
   const g = await datei(e.datei), scene = kopie(g.scene), clips = {}, w = e.clips || {};
+  if (e.ton) scene.traverse(m => { if (!m.isMesh) return; const licht = /^mini-(glut|licht)$/.test(m.material.name), q = m.material = m.material.clone(); q.color.setRGB(...(licht && e.licht || e.ton)); if (licht) q.emissive.setRGB(...(e.licht || e.ton)); }); // ton: Farbstich, licht: Farbe von Augen und Glut; so werden Helfer aus vorhandenen Modellen
   if (e.hell) scene.traverse(m => { const q = m.isMesh && m.material; if (q && q.map && !q.emissiveMap) { q.emissive = new THREE.Color(e.hell, e.hell, e.hell); q.emissiveMap = q.map; } }); // hell: 0..1, dunkle Figuren bleiben auch nachts lesbar
   for (const k in NAMEN) { // Name im Modell, eigene Datei (Unreal legt jede Animation in eine eigene) oder am üblichen Namen erkannt
     const v = w[k]; let c = null; if (v && /\.glb$/i.test(v)) c = (await datei(v)).animations[0]; else if (v) { c = g.animations.find(a => a.name === v); if (!c) console.warn(`${id}: Clip „${v}“ gibt es nicht. Vorhanden: ${g.animations.map(a => a.name).join(', ') || 'keiner'}`); } else c = g.animations.find(a => NAMEN[k].test(a.name));
@@ -84,25 +85,28 @@ function netz(o, B, ziel) {
   for (const x of r.rest[0][0]) B.col.push(x); for (const x of r.rest[2][0]) B.sf.push(x); for (const x of r.index) B.ix.push(x); B.uv = mitBild ? uv : null;
 }
 
-const alt = { unit: G.M.unit, enemy: G.M.enemy, ally: G.M.ally };
-G.M.unit = (key, lvl = 1) => figur(`unit:${key}:${lvl}`) || figur('unit:' + key) || alt.unit(key, lvl);
-G.M.enemy = (key, v) => figur('foe:' + key) || alt.enemy(key, v);
-G.M.ally = kind => figur('ally:' + kind) || alt.ally(kind);
+// Solange ein Modell unterwegs ist, steht ein geladenes für es ein: erst die Klasse der Fusion, dann Wache oder Plünderer. Ist noch gar nichts da, bleibt der Platz leer
+const leer = () => { const o = new THREE.Group(), g = new THREE.BufferGeometry(), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true })); for (const n of ['position', 'normal', 'color']) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(9), 3)); o.name = 'root'; o.add(m); o.userData = { rig: {}, rest: {}, style: 'swing', height: 1.1, animate() {} }; return o; };
+const erste = (...l) => { for (const id of l) { const o = figur(id); if (o) return o; } return leer(); };
+G.M.unit = (key, lvl = 1) => erste(`unit:${key}:${lvl}`, 'unit:' + key, 'unit:' + key.split('+')[0], 'unit:wache');
+G.M.mann = key => erste('man:' + key, 'unit:' + key, 'man:' + key.split('+')[0], 'man:wache');
+G.M.enemy = key => erste('foe:' + key, 'foe:pluen');
+G.M.ally = kind => G.M.ding(kind) || erste('ally:' + kind, 'man:toten', 'man:wache');
 
 // ---------- Laden nach Bedarf ----------
 // Je Figur (Schlüssel wie 'wache', 'pluen', 'wache+bogen') zwei Aufträge: 'feld' (alles fürs Schlachtfeld) und 'karte' (großes Modell für die Karten).
 // Vor dem Start kommt nur, was gleich zu sehen ist. Alles andere fordert view.js mit hole() an; abgearbeitet wird einzeln, das Dringendste zuerst.
-const gruppe = {}, fertig = new Set(), offen = new Map(), imGang = new Set(), seit = {}; let melde = null, dran = false, jetzt = 9;
-// Steht die Figur schon auf dem Feld (Rang 0), wird sie auch mitten in der Schlacht ausgepackt: ein kurzer Ruck statt einer Welle mit der alten Figur
+const gruppe = {}, fertig = new Set(), offen = new Map(), imGang = new Set(), gesperrt = new Map(); let melde = null, dran = false, jetzt = 9, liste = false;
+// Steht die Figur schon auf dem Feld (Rang 0), wird sie auch mitten in der Schlacht ausgepackt: ein kurzer Ruck statt einer Welle mit der Ersatzfigur
 const eilt = () => jetzt === 0 || [...offen.values()].includes(0);
-const TITEL = ['wache', 'speer', 'bogen', 'toten', 'glocke']; // stehen auf der Startansicht
+const TITEL = ['wache', 'speer', 'bogen', 'toten', 'glocke', 'pluen']; // stehen auf der Startansicht oder springen für andere ein
 async function tu(key, was) {
-  const j = was + ':' + key; imGang.add(j); let neu = false;
+  const j = was + ':' + key; imGang.add(j); let neu = false, fehlt = false;
   for (const [id, e] of gruppe[key]) {
     if (was === 'karte' && !(e.feld && Q[id] && Q[id] === Q[id + '|feld'])) continue; const vor = Q[id];
-    try { await eintrag(id, e, was === 'karte'); neu = true; } catch (x) { if (vor) Q[id] = vor; else delete Q[id]; console.warn(vor ? 'Kartenmodell ' + id + ':' : 'Figur ' + id + ' bleibt die alte:', x.message); }
+    try { await eintrag(id, e, was === 'karte'); neu = true; } catch (x) { if (vor) Q[id] = vor; else { delete Q[id]; fehlt = true; } console.warn('Figur ' + id + ':', x.message); }
   }
-  imGang.delete(j); fertig.add(j); if (neu && melde) melde(key, was); // auch nach einem Fehler fertig: kein zweiter Versuch, eine Warnung genügt
+  imGang.delete(j); if (fehlt) { gesperrt.set(j, performance.now() + 10000); return; } fertig.add(j); if (neu && melde) melde(key, was); // fehlt sie, fordert view.js sie wieder an: nächster Versuch in 10 Sekunden
 }
 async function arbeite() {
   if (dran || !melde) return; dran = true;
@@ -111,22 +115,25 @@ async function arbeite() {
 }
 // rang: 0 steht schon da … 5 irgendwann. Mehrfach anfordern ist erlaubt, es zählt der dringendste Rang
 function hole(key, rang = 1, karte = false) {
-  if (!gruppe[key]) return; if (!(key in seit) && rang < 3) seit[key] = performance.now();
-  for (const [was, r] of karte ? [['feld', rang], ['karte', rang + .5]] : [['feld', rang]]) { const j = was + ':' + key; if (fertig.has(j) || !(r < (offen.has(j) ? offen.get(j) : 1e9)) || imGang.has(j)) continue; offen.set(j, r); }
+  if (!gruppe[key]) return;
+  for (const [was, r] of karte ? [['feld', rang], ['karte', rang + .5]] : [['feld', rang]]) { const j = was + ':' + key; if (fertig.has(j) || !(r < (offen.has(j) ? offen.get(j) : 1e9)) || imGang.has(j) || gesperrt.get(j) > performance.now()) continue; offen.set(j, r); }
   if (offen.size) arbeite();
 }
-// true: Das Modell ist unterwegs, die alte Figur vorab zu bauen lohnt nicht. Dauert es länger als 8 Sekunden, doch
-const kommt = key => !!gruppe[key] && !fertig.has('feld:' + key) && !(performance.now() - seit[key] > 8000);
+// true: Das Modell ist noch unterwegs, Bilder und Vorlagen warten darauf
+const kommt = key => (liste ? !!gruppe[key] : !G.GLB.fehler && !!(G.def(key) || G.ENEMIES[key])) && !fertig.has('feld:' + key);
 // Wer beim Start sofort zu sehen ist: Startansicht, Aufgebot des gespeicherten Runs, Gegner der nächsten zwei Wellen
 function anfang() {
   const l = new Set(TITEL); let w = 1; try { const d = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1' + (G.KOOP > 1 ? '.koop' : ''))).run); (d.pool || []).forEach(k => l.add(k)); w = d.wave || 1; } catch { /* kein Run gespeichert */ }
   for (const i of [w, w + 1]) for (const k in G.WAVES[(i - 1) % G.WAVES.length]) l.add(k); return [...l].filter(k => gruppe[k]);
 }
-G.GLB = { figur, geladen: Q, hole, kommt, namen: () => Object.keys(gruppe), ruhe: () => true, melden(f) { melde = f; arbeite(); }, laden: (async () => {
-  await null; if (typeof THREE === 'undefined' || location.protocol === 'file:') return; // über file:// darf der Browser nichts nachladen
-  try {
-    const a = await fetch(DIR + 'liste.json', { cache: 'no-cache' }); if (!a.ok) return; const l = Object.entries((await a.json()).figuren || {}); if (!l.length) return; await script('js/lib/GLTFLoader.js');
-    for (const [id, e] of l) { const k = id.split(':')[1]; (gruppe[k] || (gruppe[k] = [])).push([id, typeof e === 'string' ? { datei: e } : e]); } await Promise.all(anfang().map(k => tu(k, 'feld')));
-  } catch (e) { console.warn('Figuren aus assets/figuren:', e.message); }
+// Ohne Modelle gibt es keine Figuren: sichtbar sagen, woran es liegt
+const scheitern = t => { G.GLB.fehler = t; const p = document.createElement('p'); p.setAttribute('role', 'alert'); p.textContent = t; p.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:9999;margin:0;padding:10px 16px;max-width:min(90vw,520px);background:#2a1a12;color:#f4e6bd;border:1px solid #a8743a;border-radius:6px;font:16px/1.4 Georgia,serif'; document.body.append(p); };
+G.GLB = { figur, fehler: '', geladen: Q, hole, kommt, namen: () => Object.keys(gruppe), ruhe: () => true, melden(f) { melde = f; arbeite(); }, laden: (async () => {
+  await null; if (typeof THREE === 'undefined') return; if (location.protocol === 'file:') return scheitern('Die Figuren lassen sich so nicht laden. Öffnet das Spiel über einen Webserver oder das Artefakt, nicht per Doppelklick auf die Datei.');
+  for (let n = 0; ; n++) try {
+    const a = await fetch(DIR + 'liste.json', { cache: 'no-cache' }); if (!a.ok) throw Error('liste.json fehlt (' + a.status + ')'); const l = Object.entries((await a.json()).figuren || {}); if (!THREE.GLTFLoader) await script(WURZEL + 'js/lib/GLTFLoader.js');
+    for (const [id, e] of l) { const k = id.split(':')[1]; (gruppe[k] || (gruppe[k] = [])).push([id, typeof e === 'string' ? { datei: e } : e]); } liste = true; break;
+  } catch (e) { console.warn('Figuren aus assets/figuren:', e.message); if (n >= 3) return scheitern('Die Figuren konnten nicht geladen werden. Prüft die Verbindung und ladet die Seite neu.'); await warte(1500 * (n + 1)); }
+  await Promise.all(anfang().map(k => tu(k, 'feld')));
 })() };
 }

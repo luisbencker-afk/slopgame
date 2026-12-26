@@ -3,8 +3,6 @@
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, rnd = (a, b) => a + Math.random() * (b - a), CHIP = 0, DUST = 1, GLOW = 2;
 const RUSS = 0x14100f, GLUT = 0xd8621f, EIS = 0x9fc8e6, ERDE = 0xa88b62, GOLD = 0xe0ae4e, FAHL = 0xb9b2c4, HOLZ = 0x3b2a1c;
 const EID = { namenlos: FAHL, balduin: ERDE, isolde: EIS, kunibert: 0xc9482e, mechthild: GLUT, walburga: 0xe8dcb0, knut: 0xa83a2c, zwilling: 0xbcd0ff, axt: 0xc9482e, toten: FAHL, kahl: 0xc9482e, wurzel: 0x9a7444 };
-const ERSATZ = { schemen: 'koenig', eberhart: 'koenig', nachhall: 'schild' }; // falls ein fertiges Modell fehlt
-if (G.M && G.M.enemy) { const alt = G.M.enemy; G.M.enemy = (key, v) => alt(ERSATZ[key] || key, v); }
 Object.assign(G.HEERE_BILD.FARBE, { schemen: 0x8c7f9c, eberhart: 0xc9702e }); Object.assign(G.HEERE_BILD.STIMMUNG, { schemen: [.44, .42, .56], eberhart: [.74, .46, .36] });
 addEventListener('DOMContentLoaded', () => { if (G.KLANG && G.KLANG.TABELLE) Object.assign(G.KLANG.TABELLE, { eidRuf: f => f.eid === 'zwilling' || f.eid === 'isolde' ? 'dong' : 'boss', nachhall: 'schatten', nachwache: 'licht', schneise: 'beben', kahlschlag: 'todgross', wurzeln: 'graben', schattenFlieht: 'todgross', einswerden: 'boss', name: 'dong', nameStill: 'licht' }); });
 const andere = G.FX_HEERE;

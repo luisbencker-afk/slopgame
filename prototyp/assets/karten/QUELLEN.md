@@ -40,6 +40,8 @@ Alle Vorlagen sind gemeinfreie Gemälde, entnommen den Titelbildern von [Standar
 | w_nebel | Riesengebirgslandschaft mit aufsteigendem Nebel, in 1820 by Caspar David Friedrich | arthur-conan-doyle_the-hound-of-the-baskervilles |
 | w_flut | At Sea, in 1870 by Jules Dupré | jack-london_the-sea-wolf |
 
+`r_rast` (Rasten am Lagerfeuer) ist selbst gemalt, mit `w_ruhe` als Himmel und Waldrand: `werkzeug/ladebild/rasten.html`.
+
 Die Anführer `witwe`, `hydra` und `mauerlos` sind eigene Bilder der selbst gebauten Figuren (`werkzeug/figuren/klassen`, gerendert mit `bild.py`).
 
 Aus denselben Gemälden sind die Menü- und Ladebilder zusammengesetzt (`assets/ui/lade-*.jpg`, Skript `werkzeug/ladebild/titelbild.html`): `burg` aus `mechthild`, `hirsch` aus `f_rinde`, `ahne` aus `ahne`, `wolf` aus `f_eile`. Die Wegekarte (`js/karte-bild.js`) nutzt sie direkt.

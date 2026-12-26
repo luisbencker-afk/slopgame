@@ -113,7 +113,8 @@ const scans = {}; SURF.scan = name => scans[name] || (scans[name] = (async () =>
   const [map, normalMap, roughnessMap] = await Promise.all([tx(M.pbrMetallicRoughness.baseColorTexture.index, true), tx(M.normalTexture.index), tx(M.pbrMetallicRoughness.metallicRoughnessTexture.index)]); return { geometry: g, map, normalMap, roughnessMap };
 })());
 // Radiance-Himmel (RGBE, zeilenweise gepackt) → lineare Halbwerte als Float32
-SURF.sky = async () => {
+let himmel = null; SURF.sky = () => himmel || (himmel = ladeHimmel().catch(e => { himmel = null; throw e; })); // ein Foto für alle Karten
+const ladeHimmel = async () => {
   if (location.protocol === 'file:') throw new Error('Himmel nur über http'); const u = new Uint8Array(await (await fetch(BASE + 'sky/sky_1k.hdr')).arrayBuffer()); let p = 0; const line = () => { let t = ''; while (u[p] !== 10) t += String.fromCharCode(u[p++]); p++; return t; }; let l; while ((l = line()) !== ''); const [, hh, , ww] = line().split(' '), H = +hh, W = +ww, out = new Float32Array(W * H * 4), row = new Uint8Array(W * 4);
   for (let y = 0; y < H; y++) { if (u[p] !== 2 || u[p + 1] !== 2) throw new Error('HDR-Format unbekannt'); p += 4; for (let c = 0; c < 4; c++) for (let x = 0; x < W;) { let n = u[p++]; if (n > 128) { n -= 128; const v = u[p++]; while (n--) row[x++ * 4 + c] = v; } else while (n--) row[x++ * 4 + c] = u[p++]; }
     for (let x = 0; x < W; x++) { const e = row[x * 4 + 3], f = e ? 2 ** (e - 136) : 0, o = (y * W + x) * 4; out[o] = row[x * 4] * f; out[o + 1] = row[x * 4 + 1] * f; out[o + 2] = row[x * 4 + 2] * f; out[o + 3] = 1; } }

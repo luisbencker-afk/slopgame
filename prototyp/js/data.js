@@ -6,13 +6,13 @@ G.CFG = {
   BUILD_MIN: 3, BUILD_MAX: 21, // bebaubare Spalten
   CASTLE_X: 23.2,
   CASTLE_HP: 100,
-  START_GOLD: 14, UNIT_COST: 3, REROLL: 1, CLASS_COST: [3, 6], FUSION_COST: [13, 26], // Preis je Stufe; selbst kombiniert kostet 6, 12 und 24, Kaufen spart nur Zeit
+  START_GOLD: 14, UNIT_COST: 3, REROLL: 1, CLASS_COST: [3, 6, 12], FUSION_COST: [13, 26], // Preis je Stufe; selbst kombiniert kostet 6, 12 und 24, Kaufen spart nur Zeit
   BENCH: 7, SHOP: 5,
   MAX_LVL: 3,
   FUSION_LVL: 2,             // ab diesem Level lassen sich zwei Klassen verschmelzen
   LVL_MULT: 1.8,
   // Laden wächst mit: ab Welle FROM liegt die Ware aus, Anteil je Karte START und STEP mehr je Welle bis MAX
-  MARKET: { lvl2: { FROM: 5, START: .08, STEP: .03, MAX: .3 }, fuse: { FROM: 9, START: .06, STEP: .02, MAX: .15 }, fuse2: { FROM: 16, START: .03, STEP: .015, MAX: .1 } },
+  MARKET: { lvl2: { FROM: 5, START: .08, STEP: .03, MAX: .2 }, fuse: { FROM: 9, START: .06, STEP: .02, MAX: .15 }, fuse2: { FROM: 16, START: .03, STEP: .015, MAX: .1 } },
   FOOT: 2,                   // ein Trupp steht auf 2×2 Feldern
   TOUCH: 1.7,                // Abstand der Mittelpunkte, wenn zwei Trupps aneinanderstoßen
   AGGRO: 2.6,                // so nah zieht ein Trupp vorbeilaufende Gegner auf sich

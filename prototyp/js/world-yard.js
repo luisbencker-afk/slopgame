@@ -1,7 +1,7 @@
 // Burghof der Koop-Karte: um den Bergfried ein gepflasterter Platz, sechs Straßen zu den Toren, dazwischen sechs Viertel.
 // Schmiede · Kapelle · Markt · Stall · Kaserne · Brunnen und Garten. Baut mit dem Werkzeugkasten aus js/world-buildings.js (T).
 // Örtlich im Viertel: +z zeigt vom Bergfried zur Mauerecke, y = 0 ist der Hofboden. Straßen liegen bei ±30°, frei ist |x| < (z / 2 - .8) / .87
-{
+G.jeKarte(G => {
 G.YARD = { ring: 3.2, road: 1.25 };
 // Mitte der Ecke k, Winkel und Punkt im Viertel → Welt
 G.quarterDir = k => Math.PI - (k + .5) * Math.PI / 3;
@@ -77,4 +77,4 @@ G.buildYard = T => {
   // Fähnchen an den Dächern der Zelte und Stände
   quarter(4, () => { flag(2.1, 1.35, 7.4, .4, .22, null); flag(.9, 1.35, 9, .4, .22, null); });
 };
-}
+});

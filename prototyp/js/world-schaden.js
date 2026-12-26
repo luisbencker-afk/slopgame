@@ -8,7 +8,7 @@
 //  - Ruß (aRuss) und Feuerschein (aLicht) sind Eckeneigenschaften mit vier Werten, je Stufe einer; uRuss wählt die Stufe aus.
 //  - Rauch, Flammen, Glutschein und Staub sind Netze namens "regung-schaden…" und gehören damit nicht ins gespeicherte Landschaftsbild.
 //  - Koop: das Mauerstück samt Schäden steht sechsmal um die Mitte (Netze "bau-ring-…"), Rauch und Feuer werden hier selbst verteilt.
-{
+G.jeKarte(G => {
 const PI = Math.PI, TAU = PI * 2, { sin, cos, abs, max, min, hypot, floor, round, sqrt, atan2 } = Math;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -29,7 +29,8 @@ const SCH = G.SCHADEN = {
 // ab = erst ab dieser Stufe abgetragen
 const ART = { kern: { von: 1, bis: 5, schnitt: 1, kern: 1 }, s1: { von: 1, bis: 5, schnitt: 1 }, s2: { von: 2, bis: 5, schnitt: 1 }, s3: { von: 3, bis: 5, schnitt: 1 }, s4: { von: 4, bis: 5, schnitt: 1, ab: 5 }, s5: { von: 5, bis: 5 }, o1: { von: 1, bis: 1 }, o2: { von: 2, bis: 2 }, o3: { von: 3, bis: 3 }, o4: { von: 4, bis: 5, schnitt: 1, ab: 5 }, o23: { von: 2, bis: 3 } };
 
-G.buildSchaden = T => {
+G.buildSchaden = T => G.amStueck(G.schadenSchritte(T));
+G.schadenSchritte = function* (T) {
   const { within, box, beam, lathe, sheet, bat, centre, vary, mix, mul, rr, rng, C, OAK, PLANK, STONE, STONE2, TILE, OX, OZ, Y, TOP, GT, KO, WALL, TOWERS, turn6, ground, vert, quad, zone } = T, noise = G.noise;
   const [tx, tz] = WALL[0], [r, h, roof] = TOWERS[0], basis = KO ? 'ring' : 'burg', M = r / .72, A0 = PI * 1.27; // A0: Richtung der Bruchstelle, zum Feld und zur Kamera
   const CHAR = [.012, .010, .009], KOHLE = () => vary([.024, .02, .017], .45), GLUT = [2.2, .42, .05], MOERTEL = mix(C.path, C.plaster, .35);
@@ -133,9 +134,9 @@ G.buildSchaden = T => {
     for (const [u, v] of P) { if (rng() < .25) continue; const s = gr * (.5 + rng() ** 2), [x, y, z] = ort(u + rr(-.5, .5) * du, v + rr(-.03, .02)); brocken(x, y, z, [s * 1.25, s * .85, s], KERN()); }
     for (let i = 0; i < risse && P.length; i++) { const [u, v] = P[floor(rng() * P.length)]; let y = v; while (F(u, y) > -.03 && y > v - 1.2) y -= .04; riss(at, u, y + .03, rr(.35, .8), rr(.028, .046), ku); } };
 
-  within(OX, 0, OZ, 0, () => {
+  yield* within(OX, 0, OZ, 0, function* () {
     // ----- Füllmauerwerk: Bruchstein in Mörtel zwischen Außenschale und Innenschale -----
-    Z('kern', () => {
+    yield; Z('kern', () => {
       for (const [R, st, sv, gr] of [[r - .185, .15, .14, .2], [r - .28, .19, .17, .19]]) { const m = round(TAU * R / st); for (let v = h * .3, j = 0; v < h * 1.01; v += sv, j++) for (let i = 0; i < m; i++) { const a = (i + (j & 1) / 2 + rr(-.2, .2)) / m * TAU, [x, y, z] = pol(a, R + rr(-.03, .02), v + rr(-.03, .03)), s = gr * rr(.8, 1.2); brocken(x, y, z, [s * 1.15, s * .85, s], KERN()); } }
       const wand = (R, c, flip) => sheet(bat('stone'), 64, 34, (u, v, o) => { const [x, y, z] = pol(u * TAU, R, lerp(h * .28, h * 1.0, v)); o[0] = x; o[1] = y; o[2] = z; }, c, { wrap: true, flip, uv: (u, v) => [u * 4.2 * M, v * h * .72] }); wand(r - .37, mul(STONE2, .85), true); wand(r - .1, mul(MOERTEL, .5), false); // Innenschale; Mörtel hinter der Außenschale
       lathe(bat('bruch'), tx, Y + h * .36, tz, [[r * .8, 0], [r * .5, .05], [r * .2, .1], [.001, .12]], 18, mul(MOERTEL, .4), { wob: .1 });
@@ -147,22 +148,22 @@ G.buildSchaden = T => {
       for (const [X, cz, cy, Q] of KRATER) { const q = max(...Q) * 1.4; box(bat('bruch'), X + .2, cy, cz, .06, q * 2, q * 2, mul(MOERTEL, .35), { bev: .01 }); for (let y = -q; y < q; y += .105) for (let z = -q; z < q; z += .115) { const e = hypot(z, y) / q; if (e < 1.05) voll(X + .15 - .07 * smooth(.2, 1, e), cy + y, cz + z, .13); } }
     });
     const turmF = k => (u, v) => feldTurm(k, wrap(u - A0), u, v), mauerF = k => (z, y) => feldMauer(k, 21.98, y, z), torF = k => (z, y) => feldMauer(k, 21.6, y, z);
-    for (const k of [1, 2, 3, 4]) Z('o' + k, () => {
+    yield; for (const k of [1, 2, 3, 4]) Z('o' + k, () => {
       if (k > 1) saum(k, turmF(k), A0 - PI, A0 + PI, .07, h * .3, h, .07, (u, v) => pol(u, r - rr(.09, .24), v), .14, drumAt, 1 / r, k * 2);
       for (const [c, W, D] of KERBEN) if (W[k - 1]) saum(k, mauerF(k), c - W[k - 1] * 1.2, c + W[k - 1] * 1.2, .06, TOP - D[k - 1] * 1.3, TOP + .02, .06, (z, y) => [22.07 + rr(0, .16), y, z], .12, wandAt(21.98), 1, k < 3 ? 2 : 3);
       for (let x = 21.55; x < 22.7; x += .13) saum(k, (z, y) => feldMauer(k, x, y, z), 3.3, 4.6, .1, GT - 1.2, GT + .02, .08, (z, y) => [max(21.72, x + rr(-.05, .05)), y - .02, z], .13, wandAt(21.6), 1, 0);
     });
 
     // ----- Stufe 1: Risse, abgeschlagene Zinnen, erste Brocken am Fuß -----
-    Z('s1', () => {
+    yield; Z('s1', () => {
       riss(drumAt, A0 - .1, h * .93, h * .56, .055, 1 / r); riss(drumAt, A0 + .66, h * .8, h * .5, .04, 1 / r); riss(wandAt(21.98), -.55, TOP - .12, .95, .045, 1); riss(wandAt(21.6), 4.05, Y + 2.62, .9, .034, 1); riss(wandAt(21.6), 5.1, Y + 2.1, .9, .036, 1);
       for (let i = 0; i < 15; i++) { const a = A0 + rr(-.75, .6), d = r * 1.42 + rr(0, .4) * M, [x, , z] = pol(a, d, 0), s = rr(.05, .13); if (imTurm(x, z)) stein(x, ug(x, z) + s * .1, z, s); }
       haufen(21.62, KC, .62, .9, .2, 32, .17, davor); haufen(21.64, KD, .54, .78, .17, 26, .17, davor); haufen(21.3, 5.05, .34, .46, .09, 13, .15); haufen(21.38, 3.4, .34, .4, .1, 12, .14);
     });
-    Z('o1', () => lathe(bat('glow'), tx, Y + h + .2, tz, [[r * 1.02, .05], [r * .8, roof * .2], [r * .4, roof * .5], [.03, roof * .8]], 20, [.007, .006, .005])); // dunkles Inneres hinter den ersten Dachlöchern
+    yield; Z('o1', () => lathe(bat('glow'), tx, Y + h + .2, tz, [[r * 1.02, .05], [r * .8, roof * .2], [r * .4, roof * .5], [.03, roof * .8]], 20, [.007, .006, .005])); // dunkles Inneres hinter den ersten Dachlöchern
     // ----- Stufe 2: Loch, Loch im Dach, erster Schutt -----
     const HX = tx + dx0 * r * 1.55, HZ = tz + dz0 * r * 1.55; // Schutt unter der Bruchstelle
-    Z('s2', () => {
+    yield; Z('s2', () => {
       riss(drumAt, A0 - .85, h * .86, h * .62, .038, 1 / r); riss(wandAt(21.98), 1.2, TOP - .12, 1.1, .034, 1); riss(wandAt(21.98), 7.6, TOP - .12, 1.1, .034, 1); riss(wandAt(21.6), 5.45, Y + 2.6, 1.2, .03, 1);
       haufen(HX, HZ, .8 * M, .66 * M, .24 * M, 46, .17, { ...aussen, von: 2, zi: 26 }); haufen(21.55, KC, .66, .85, .24, 48, .18, { ...davor, von: 2 }); haufen(21.62, KD, .5, .68, .19, 32, .17, { ...davor, von: 2 }); haufen(21.42, 3.45, .3, .36, .1, 12, .13, { von: 2 });
     });
@@ -172,9 +173,9 @@ G.buildSchaden = T => {
       for (let e = -ri + .05; e < ri - .03; e += .1) { const l = sehne(e), end = min(l, vorn + (noise(e * 5 + 30, 3) - .5) * 1.1 * r + rr(-.08, .08)); if (end > -l + .06) beam(bat('wood'), inn(-l, e, BODEN + .055), inn(end, e, BODEN + .055 - (end > 0 ? .03 : 0)), .092, .025, kohle || rng() < .35 ? KOHLE() : vary(mul(PLANK, .7), .3), { bev: .004, rough: .008 }); } };
     // Dachstuhl der Stufe 2: Kaiserstiel, Zerrbalken und Sparren unter der Dachhaut
     const auf = Y + h + .2, sparren = a => { const P = t => { const R = max(.03, r * 1.32 * (1 - t) * (1 - .22 * sin(PI * t))) - .075; return [tx + cos(a) * R, auf + roof * t - .02, tz - sin(a) * R]; }; for (let i = 0; i < 4; i++) balken(P(i / 4 * .97), P((i + 1) / 4 * .97), .052 * sqrt(M)); };
-    Z('o2', () => { balken([tx, Y + h * .9, tz], [tx, auf + roof * .93, tz], .085 * M); for (const a of [.35, .35 + PI / 2]) balken([tx + cos(a) * r * .97, auf - .06, tz + sin(a) * r * .97], [tx - cos(a) * r * .97, auf - .06, tz - sin(a) * r * .97], .08); for (let i = 0; i < 14; i++) sparren(A0 + (i + .5) / 14 * TAU); boden(0, .1 * r, [[-.55 * r, 1, 1], [-.15 * r, 1, 1], [.25 * r, 1, .2]]); });
+    yield; Z('o2', () => { balken([tx, Y + h * .9, tz], [tx, auf + roof * .93, tz], .085 * M); for (const a of [.35, .35 + PI / 2]) balken([tx + cos(a) * r * .97, auf - .06, tz + sin(a) * r * .97], [tx - cos(a) * r * .97, auf - .06, tz - sin(a) * r * .97], .08); for (let i = 0; i < 14; i++) sparren(A0 + (i + .5) / 14 * TAU); boden(0, .1 * r, [[-.55 * r, 1, 1], [-.15 * r, 1, 1], [.25 * r, 1, .2]]); });
     // ----- Stufe 3: Das Dach ist eingesackt: schiefe Spitze, vorn gebrochene Sparren, hinten Latten und Reste der Ziegel -----
-    Z('o3', () => {
+    yield; Z('o3', () => {
       const haut = (a, t, ab = 0) => { const R = max(.02, r * 1.32 * (1 - t) * (1 - .22 * sin(PI * t))) + ab, da = wrap(a - A0), vorn = 1 - smooth(.5, 2.2, abs(da - .2)), l = max(0, t) ** 1.35; return [tx + cos(a) * R + l * .44 * M, auf + roof * (t * .7 - vorn * .34 * sin(PI * min(1, t * 1.05)) * .8 - (noise(cos(a) * 2 + 9, sin(a) * 2 + t * 2 + 9) - .5) * .13 * smooth(0, .3, t)), tz - sin(a) * R + l * .28 * M]; };
       const top = haut(0, 1), da = a => abs(wrap(a - A0 - .1)); balken([tx - .03, Y + BODEN + .05, tz], top, .085 * M); beam(bat('metal'), top, [top[0] + .1, top[1] + .3 * sqrt(M), top[2] + .05], .02, .02, C.ironDark, {});
       balken([tx + cos(.9) * r * .97, auf - .07, tz + sin(.9) * r * .97], [tx - cos(.9) * r * .97, auf - .07, tz - sin(.9) * r * .97], .08); balken(inn(-.5 * r, -sehne(-.5 * r) - .15, h + .1), inn(-.5 * r, sehne(-.5 * r) + .15, h + .1), .08);
@@ -189,7 +190,7 @@ G.buildSchaden = T => {
       for (let i = 0; i < 40; i++) { const a = rng() * TAU, d = sqrt(rng()) * ri * .9, s = rr(.05, .15); stein(tx + cos(a) * d, Y + h * .38 + (1 - d / ri) * .16, tz + sin(a) * d, s, SCHUTT(1)); } brandstelle(...inn(.1 * r, .05, h * .4 + .12), .24 * M, .5 * M, 7, 3, 3); brandstelle(...inn(-.35 * r, -.2 * r, BODEN + .08), .17 * M, .42 * M, 5, 3, 3);
       for (const [i, s] of [[3, .3], [12, .34], [2, .2]]) for (let j = 0; j < 3; j++) feuer.push([...P(i, ende[i] * (.1 + .17 * j)), s * rr(.5, 1), 3, 3]);
     });
-    Z('s3', () => {
+    yield; Z('s3', () => {
       riss(drumAt, A0 + 1.15, h * .9, h * .7, .042, 1 / r); riss(wandAt(21.98), .35, TOP - .15, 1.3, .036, 1);
       const H = haufen(HX - .04, HZ + .06, 1.2 * M, .98 * M, .46 * M, 90, .21, { ...aussen, von: 3, zi: 90, russig: 1 }), auf2 = (x, z) => ug(x, z) + H(x, z);
       for (const [a, b, c, d, e] of [[-.55, .1, .35, .5, 0], [-.1, -.35, -.65, .35, .24], [.25, .3, -.35, .62, 0]]) { const x0 = HX + a * M, z0 = HZ + b * M, x1 = HX + c * M, z1 = HZ + d * M; brandholz([x0, auf2(x0, z0) + .05, z0], [x1, auf2(x1, z1) + .02, z1], .075, e, 3, 3, 3); }
@@ -197,7 +198,7 @@ G.buildSchaden = T => {
       const g1 = (x, z) => ug(x, z) + H1(x, z); balken([20.95, g1(20.95, KC - .5) + .05, KC - .5], [21.75, g1(21.75, KC + .35) + .16, KC + .35], .08); Z('o3', () => { brandstelle(21.5, g1(21.5, KC - .05) + .03, KC - .05, .22, .46, 7, 3, 3); brandstelle(21.72, g1(21.72, KC + .42) + .02, KC + .42, .13, .28, 4, 3, 3); });
     });
     // ----- Stufe 4: Turmstumpf, verkohltes Gebälk, großer Schuttkegel, Torflügel am Boden -----
-    Z('s4', () => {
+    yield; Z('s4', () => {
       for (let y = Y - .3, j = 0; y < TOP - .12; y += .15, j++) for (let i = 0; i < 4; i++) box(bat('stone'), 22.1 + (i & 1) * .2 + (j % 2 ? .03 : 0), y + .07, tz + r * .93 - .06 - (i >> 1) * .17 + rr(-.03, .03), .2, .147, .2, KERN(), { rough: .04, bev: .02 }); // Mauerende, das sonst im Turm steckt
       const grund = Y + h * .4, H = haufen(HX - .12 * M, HZ + .16 * M, 1.6 * M, 1.35 * M, .7 * M, 160, .24, { ...aussen, von: 4, zi: 150, russig: 1 }), auf2 = (x, z) => ug(x, z) + H(x, z);
       lathe(bat('bruch'), tx, grund - .1, tz, [[r * .74, 0], [r * .55, .13], [r * .28, .25], [.001, .3]], 18, mul(MOERTEL, .35), { wob: .3 }); for (let i = 0; i < 70; i++) { const a = rng() * TAU, d = sqrt(rng()) * r * .66; stein(tx + cos(a) * d, grund + .17 - d * .3, tz + sin(a) * d, rr(.05, .2), SCHUTT(1)); }
@@ -215,11 +216,11 @@ G.buildSchaden = T => {
       const gx = 20.62, gz = 3.85, gy = ug(gx, gz) + .06, nx = (ug(gx + .3, gz) - ug(gx - .3, gz)) / .6, nz = (ug(gx, gz + .4) - ug(gx, gz - .4)) / .8; within(gx, gy, gz, [Math.atan(nz) + .03, .35, Math.atan(nx)], () => { for (let i = 0; i < 5; i++) { if (i === 3) continue; const l = 1.3 - (i === 1 ? .3 : i * .05); box(bat('wood'), (i - 2) * .09, 0, l / 2 - .65, .083, .05, l, rng() < .4 ? KOHLE() : vary(mul(PLANK, .6), .2), { r: [0, rr(-.05, .05), 0], bev: .008 }); } for (const z of [-.42, .05]) box(bat('metal'), 0, .03, z, .42, .02, .045, mul(C.ironDark, .7), { bev: .005 }); });
       for (let i = 0; i < 5; i++) feuer.push([gx + rr(-.12, .12), gy + .02, gz + rr(-.45, .4), rr(.14, .34), 4, 4]); licht.push([gx, gy + .2, gz, .45, 4, 4]); flecken.push([gx, gz, .7, .9, 4, 4, [.02, .017, .014], .75, null]);
     });
-    for (let i = 0; i < 6; i++) flecken.push([20.9 - hash(i, 1, 8) * 1.4, 1 + i * 1.5, .3 + .25 * hash(i, 2, 8), .3 + .3 * hash(i, 3, 8), 2 + i % 3, 4, [.025, .02, .016], .6, null]); // Brandflecken vor der Mauer
+    yield; for (let i = 0; i < 6; i++) flecken.push([20.9 - hash(i, 1, 8) * 1.4, 1 + i * 1.5, .3 + .25 * hash(i, 2, 8), .3 + .3 * hash(i, 3, 8), 2 + i % 3, 4, [.025, .02, .016], .6, null]); // Brandflecken vor der Mauer
 
     // ----- Stufe 5: Bresche bis zum Boden. Was Stufe 4 zeigt, bleibt, außer es liegt unter dem neuen Schutt -----
     const drunter = (x, z) => x > 19.4 && x < 24 && z > 2.1 && z < 7; for (const l of [feuer, licht]) for (const e of l) if (e[5] === 4 && !drunter(e[0], e[2])) e[5] = 5; for (const e of flecken) if (e[5] === 4) e[5] = 5;
-    Z('s5', () => {
+    yield; Z('s5', () => {
       // Bruchflächen der Stümpfe: das Füllmauerwerk steht treppenförmig an
       const oben = z => { let y = TOP + .01; while (y > Y && feld(5, 22.02, y, z) > 0) y -= .04; return y; };
       for (let z = -.15; z < 8.5; z += .14) { const t = oben(z), tor = z > 3.35 && z < 5.65; if (t > TOP - .03 || amTurm(22.2, z)) continue; const tief = min(t, oben(z - .14), oben(z + .14)) - .3; for (let x = tor ? 21.72 : 22.08; x < (tor ? 22.62 : 22.38); x += tor ? .17 : .135) for (let y = max(tief, Y - .05); y < t; y += .12) { const s = rr(.13, .19); brocken(x + rr(-.03, .03), y + rr(-.03, .02), z + rr(-.03, .03), [s * 1.2, s * .9, s * 1.1], KERN()); } }
@@ -237,27 +238,27 @@ G.buildSchaden = T => {
     // ----- Rauchsäulen: x, y, z, Größe, von, bis, Dichte -----
     const S = sqrt(M); rauch.push([...inn(.55 * r, .1, h * .6), .42 * S, 2, 2, .5], [...inn(0, .1, h + .2 + roof * .45), .5 * S, 2, 2, .5], [...inn(.1 * r, 0, h * .75), .8 * S, 3, 3, .8], [...inn(0, 0, h + .3), 1.0 * S, 3, 3, .9], [...inn(0, 0, h * .4 + .5), 1.3 * S, 4, 4, 1], [HX, ug(HX, HZ) + .4, HZ, .6 * S, 4, 4, .6], [20.7, Y + .25, 3.85, .6, 4, 4, -.7], [21.8, TOP - .4, KC, .38, 1, 1, -.55], [21.5, GT - .5, 4.98, .26, 1, 2, -.45], [21.8, TOP - .3, KD, .32, 1, 1, -.5], [21.8, TOP - .5, KC, .6, 2, 2, -.65], [21.8, TOP - .3, KD, .5, 2, 2, -.7], [21.5, Y + .75, KC, 1.0, 3, 3, -.78], [21.45, Y + .85, KC, 1.3, 4, 4, -.75], [21.65, TOP - .7, KD, .8, 3, 3, -.85], [21.5, Y + .7, KD, 1.15, 4, 4, -.75], [21.95, GT - .5, 3.6, .55, 3, 3, .6], [21.95, GT - .5, 3.6, .8, 4, 4, .85]); for (const e of rauch) if (e[5] === 4 && e[6] > 0 && !drunter(e[0], e[2])) e[5] = 5; // Rauch, der aufs Feld zieht, würde den Hauptmann verdecken
     rauch.push([22.1, Y + .8, 2.35, .6, 5, 5, .5], [22.15, Y + .85, 6.75, .7, 5, 5, .55]);
-    for (const f of licht) schein.push([f[0], f[1], f[2], f[3] * 1.5, f[4], f[5]]);
+    yield; for (const f of licht) schein.push([f[0], f[1], f[2], f[3] * 1.5, f[4], f[5]]);
   });
 
   // ==================== Fertige Netze: sortieren, Bruchkante, Ruß und Feuerschein je Ecke ====================
   const zaehler = [], art = b => { if (b.zone === basis) return { von: 0, schnitt: 1 }; const m = b.zone.startsWith(basis + '-schaden-') && ART[b.zone.slice(basis.length + 9)]; return m || null; };
   const RT = r * 1.95, nahe = (x, z) => (x - tx) * (x - tx) + (z - tz) * (z - tz) < RT * RT || x > 20.4 && x < 22.95 && z > -2 && z < 10.9, KLIP = { stone: 1, bruch: 1, fels: 1, wood: 1 };
   const byte = f => clamp(round((.5 + f / .8) * 255), 0, 255), WEG = .115; // aBruch: 0,5 = Bruchkante, 1 = 40 cm im Ausbruch; ab WEG fehlt ein Dreieck ganz
-  const schnitt = (b, g) => {
+  const schnitt = function* (b, g) {
     const A = art(b); if (!A) return; const p = b.p, q = b.q, n = b.n, id = g.index.array, N = id.length / 3, ort = i => [p[i * 3] - OX, p[i * 3 + 1], p[i * 3 + 2] - OZ];
-    if (b.name !== 'glow' && b.name !== 'metal' && b.name !== 'leaf') { const LI = new Float32Array(licht.filter(l => l[3] > .3 && (A.von > 4 ? l[5] > 4 : l[4] < 5 && l[5] >= A.von && l[4] <= (A.bis || 4))).flat()), ru = new Uint8Array(n * 4), li = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const x = p[i * 3] - OX, y = p[i * 3 + 1], z = p[i * 3 + 2] - OZ; if (!nahe(x, z)) continue;
+    if (b.name !== 'glow' && b.name !== 'metal' && b.name !== 'leaf') { const LI = new Float32Array(licht.filter(l => l[3] > .3 && (A.von > 4 ? l[5] > 4 : l[4] < 5 && l[5] >= A.von && l[4] <= (A.bis || 4))).flat()), ru = new Uint8Array(n * 4), li = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { if (!(i & 4095)) yield; const x = p[i * 3] - OX, y = p[i * 3 + 1], z = p[i * 3 + 2] - OZ; if (!nahe(x, z)) continue;
         if (A.von < 1 || A.kern) for (let k = 1; k < 5; k++) ru[i * 4 + k - 1] = russ(k, x, y, z) * 255;
         for (let j = 0; j < LI.length; j += 6) { const s = LI[j + 3], von = LI[j + 4], bis = LI[j + 5], X = LI[j] - x, Y1 = LI[j + 1] - y, Z1 = LI[j + 2] - z, D = X * X + Y1 * Y1 + Z1 * Z1; if (D > 5 * s) continue; const w = (.3 + .7 * max(0, (X * q[i * 3] + Y1 * q[i * 3 + 1] + Z1 * q[i * 3 + 2]) / sqrt(D + .001))) * s * s * .16 / (D + .06) * (1 - D / (5 * s)); for (let k = min(von, 4); k <= min(bis, 4); k++) li[i * 4 + k - 1] = min(255, li[i * 4 + k - 1] + w * 255); } }
       g.setAttribute('aRuss', new THREE.BufferAttribute(ru, 4, true)); g.setAttribute('aLicht', new THREE.BufferAttribute(li, 4, true)); }
     if (!A.schnitt) return;
     // zusammenhängende Teile finden (Vereinigung über gemeinsame Ecken), nur im Bereich der Schäden
     const up = new Int32Array(n).fill(-1), find = i => { while (up[i] >= 0) { if (up[up[i]] >= 0) up[i] = up[up[i]]; i = up[i]; } return i; }, drin = new Uint8Array(N); let any = 0;
-    for (let t = 0; t < N; t++) { const a = id[t * 3], x = p[a * 3] - OX, z = p[a * 3 + 2] - OZ; if (!nahe(x, z)) continue; drin[t] = 1; any++; const u = find(a); for (const c of [id[t * 3 + 1], id[t * 3 + 2]]) { const v = find(c); if (v !== find(u)) up[v] = find(u); } } if (!any) return;
-    const nr = new Int32Array(n).fill(-1), B = []; for (let t = 0; t < N; t++) if (drin[t]) for (let q = 0; q < 3; q++) { const i = id[t * 3 + q], o = find(i); let k = nr[o]; if (k < 0) { k = nr[o] = B.length; B.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0, 0, 0]); } const c = B[k]; for (let e = 0; e < 3; e++) { const w = p[i * 3 + e]; if (w < c[e]) c[e] = w; if (w > c[e + 3]) c[e + 3] = w; } }
+    yield; for (let t = 0; t < N; t++) { const a = id[t * 3], x = p[a * 3] - OX, z = p[a * 3 + 2] - OZ; if (!nahe(x, z)) continue; drin[t] = 1; any++; const u = find(a); for (const c of [id[t * 3 + 1], id[t * 3 + 2]]) { const v = find(c); if (v !== find(u)) up[v] = find(u); } } if (!any) return;
+    yield; const nr = new Int32Array(n).fill(-1), B = []; for (let t = 0; t < N; t++) if (drin[t]) for (let q = 0; q < 3; q++) { const i = id[t * 3 + q], o = find(i); let k = nr[o]; if (k < 0) { k = nr[o] = B.length; B.push([1e9, 1e9, 1e9, -1e9, -1e9, -1e9, 0, 0, 0]); } const c = B[k]; for (let e = 0; e < 3; e++) { const w = p[i * 3 + e]; if (w < c[e]) c[e] = w; if (w > c[e + 3]) c[e + 3] = w; } }
     const klip = KLIP[b.name] && (!A.von || A.kern), erst = f => { for (let k = A.ab || max(1, A.von); k < 6; k++) if (f(k)) return k; return 6; }, lose = (y, f) => f - (A.von && !A.kern && y < Y + .9 ? .5 : 0), feldA = A.ab ? (k, x, y, z) => lose(y, feld1(k, x, y, z)) : (k, x, y, z) => k > 4 ? lose(y, feld(k, x, y, z)) : feld(k, x, y, z); // 6 = bleibt immer. Schutt am Boden bleibt unter dem neuen liegen
     // je Teil: c[6] = ab hier fehlt es ganz, c[7] = großes Netz, c[8] = Versatz der Bruchkante
-    B.forEach((c, j) => { const e = [c[3] - c[0], c[4] - c[1], c[5] - c[2]].sort((a, b) => b - a), x = (c[0] + c[3]) / 2 - OX, y = b.name === 'stone' && c[4] - c[1] > .25 ? c[4] - .05 : (c[1] + c[4]) / 2, z = (c[2] + c[5]) / 2 - OZ;
+    yield; B.forEach((c, j) => { const e = [c[3] - c[0], c[4] - c[1], c[5] - c[2]].sort((a, b) => b - a), x = (c[0] + c[3]) / 2 - OX, y = b.name === 'stone' && c[4] - c[1] > .25 ? c[4] - .05 : (c[1] + c[4]) / 2, z = (c[2] + c[5]) / 2 - OZ;
       c[7] = +(e[1] > .45 || b.name === 'stone' && e[0] > .4 && e[2] < .1 /* Lage der glatten Mauerfläche */ || e[0] > .4 && (b.fine || A.von && !A.kern && b.name === 'stone')); const oben = !A.von && b.name === 'stone' && !c[7] && !amTurm(x, z) ? y - (z > 3.05 && z < 5.95 ? GT : TOP) : -1; c[9] = +(oben > 0); // Zinnen und Deckplatten fallen nur als ganze Steine, die oberen vor denen, auf denen sie liegen
       c[8] = A.kern ? -.1 : c[7] ? 0 : (hash(j, 1, 7) - .5) * .11; const weg = c[7] ? 0 : 1;
       c[6] = A.kern ? c[7] ? 6 : erst(k => feld(k, x, y, z) > (b.name === 'wood' ? 0 : .07 + .1 * hash(j, 2, 7))) : A.von ? weg ? erst(k => k > A.von && feldA(k, x, y, z) > 0) : 6 : weg ? erst(k => einzel(k, x, y, z, 1, b.name, e[0]) || oben > 0 && feld(k, oben > .1 && x < 22.25 ? min(x, 22.05) : x, y, z) > (oben > .26 ? -.17 : oben > .14 ? -.13 : -.02) || !(klip && b.name !== 'wood') && feld(k, x, y, z) > 0) : 6;
@@ -334,7 +335,7 @@ G.buildSchaden = T => {
     `float d = length(vQ) * 2.; if (d > 1.) discard; float n = n2(vQ * 3. + vS) * .6 + n2(vQ * 8. + vS + uT * .2) * .4; float a = smoothstep(1., .1, d + (n - .5) * .9) * smoothstep(0., .08, vL) * min(1., pow(1. - vL, 1.5) * 1.35) * vA; gl_FragColor = vec4(vec3(.36, .32, .265) * (.5 + .75 * n + .25 * vQ.y), a);`, THREE.NormalBlending, 6);
   // Fallende Brocken: feste Zeitschritte, damit jede Sekunde des Einsturzes gleich aussieht. Am Ende bleiben sie im Schutt liegen
   const wurf = [], WURF = []; let wz = 0;
-  { const je = 34; for (let s = 0; s < 3; s++) { const p = [], n = [], c = [], t = [], ix = []; for (const F of (s ? BRUCH : QUADER)[s * 5]) { const i0 = p.length / 3, h = F.alt ? .8 : 1.1; const a = abs(F.N[0]) > .6 ? 0 : abs(F.N[1]) > .6 ? 1 : 2; for (const q of F.p) { p.push(...q); n.push(...F.N); c.push(h, h, h); t.push(q[(a + 1) % 3] * .3 + s, q[(a + 2) % 3] * .3); } for (let i = 2; i < F.p.length; i++) ix.push(i0, i0 + i - 1, i0 + i); }
+  yield; { const je = 34; for (let s = 0; s < 3; s++) { const p = [], n = [], c = [], t = [], ix = []; for (const F of (s ? BRUCH : QUADER)[s * 5]) { const i0 = p.length / 3, h = F.alt ? .8 : 1.1; const a = abs(F.N[0]) > .6 ? 0 : abs(F.N[1]) > .6 ? 1 : 2; for (const q of F.p) { p.push(...q); n.push(...F.N); c.push(h, h, h); t.push(q[(a + 1) % 3] * .3 + s, q[(a + 2) % 3] * .3); } for (let i = 2; i < F.p.length; i++) ix.push(i0, i0 + i - 1, i0 + i); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(ix); const alle = [];
       for (let k = 0; k < (KO ? 6 : 1); k++) { const m = new THREE.InstancedMesh(g, undefined, je); m.name = 'regung-schaden-brocken'; m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; m.visible = false; if (k) { const [x, z] = turn6(0, 0, k); m.position.set(x, 0, z); m.rotation.y = k * PI / 3; m.instanceMatrix = alle[0].instanceMatrix; } WURF.push(m); alle.push(m); }
       const col = new THREE.InstancedBufferAttribute(new Float32Array(je * 3), 3); for (const m of alle) m.instanceColor = col;
@@ -378,4 +379,4 @@ G.buildSchaden = T => {
     setQuality(k) { sparsam = { mittel: .67, niedrig: .34 }[k] || 1; zeige(); },
   };
 };
-}
+});

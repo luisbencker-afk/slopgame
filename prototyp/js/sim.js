@@ -1,5 +1,5 @@
 // Spiellogik ohne jede Grafik. Läuft im Browser und in Node (siehe test/).
-{
+G.jeKarte(G => {
 const C = G.CFG, Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -80,6 +80,7 @@ G.createGame = function (opts = {}) {
   const has = id => S.blessings.includes(id);
   // Stapel einer Belohnung; bei Klassenlinien ('s_leben:bogen') nur die, die für u gelten
   const count = (id, u) => S.blessings.reduce((n, b) => { const [k, cls] = b.split(':'); return n + (k === id && (!u || line(u, cls || S.topClass())) ? 1 : 0); }, 0);
+  const fluch = id => count(id) - (S.reise && S.reise.bann && S.reise.bann[id] || 0); // Flüche, die noch wirken; der Händler kann sie bannen, der Gewinn bleibt
   const line = (u, cls) => G.parts(u.key).includes(cls);
   const fx = (t, o) => { if (S.fx.length < 400) S.fx.push({ t, ...o }); };
   const later = (t, fn) => timers.push({ t, fn });
@@ -178,7 +179,7 @@ G.createGame = function (opts = {}) {
   // ---------- Laden ----------
   const inPool = k => S.pool.includes(k) && k !== S.banned, classPool = () => S.pool.filter(inPool);
   // Ein Angebot ist 'klasse' (Stufe 1) oder 'schlüssel:stufe'. Bessere Ware kostet mindestens so viel wie selbst kombiniert, sonst wird man durch Kaufen zu schnell stark
-  S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: (G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1]) - (S.reise && S.reise.markt && REISE.selbst('k3') ? G.REISE.RABATT : 0) }; };
+  S.offer = o => { const [key, l] = o.split(':'), lvl = +l || 1; return { key, lvl, cost: Math.max(S.value({ key, lvl }), (G.parts(key).length > 1 ? C.FUSION_COST[lvl - 1] : C.CLASS_COST[lvl - 1]) - REISE.rabatt()) }; }; // nie unter dem Verkaufswert
   const odds = k => { const m = C.MARKET[k]; return S.wave < m.FROM ? 0 : Math.min(m.MAX, m.START + m.STEP * (S.wave - m.FROM)); };
   const fusionWare = lvl => { const ok = Object.keys(G.FUSIONS).filter(k => G.parts(k).every(inPool) && S.kennt(k)); if (!ok.length) return pick(classPool()) + ':2'; const mine = [...S.units.filter(mineNow), ...S.bench].filter(u => u && ok.includes(u.key) && u.lvl < C.MAX_LVL).map(u => u.key); return (mine.length && rng() < .4 ? pick(mine) : pick(ok)) + ':' + lvl; };
   // fresh: neue Welle; was in ihr zum ersten Mal ausliegt, ist sicher einmal dabei. Eingefrorene Ware (S.eis) bleibt liegen, nur leere Plätze und Verbanntes werden ersetzt
@@ -188,7 +189,7 @@ G.createGame = function (opts = {}) {
     const alt = S.eis ? S.shop : [];
     S.shop = Array.from({ length: C.SHOP + (REISE.selbst('k5') ? 1 : 0) }, (_, i) => {
       if (alt[i] && !G.parts(S.offer(alt[i]).key).includes(S.banned)) return alt[i];
-      if (S.reise && S.reise.markt) return i < 2 ? fusionWare(1) : (i === 2 && own.length ? pick(own) : pick(classPool())) + ':2'; // Händler: Fusionen und Trupps auf Stufe 2
+      if (S.reise && S.reise.markt) { const a = G.aktVon(REISE.knoten().z); return i < 2 ? fusionWare(a > i ? 2 : 1) : i === 2 ? (own.length ? pick(own) : pick(classPool())) + (a ? ':3' : ':2') : pick(classPool()) + ':2'; } // Händler: nur ausgebildete Ware, mit jedem Akt besser
       const last = fresh && i === C.SHOP - 1, neu = k => last && S.wave === C.MARKET[k].FROM, q = S.wave < C.MARKET.lvl2.FROM ? 1 : rng(), f2 = odds('fuse2'), f = f2 + odds('fuse'), l2 = f + odds('lvl2');
       if (neu('fuse2') || (i && q < f2)) return fusionWare(2);
       if (neu('fuse') || (i && q < f)) return fusionWare(1);
@@ -490,7 +491,7 @@ G.createGame = function (opts = {}) {
     if (lane >= 0 && x === undefined) { const p = entry(lane); x = p.x; z = p.z; }
     const d = G.ENEMIES[key], sc = G.waveScale(S.wave) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave) * (has('namenlos_u') ? .88 : 1);
     const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
-    e.maxHp = e.hp *= (1 + .15 * count('f_blut')) * (d.boss ? 1 + .25 * count('f_ahnen') : 1); e.dmg *= 1 + .15 * count('f_klauen'); e.spd *= 1 + .12 * count('f_eile'); e.armor += 3 * count('f_rinde');
+    e.maxHp = e.hp *= (1 + .15 * fluch('f_blut')) * (d.boss ? 1 + .25 * fluch('f_ahnen') : 1); e.dmg *= 1 + .15 * fluch('f_klauen'); e.spd *= 1 + .12 * fluch('f_eile'); e.armor += 3 * fluch('f_rinde');
     if (S.weg === 'w_blut') { e.maxHp = e.hp *= G.WEG.BLUT.HP; e.dmg *= G.WEG.BLUT.DMG; } else if (S.weg === 'w_nebel') { e.spd *= G.WEG.NEBEL.SPD; if (e.range) e.range *= G.WEG.NEBEL.SICHT; }
     if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93;
     S.enemies.push(e); return e;
@@ -783,13 +784,13 @@ G.createGame = function (opts = {}) {
     if (id === 'namenlos_k') { S.chosen = S.topClass(); S.banned = pick(S.pool.filter(k => k !== S.chosen)); each(() => S.rollShop()); }
     S.units.forEach(reset);
   };
-  const voll = () => FULL + REISE.mauer(), wall = () => { S.castleMax = Math.max(25, voll() - 15 * count('f_tor')); S.castle = Math.min(S.castle, S.castleMax); };
+  const voll = () => FULL + REISE.mauer(), wall = () => { S.castleMax = Math.max(25, voll() - 15 * fluch('f_tor')); S.castle = Math.min(S.castle, S.castleMax); };
   S.dropBlessing = id => { const i = S.blessings.indexOf(id); if (i >= 0) S.blessings.splice(i, 1); wall(); if (id === 'namenlos_k') S.chosen = S.banned = null; S.units.forEach(reset); };
   S.chooseBlessing = id => { if (S.phase !== 'bless') return; if (REISE.an()) return REISE.wahl(id); S.phase = 'prep'; S.offers = []; if (id) S.addBlessing(id); each(() => { S.eis = false; }); };
 
   // ---------- Reise über die Wegekarte (js/reise.js) ----------
   const silber = () => { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); return G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; };
-  const REISE = G.REISE_REGELN({ S, C, N, rng, pick, each, has, rollGold, silber, reset, summon, out, homeOf, free, classPool, wall, voll }); S.regeln = REISE; S.baum = REISE.baum; S.brief = REISE.brief;
+  const REISE = G.REISE_REGELN({ S, C, N, rng, pick, each, has, rollGold, silber, reset, summon, out, homeOf, free, classPool, wall, voll, fluch }); S.regeln = REISE; S.baum = REISE.baum; S.brief = REISE.brief;
   if (opts.reise && S.heer && !S.sandbox) REISE.neu(opts.tag);
   S.umzug = () => REISE.an() && soll() !== G.MAPSEED; const soll = () => G.KOOP && REISE.an() && S.phase === 'prep' && REISE.zumKampf() ? S.reise.akte[G.aktVon(REISE.knoten().z)].karte : G.MAPSEED;
   // Tageszeit 0..5 (siehe G.DAYTIME), auf der Reise vom Knoten, sonst von der Welle
@@ -838,4 +839,4 @@ G.createGame = function (opts = {}) {
   each(() => S.rollShop());
   return S;
 };
-}
+});

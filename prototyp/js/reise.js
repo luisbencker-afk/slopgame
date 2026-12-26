@@ -10,6 +10,8 @@ const Z = G.REISE = {
   ELITE: { HP: 1.2, DMG: 1.1, GOLD: 4 }, NACHT: { GOLD: 2, SPD: 1.08 },
   RAST: 18, RAST_GUT: 26, NACHSCHUB: 2,     // je Rast so viele Haufen mehr beim Boss
   RUHM: { kampf: 1, blut: 2, elite: 3, boss: 8, kopf: 2, tat: 5 }, FINSTER_RUHM: .2,
+  // Preise beim Händler. MIT: Aufschlag je weiterem Spieler, weil die Ware für alle wirkt. STEIN: Burgleben
+  MARKT: { segen: 15, fund: 12, silber: 7, fluch: 0, bann: 12, stein: 6, boten: 5, MIT: 2, STEIN: 15 },
   RABATT: 2, LEHR: 4, START: ['wache', 'bogen', 'speer', 'alch', 'glocke'],
 };
 G.ARTEN = {
@@ -31,12 +33,14 @@ G.EREIGNISSE = [
   { name: 'Versprengte Söldner', bild: 'b_trupp', text: 'Ein zerlumpter Haufen sucht Brot und einen Hauptmann.', o: [{ name: 'Aufnehmen', desc: '5 Gold bezahlen, ein Trupp auf Stufe 2 kommt in die Reserve.', gold: -5, trupp: 1 }, { name: 'Brot mitgeben', desc: 'Zum Dank gibt es 3 Gold.', gold: 3 }] },
   { name: 'Das offene Grab', bild: 'f_ahnen', text: 'Auf dem Deckel steht: Nimm, aber nimm nicht alles.', o: [{ name: 'Hineingreifen', desc: 'Ein Fundstück, die Burg verliert 14 Leben.', fund: 1, burg: -14 }, { name: 'Das Grab schließen', desc: '2 Ruhm.', ruhm: 2 }] },
   { name: 'Verlassener Steinbruch', bild: 's_burg', text: 'Gute Quader liegen herum. Doch hinten im Schatten rührt sich etwas.', o: [{ name: 'Steine holen', desc: 'Die Burg erhält 14 Leben zurück.', burg: 14 }, { name: 'Den Schatten jagen', desc: '7 Gold für jeden, die Burg verliert 6 Leben.', gold: 7, burg: -6 }] },
+  { name: 'Die Eiche voller Münzen', bild: 'f_rinde', text: 'Zwischen den Wurzeln glänzt es. Aus der Rinde starren Gesichter, und jedes sieht euch an.', o: [{ name: 'Die Münzen nehmen', desc: '+4 Gold nach jeder Etappe. Fluch: Gegner laufen 12 % schneller. Ein Händler kann ihn bannen.', fluch: 'f_eile' }, { name: 'Liegen lassen', desc: 'Nichts geschieht.' }] },
+  { name: 'Der rote Kelch', bild: 'f_blut', text: 'Auf einem Stein steht ein voller Kelch. Er ist noch warm.', o: [{ name: 'Austrinken', desc: 'Alle Trupps: +16 % Schaden. Fluch: Gegner haben 15 % mehr Leben. Ein Händler kann ihn bannen.', fluch: 'f_blut' }, { name: 'Ausgießen', desc: 'Zum Dank gibt es 1 Ruhm.', ruhm: 1 }] },
 ];
-G.LAGER = { r_rast: { name: 'Rasten', bild: 'w_ruhe' }, r_drill: { name: 'Drillen', desc: 'Ein zufälliger Trupp der Stufe 1 steigt auf Stufe 2.', bild: 's_drill' } };
+G.LAGER = { r_rast: { name: 'Rasten', bild: 'r_rast' }, r_drill: { name: 'Drillen', desc: 'Ein zufälliger Trupp der Stufe 1 steigt auf Stufe 2.', bild: 's_drill' } };
 // Ahnenbaum: dauerhafte Fähigkeiten, gekauft mit Ruhm (js/chronik.js). Sie wirken über die Aktion 'baum', darum braucht der Server vom Fortschritt nichts zu wissen. ab: eine davon muss gelernt sein
 G.BAUM = {
   b1: { ast: 'balduin', name: 'Dickere Mauern', desc: '+10 Burgleben.', kost: 3 }, b2: { ast: 'balduin', name: 'Warme Suppe', desc: 'Rasten heilt 26 statt 18.', kost: 4, ab: ['b1'] }, b3: { ast: 'balduin', name: 'Zweiter Ring', desc: 'Noch einmal +10 Burgleben.', kost: 5, ab: ['b1'] }, b4: { ast: 'balduin', name: 'Langes Feuer', desc: 'Am Lagerfeuer dürft ihr rasten und drillen.', kost: 6, ab: ['b2', 'b3'] }, b5: { ast: 'balduin', name: 'Letztes Aufgebot', desc: 'Einmal je Run: Fällt die Burg, steht sie mit 20 Leben wieder auf.', kost: 8, ab: ['b4'] },
-  k1: { ast: 'knut', name: 'Volle Truhe', desc: '+3 Gold zum Start.', kost: 3 }, k2: { ast: 'knut', name: 'Glückliche Hand', desc: 'Zweimal kostenlos neu würfeln je Run.', kost: 4, ab: ['k1'] }, k3: { ast: 'knut', name: 'Stammkunde', desc: 'Beim Händler kostet alles 2 Gold weniger.', kost: 5, ab: ['k1'] }, k4: { ast: 'knut', name: 'Schwere Truhe', desc: 'Noch einmal +3 Gold zum Start.', kost: 6, ab: ['k2', 'k3'] }, k5: { ast: 'knut', name: 'Sechster Stand', desc: 'Der Laden zeigt sechs statt fünf Angebote.', kost: 8, ab: ['k4'] },
+  k1: { ast: 'knut', name: 'Volle Truhe', desc: '+3 Gold zum Start.', kost: 3 }, k2: { ast: 'knut', name: 'Glückliche Hand', desc: 'Zweimal kostenlos neu würfeln je Run.', kost: 4, ab: ['k1'] }, k3: { ast: 'knut', name: 'Stammkunde', desc: 'Beim Händler kostet alles bis zu 2 Gold weniger.', kost: 5, ab: ['k1'] }, k4: { ast: 'knut', name: 'Schwere Truhe', desc: 'Noch einmal +3 Gold zum Start.', kost: 6, ab: ['k2', 'k3'] }, k5: { ast: 'knut', name: 'Sechster Stand', desc: 'Der Laden zeigt sechs statt fünf Angebote.', kost: 8, ab: ['k4'] },
   i1: { ast: 'isolde', name: 'Späher', desc: 'Ihr seht vorher, welches Ereignis wartet.', kost: 3 }, i2: { ast: 'isolde', name: 'Gute Ohren', desc: 'Am Schrein sprechen vier statt drei Ahnen.', kost: 4, ab: ['i1'] }, i3: { ast: 'isolde', name: 'Spurenleser', desc: 'In Truhen liegen zusätzlich 6 Gold.', kost: 5, ab: ['i1'] }, i4: { ast: 'isolde', name: 'Ruhmreiche Jagd', desc: 'Anführer bringen 2 Ruhm mehr.', kost: 6, ab: ['i2', 'i3'] }, i5: { ast: 'isolde', name: 'Schleichweg', desc: 'Einmal je Run dürft ihr auf jeden Knoten der nächsten Etappe.', kost: 8, ab: ['i4'] },
 };
 G.FINSTER = ['Gegner haben 10 % mehr Leben.', 'Anführer bringen einen Wurzelkoloss mehr mit.', 'Rasten heilt 6 Leben weniger.', 'Gegner richten 10 % mehr Schaden an.', 'Der Boss kommt mit vier Haufen mehr.'];
@@ -89,19 +93,39 @@ G.REISE_REGELN = X => {
   // Eine Station ohne Kampf ist vorbei: halber Sold, die nächste Etappe, frische Ware
   function weiter() {
     const k = knoten(); each(() => { S.earned = M.floor(S.einkommen(null).reduce((a, x) => a + x[1], 0) * Z.STATION); S.gold += S.earned; }); S.lastReport = [];
-    S.reise.lager = null; S.reise.markt = 0; S.wave = M.min(C.WAVES, k.z + 2); each(() => S.rollShop(true)); zurKarte();
+    S.reise.lager = null; S.reise.markt = 0; S.reise.stand = S.reise.frisch = null; S.wave = M.min(C.WAVES, k.z + 2); each(() => S.rollShop(true)); zurKarte();
   }
   const bereit = () => { S.phase = 'prep'; S.offers = []; each(() => { S.eis = false; }); S.units.forEach(reset); };
   function betrete(id) {
     const R = S.reise, K = karte(), k = K.liste[id], war = G.aktVon(K.liste[R.pos].z); if (!K.kant.some(e => e[0] === R.pos && e[1] === id)) R.schleich = 0;
     R.pos = id; R.weg.push(id); S.weg = null; S.heer = R.akte[G.aktVon(k.z)].heer; if (G.aktVon(k.z) !== war) S.fund = null;
     if (kampf(k)) { S.weg = k.w; return bereit(); }
-    if (k.art === 'markt') { R.markt = 1; bereit(); return each(() => S.rollShop(true)); }
+    if (k.art === 'markt') { R.markt = 1; bereit(); R.stand = auslage(); R.frisch = []; R.stein = 0; return each(() => S.rollShop(true)); }
     S.phase = 'bless';
     if (k.art === 'schrein') { S.offerKind = 'geister'; S.offers = rollGold(hat('i2') ? 4 : 3); if (!S.offers.length) { S.offerKind = 'beute'; S.offers = fuell([], 3); } }
     else if (k.art === 'truhe') { S.offerKind = 'truhe'; S.offers = fuell(fundListe(3), 3); if (hat('i3')) each(() => { S.gold += 6; }); }
     else if (k.art === 'lager') { S.offerKind = 'lager'; S.offers = Object.keys(G.LAGER); }
     else { S.offerKind = 'ereignis'; S.offers = G.EREIGNISSE[k.e].o.map((_, i) => `e_${k.e}_${i}`); }
+  }
+  // ---------- Händler ----------
+  // Was außer Trupps ausliegt: zwei Segen, ein Fundstück, ein Mann fürs Gefolge und unter der Theke ein Geschenk mit Fluch. Es gehört allen Spielern gemeinsam
+  function auslage() {
+    const l = [...rollGold(2).map(id => [id, 'segen']), ...fundListe(1).map(id => [id, 'fund'])]; for (let i = 0; i < 30; i++) { const s = silber(); if (/^s_(schaden|leben|reichweite|tempo)/.test(s) && !s.endsWith('undefined')) { l.push([s, 'silber']); break; } }
+    const f = Object.keys(G.CURSES).filter(k => !has(k) && (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)); if (f.length) l.push([pick(f), 'fluch']); return l.map(([id, art]) => ({ id, art }));
+  }
+  const rabatt = () => S.reise && S.reise.markt && selbst('k3') ? Z.RABATT : 0;
+  // Alles, was der Händler neben den Trupps gerade tut: [{ k, art, id, preis }]. k benennt es für handeln()
+  function angebote() {
+    const R = S.reise, P = Z.MARKT, preis = (art, mit) => P[art] && M.max(1, P[art] + (mit ? P.MIT * (N - 1) : 0) - rabatt()), l = []; if (!R || !R.markt) return l;
+    (R.stand || []).forEach((w, i) => { if (w) l.push({ k: 'w' + i, art: w.art, id: w.id, preis: preis(w.art, true) }); });
+    for (const id of Object.keys(G.CURSES)) if (X.fluch(id) > (R.frisch || []).filter(k => k === id).length) l.push({ k: id, art: 'bann', id, preis: preis('bann') });
+    if (!R.stein && S.castle < S.castleMax) l.push({ k: 'stein', art: 'stein', preis: preis('stein') }); if (R.rast > 0) l.push({ k: 'boten', art: 'boten', preis: preis('boten') }); return l;
+  }
+  function handeln(k) {
+    const R = S.reise; if (!R || !R.markt || S.phase !== 'prep') return { err: 'Hier ist kein Händler.' }; const a = angebote().find(x => x.k === k); if (!a) return { err: 'Das ist schon weg.' }; if (S.gold < a.preis) return { err: 'Nicht genug Gold.' };
+    S.gold -= a.preis; if (a.art === 'stein') { burg(Z.MARKT.STEIN); R.stein = 1; } else if (a.art === 'boten') R.rast--;
+    else if (a.art === 'bann') { R.bann = { ...R.bann, [a.id]: ((R.bann || {})[a.id] || 0) + 1 }; X.wall(); }
+    else { R.stand[+k.slice(1)] = null; if (a.art === 'fluch') R.frisch.push(a.id); S.addBlessing(a.id); } return { ok: 1, art: a.art, id: a.id }; // ein frischer Fluch lässt sich erst beim nächsten Händler bannen
   }
   const burg = n => { S.castle = M.max(1, M.min(S.castleMax, S.castle + n)); }, rast = () => (hat('b2') ? Z.RAST_GUT : Z.RAST) - (S.reise.finster > 2 ? 6 : 0);
   function wirke(id) {
@@ -109,7 +133,7 @@ G.REISE_REGELN = X => {
     if (id === 'r_rast') { burg(rast()); R.rast++; } else if (id === 'r_drill') S.addBlessing('s_drill');
     else if (k === 'g') R.gefangen.push(a);
     else if (k === 'e') {
-      const o = G.EREIGNISSE[a].o[b]; if (o.burg) burg(o.burg); if (o.ruhm) R.ruhm += o.ruhm; if (o.fund) S.addBlessing(fundListe(1)[0] || silber());
+      const o = G.EREIGNISSE[a].o[b]; if (o.burg) burg(o.burg); if (o.ruhm) R.ruhm += o.ruhm; if (o.fluch) S.addBlessing(o.fluch); if (o.fund) S.addBlessing(fundListe(1)[0] || silber());
       each(() => { if (o.trupp) { const i = S.bench.indexOf(null); if (i < 0 || S.gold + o.gold < 0) return; S.bench[i] = S.makeUnit(pick(X.classPool()), 2); } if (o.gold) S.gold = M.max(0, S.gold + o.gold); });
     } else S.addBlessing(id);
   }
@@ -127,9 +151,9 @@ G.REISE_REGELN = X => {
   }
   const mehr = (l, n) => { const o = { ...l }, k = Object.keys(o).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].big).sort((a, b) => o[b] - o[a])[0]; o[k] += n; return o; };
   return {
-    an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
+    angebote, handeln, rabatt, an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
     haelt: () => { const R = S.reise; if (!an() || !R.retter) return false; R.retter = 0; S.castle = 20; S.gateT = 4; return true; },
-    komposition(l) { const k = knoten(), f = S.reise.finster; if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
+    komposition(l) { const k = knoten(), f = S.reise.finster, schar = X.fluch('f_schar'); if (schar > 0) l = mehr(l, 2 * schar); if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
     gegner(e) { const k = knoten(), f = S.reise.finster; let hp = f > 0 ? 1.1 : 1, dmg = f > 3 ? 1.1 : 1; if (k.art === 'elite') { hp *= Z.ELITE.HP; dmg *= Z.ELITE.DMG; } e.maxHp = e.hp *= hp; e.dmg *= dmg; if (G.isNight(k.std + 1)) e.spd *= Z.NACHT.SPD; },
     gold: () => { const k = knoten(); return !k ? [] : [['Beute des Anführers', k.art === 'elite' ? Z.ELITE.GOLD : 0], ['Beute im Dunkeln', kampf(k) && G.isNight(k.std + 1) ? Z.NACHT.GOLD : 0]]; },
     start() { if (has('u_trommel')) S.units.forEach(u => { u.haste = 10; u.hasteF = 1.25; u.hasteVon = null; }); if (!an()) return; // Gefangene stehen vor dem Tor und kämpfen bis zum Ende der Welle

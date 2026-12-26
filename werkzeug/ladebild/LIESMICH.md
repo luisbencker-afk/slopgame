@@ -8,3 +8,6 @@ Stand jetzt: `titelbild.html` setzt alle vier Bilder (`burg`, `hirsch`, `ahne`, 
 
 ## Kartenbilder
 `python3 gemaelde.py <Ordner für Vorlagen> ../../prototyp/assets/karten` schneidet die Bilder der Beute-, Handels- und Segenskarten aus gemeinfreien Gemälden zu. Welche Karte welches Gemälde zeigt, steht oben im Skript; Maler und Titel in `assets/karten/QUELLEN.md`.
+
+## Lagerfeuer
+`rasten.html` malt `prototyp/assets/karten/r_rast.jpg` (Rasten). Über einen Webserver öffnen, der `prototyp` als Wurzel ausliefert, und das Bild speichern.

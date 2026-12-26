@@ -19,9 +19,9 @@ const kinds = new Map(), hsl = {};
 const isArrow = hex => { let a = kinds.get(hex); if (a === undefined) { new THREE.Color(hex).getHSL(hsl); const h = hsl.h * 360; kinds.set(hex, a = hsl.s < .2 || (h > 5 && h < 62 && (hsl.s < .4 || (h > 35 && hsl.l > .62)))); } return a; };
 
 // ---------- Geländehöhe aus einer Tabelle (Bodenwellen fragen sie sehr oft ab) ----------
-const HX = -10, HZ = -5, HS = .25, HW = 149, HH = 81; let table = null;
+const HX = -10, HZ = -5, HS = .25, HW = 149, HH = 81; let table = null, von = null;
 function gy(x, z) {
-  if (!table) { table = new Float32Array(HW * HH); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) table[j * HW + i] = G.height(HX + i * HS, HZ + j * HS); }
+  if (von !== G.land) { von = G.land; /* neue Karte: neue Tabelle */ table = new Float32Array(HW * HH); for (let j = 0; j < HH; j++) for (let i = 0; i < HW; i++) table[j * HW + i] = G.height(HX + i * HS, HZ + j * HS); }
   const u = (x - HX) / HS, v = (z - HZ) / HS, i = Math.floor(u), j = Math.floor(v);
   if (!(i >= 0 && j >= 0 && i < HW - 1 && j < HH - 1)) return G.height(x, z);
   const a = u - i, b = v - j, n = j * HW + i;

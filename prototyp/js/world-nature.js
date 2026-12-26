@@ -5,7 +5,7 @@
 //    (pars: Funktionen, color: nach der Grundfarbe, fog: vor dem Entfernungsnebel (Dunst selbst kommt aus dem allgemeinen Nebel); verfügbar sind vW = Weltposition und uT = Zeit)
 //  - Alles hängt an EINEM gemalten Atlas und EINEM Material; je Pflanzenform ein InstancedMesh, ferne Bäume mit einfacherer Form
 //  - group wird zurückgegeben, aber nicht selbst in ctx.group gehängt
-{
+G.jeKarte(G => {
 const PI = Math.PI, TAU = PI * 2, V3 = THREE.Vector3;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -24,7 +24,7 @@ const LEVEL = { ultra: { ground: 1, lod: 0, px: 768 }, hoch: { ground: .55, lod:
 // ========== ATLAS: 5 × 5 Zellen, einmal gemalt ==========
 const N = 5, U0 = 512; // gemalt wird immer im Maß 512 je Zelle, px legt die Auflösung fest
 const C = { spruce: 0, fir: 1, pine: 2, twig: 3, oak: 4, beech: 5, birch: 6, bush: 7, grass: 8, tall: 9, reed: 10, fern: 11, litter: 12, flower: 13, bark: 14, misc: 15, sedge: 16, straw: 17, floor: 18, herb: 19, sprig: 20, moss: 21 };
-const atlases = {};
+const atlases = G.ATLANTEN = G.ATLANTEN || {}; // für alle Karten dieselben
 function atlas(CELL) {
   if (atlases[CELL]) return atlases[CELL]; const SIZE = CELL * N;
   const cv = document.createElement('canvas'); cv.width = cv.height = SIZE; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -252,7 +252,8 @@ const FIELDS = [[36.6, 14.4, 5, 4, .12], [19.4, -9.2, 3.8, 4.6, -.25], [41, .5, 
 const HOUSES = [[21.6, -4.2], [24.8, -6.3], [27.9, -6.9], [22.6, -8.2], [35, -2.4], [35, 2], [35, 6.4], [38, 4], [37.6, -4.8], [35.2, 10.4], [26.4, 18.2], [31.2, -8]];
 const LONE = [[-1.6, 16.2, 1], [1.4, 18.2, 1.1], [7.2, 18.4, 1], [18.2, 18.6, 1.15], [22.6, 18, .9], [29.6, 17.6, 1.1], [33, 18.4, 1.2], [38.6, 9.6, 1.2], [19.2, -2.7, .85], [33.8, -9.4, 1], [33.6, -5.4, 1.15], [25.8, -9.6, 1.2], [36.4, .2, 1], [38.2, 7.4, 1.1], [20.2, -11.6, 1.2], [28.4, -10.4, 1.1], [-.9, -1.4, .9], [16.9, -1.9, .8]];
 
-G.buildNature = ctx => {
+G.buildNature = ctx => G.amStueck(G.naturSchritte(ctx)); // Schritte: js/math.js
+G.naturSchritte = function* (ctx) {
   const t0 = performance.now(), { ground, pathDist, laneDist } = ctx, W = G.CFG.W, H = G.CFG.H, slope = ctx.slope || G.slope, OX = ctx.OX ?? G.GATE.x - 21.2, OZ = ctx.OZ ?? G.GATE.z - 4.5, noise = G.noise;
   const rng = G.mulberry(20451), rr = (a, b) => a + rng() * (b - a);
   const calm = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -289,12 +290,12 @@ G.buildNature = ctx => {
   };
 
   // ---------- Bäume ----------
-  const spruce = [
+  yield; const spruce = [
     conifer({ seed: 3, h: 4.7, r: 1.08, y0: .5, whorls: 21, per: 8, taper: .86, trunk: .1, tseg: 9, tsides: 12, cell: C.spruce, cell2: C.fir, mix: .12, gap: .06, low: -.02, droop: .64, wide: .66, segs: 3, fold: .16, twigs: 8 }),
     conifer({ seed: 3, h: 4.7, r: 1.12, y0: .55, whorls: 15, per: 7, taper: .86, trunk: .1, tseg: 5, tsides: 7, cell: C.spruce, cell2: C.fir, mix: .12, gap: .05, low: -.02, droop: .62, wide: .72, segs: 2, fold: .16 }),
     conifer({ seed: 3, h: 4.7, r: 1.14, y0: .5, whorls: 10, per: 6, taper: .86, trunk: .1, tseg: 2, tsides: 4, cell: C.spruce, cell2: C.fir, mix: .12, gap: .03, low: -.1, droop: .4, wide: .86, segs: 1, fold: .16 }),
     conifer({ seed: 3, h: 4.7, r: 1.12, y0: .4, whorls: 9, per: 5, taper: .86, trunk: .1, tseg: 1, tsides: 3, cell: C.spruce, cell2: C.fir, mix: 0, gap: 0, low: -.2, droop: .3, wide: 1.05, segs: 1, fold: 0 })];
-  const slim = [
+  yield; const slim = [
     conifer({ seed: 11, top: .17, h: 5.3, r: .8, y0: .85, whorls: 24, per: 7, taper: .7, trunk: .1, tseg: 9, tsides: 12, cell: C.fir, cell2: C.twig, mix: .06, gap: .1, low: -.18, droop: .5, wide: .74, segs: 3, fold: .18, twigs: 7 }),
     conifer({ seed: 11, top: .17, h: 5.3, r: .86, y0: .8, whorls: 21, per: 6, taper: .7, trunk: .1, tseg: 5, tsides: 7, cell: C.fir, cell2: C.twig, mix: .07, gap: .1, low: -.18, droop: .5, wide: .8, segs: 2, fold: .18 }),
     conifer({ seed: 11, top: .17, h: 5.3, r: .9, y0: .8, whorls: 15, per: 5, taper: .7, trunk: .1, tseg: 2, tsides: 4, cell: C.fir, cell2: C.twig, mix: .04, gap: .05, low: -.3, droop: .3, wide: .98, segs: 1, fold: .18 }),
@@ -306,7 +307,7 @@ G.buildNature = ctx => {
   const DEAD = { seed: 64, h: 3.4, stem: 2.4, clear: .9, limbs: 6, limb: .8, spread: .8, trunk: .12, crook: .3, cell: null, wood: [1.25, 1.2, 1.15] };
   const BI = G.BILD || null; if (BI && BI.formen) BI.formen({ PINE, OAK, BEECH, BIRCH, DEAD }); // Schauplatz: js/orte-bild.js
   const lods = o => [broadleaf({ ...o, sides: 12, woodDepth: 2, cards: 7, leaf: o.leaf * .7, segs: 2 }), broadleaf({ ...o, sides: 8, woodDepth: 2, cards: 3, leaf: o.leaf * .9 }), broadleaf({ ...o, sides: 5, woodDepth: 1, cards: 2, stride: 2, leaf: o.leaf * 1.25 }), broadleaf({ ...o, sides: 4, woodDepth: 0, cards: 1, stride: 2, leaf: o.leaf * 1.6 })];
-  const KIND = { spruce, slim, pine: lods(PINE), oak: lods(OAK), beech: lods(BEECH), birch: lods(BIRCH), dead: [10, 7, 4].map((n, i) => broadleaf({ ...DEAD, sides: n, woodDepth: i < 2 ? 2 : 1, cards: 1 })) };
+  const KIND = { spruce, slim }; for (const [k, o] of Object.entries({ pine: PINE, oak: OAK, beech: BEECH, birch: BIRCH })) { yield; KIND[k] = lods(o); } yield; KIND.dead = [10, 7, 4].map((n, i) => broadleaf({ ...DEAD, sides: n, woodDepth: i < 2 ? 2 : 1, cards: 1 }));
   const trees = Object.fromEntries(Object.keys(KIND).map(k => [k, [[], [], []]])), stand = []; // stand: Stämme am sichtbaren Rand, für Laub und Unterholz
   const NEEDLE = { spruce: 1, slim: 1, pine: 1 };
   const plant = (kind, x, z, s, o = {}) => {
@@ -317,8 +318,8 @@ G.buildNature = ctx => {
   const wood1 = (x, z, edge, out) => { const a = rng(), s0 = rng(), patch = noise(x * .22 + 70, z * .22), s = (edge ? .66 + s0 * .46 : .84 + s0 * .56) * (out > 8 ? 1.3 : 1), gold = (edge ? .3 : .13) + (patch > .62 ? .3 : 0);
     if (BI && BI.baum) { const k = BI.baum(a, patch, edge, x, z); return k && plant(k, x, z, s * (NEEDLE[k] || edge ? 1 : 1.15)); }
     if (a < .035) return plant('dead', x, z, s * 1.05); if (a < gold) return plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22)); const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); };
-  if (KO) for (const [x, z, s] of G.yardTrees()) plant('birch', x, z, s);
-  if (KO) { // Wald rundum und auf den unbenutzten Seiten; der Rand franst aus, Wege und Wasser bleiben frei
+  yield; if (KO) for (const [x, z, s] of G.yardTrees()) plant('birch', x, z, s);
+  yield; if (KO) { // Wald rundum und auf den unbenutzten Seiten; der Rand franst aus, Wege und Wasser bleiben frei
     for (let gz = -26; gz < H + 26; gz += 1.12) for (let gx = -26; gx < W + 26; gx += 1.12) { const x = gx + rr(-.48, .48), z = gz + rr(-.48, .48), p = G.prog(x, z), e = noise(x * .5 + 11, z * .5) * 1.4 - .7, q = Math.min(p + .9 - e, 99), side = G.reach(x, z) + .3 - e; if (p > 22.3 || q > 0 && side > 0 || stream(x, z) < 1.05 || pathDist(x, z) < .85) continue;
       const deep = Math.max(-q, -side), out = Math.max(0, -p - 14); if (rng() < .1 + Math.min(.6, out * .05)) continue; wood1(x, z, deep < 1.6, out); }
     for (let i = 0; i < 26 * G.KOOP; i++) { const x = rr(BOX[0], BOX[2]), z = rr(BOX[1], BOX[3]), p = G.prog(x, z); if (p > .5 && p < 2.4 && G.reach(x, z) > 1 && pathDist(x, z) > 1.2 && stream(x, z) > 1.1 && noise(x * .4 + 5, z * .4) > .55) wood1(x, z, true, 0); } // einzelne Bäume vor dem Waldrand
@@ -333,16 +334,16 @@ G.buildNature = ctx => {
     else if (a < gold) plant(['beech', 'birch', 'oak'][(patch * 31 | 0) % 3], x, z, s * (edge ? 1 : 1.22));
     else { const q = (a - gold) / (1 - gold); plant(q < .5 ? 'spruce' : q < .84 ? 'slim' : 'pine', x, z, s); }
   }
-  if (!KO) LONE.forEach(([x, z, s], i) => { if (!more(x, z)) plant(['oak', 'beech', 'oak', 'birch'][i % 4], x, z, s * 1.12); });
+  yield; if (!KO) LONE.forEach(([x, z, s], i) => { if (!more(x, z)) plant(['oak', 'beech', 'oak', 'birch'][i % 4], x, z, s * 1.12); });
   // Jungwuchs am Waldrand aus derselben Fichtenform
-  for (let i = 0; i < 260; i++) { const L = i % 2, x = L ? rr(-4.5, .3) : rr(-1, 18), z = L ? rr(-2, H + 3) : rr(-5, -1.2); if (!free(x, z, .7)) continue; trees.spruce[1].push({ x, z, s: rr(.14, .36), ry: rng() * TAU, h: rr(.75, 1), c: [1.1, 1.12, .9] }); }
-  for (const k in KIND) for (let l = 0; l < 3; l++) inst(k + l, KIND[k].slice(l), trees[k][l].sort((a, b) => b.z - a.z), // von vorn nach hinten: Verdecktes wird früh verworfen
+  yield; for (let i = 0; i < 260; i++) { const L = i % 2, x = L ? rr(-4.5, .3) : rr(-1, 18), z = L ? rr(-2, H + 3) : rr(-5, -1.2); if (!free(x, z, .7)) continue; trees.spruce[1].push({ x, z, s: rr(.14, .36), ry: rng() * TAU, h: rr(.75, 1), c: [1.1, 1.12, .9] }); }
+  yield; for (const k in KIND) for (let l = 0; l < 3; l++) inst(k + l, KIND[k].slice(l), trees[k][l].sort((a, b) => b.z - a.z), // von vorn nach hinten: Verdecktes wird früh verworfen
     { shadow: l === 0, sink: .04 });
 
   // ---------- Unterholz, Totholz ----------
   const bush = [], fern = [], logs = [], stumps = [], shrooms = [], litter = [], grass = [], tall = [], sedge = [], straw = [], herbs = [], floor = [], moss = [], reeds = [], flowers = [];
   const rim = KO ? ctx.wild : (x, z) => Math.max(smooth(1.4, -1.2, x), smooth(-.4, -2.4, z) * smooth(20, 17.5, x)); // 1 = im Wald
-  if (KO) { // Bewuchs im Koop: überall dieselben Mischungen wie solo, nach Wald, Ufer und Feld verteilt
+  yield; if (KO) { // Bewuchs im Koop: überall dieselben Mischungen wie solo, nach Wald, Ufer und Feld verteilt
     const A = G.KOOP, any = () => [rr(BOX[0] - 5, BOX[2] + 5), rr(BOX[1] - 5, BOX[3] + 5)], fill = (n, f) => { let k = 0; for (let i = 0; i < n * 30 && k < n; i++) { const [x, z] = any(), w = rim(x, z); if (G.prog(x, z) > 23.6 || G.prog(x, z) < -7 || G.reach(x, z) < -6) continue; if (f(x, z, w)) k++; } }, o = (x, z, s, c, h = 1) => ({ x, z, ry: rng() * TAU, s, h, c: [c, c, c * .94] });
     fill(150 * A, (x, z, w) => (w > .3 && w < .98 || w <= .3 && rng() < .015) && free(x, z, .75) && bush.push(o(x, z, rr(.38, .86), rr(.8, 1.15), rr(.7, 1.05)))); fill(230 * A, (x, z, w) => w > .4 && noise(x * .8 + 9, z * .8) > .42 && free(x, z, .62) && fern.push(o(x, z, rr(.5, .95), rr(.75, 1.15), rr(.7, 1.1))));
     fill(8 * A, (x, z, w) => w > .2 && w < .9 && free(x, z, 1.3) && logs.push({ ...o(x, z, rr(.55, 1.1), 1), y: ground(x, z) + .01 })); fill(6 * A, (x, z, w) => w > .1 && w < .9 && free(x, z, 1) && stumps.push(o(x, z, rr(.7, 1.15), 1)));
@@ -354,17 +355,17 @@ G.buildNature = ctx => {
       return grass.push({ x, z, ry: rng() * TAU, s: lerp(rr(.85, 1.45), rr(.45, .7), inF) * (.75 + patch * .5), h: lerp(1.05, .66, inF), c }); });
     fill(260 * A, (x, z, w) => noise(x * .8 + 15, z * .8 + 44) > .5 && free(x, z, .45) && herbs.push(o(x, z, rr(.4, .8), rr(.8, 1.12)))); fill(170 * A * (BI && BI.menge.schilf || 1), (x, z) => { const s = stream(x, z); return s > .62 && s < 1.05 && noise(x * .9, z * .9) > .43 && pathDist(x, z) > .7 && reeds.push(o(x, z, rr(.5, .95), rr(.8, 1.12))); }); fill(110 * A, (x, z, w) => w < .6 && noise(x * .7 + 60, z * .7 + 11) > .6 && free(x, z, .5) && flowers.push({ x, z, ry: rng() * TAU, s: rr(.45, .8) }));
   } else {
-  for (let i = 0; i < 620; i++) { const q = i % 5, x = q < 2 ? rr(-5, .1) : q === 2 ? rr(-1, 18.4) : rr(-4, 40), z = q < 2 ? rr(-3, H + 4) : q === 2 ? rr(-4.6, -1) : H + 1.1 + rng() ** 1.3 * 8; if (!free(x, z, .75)) continue; const w = rr(-.12, .16), l = rr(.8, 1.15); bush.push({ x, z, ry: rng() * TAU, s: rr(.38, .86) * (q > 2 ? .8 : 1), h: rr(.7, 1.05), c: [l * (1 + w), l * (1 - w * .4), l * .95] }); }
-  for (let i = 0; i < 900; i++) { const L = i % 2, x = L ? rr(-7, .2) : rr(-2, 18.4), z = L ? rr(-4, H + 4) : rr(-8, -.9); if (noise(x * .8 + 9, z * .8) < .42 || !free(x, z, .62)) continue; const l = rr(.75, 1.15); fern.push({ x, z, ry: rng() * TAU, s: rr(.5, .95), h: rr(.7, 1.1), c: [l * rr(.9, 1.2), l, l * .9] }); }
-  for (let i = 0; i < 90; i++) { const L = i % 2, x = L ? rr(-6, -.5) : rr(-1, 18), z = L ? rr(-3, H + 2) : rr(-6, -1.4); if (!free(x, z, 1.3)) continue; if (logs.length < 26) logs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.1), h: 1, y: ground(x, z) + .01 }); else if (stumps.length < 20) stumps.push({ x, z, ry: rng() * TAU, s: rr(.7, 1.15) }); }
-  for (const [x, z] of [[5.9, 14.3], [12.9, 15.8], [20.2, 14.4], [2.6, 14.1], [16.4, -1.2], [24.2, 15.9]]) if (free(x, z, .4)) stumps.push({ x, z, ry: x * 3, s: .9 });
-  for (const o of [...logs, ...stumps]) if (rng() < .75) shrooms.push({ x: o.x + rr(-.35, .35), z: o.z + rr(.15, .4), ry: rng() * 6, s: rr(.6, 1.05) });
-  for (const [x, z, s, k] of stand) { const n = NEEDLE[k] ? 1 : k === 'dead' ? 1 : 9; for (let i = 0; i < n; i++) { const a = rng() * TAU, r = Math.sqrt(rng()) * (n > 1 ? 2.1 : 1) * s, lx = x + Math.cos(a) * r, lz = z + Math.sin(a) * r; if (stream(lx, lz) < .85 || nearCastle(lx, lz) || built(lx, lz, 1.2)) continue; const l = rr(.7, 1.1); litter.push({ x: lx, z: lz, ry: rng() * TAU, s: rr(.4, .85), c: [l, l * rr(.82, 1.05), l * .9] }); } }
-  for (let i = 0; i < 1500; i++) { const x = rr(-2, 38), z = rr(-2, 20); if (noise(x * .9 + 33, z * .9) < .5 || !free(x, z, .15)) continue; const l = rr(.65, 1); litter.push({ x, z, ry: rng() * TAU, s: rr(.22, .5), c: [l, l * .95, l * .88] }); }
+  yield; for (let i = 0; i < 620; i++) { const q = i % 5, x = q < 2 ? rr(-5, .1) : q === 2 ? rr(-1, 18.4) : rr(-4, 40), z = q < 2 ? rr(-3, H + 4) : q === 2 ? rr(-4.6, -1) : H + 1.1 + rng() ** 1.3 * 8; if (!free(x, z, .75)) continue; const w = rr(-.12, .16), l = rr(.8, 1.15); bush.push({ x, z, ry: rng() * TAU, s: rr(.38, .86) * (q > 2 ? .8 : 1), h: rr(.7, 1.05), c: [l * (1 + w), l * (1 - w * .4), l * .95] }); }
+  yield; for (let i = 0; i < 900; i++) { const L = i % 2, x = L ? rr(-7, .2) : rr(-2, 18.4), z = L ? rr(-4, H + 4) : rr(-8, -.9); if (noise(x * .8 + 9, z * .8) < .42 || !free(x, z, .62)) continue; const l = rr(.75, 1.15); fern.push({ x, z, ry: rng() * TAU, s: rr(.5, .95), h: rr(.7, 1.1), c: [l * rr(.9, 1.2), l, l * .9] }); }
+  yield; for (let i = 0; i < 90; i++) { const L = i % 2, x = L ? rr(-6, -.5) : rr(-1, 18), z = L ? rr(-3, H + 2) : rr(-6, -1.4); if (!free(x, z, 1.3)) continue; if (logs.length < 26) logs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.1), h: 1, y: ground(x, z) + .01 }); else if (stumps.length < 20) stumps.push({ x, z, ry: rng() * TAU, s: rr(.7, 1.15) }); }
+  yield; for (const [x, z] of [[5.9, 14.3], [12.9, 15.8], [20.2, 14.4], [2.6, 14.1], [16.4, -1.2], [24.2, 15.9]]) if (free(x, z, .4)) stumps.push({ x, z, ry: x * 3, s: .9 });
+  yield; for (const o of [...logs, ...stumps]) if (rng() < .75) shrooms.push({ x: o.x + rr(-.35, .35), z: o.z + rr(.15, .4), ry: rng() * 6, s: rr(.6, 1.05) });
+  yield; for (const [x, z, s, k] of stand) { const n = NEEDLE[k] ? 1 : k === 'dead' ? 1 : 9; for (let i = 0; i < n; i++) { const a = rng() * TAU, r = Math.sqrt(rng()) * (n > 1 ? 2.1 : 1) * s, lx = x + Math.cos(a) * r, lz = z + Math.sin(a) * r; if (stream(lx, lz) < .85 || nearCastle(lx, lz) || built(lx, lz, 1.2)) continue; const l = rr(.7, 1.1); litter.push({ x: lx, z: lz, ry: rng() * TAU, s: rr(.4, .85), c: [l, l * rr(.82, 1.05), l * .9] }); } }
+  yield; for (let i = 0; i < 1500; i++) { const x = rr(-2, 38), z = rr(-2, 20); if (noise(x * .9 + 33, z * .9) < .5 || !free(x, z, .15)) continue; const l = rr(.65, 1); litter.push({ x, z, ry: rng() * TAU, s: rr(.22, .5), c: [l, l * .95, l * .88] }); }
 
   // ---------- Gras: im Spielfeld kurz und lückig, am Rand dicht und hoch ----------
   const infield = (x, z) => smooth(-.2, 1.6, x) * smooth(W + .6, W - 1, x) * smooth(-1, .4, z) * smooth(H + 1, H - .2, z);
-  for (let i = 0; i < 150000; i++) {
+  yield; for (let i = 0; i < 150000; i++) {
     const x = rr(-3, 41), z = rr(-3.4, 20.5), inF = infield(x, z), patch = noise(x * .9 + 3, z * .9 + 40) * .6 + noise(x * 2.3, z * 2.3 + 9) * .4, f = rng(); if (rng() < inF * .62 || patch < lerp(.2, .16, inF) + f * lerp(.3, .46, inF)) continue;
     const wood = rim(x, z); if (rng() < wood * .72 || !free(x, z, .34 + rng() * .25) || slope(x, z) > 1.05) continue;
     const dry = clamp(noise(x * .5 + 20, z * .6) * .9 + (rng() - .5) * .5 + ground(x, z) * .12, 0, 1), l = rr(.82, 1.14) * lerp(1, 1.36, inF), c = [l * lerp(.92, 1.22, dry), l * lerp(1.22, 1.24, dry), l * lerp(.95, 1, dry)];
@@ -373,27 +374,27 @@ G.buildNature = ctx => {
     else if (kind < .3 && f > .35) straw.push({ x, z, ry: rng() * TAU, s: rr(.7, 1.25) * lerp(1, .55, inF), c: [l, l * .97, l * .92] });
     else if (inF < .35 && f > .62 + wood * .2) tall.push({ x, z, ry: rng() * TAU, s: rr(.75, 1.35) * (.7 + patch * .6), c }); else grass.push({ x, z, ry: rng() * TAU, s: lerp(rr(.85, 1.45), rr(.4, .62), inF) * (.75 + patch * .5), h: lerp(1.05, .62, inF), c });
   }
-  for (let i = 0; i < 5200; i++) { const L = i % 2, x = L ? rr(-9, .6) : rr(-3, 18.6), z = L ? rr(-6, H + 5) : rr(-10, -.7); if (stream(x, z) < .9 || wayDist(x, z) < .4) continue; const l = rr(.6, 1.05), q = { x, z, ry: rng() * TAU, s: rr(.5, 1.05), c: [l, l, l] }; if (i % 7 < 5) floor.push(q); else if (noise(x * 1.1, z * 1.1 + 70) > .45) { q.s *= .7; moss.push(q); } }
-  for (let i = 0; i < 2200; i++) { const x = rr(-3, 38), z = rr(-3, 20), inF = infield(x, z); if (noise(x * .8 + 15, z * .8 + 44) < .5 || rng() < inF * .8 || !free(x, z, .45)) continue; const l = rr(.8, 1.12); herbs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.05) * lerp(1, .6, inF), c: [l * rr(.92, 1.2), l, l * .92] }); }
-  for (let i = 0; i < 620; i++) { const z = rr(-14, 22), side = rng() < .5 ? -1 : 1, x = G.streamX(z) + side * rr(.62, 1.02); if (noise(z * .9 + side * 7, 3) < .43 || Math.abs(z - G.FORD.z) < 1 || Math.abs(z - G.BRIDGE.z) < 1 || laneDist(x, z) < .8 || pathDist(x, z) < .6) continue; const inF = z > 0 && z < H ? .62 : 1, l = rr(.8, 1.12); reeds.push({ x, z, ry: rng() * TAU, s: rr(.65, 1.15) * inF, c: [l * 1.03, l, l * .85] }); }
-  for (let i = 0; i < 900; i++) { const x = rr(-1, 38), z = rr(-1.5, 19), inF = infield(x, z); if (noise(x * .7 + 60, z * .7 + 11) < .66 || rng() < inF * .75 || !free(x, z, .5) || rim(x, z) > .6) continue; flowers.push({ x, z, ry: rng() * TAU, s: rr(.6, 1) * lerp(1, .7, inF) }); }
+  yield; for (let i = 0; i < 5200; i++) { const L = i % 2, x = L ? rr(-9, .6) : rr(-3, 18.6), z = L ? rr(-6, H + 5) : rr(-10, -.7); if (stream(x, z) < .9 || wayDist(x, z) < .4) continue; const l = rr(.6, 1.05), q = { x, z, ry: rng() * TAU, s: rr(.5, 1.05), c: [l, l, l] }; if (i % 7 < 5) floor.push(q); else if (noise(x * 1.1, z * 1.1 + 70) > .45) { q.s *= .7; moss.push(q); } }
+  yield; for (let i = 0; i < 2200; i++) { const x = rr(-3, 38), z = rr(-3, 20), inF = infield(x, z); if (noise(x * .8 + 15, z * .8 + 44) < .5 || rng() < inF * .8 || !free(x, z, .45)) continue; const l = rr(.8, 1.12); herbs.push({ x, z, ry: rng() * TAU, s: rr(.55, 1.05) * lerp(1, .6, inF), c: [l * rr(.92, 1.2), l, l * .92] }); }
+  yield; for (let i = 0; i < 620; i++) { const z = rr(-14, 22), side = rng() < .5 ? -1 : 1, x = G.streamX(z) + side * rr(.62, 1.02); if (noise(z * .9 + side * 7, 3) < .43 || Math.abs(z - G.FORD.z) < 1 || Math.abs(z - G.BRIDGE.z) < 1 || laneDist(x, z) < .8 || pathDist(x, z) < .6) continue; const inF = z > 0 && z < H ? .62 : 1, l = rr(.8, 1.12); reeds.push({ x, z, ry: rng() * TAU, s: rr(.65, 1.15) * inF, c: [l * 1.03, l, l * .85] }); }
+  yield; for (let i = 0; i < 900; i++) { const x = rr(-1, 38), z = rr(-1.5, 19), inF = infield(x, z); if (noise(x * .7 + 60, z * .7 + 11) < .66 || rng() < inF * .75 || !free(x, z, .5) || rim(x, z) > .6) continue; flowers.push({ x, z, ry: rng() * TAU, s: rr(.6, 1) * lerp(1, .7, inF) }); }
   }
 
-  inst('gras', [crossed(C.grass, 3, .36, .3, .45, { bend: .025 })], grass, { thin: true });
-  inst('hochgras', [crossed(C.tall, 3, .46, .5, .4, { bend: .05 })], tall, { thin: true });
-  inst('segge', [crossed(C.sedge, 3, .5, .4, .5, { bend: .03 })], sedge, { thin: true });
-  inst('stroh', [crossed(C.straw, 3, .4, .42, .35, { bend: .05 })], straw, { thin: true });
-  inst('kraut', [crossed(C.herb, 3, .36, .34, .6, { bend: .02, segs: 2 })], herbs, { thin: true });
-  inst('waldboden', [litterForm(C.floor)], floor, { thin: true, lay: true, lift: .015 });
-  inst('moos', [litterForm(C.moss, .09)], moss, { thin: true, lay: true, lift: .0 });
-  inst('schilf', [crossed(C.reed, 3, .55, .9, .25, { bend: .06, segs: 2 })], reeds, { thin: true });
-  inst('blumen', [crossed(C.flower, 2, .34, .36, .3, { bend: .03 })], flowers, { thin: true });
-  inst('farn', [fernForm()], fern, { thin: true });
-  inst('busch', [bushForm()], bush, { shadow: true, sink: .05 });
-  inst('laub', [litterForm()], litter, { thin: true, lay: true, lift: .025 });
-  inst('totholz', [logForm()], logs, { shadow: true, lay: true });
-  inst('stumpf', [stumpForm()], stumps, { shadow: true });
-  inst('pilze', [shroomForm()], shrooms);
+  yield; inst('gras', [crossed(C.grass, 3, .36, .3, .45, { bend: .025 })], grass, { thin: true });
+  yield; inst('hochgras', [crossed(C.tall, 3, .46, .5, .4, { bend: .05 })], tall, { thin: true });
+  yield; inst('segge', [crossed(C.sedge, 3, .5, .4, .5, { bend: .03 })], sedge, { thin: true });
+  yield; inst('stroh', [crossed(C.straw, 3, .4, .42, .35, { bend: .05 })], straw, { thin: true });
+  yield; inst('kraut', [crossed(C.herb, 3, .36, .34, .6, { bend: .02, segs: 2 })], herbs, { thin: true });
+  yield; inst('waldboden', [litterForm(C.floor)], floor, { thin: true, lay: true, lift: .015 });
+  yield; inst('moos', [litterForm(C.moss, .09)], moss, { thin: true, lay: true, lift: .0 });
+  yield; inst('schilf', [crossed(C.reed, 3, .55, .9, .25, { bend: .06, segs: 2 })], reeds, { thin: true });
+  yield; inst('blumen', [crossed(C.flower, 2, .34, .36, .3, { bend: .03 })], flowers, { thin: true });
+  yield; inst('farn', [fernForm()], fern, { thin: true });
+  yield; inst('busch', [bushForm()], bush, { shadow: true, sink: .05 });
+  yield; inst('laub', [litterForm()], litter, { thin: true, lay: true, lift: .025 });
+  yield; inst('totholz', [logForm()], logs, { shadow: true, lay: true });
+  yield; inst('stumpf', [stumpForm()], stumps, { shadow: true });
+  yield; inst('pilze', [shroomForm()], shrooms);
 
   // ---------- Qualität und Bewegung ----------
   let level = 'hoch';
@@ -404,4 +405,4 @@ G.buildNature = ctx => {
   const buildMs = Math.round(performance.now() - t0);
   return { group, update, setQuality, material: mat, uniforms: U, stats };
 };
-}
+});

@@ -1,6 +1,6 @@
 // Leben in der Koop-Burg: Leute auf den Straßen und in den sechs Vierteln, Wachen auf den Mauern, Tiere, Feuer.
 // G.M.lifeKoop() → { group, update(t, {phase, threat}), clear(), camp() }, Lage aus G.WORLD_SPOTS.yard. Reine Stimmung, kein Einfluss auf Regeln.
-{
+G.jeKarte(G => {
 const K = G.K, P = K.PAL, PI = Math.PI, TAU = PI * 2, MAN = .56, { sin, cos, abs, min, max } = Math;
 const hash = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const turn = a => { a = (a + PI) % TAU; return a < 0 ? a + PI : a - PI; };
@@ -81,4 +81,4 @@ G.M.lifeKoop = () => {
   update(0);
   return { group, update, clear() {}, camp: () => ({ x: cx, y: FLOOR, z: cz }) };
 };
-}
+});

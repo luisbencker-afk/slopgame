@@ -5,7 +5,7 @@ G.UI_REISE = U => {
   const svg = (t, p, ...k) => { const e = document.createElementNS(NS, t); for (const n in p) e.setAttribute(n, p[n]); e.append(...k); return e; };
   const FARBE = { w_blut: '#c4311f', w_nebel: '#aebcc0', w_flut: '#3f7fae' };
   const nacht = k => G.isNight(k.std + 1), kampf = k => k.art === 'kampf' || k.art === 'elite' || k.art === 'boss', akt = k => U.S().reise.akte[G.aktVon(k.z)], boss = () => G.HEERE[U.S().reise.akte[2].heer].boss;
-  const satz = k => ({ markt: 'Er verkauft Fusionen und Trupps auf Stufe 2. Ihr kauft ein und zieht ohne Kampf weiter.', schrein: 'Die Ahnen sprechen. Wählt einen Segen, der den ganzen Run gilt.', lager: 'Heilt die Burg oder drillt einen Trupp. Wer rastet, gibt dem Boss Zeit: Er bringt zwei Haufen mehr mit.', truhe: 'Wählt ein Fundstück, das den ganzen Run wirkt.', frage: U.S().regeln.hat('i1') ? `Hier wartet: ${G.EREIGNISSE[k.e].name}.` : 'Niemand weiß, was hier wartet.' })[k.art];
+  const satz = k => ({ markt: 'Ausgebildete Trupps und Fusionen, die der Laden vor dem Kampf kaum hat, dazu Segen und Fundstücke. Er nimmt euch gegen Gold auch einen Fluch ab. Ihr zieht ohne Kampf weiter.', schrein: 'Die Ahnen sprechen. Wählt einen Segen, der den ganzen Run gilt.', lager: 'Heilt die Burg oder drillt einen Trupp. Wer rastet, gibt dem Boss Zeit: Er bringt zwei Haufen mehr mit.', truhe: 'Wählt ein Fundstück, das den ganzen Run wirkt.', frage: U.S().regeln.hat('i1') ? `Hier wartet: ${G.EREIGNISSE[k.e].name}.` : 'Niemand weiß, was hier wartet.' })[k.art];
   const lohn = k => { const r = Z.RUHM; return k.art === 'boss' ? r.boss : k.art === 'elite' ? r.elite : k.w === 'w_blut' ? r.blut : r.kampf; };
   const name = k => k.art === 'boss' ? `Boss: ${G.ENEMIES[boss()].name}` : G.ARTEN[k.art].name;
   const kopf = k => G.KOPFGELD[k.kg].replace('ANZAHL', U.S().regeln.grenze(k.z)); // im Koop gilt die Zahl je Seite
@@ -33,7 +33,7 @@ G.UI_REISE = U => {
       wellen.length > 0 && h('ul', { class: 'gegner', 'aria-label': 'Gegner' }, wellen.map(e => h('li', {}, face(e, 128), h('span', {}, G.ENEMIES[e].name)))),
       k.art === 'elite' && h('p', {}, h('b', {}, 'Stärkerer Kampf. '), `Ein Wurzelkoloss mehr und zähere Gegner. Dafür ${Z.ELITE.GOLD} Gold extra und ein Fundstück oder Gefangene.`), k.art === 'boss' && h('p', {}, G.HEERE[R.akte[2].heer].desc, R.rast > 0 && ` Ihr habt ${R.rast}-mal gerastet, er bringt ${R.rast * Z.NACHSCHUB} Haufen mehr mit.`),
       k.w && h('p', {}, h('b', {}, G.WEGE[k.w].name + ': '), G.WEGE[k.w].kurz), nacht(k) && kampf(k) && h('p', {}, h('b', {}, 'Nacht: '), `Licht wirkt doppelt, Gegner sind etwas schneller, ${Z.NACHT.GOLD} Gold extra.`), k.kg && h('p', {}, h('b', {}, `Kopfgeld, ${Z.RUHM.kopf} Ruhm: `), kopf(k)),
-      kampf(k) && h('p', { class: 'ruhm' }, `Sieg: ${lohn(k)} Ruhm`), G.KOOP && kampf(k) && a.karte !== G.MAPSEED && frei.includes(k.id) && h('p', { class: 'hinweis' }, `Ein neuer Akt beginnt. Das Spiel lädt kurz ${G.ORTE[a.ort].name}, eure Trupps kommen mit.`),
+      kampf(k) && h('p', { class: 'ruhm' }, `Sieg: ${lohn(k)} Ruhm`), G.KOOP && kampf(k) && a.karte !== G.MAPSEED && frei.includes(k.id) && h('p', { class: 'hinweis' }, `Ein neuer Akt beginnt: ${G.ORTE[a.ort].name}. Eure Trupps kommen mit.`),
       frei.includes(k.id) ? btn('Dorthin ziehen', () => ziehe(k.id), 'main') : h('p', { class: 'dim' }, k.id === R.pos ? 'Hier seid ihr.' : war ? 'Hier wart ihr schon.' : frei.length ? 'Von hier aus nicht erreichbar.' : '')].filter(Boolean);
   }
   // waehle(id): die Gruppe steht vor der Wahl; ohne sie ist die Karte nur zum Nachsehen

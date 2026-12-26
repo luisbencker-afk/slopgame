@@ -7,7 +7,7 @@
 //   mantel    GLSL je Stoff ('fest', 'pflanze', 'tuch'), wird allen Welt-Materialien übergezogen (Schnee, Moos, Asche): oN Normale und oP Lage in der Welt, oA Rauschen 0..1
 //   baum(a, fleck, rand, x, z) → Baumart oder '' (kein Baum) · formen(o) ändert die Baumformen, bevor sie wachsen · menge { gras: .3, … } Anteil je Pflanzenart, 1 = wie im Wald, schilf: Faktor
 //   bau(ctx)  zusätzliche Bauten → { group, update?, setQuality? } · wetter: Teilchen, siehe flocken()
-{
+G.jeKarte(G => {
 const K = G.K, P = K.PAL, SURF = G.SURF, PI = Math.PI, lin = h => new THREE.Color(h).convertSRGBToLinear();
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const calm = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -173,4 +173,4 @@ if (B) {
   G.buildOrt = ctx => { const group = new THREE.Group(), l = []; group.name = 'ort'; if (B.bau) { const b = B.bau(ctx); group.add(b.group); l.push(b); } if (B.wetter) { const f = flocken(B.wetter); group.add(f.mesh); l.push(f); }
     const setQuality = q => { for (const b of l) if (b.setQuality) b.setQuality(q); }; setQuality(ctx.quality); return { group, setQuality, update: (t, dt, o) => { for (const b of l) if (b.update) b.update(t, dt, o); } }; };
 }
-}
+});

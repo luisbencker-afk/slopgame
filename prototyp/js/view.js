@@ -102,6 +102,8 @@ const COL = { back: [.05, .04, .035], foe: [.72, .2, .15], ally: [.42, .64, .72]
 const TR = 4, TW = G.CFG.W * TR, TH = G.CFG.H * TR, trod = new Uint8Array(TW * TH * 4), trodTex = new THREE.DataTexture(trod, TW, TH, THREE.RGBAFormat); trodTex.magFilter = trodTex.minFilter = THREE.LinearFilter;
 const press = (x, z) => { const R = 1.12 * TR, cx = x * TR, cz = z * TR; for (let j = Math.max(0, Math.floor(cz - R)); j <= Math.min(TH - 1, cz + R); j++) for (let i = Math.max(0, Math.floor(cx - R)); i <= Math.min(TW - 1, cx + R); i++) { const q = 1.25 - Math.max(Math.abs(i + .5 - cx), Math.abs(j + .5 - cz)) / R; if (q > 0) { const k = (j * TW + i) * 4, v = Math.min(255, trod[k] + 26, 1e3 * q | 0); if (v > trod[k]) trod[k] = v; } } };
 let healed = 0; const recover = () => { if (++healed % 6) return;  for (let k = 0; k < trod.length; k += 4) if (trod[k]) trod[k] -= Math.min(trod[k], 12); trodTex.needsUpdate = true; };
+// Stoffe eines Schauplatzes übersetzt three.js einmal je Ort: Sein Zwischenspeicher sieht sonst nur den Namen und nähme den Shader der letzten Karte
+function eigen(root, ort) { root.traverse(o => { if (o.geometry) for (const m of Array.isArray(o.material) ? o.material : [o.material]) { if (m.userData.ort || m === K.bodyMat || m.isShaderMaterial) continue; m.userData.ort = ort; const alt = m.customProgramCacheKey, base = String(m.onBeforeCompile), own = Object.hasOwn(m, 'customProgramCacheKey'); m.customProgramCacheKey = function () { return (own ? alt.call(this) : base) + '|ort-' + ort; }; } }); }
 function duck(root) { // hängt sich an die Pflanzenmaterialien der Welt, ohne deren Datei zu ändern
   const seen = new Set(); root.traverse(o => { if (!o.isInstancedMesh || !/^natur-(gras|segge|stroh|hochgras|kraut|farn|blum)/.test(o.name)) return; const src = o.material; if (Array.isArray(src)) return;
     if (!src.userData.duck) { const old = src.onBeforeCompile, key = src.customProgramCacheKey; src.userData.duck = true; seen.add(src); src.onBeforeCompile = function (s, r) { old.call(this, s, r); s.uniforms.trod = { value: trodTex }; s.vertexShader = 'uniform sampler2D trod;\n' + s.vertexShader.replace('#include <project_vertex>', `#ifdef USE_INSTANCING
@@ -245,7 +247,7 @@ G.createView = function (canvas, floatLayer) {
   let kept = null; try { kept = localStorage.getItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } if (!/^(ultra|hoch|mittel|niedrig)$/.test(kept)) kept = null;
   const start = kept || (small ? 'mittel' : /RTX [345]0[6-9]0|RX [679]\d{3}/i.test(gpu) ? 'ultra' : /Intel|SwiftShader|Basic Render|Mali|Adreno/i.test(gpu) ? 'mittel' : 'hoch'); // erste Stufe nach Grafikkarte, danach regelt die Messung und merkt sich das Ergebnis
   let world; try { world = G.M && G.M.world ? G.M.world({ renderer, quality: start }) : plainWorld(); } catch (e) { console.error('Welt fehlerhaft, Ersatz wird gezeigt:', e); world = plainWorld(); }
-  scene.add(world.group); const sun = world.sun, post = new Post(renderer), fxRoot = new THREE.Group(); scene.add(fxRoot); renderer.info.autoReset = false; scene.environment = world.env || plainEnv(renderer);
+  scene.add(world.group); let sun = world.sun; const post = new Post(renderer), fxRoot = new THREE.Group(); scene.add(fxRoot); renderer.info.autoReset = false; scene.environment = world.env || plainEnv(renderer);
   let life = null; try { if (G.M && G.M.life) { life = KO ? G.M.lifeKoop() : G.M.life(); if (life) scene.add(life.group); } } catch (e) { console.error('Leben auf der Karte fehlt:', e); life = null; }
   let magic = null; try { if (G.M && G.M.magic) { magic = G.M.magic(); scene.add(magic.group); } } catch (e) { console.error('Zauber fehlt:', e); magic = null; }
   const project = (x, y, z) => { _v.set(x, y, z).project(cam); return { x: (_v.x + 1) / 2 * w, y: (1 - _v.y) / 2 * h, visible: _v.z < 1 && Math.abs(_v.x) < 1.1 && Math.abs(_v.y) < 1.1 }; };
@@ -258,7 +260,7 @@ G.createView = function (canvas, floatLayer) {
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
-  let fogC = null, dunst = 0; const wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
+  let fogC = null, dunst = 0, wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
   function fog() { // Nebel hängt vom Kameraabstand ab: Feld bleibt klar, die Ferne versinkt
     const f = world.fog; if (!f) { scene.background = scene.background || new THREE.Color(0x7d8284); return; }
     if (f.isFog || f.isFogExp2) { scene.fog = f; scene.background = f.color; return; }
@@ -314,17 +316,19 @@ G.createView = function (canvas, floatLayer) {
     placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
   // Stufen: Auflösung, Kantenglättung, Umgebungsverdeckung (Proben), Leuchten, Schattenkarte, Truppdichte
-  if (world.group) duck(world.group);
+  if (world.group) { duck(world.group); eigen(world.group, G.ORT); }
   let primed = false, undo = null; const first = () => { if (primed || CW.warming) return; primed = true; CW.prime(); undo = prime; };
   const prime = () => { const back = []; for (const g of [CW.group, fxRoot, Qg.mesh, Qo.mesh]) g.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine)) return; const r = o.geometry.drawRange, was = [o.visible, o.count, r.count]; if (o.isInstancedMesh) { if (o.count) return; o.instanceMatrix.array.fill(0, 0, 16); o.instanceMatrix.needsUpdate = true; o.count = 1; } else if (r.count === 0) o.geometry.setDrawRange(0, 3); else if (o.visible) return; o.visible = true; back.push(() => { o.visible = was[0]; if (o.isInstancedMesh) o.count = was[1]; else o.geometry.setDrawRange(0, was[2]); }); }); return () => back.forEach(f => f()); }; // Effekte und Standbilder einmal leer zeichnen, damit ihre Shader vor der ersten Schlacht fertig sind
   // ratio: Bildpunkte je CSS-Punkt · aa: Kantenglättung · ao/air: Proben für Verdeckung und Lichtbahnen, 0 = aus · mp: höchstens so viele Bildpunkte · live: Schattenkarte alle n Bilder neu, 0 = nur einmal (Burg, Felsen, Bäume), Truppen haben immer ihren Bodenschatten
   // Bildschärfe geht vor: keine Stufe zeichnet gröber als ein Punkt je CSS-Punkt, gespart wird an Durchgängen, Proben und Männern
   const LEVEL = { ultra: { still: 16, ratio: 2, aa: 4, ao: 8, air: 12, dof: 0, bloom: true, cast: 3072, shadow: 4096, dense: 'voll', soft: true, live: 3, mp: 8.3e6 }, hoch: { still: 16, ratio: 2, aa: 4, ao: 6, air: 10, dof: 0, bloom: true, cast: 2048, shadow: 4096, dense: 'voll', soft: false, live: 0, mp: 4e6 }, mittel: { still: 12, ratio: 1.5, aa: 4, ao: 5, air: 8, dof: 0, bloom: true, cast: 2048, shadow: 4096, dense: 'voll', soft: false, live: 0, mp: 3.7e6 }, niedrig: { still: 12, ratio: 1.25, aa: 2, ao: 4, air: 0, dof: 0, bloom: false, cast: 1024, shadow: 2048, dense: 'mittel', soft: false, live: 0, mp: 2.4e6 } }, DOWN = ['ultra', 'hoch', 'mittel', 'niedrig']; G.CFG_VIEW.levels = LEVEL; G.CFG_VIEW.scene = scene; // zum Abstimmen und Messen offen
   let sunAt = -1, level = start, Lv = LEVEL[start], cpu = 0, gsum = 0, bad = 0, drawn = 0, autoLevel = true, ratio = 1, slow = 0, seen = 0, degraded = 0; const sun0 = sun && sun.shadow ? sun.shadow.mapSize.x : 0;
+  const weltstufe = k => post.fest ? { ultra: 'ultra', hoch: 'ultra', mittel: 'hoch', niedrig: 'mittel' }[k] : k; // die gespeicherte Landschaft kann sich feinere Stufen leisten
+  const schattenmass = (l, k) => { const n = k === 'ultra' ? Math.max(sun0, LEVEL[k].shadow) : LEVEL[k].shadow, sc = l.shadow.camera; l.shadow.radius = (sc.far - sc.near) * .045 / (sc.right - sc.left); if (l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } } };
   function setLevel(k) {
-    level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const n = k === 'ultra' ? Math.max(sun0, Lv.shadow) : Lv.shadow, sc = sun.shadow.camera, type = THREE.PCFSoftShadowMap; sun.shadow.radius = (sc.far - sc.near) * .045 / (sc.right - sc.left);
-      if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); } if (sun.shadow.mapSize.x !== n) { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } }
-    if (CW) { CW.shadows = Lv.soft && !post.fest; CW.fine = k === 'ultra' || k === 'hoch'; CW.klar = k !== 'niedrig'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(o === world && post.fest ? { ultra: 'ultra', hoch: 'ultra', mittel: 'hoch', niedrig: 'mittel' }[k] : k); /* die gespeicherte Landschaft kann sich feinere Stufen leisten */ sunAt = -1; sorted = 0; resize();
+    level = k; Lv = LEVEL[k]; if (sun && sun.shadow) { const type = THREE.PCFSoftShadowMap; schattenmass(sun, k);
+      if (renderer.shadowMap.type !== type) { renderer.shadowMap.type = type; scene.traverse(o => { if (o.material) for (const m of Array.isArray(o.material) ? o.material : [o.material]) m.needsUpdate = true; }); } }
+    if (CW) { CW.shadows = Lv.soft && !post.fest; CW.fine = k === 'ultra' || k === 'hoch'; CW.klar = k !== 'niedrig'; } if (autoDense) dense(Lv.dense); for (const o of [world, life, magic]) if (o && o.setQuality) o.setQuality(o === world ? weltstufe(k) : k); sunAt = -1; sorted = 0; resize();
   }
   function resize() { const r = canvas.getBoundingClientRect(); w = Math.max(1, Math.round(r.width || innerWidth)); h = Math.max(1, Math.round(r.height || innerHeight)); ratio = Math.min(Lv.ratio, window.devicePixelRatio || 1, Math.max(1, Math.sqrt(Lv.mp / (w * h)))); renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); post.size(Math.max(1, Math.floor(w * ratio)), Math.max(1, Math.floor(h * ratio)), w * h * ratio * ratio > 3e6 ? Math.min(2, Lv.aa) : Lv.aa, Lv.full); camDirty = true; }
   let autoDense = true, denseNow = 'voll'; const DENSE = { voll: 1, mittel: .7, niedrig: .45 };
@@ -505,17 +509,18 @@ G.createView = function (canvas, floatLayer) {
   // ----- Tageszeit: wandert mit den Wellen, sechs Wellen sind ein Tag; während der Schlacht rückt sie sichtbar vor.
   // sun/hemi: Farbe und Stärke, mul: Belichtung, lo/hi: Tönung der Schatten und Lichter, mag: wie viel Zauber unterwegs ist, night: 0..1 für Laternen und Mond -----
   const tag = (sun, si, hemi, hi, fog, mul, lo, top, air, mag, night) => ({ sun: K.lin(sun), si, hemi: K.lin(hemi), hi, fog: K.lin(fog), mul: new THREE.Vector3(...mul), lo: new THREE.Vector3(...lo), top: new THREE.Vector3(...top), air, mag, night });
-  const DAY = [
+  const tage = () => [
     tag(0xffe0b4, 1.42, 0xa8c4ec, 1, 0x8fa3b4, [1.1, 1.09, 1.08], [.94, .99, 1.08], [1.03, 1.01, .96], .02, .05, 0),   // heller Tag
     tag(0xffb868, 1.42, 0x9fb6dc, .9, 0x94887e, [1.06, 1.03, .99], [.93, .975, 1.1], [1.06, 1.01, .91], .03, .25, 0),          // goldener Abend
     tag(0xffb488, .8, 0x7fa0e6, 1.9, 0x657a98, [.66, .78, .93], [.89, .99, 1.15], [1.05, 1.01, .93], .022, .8, .4),          // blaue Stunde
     tag(0xa9c4ff, .62, 0x6f92e0, 1.8, 0x34486a, [.42, .54, .76], [.84, .98, 1.2], [.96, 1.02, 1.05], .014, 1, 1),            // Nacht, Mondlicht
     tag(0xffb7a0, .85, 0xa8b4e8, 1.6, 0x9c94a4, [.84, .83, .92], [.95, .97, 1.12], [1.07, 1, .95], .036, .5, .2),            // Morgengrauen
     tag(0xffdaa4, 1.38, 0xa8c4ec, .95, 0x8f9ca4, [1.09, 1.07, 1.05], [.94, .985, 1.08], [1.04, 1.01, .945], .024, .1, 0),   // Vormittag
-  ], ALT = DAY.slice(); // ALT: Licht vor dem Umbau, zum Vergleichen (Taste V)
+  ]; let DAY, ALT; // ALT: Licht vor dem Umbau, zum Vergleichen (Taste V)
+  function tageslicht() { DAY = tage(); ALT = DAY.slice();
   ALT[0] = tag(0xffe6c4, 1.12, 0xb4cbe6, 1.25, 0xa9b1b4, [1.06, 1.06, 1.06], [.96, .995, 1.05], [1.02, 1.01, .97], .022, .05, 0); ALT[1] = tag(0xffc582, 1.12, 0xa9bdd6, 1, 0xa79c8c, [1.02, 1, .97], [.95, .985, 1.07], [1.05, 1.01, .92], .032, .25, 0); ALT[5] = tag(0xffe0b4, 1.1, 0xb4cbe6, 1.15, 0xa8aca8, [1.05, 1.04, 1.02], [.955, .99, 1.055], [1.03, 1.01, .955], .026, .1, 0);
-  if (G.BILD) for (const t of new Set([...DAY, ...ALT])) G.BILD.tag(t); // Schauplatz: js/orte-bild.js
-  const now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0), sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0; let hour = -1, lichtUhr = -1;
+  if (G.BILD) for (const t of new Set([...DAY, ...ALT])) G.BILD.tag(t); } tageslicht(); // Schauplatz: js/orte-bild.js
+  const now = tag(0, 0, 0, 0, 0, [1, 1, 1], [1, 1, 1], [1, 1, 1], 0, 0, 0); let sun1 = sun ? sun.intensity : 0, hemi1 = world.hemi ? world.hemi.intensity : 0, hour = -1, lichtUhr = -1;
   function daylight(dt) {
     const want = G.CFG_VIEW.hour ?? (!S ? 2 : S.nacht === 1 ? 3 : (S.reise && S.stunde ? S.stunde() : S.wave - 1) + (S.phase === 'fight' ? Math.min(.8, (S.time || 0) / 55) : 0)); hour = hour < 0 || Math.abs(want - hour) > 1.3 ? want : hour + clamp(want - hour, -dt * .15, dt * .15);
     const D = post.fest ? DAY : ALT, mix = (at, vs, ns) => { const a = D[Math.floor(at) % 6], b = D[(Math.floor(at) + 1) % 6], q = at % 1, k = q * q * (3 - 2 * q); for (const c of vs) now[c].copy(a[c]).lerp(b[c], k); for (const c of ns) now[c] = a[c] + (b[c] - a[c]) * k; };
@@ -544,10 +549,10 @@ G.createView = function (canvas, floatLayer) {
   const shade = () => { const n = Lv.live || (drawn < 200 ? 20 : 600); if (sunAt < 0 || drawn - sunAt >= n || sun && sun.shadow && !sun.shadow.map) { sunAt = drawn; renderer.shadowMap.needsUpdate = true;
       if (!Lv.live) scene.traverse(o => { if (o.castShadow && !fest(o)) { o.castShadow = false; muted.push(o); } }); } }; // ein stehendes Schattenbild darf nichts Bewegtes enthalten
   // Was steht, wandert auf Ebene 3 und damit ins gespeicherte Landschaftsbild; alles andere wird jedes Bild gezeichnet
-  const moving = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent || /^regung|-cloth|-glow|-lampe|geist/.test(o.name)) return true; for (let q = o; q && q !== world.group; q = q.parent) if (q.name === 'burgleben') return true; return false; };
+  const moving = o => { const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m.transparent || /^regung|-cloth|-glow|-lampe|geist/.test(o.name)) return true; for (let q = o; q; q = q.parent) if (q.name === 'burgleben') return true; return false; };
   let sorted = 0, lightWas = null, unitsWas = ''; post.fest = !!G.SURF; post.troops = CW; post.uT = G.SURF ? G.SURF.uniforms.uT : null;
   function sortLand() { let n = 0; world.group.traverse(o => { if (o.isMesh) n++; }); if (n === sorted) return; sorted = n; world.group.traverse(o => { if (o.isMesh) o.layers.set(moving(o) ? 0 : 3); if (o.isLight) { o.layers.enable(1); o.layers.enable(3); } }); post.stale = true; }
-  if (world.ready && world.ready.then) world.ready.then(() => { sorted = 0; post.stale = true; });
+  if (world.ready && world.ready.then) world.ready.then(() => { sorted = 0; post.stale = true; eigen(world.group, G.ORT); });
   function landCheck() { // neues Landschaftsbild, sobald sich das Licht merklich verändert hat oder ein Trupp umzieht
     if (drawn % 30 === 0) sortLand(); if (drawn < 200 && drawn % 60 === 59) post.stale = true; const L = [sun ? sun.intensity : 0, sun ? sun.color.r * 2 : 0, sun ? sun.color.b * 2 : 0, world.hemi ? world.hemi.intensity : 0, scene.fog ? scene.fog.color.r * 2 : 0, scene.fog ? scene.fog.color.b * 2 : 0];
     if (!lightWas || L.some((v, i) => Math.abs(v - lightWas[i]) > .07 * Math.max(.6, lightWas[i]))) { lightWas = L; post.stale = true; }
@@ -671,9 +676,50 @@ G.createView = function (canvas, floatLayer) {
     // Jedes Bild, das gerade zu sehen ist, auch Fusionen im Übungsfeld und im Fusionsbuch
     for (const i of document.querySelectorAll('img[data-bild]')) { const b = i.getBoundingClientRect(); if (!b.width || b.right < 0 || b.bottom < 0 || b.left > innerWidth || b.top > innerHeight) continue; const [k, px] = i.dataset.bild.split(' '); L.hole(k, 2, px >= 256); }
     if (KO) L.hole('speer+glocke', 4, true); // die Kommandanten auf den Torhäusern
-    for (const k of L.namen()) if (!k.includes('+') && !((G.ENEMIES[k] || {}).ort && G.ENEMIES[k].ort !== G.ORT)) L.hole(k, 5); // Gegner anderer Schauplätze erst, wenn sie kommen
+    for (const k of L.namen()) if (!k.includes('+') && !((G.ENEMIES[k] || {}).ort && G.ENEMIES[k].ort !== G.ORT && G.ENEMIES[k].ort !== naechster)) L.hole(k, 5); // Gegner anderer Schauplätze erst, wenn sie kommen
   }
   if (G.GLB && G.GLB.hole) { G.GLB.ruhe = () => !S || S.phase !== 'fight'; const w = setInterval(() => { if (drawn < 30) return; clearInterval(w); G.GLB.melden((key, was) => tausch.push([key, was])); bedarf(); setInterval(bedarf, 500); }, 250); }
+
+
+  // ----- Nächste Landschaft (js/vorbau.js): entsteht neben der gezeigten, wird vorgewärmt und dann auf einen Schlag getauscht -----
+  let naechster = null; const WARM = 9; // Ebene, auf der einzelne Netze der neuen Welt ungesehen gezeichnet werden: Das übersetzt ihre Shader und lädt sie auf die Grafikkarte
+  const warmZiel = post.target(8, 8, { depthBuffer: true });
+  function* vorbereiten(N) {
+    const n = { ort: N.ORT, spots: null }; n.world = yield* N.M.weltSchritte({ renderer, quality: start }); n.spots = N.WORLD_SPOTS; naechster = N.ORT; yield;
+    const huelle = new THREE.Scene(); huelle.add(n.world.group); let da = false; n.world.ready.catch(() => {}).then(() => { da = true; }); while (!da) yield 'pause'; n.world.update(0); n.env = huelle.environment || n.world.env; huelle.remove(n.world.group); yield;
+    n.life = KO ? N.M.lifeKoop() : null; yield; n.magic = N.M.magic(); yield; duck(n.world.group); for (const o of [n.world, n.life, n.magic]) if (o) { if (o.setQuality) o.setQuality(o === n.world ? weltstufe(level) : level); eigen(o.group, N.ORT); } if (n.world.sun.shadow) schattenmass(n.world.sun, level); yield;
+    const gruppen = [n.world, n.life, n.magic].filter(Boolean).map(o => o.group), alt = [world, life, magic].filter(Boolean).map(o => o.group), netze = []; for (const g of gruppen) g.traverse(o => { if (o.isLight) for (const e of [1, 3, WARM]) o.layers.enable(e); else if (o.isMesh || o.isPoints || o.isLine) { netze.push(o); if (g === n.world.group) o.layers.set(moving(o) ? 0 : 3); } });
+    scene.traverse(o => { if (o.isLight) o.layers.enable(WARM); }); yield* uebersetzen(netze, o => warm(o, gruppen, alt, n)); netze.sort((a, b) => !!b.castShadow - !!a.castShadow);
+    for (const o of netze) { warm(o, gruppen, alt, n); yield; } return n;
+  }
+  // Übersetzen kostet je Shader bis zu einer halben Sekunde, in der sonst alles steht. Darum zuerst ein Trockenlauf: three.js stellt die Quelltexte zusammen und gibt sie
+  // der Grafikkarte, gefragt und gezeichnet wird aber nichts. Sind alle fertig, findet der echte Durchgang sie im Zwischenspeicher des Browsers
+  function* uebersetzen(netze, zeichne) {
+    const gl = renderer.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'); if (!ext) return; const offen = [], alt = [], seen = new Set(), P = Object.getPrototypeOf(gl), nichts = () => {}; let neu = false;
+    const trocken = { linkProgram(p) { neu = true; offen.push(p); P.linkProgram.call(gl, p); }, getProgramParameter: (p, k) => offen.includes(p) ? k === gl.LINK_STATUS ? true : 0 : P.getProgramParameter.call(gl, p, k), getProgramInfoLog: () => '', getShaderInfoLog: () => '', deleteProgram(p) { offen.includes(p) ? alt.push(p) : P.deleteProgram.call(gl, p); }, useProgram: nichts, drawElements: nichts, drawArrays: nichts, drawElementsInstanced: nichts, drawArraysInstanced: nichts };
+    for (const o of netze) {
+      const m = o.material; if (Array.isArray(m)) continue; const k = m.uuid + o.isInstancedMesh + o.receiveShadow + !!o.instanceColor; if (seen.has(k)) continue; seen.add(k); neu = false; const cast = o.castShadow; o.castShadow = false;
+      try { Object.assign(gl, trocken); zeichne(o); if (neu) m.dispose(); } finally { for (const f in trocken) delete gl[f]; o.castShadow = cast; renderer.resetState(); } yield;
+    }
+    for (const p of offen) while (!gl.getProgramParameter(p, ext.COMPLETION_STATUS_KHR) && !gl.isContextLost()) yield 'pause'; for (const p of alt) gl.deleteProgram(p);
+  }
+  function warm(o, gruppen, alt, n) { // Die neue Welt steht nur für diesen einen Durchgang in der Szene, damit Licht und Nebel stimmen
+    const bg = scene.background, env = scene.environment, ebene = o.layers.mask, war = [o.visible, o.frustumCulled], auto = renderer.autoClear, cl = cam.layers.mask, eltern = []; for (let p = o.parent; p; p = p.parent) { eltern.push([p, p.visible]); p.visible = true; }
+    scene.remove(...alt); scene.add(...gruppen); scene.background = null; scene.environment = n.env; o.layers.set(WARM); o.visible = true; o.frustumCulled = false; cam.layers.set(WARM); renderer.autoClear = false; renderer.shadowMap.needsUpdate = !!o.castShadow; renderer.setRenderTarget(warmZiel);
+    try { renderer.render(scene, cam); } finally { renderer.setRenderTarget(null); renderer.shadowMap.needsUpdate = false; renderer.autoClear = auto; cam.layers.mask = cl; o.layers.mask = ebene; [o.visible, o.frustumCulled] = war; for (const [p, v] of eltern) p.visible = v; scene.remove(...gruppen); scene.add(...alt); scene.background = bg; scene.environment = env; }
+  }
+  // Gibt frei, was nur diese Gruppen benutzt haben. Gemeinsame Stoffe und Formen der Figuren bleiben
+  function raeume(gruppen) {
+    const bleibt = new Set([K.bodyMat, G.F && G.F.bodyMat]), stoffe = o => Array.isArray(o.material) ? o.material : [o.material]; scene.traverse(o => { if (o.geometry) { bleibt.add(o.geometry); for (const m of stoffe(o)) bleibt.add(m); } });
+    for (const g of gruppen) g.traverse(o => { if (o.isLight && o.shadow && o.shadow.map) { o.shadow.map.dispose(); o.shadow.map = null; } if (!o.geometry) return; if (o.isInstancedMesh) o.dispose(); for (const x of [o.geometry, ...stoffe(o)]) if (!bleibt.has(x)) { bleibt.add(x); x.dispose(); } });
+  }
+  function verwerfen(n) { raeume([n.world, n.life, n.magic].filter(Boolean).map(o => o.group)); naechster = null; }
+  function wechseln(n) { // js/vorbau.js hat das gemeinsame G gerade auf die neue Karte gestellt
+    clear(); S = null; if (chiefs) for (const c of chiefs) give(c.r); chiefs = null; const alt = [world, life, magic].filter(Boolean).map(o => o.group); scene.remove(...alt); if (wegbild) wegbild.weg();
+    ({ world, life, magic } = n); sun = world.sun; for (const o of [world, life, magic]) if (o) scene.add(o.group); scene.environment = n.env; raeume(alt); naechster = null;
+    sun1 = sun.intensity; hemi1 = world.hemi.intensity; tageslicht(); hour = lichtUhr = -1; wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; dunst = 0;
+    trod.fill(0); trodTex.needsUpdate = true; gridWas = landList = near = lightWas = null; unitsWas = ''; sorted = 0; sunAt = -1; post.held = post.haze = null; post.shot = false; post.stale = true; camDirty = true; fahrt = vorher = torVon = null; nah = false; if (world.lookAt) world.lookAt(side);
+  }
 
   if (KO) setSide(0, true);
   if (CW && CW.warm) CW.warm(); setLevel(start); const todo0 = Math.max(1, CW ? CW.warming : 1);
@@ -681,7 +727,7 @@ G.createView = function (canvas, floatLayer) {
     // Ladebild: progress 0..1, ready = alle Vorlagen gebaut und einige Bilder gezeichnet (dafür muss frame() laufen)
     get progress() { return clamp((1 - (CW ? CW.warming : 0) / todo0) * .9 + Math.min(1, drawn / 6) * .1, 0, 1); }, get ready() { return drawn > 5 && (!CW || primed); }, get busy() { return tausch.length + wait.length + still.length + (CW && CW.waiting || 0); },
     setGame(s) { clear(); S = s; if (s && CW && CW.warm) CW.warm(); if (s && traps) traps.warm(); lastTime = s ? s.time || 0 : 0; speed = 1; if (s) s.fx.length = 0; }, frame, resize, setDensity(k) { autoDense = !DENSE[k]; dense(DENSE[k] ? k : 'voll'); }, get density() { return denseNow; }, get stats() { const i = renderer.info.render; return { calls: i.calls, tris: i.triangles, trupps: CW && CW.stats, gpu, gpuMs: post.tq ? +post.ms.toFixed(2) : null, cpuMs: +cpu.toFixed(2), stufe: level, px: [post.w, post.h] }; }, setQuality(k) { autoLevel = !LEVEL[k]; try { LEVEL[k] ? localStorage.setItem('ahnenwacht.stufe2', k) : localStorage.removeItem('ahnenwacht.stufe2'); } catch { /* kein Speicher */ } setLevel(LEVEL[k] ? k : start); }, get quality() { return level; }, get fest() { return post.fest; }, set fest(v) { post.fest = !!v; setLevel(level); }, get landPasses() { return post.passes || 0; }, get landDone() { return !post.stale && post.n >= (Lv.still || 8); }, pickCell, pickUnit, portrait, portraitLater, zeigt(key) { if (G.GLB) G.GLB.hole(key, 0, true); }, /* zeigt: diese Figur steht groß im Bild, bestes Modell laden */
-    setSide, zumTor, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
+    vorbereiten, wechseln, verwerfen, setSide, zumTor, get side() { return side; }, setSelected(u) { sel = u || null; }, setDrag(d) { drag = d || null; }, showGrid(b) { gridOn = !!b; }, setZiel(z) { ziel = z || null; },
     // schwenk: drehen und kippen bei festem Abstand. schieb: nur verschieben, der Boden bleibt unter dem Zeiger, auch bei gedrehter Kamera. orbit: zwei Finger, nah dran schieben, sonst schwenken
     schwenk(dx, dy) { selbst(); yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); camDirty = true; },
     schieb(dx, dy) { selbst(); const s = Math.sin(yaw), c = Math.cos(yaw), a = dx / ppu, b = dy / ppu / Math.max(.4, -cam.getWorldDirection(_v).y); panX -= a * c + b * s; panZ -= b * c - a * s; camDirty = true; },

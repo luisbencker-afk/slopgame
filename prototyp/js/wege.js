@@ -12,7 +12,7 @@ const LICHT = {
 };
 G.createWegBild = ({ scene, world, cam, post, oben = () => 0 }) => {
   const KO = G.KOOP ? G.CENTER : null, W = G.CFG.W, H = G.CFG.H, calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const k = { w_blut: 0, w_nebel: 0, w_flut: 0 }, out = { nebel: 0, name: null, licht }; let was = '', T = 0;
+  const k = { w_blut: 0, w_nebel: 0, w_flut: 0 }, out = { nebel: 0, name: null, licht, weg() { for (const m of [schwaden, mond]) if (m) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } } }; let was = '', T = 0;
 
   // ---------- Schwaden: weiche, flache Scheiben, die dicht über dem Boden ziehen; über Kuppen und Trupps bleibt die Sicht frei ----------
   let schwaden = null; const PL = [];

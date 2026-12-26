@@ -2,6 +2,10 @@
 // Math.sin, cos, exp, pow, atan2 und hypot dürfen je nach Browser anders runden; + − * / und sqrt nicht. Deshalb nur diese hier.
 // Regeln und Gelände (sim, acts-neu, terrain, terrain-koop, data) nutzen G.MATH, darin auch pow statt **. Die Darstellung darf das normale Math nehmen.
 globalThis.G = globalThis.G || {};
+// Alles, was von der Karte abhängt, steht in G.jeKarte(G => { … }): Es läuft beim Start einmal und für jede weitere Karte des Runs noch einmal, dann mit einem
+// eigenen G, das vom gemeinsamen erbt (js/vorbau.js). In diesen Dateien also nie auf die Karte außerhalb des übergebenen G zugreifen.
+// Schwere Bauschritte sind Generatoren: Jedes yield ist eine Stelle, an der der Vorbau eine Pause machen darf. G.amStueck(g) läuft ohne Pausen durch.
+G.KARTENTEILE = []; G.jeKarte = f => { G.KARTENTEILE.push(f); f(G); }; G.amStueck = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 {
 const M = Math, abs = M.abs, floor = M.floor, PI = M.PI, H1 = 1.57079632673412561417, H2 = 6.07710050650619224932e-11, L1 = 6.93147180369123816490e-01, L2 = 1.90821492927058770002e-10;
 const ks = x => { const z = x * x; return x + x * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10))))); };

@@ -1,6 +1,6 @@
 // Zauber auf der Karte: Glühwürmchen, Lichthöfe, Blütenstaub, leuchtende Pilze. Reine Stimmung, kein Einfluss auf Regeln.
 // G.M.magic() → { group, update(t, { phase, dusk, lamps, lit }), setQuality(k) }   dusk: wie viel Zauber unterwegs ist, 0 am Mittag bis 1 in der Nacht
-{
+G.jeKarte(G => {
 G.M = G.M || {};
 const K = G.K, PI = Math.PI, TAU = PI * 2;
 const hash = n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -61,4 +61,4 @@ G.M.magic = () => {
   update(0);
   return { group, update, setQuality: k => { const q = { ultra: 1, hoch: 1, mittel: .7, niedrig: .45 }[k] || 1; flies.geometry.setDrawRange(0, Math.round(FLIES * q)); dust.geometry.setDrawRange(0, Math.round(DUST * q)); dust.visible = k !== 'niedrig'; } };
 };
-}
+});

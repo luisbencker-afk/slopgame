@@ -4,10 +4,10 @@
 // Das Gelände entsteht aus dem Kartensamen G.MAPSEED (?karte=123): Hügel, Wege, Bach, Nebenarme, Teiche, Felsen. Gleicher Samen = gleiche Karte.
 // Unfaire oder unpassierbare Entwürfe werden verworfen (G.mapCheck), der nächste Entwurf folgt ebenfalls aus dem Samen.
 // G.toLocal(i,x,z) → [lx,lz], G.toWorld(i,lx,lz) → [x,z]; darin liegt die Solo-Karte (24 × 13). Seite 0 schaut nach −x, Seite 1 folgt im Uhrzeigersinn von oben gesehen nach +z.
-{
+G.jeKarte(G => {
 // Wahl aus der Adresse; auf claude.ai kommen Adressparameter nicht an, dort liegt sie in sessionStorage (siehe goto in js/ui.js)
 const Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
-const C = G.CFG, web = typeof location !== 'undefined'; G.FRAMED = web && (!!window.claude || window.self !== window.top); let wish = web ? new URLSearchParams(location.search) : null;
+const C = G.CFG; if (!G.VORBAU) { const web = typeof location !== 'undefined'; G.FRAMED = web && (!!window.claude || window.self !== window.top); let wish = web ? new URLSearchParams(location.search) : null;
 if (web && !wish.has('koop') && G.FRAMED) try { wish = new URLSearchParams(sessionStorage.getItem('ahnenwacht.wahl') || ''); } catch { /* kein Speicher: Solo */ }
 let ask = web && wish.get('koop'), nr = web && wish.get('karte'); G.WISH = wish;
 // Solo ohne Wunsch: weiter auf der Karte des gespeicherten Runs, sonst auf einer neuen Zufallskarte. ?karte=alt und Runs ohne Kartennummer nehmen die feste Karte aus terrain.js
@@ -16,7 +16,7 @@ if (ask) {
   G.KOOP = Math.max(1, Math.min(6, ask | 0 || 2)); const q = wish, k = parseInt(nr, 10);
   G.MAPSEED = G.neueKarte('', k);
   if (!(k > 0) && !G.FRAMED) { q.set('karte', G.MAPSEED); try { history.replaceState(null, '', '?' + q); } catch { /* aus einer Datei geöffnet */ } } // Neuladen behält die Karte
-}
+} }
 // Solo: Tiefe ist x, nach außen ist −x
 G.prog = (x, z) => x; G.outward = () => [-1, 0]; G.sideOf = () => 0; G.SIDES = 1;
 G.faceOut = (x, z) => { const [a, b] = G.outward(x, z); return Math.atan2(a, b); }; // Blickrichtung zum Wald
@@ -57,8 +57,9 @@ if (G.KOOP) {
   const at = (t, p, side = 0) => { const q = (t - Math.round(t)) * PI / 3, w = AP / Math.cos(q), r = p > WALL ? w - (p - WALL) : w + (1 - p / WALL) * (R - w), a = PI - t * PI / 3 - side / r; return [O + Math.cos(a) * r, O + Math.sin(a) * r]; };
   const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
   const lineD = (L, x, z) => { let d = 99; for (let i = 1; i < L.length; i++) d = Math.min(d, segD(x, z, L[i - 1], L[i])); return d; };
-  const table = (x0, z0, x1, z1, st, f) => { // vorgerechnetes Raster mit weichem Zwischenwert
-    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, d = new Float32Array(nx * nz), k = 1 / st; for (let j = 0, n = 0; j < nz; j++) for (let i = 0; i < nx; i++) d[n++] = f(x0 + i * st, z0 + j * st);
+  const TAFELN = G.TAFELN = {}, FERTIG = G.FERTIG; // fertige Raster samt Entwurf aus js/vorbau-rechner.js
+  const table = (name, x0, z0, x1, z1, st, f) => { // vorgerechnetes Raster mit weichem Zwischenwert
+    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, da = FERTIG && FERTIG[name], d = TAFELN[name] = da || new Float32Array(nx * nz), k = 1 / st; if (!da) for (let j = 0, n = 0; j < nz; j++) for (let i = 0; i < nx; i++) d[n++] = f(x0 + i * st, z0 + j * st);
     return (x, z) => { const u = clamp((x - x0) * k, 0, nx - 1.001), v = clamp((z - z0) * k, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, n = j * nx + i; return (d[n] * (1 - f) + d[n + 1] * f) * (1 - g) + (d[n + nx] * (1 - f) + d[n + nx + 1] * f) * g; };
   };
   // ---------- Tore und Kommandanten: auf jeder Karte gleich ----------
@@ -90,7 +91,7 @@ if (G.KOOP) {
   // Abstand zum Wasser: < .72 = nass, außen in Feldern ab der Bachmitte gezählt
   const wetness = (x, z) => { let s = Math.abs(G.prog(x, z) - bend(Math.atan2(z - O, x - O))); if (BREIT > 1) s /= BREIT; const add = e => { s = Math.min(s, e); };
     for (const { line, w } of G.WATERS) { const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
-  let water = null; G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (water || (water = table(0, 0, C.W, C.H, .2, wetness)))(x, z) : wetness(x, z);
+  let water = null; G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (water || (water = table('wasser', 0, 0, C.W, C.H, .2, wetness)))(x, z) : wetness(x, z);
 
   // ---------- Wege: je Seite zwei eigene, an jeder Grenze einer für jede der beiden Seiten ----------
   G.ROUTE_SIDE = []; G.ROUTES = []; const route = (side, pts) => { G.ROUTES.push(pts); G.ROUTE_SIDE.push(side); };
@@ -134,7 +135,7 @@ if (G.KOOP) {
     return h;
   }
   let near = null, wide = null;
-  G.land = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (near || (near = table(0, 0, C.W, C.H, .2, raw)))(x, z) : (wide || (wide = table(-40, -40, C.W + 40, C.H + 40, .8, raw)))(x, z);
+  G.land = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (near || (near = table('nah', 0, 0, C.W, C.H, .2, raw)))(x, z) : (wide || (wide = table('fern', -40, -40, C.W + 40, C.H + 40, .8, raw)))(x, z);
   G.height = (x, z) => { const h = G.land(x, z), b = bridgeAt(x, z); return b < 0 ? ORT.eis && h < -.17 && G.waterDist(x, z) < 1.2 ? -.17 : h : Math.max(h, .16 + .1 * b); }; // auf Eis steht man oben, nicht im Bachbett
 
   G.slopeRaw = (x, z) => Math.hypot(G.land(x + .3, z) - G.land(x - .3, z), G.land(x, z + .3) - G.land(x, z - .3)) / .6;
@@ -193,8 +194,9 @@ if (G.KOOP) {
     let [c, r] = s, sum = 0; for (let n = 0; n < 200 && r * W + c !== goal; n++) { let to = null, best = d[r * W + c]; for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (r + f) * W + c + e; if (d[k] < best) { best = d[k]; to = [c + e, r + f]; } } if (!to) return 999; const up = Math.max(0, H1(...to) - H1(c, r)); sum += (G.inWater(c + .5, r + .5) ? NASS : 1) * (1 + up * 1.1); [c, r] = to; } return sum;
   };
   // ---------- Prüfung: jede Seite braucht ähnlich viel Platz und Anhöhen, jeder Waldrand muss jedes eigene Tor erreichen ----------
+  const platz = (c, r) => G.canBuild(c, r) && G.canBuild(c + 1, r) && G.canBuild(c, r + 1) && G.canBuild(c + 1, r + 1); // wie G.canPlace, das in sim.js erst später zur neuen Karte gehört
   G.mapCheck = () => {
-    const room = Array(N).fill(0), high = Array(N).fill(0); for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (G.canPlace(c, r)) { const i = G.sideOf(c + 1, r + 1); room[i]++; if (G.land(c + 1, r + 1) >= T.HILL) high[i]++; }
+    const room = Array(N).fill(0), high = Array(N).fill(0); for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (platz(c, r)) { const i = G.sideOf(c + 1, r + 1); room[i]++; if (G.land(c + 1, r + 1) >= T.HILL) high[i]++; }
     const seen = new Set(), todo = G.GATES.slice(0, 1).map(g => [g.x | 0, g.z | 0]); for (const [c, r] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + a) * 128 + r + b; if (!seen.has(k) && !G.blocked(c + a, r + b)) { seen.add(k); todo.push([c + a, r + b]); } }
     let cut = 0, all = 0; for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (!G.blocked(c, r)) { all++; if (!seen.has(c * 128 + r)) cut++; }
     const gates = G.GATES.every(g => seen.has((g.x | 0) * 128 + (g.z | 0))), lo = Math.min(...room), hi = Math.max(...room);
@@ -202,7 +204,8 @@ if (G.KOOP) {
     return { room, high, cut, open: gates, uneven: hi / Math.max(1, lo), ok: gates && cut < all * .01 && lo > 190 && hi / lo <= 1.1 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
   };
   // Besteht keiner der Entwürfe, gilt der gerechteste mit offenen Wegen
-  let tries = 0, best = null; for (; tries < (N === 1 ? 400 : 24); tries++) { const s = G.MAPSEED * 13 + tries * 7919; if (build(s) === false) continue; const m = G.mapCheck(); if (m.ok) { best = null; break; } if (m.open && (!best || m.uneven < best.uneven)) best = { s, uneven: m.uneven }; }
-  if (best) build(best.s, true); G.MAPTRIES = tries;
+  if (FERTIG) { build(FERTIG.samen, true); G.MAPTRIES = FERTIG.versuche; return; }
+  let tries = 0, best = null, samen = 0; for (; tries < (N === 1 ? 400 : 24); tries++) { const s = G.MAPSEED * 13 + tries * 7919; if (build(s) === false) continue; const m = G.mapCheck(); if (m.ok) { best = null; samen = s; break; } if (m.open && (!best || m.uneven < best.uneven)) best = { s, uneven: m.uneven }; }
+  if (best) build(samen = best.s, true); G.MAPTRIES = tries; G.MAPSAMEN = samen;
 }
-}
+});

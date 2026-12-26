@@ -150,7 +150,9 @@ function burgTreffer() {
   ui.bresche.hidden = false; const r = ui.castleBox.getBoundingClientRect(); ui.bresche.style.top = Math.max(r.bottom, innerWidth < 760 ? ui.top.offsetHeight : 0, KO ? ui.sides.getBoundingClientRect().bottom : 0) + 8 + 'px'; ui.bresche.style.left = Math.max(8, Math.min(r.left, innerWidth - ui.bresche.offsetWidth - 8)) + 'px';
   clearTimeout(treffT); treffT = setTimeout(() => { ui.glut.style.transition = ''; ui.glut.style.transform = `scaleX(${S.castle / S.castleMax})`; treffT = setTimeout(() => { ui.bresche.hidden = true; }, 2200); }, 1200);
 }
-function setSpeed(v) { if (net) return G.NETZ.send({ t: 'tempo', v }); if (v) { speed = v; paused = false; } else paused = !paused; showSpeed(); }
+// Das Tempo gilt für Solo und Koop gemeinsam, die Spielstände selbst sind getrennt
+const merkTempo = alt => { let t = alt; try { t = +localStorage.getItem('ahnenwacht-tempo') || alt; } catch { /* gesperrt */ } return [2, 4].includes(t) ? t : 1; };
+function setSpeed(v) { if (net) return G.NETZ.send({ t: 'tempo', v }); if (v) { speed = mem.tempo = v; paused = false; store.set(); try { localStorage.setItem('ahnenwacht-tempo', v); } catch { /* gesperrt */ } } else paused = !paused; showSpeed(); }
 function showSpeed() { ui.speed && ui.speed.forEach((b, i) => b.setAttribute('aria-pressed', String(i === 0 ? paused : !paused && [0, 1, 2, 4][i] === speed))); }
 
 // Meldet der Darstellung, was die Bedienung verdeckt
@@ -178,7 +180,7 @@ function render() {
   document.body.classList.toggle('fighting', fight);
   const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), h('span', { class: 'label' }, 'Boni'), String(n)]); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n && !schwurOf() : fight;
   if (ui.abort) ui.abort.hidden = !fight;
-  renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
+  if (amMarkt() || $('#dMarkt')) HAENDLER.zeige(); renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
   V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
   V.showGrid(!fight && S.phase === 'prep');
 }
@@ -193,7 +195,7 @@ const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b'
 const unterwegs = () => !!S.reise && S.regeln.an(), amMarkt = () => !!S.reise && !!S.reise.markt; // Reise über die Wegekarte, js/reise.js
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return; const kn = unterwegs() ? S.regeln.knoten() : null;
-  if (amMarkt()) return ui.omen.replaceChildren(h('h2', {}, 'Beim Händler'), h('p', { class: 'visit market' }, icon('coin'), 'Fusionen und Trupps auf Stufe 2. Hier wird nicht gekämpft: Kauft ein und zieht dann weiter.'));
+  if (amMarkt()) { ui.omen.hidden = true; return; } // eigener Laden, js/ui-haendler.js
   ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && h('p', { class: 'visit danger' }, icon('skull'), kn ? `${G.HEERE[S.heer].name}. Am Ende der Karte wartet: ${G.ENEMIES[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), kn && kn.kg && h('p', { class: 'visit' }, icon('coin'), h('span', {}, h('b', {}, 'Kopfgeld'), `: ${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`)), kn && REISE.nacht(kn) && h('p', { class: 'visit' }, icon('w_ruhe'), `Nacht: Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.stunde()]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
@@ -205,26 +207,31 @@ function marketLine() {
 
 // ---------- Fußleiste ----------
 const pips = n => h('span', { class: 'pips' }, Array.from({ length: n }, () => h('i')));
-function renderDock() {
-  if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
-  if (inSand()) return renderSandDock();
-  const mine = owned(), free = S.freeRolls || 0;
-  const shop = h('div', { class: 'shop' + (S.eis ? ' eis' : ''), role: 'group', 'aria-label': S.eis ? 'Laden, eingefroren' : 'Laden' }, S.shop.map((ware, i) => {
+function warenKarten() {
+  const mine = owned(); return h('div', { class: 'shop' + (S.eis ? ' eis' : ''), role: 'group', 'aria-label': S.eis ? 'Laden, eingefroren' : 'Laden' }, S.shop.map((ware, i) => {
     if (!ware) return h('div', { class: 'offer gone' }, 'Ange\u00adheuert');
     const { key: k, lvl, cost } = S.offer(ware), f = !G.CLASSES[k], poor = S.gold < cost, fits = lvl < 3 && mine.some(u => u.key === k && u.lvl === lvl); // passt: ergibt mit einem eurer Trupps die nächste Stufe
     return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (fits ? ' fits' : ''), 'data-tip': k + ':' + lvl, 'aria-disabled': poor ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold${poor ? ', zu teuer' : ''}${fits ? ', passt zu einem eurer Trupps' : ''}`, onclick: () => buy(i) },
       h('span', { class: 'fig', style: grund(k) }, face(k, 256)), wappen(k), FUSION.marke(k), fits && h('span', { class: 'tag' }, icon('join'), h('span', {}, 'Passt')), h('span', { class: 'cost' }, String(cost)), (f || lvl > 1) && pips(lvl), h('span', { class: 'who' }, soft(k)));
   }));
+}
+const wurfKnopf = () => { const free = S.freeRolls || 0; return btn([h('span', { class: 'dinge', 'aria-hidden': 'true' }), h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }); };
+const losKnopf = () => btn([h('span', { class: 'dinge horn', 'aria-hidden': 'true' }), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {});
+function renderDock() {
+  if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
+  if (inSand()) return renderSandDock();
+  const shop = warenKarten();
+
   ui.slots = S.bench.map((u, i) => {
     const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, style: u && grund(u.key), onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), wappen(u.key), pips(u.lvl)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
   ui.dock.className = ''; ui.dock.replaceChildren(h('div', { class: 'run-dock' }, shop,
-    h('div', { class: 'wurf' }, btn([h('span', { class: 'dinge', 'aria-hidden': 'true' }), h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }),
+    h('div', { class: 'wurf' }, wurfKnopf(),
       btn([icon('eis'), h('span', {}, S.eis ? 'Auftauen' : 'Einfrieren')], frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf' })),
     h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, 'Reserve', h('b', {}, `${S.bench.filter(Boolean).length}/${S.bench.length}`)), ui.slots),
-    btn([h('span', { class: 'dinge horn', 'aria-hidden': 'true' }), h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen')], startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {})));
+    losKnopf()));
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
@@ -266,7 +273,7 @@ function startWave(sure) {
   else S.startWave();
   marched();
 }
-function weiterziehen() { endDrag(); report = null; sel = null; pal = null; cardOpen = false; S.startWave(); prevPhase = S.phase; changed(); openBless(); } // vom Händler geht es ohne Kampf auf die Karte
+function weiterziehen() { endDrag(); HAENDLER.weg(); report = null; sel = null; pal = null; cardOpen = false; S.startWave(); prevPhase = S.phase; changed(); openBless(); } // vom Händler geht es ohne Kampf auf die Karte
 function marched() { treff = null; if (inRun()) G.CHRONIK.vor(S); paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
 
 // ---------- Kontexthinweise der ersten Welle ----------
@@ -281,7 +288,7 @@ function hideHint() { ui.hint.hidden = true; }
 function select(u) { sel = u; report = null; cardOpen = false; pal = null; render(); }
 function renderCard() {
   if (sel && !alive(sel)) sel = null;
-  ui.dmg = null; ui.card.hidden = !(sel || report); if (ui.card.hidden) return;
+  if (amMarkt()) { ui.card.hidden = true; return; } ui.dmg = null; ui.card.hidden = !(sel || report); if (ui.card.hidden) return;
   ui.card.className = report ? 'report' : cardOpen ? '' : 'small';
   const keep = ui.card.scrollTop;
   ui.card.replaceChildren(...(report ? reportCard() : unitCard(sel))); ui.card.scrollTop = keep;
@@ -607,7 +614,7 @@ function halten(el) {
   el.addEventListener('click', e => { if (lang) { lang = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true); el.addEventListener('contextmenu', e => e.preventDefault()); return el;
 }
 function boonCard(id, b, pick, i) {
-  const [good, curse] = splitCurse(b), bild = [b.bild, id.split(':')[0], b.g].find(k => MALT.has(k)), cls = id.split(':')[1], key = b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
+  const [good, curse] = splitCurse(b), bild = b.bild || [id.split(':')[0], b.g].find(k => MALT.has(k)), cls = id.split(':')[1], key = b.ghost ? (b.g === 'ahne' ? S.ancestor && S.ancestor.cls : G.def(SHAPE[b.g]) ? SHAPE[b.g] : 'assa') : G.def(cls) ? cls : [BRINGS[id]].flatMap(k => !k ? [] : G.def(k) || G.ENEMIES[k] ? [k] : [G.fuseKey(...k.split('+'))])[0];
   return halten(h('button', { type: 'button', class: `boon ${b.ghost ? 'geist' : rankOf(b)}${bild ? ' malt' : ''}`, style: `--i:${i}`, onclick: pick },
     bild ? h('img', { class: 'gemalt', src: `assets/karten/${bild}.jpg`, alt: '' }) : h('span', { class: 'fig', 'aria-hidden': 'true' }, key && (G.def(key) || G.ENEMIES[key]) ? face(key, 512) : icon(curse ? 'skull' : /gold|beutel|münz/i.test(b.name + good) ? 'coin' : 'medal')),
     h('span', { class: 'txt' }, h('span', { class: 'who' }, b.ghost ? b.ghost.name : b.rank === 'fund' ? b.source : `${rankName(b)}, ${b.source}`), h('h3', {}, b.name), h('span', { class: 'what' }, good), curseEl(curse), b.price && h('span', { class: 'curse' }, b.price), b.ghost && h('span', { class: 'death' }, b.ghost.death), b.ghost && h('span', { class: 'for' }, tierText(b))), wirktText(id)));
@@ -640,6 +647,9 @@ const schwurOf = () => G.SCHWUERE[S.schwur];
 // ---------- Chronik ----------
 const FUSION = G.UI_FUSIONEN({ h, btn, icon, face, wappen, grund, dialog: (...a) => dialog(...a), dhead: (...a) => dhead(...a), nameOf, S: () => S, eigene: () => owned(), fort: () => absent(), waehle: u => { shut(); select(u); }, buch: k => { shut(); openBook(k); } });
 const REISE = G.UI_REISE({ h, btn, icon, face, dialog: (...a) => dialog(...a), dhead: (...a) => dhead(...a), shut: () => shut(), say, sureBtn, nameOf, S: () => S });
+const HAENDLER = G.UI_HAENDLER({ h, btn, icon, face, wappen, grund, nameOf, dialog: (...a) => dialog(...a), S: () => S, da: () => inRun() && S.phase === 'prep' && amMarkt(), malt: k => MALT.has(k), gewaehlt: () => sel, waehle: u => { sel = u; cardOpen = true; render(); }, tafel: u => unitCard(u),
+  waren: () => [warenKarten(), h('div', { class: 'mwurf' }, wurfKnopf())], los: () => losKnopf(), seiten: () => KO && !net && h('div', { class: 'pick seiten', role: 'group', 'aria-label': 'Wer kauft?' }, S.players.map((p, i) => btn(`${pName(i)}, ${p.gold} Gold`, () => play(i), '', { style: `--own:${pCol(i)}`, 'aria-pressed': String(i === S.cur) }))),
+  kauf: (a, name) => act('handeln', [a.k], r => { if (r.err) return say(r.err, 'bad'); say(a.art === 'bann' ? `Gebannt: ${name}.` : a.art === 'boten' ? 'Der Boss wartet auf Verstärkung, die nicht kommt.' : a.art === 'stein' ? 'Die Mauer steht wieder fester.' : `Erhalten: ${name}.`, a.art === 'segen' || a.art === 'bann' ? 'boo' : ''); changed(); }) });
 const NAME = G.UI_NAME(); // Rätsel um den Namenlosen: js/namenlos-ui.js
 const lohn = t => { const l = G.TATEN[t].lohn; return !l ? 'Nur der Ruhm zählt.' : l.art === 'schwur' ? `Neu: ${G.SCHWUERE[l.id].name}.` : `Neues Erbstück: ${G.ERBE[l.id].name}.`; };
 const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; if (d.geheim && !da) return NAME.tat(); return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
@@ -666,13 +676,38 @@ function openBless() {
     !weg && !muss && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: F ? F[2] + ' wählen' : weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.stunde() + 1) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }
+// ---------- Neuer Akt: andere Landschaft ohne Ladebild ----------
+// Die nächste Karte entsteht zwischen den Kämpfen nebenbei (js/vorbau.js). Klappt das nicht, lädt die Seite sie wie früher neu
+let vorbau = null, vorbauAb = 0, zieht = false;
+function naechsteKarte() { if (!inRun() || !G.KOOP || !G.VORBAU_AUF || !unterwegs()) return 0; const k = S.regeln.knoten(), a = G.aktVon(k.z), l = S.reise.akte; return l[a].karte !== G.MAPSEED ? l[a].karte : a < 2 ? l[a + 1].karte : 0; }
+const vorbauWeg = () => { if (vorbau) vorbau.weg(); vorbau = null; };
+function vorbauen(t) {
+  if (zieht) return; const k = naechsteKarte(); if (vorbau && vorbau.karte !== k) vorbauWeg(); if (!k) { vorbauAb = 0; return; } if (!vorbauAb) vorbauAb = t + 6000; if (t < vorbauAb || S.phase === 'fight' || drag && drag.on) return;
+  if (!vorbau) vorbau = G.VORBAU_AUF({ karte: k, V }); vorbau.schritt(modal() ? 14 : 6); // hinter einem Fenster fällt mehr Arbeit nicht auf
+}
+// Vorhang mit dem Namen des neuen Orts; dahinter wird getauscht
+function vorhang(karte) { let e = $('#umzug'); if (!e) { const a = S.reise ? G.aktVon(S.regeln.knoten().z) : 0; e = h('div', { id: 'umzug', role: 'status' }, h('div', {}, h('small', {}, `Akt ${a + 1}`), h('b', {}, G.ORTE[G.ortVon(karte)].name))); document.body.append(e); } return e; }
+const vorhangAuf = () => { const e = $('#umzug'); if (!e) return; let n = 0; const auf = () => { if (n++ < 4) return requestAnimationFrame(auf); e.classList.add('auf'); setTimeout(() => e.remove(), 900); }; auf(); };
+function tausche(karte, dann, sonst) {
+  if (!G.VORBAU_AUF) return sonst(); zieht = true; vorhang(karte); if (!vorbau || vorbau.karte !== karte) { vorbauWeg(); vorbau = G.VORBAU_AUF({ karte, V }); } const v = vorbau, ab = performance.now() + 700, ende = ab + 45000;
+  const schau = () => {
+    if (vorbau !== v) { zieht = false; vorhangAuf(); return; } if (v.fehler || performance.now() > ende) { vorbauWeg(); zieht = false; return sonst(); } if (!v.fertig) v.schritt(40); if (!v.fertig || performance.now() < ab) return setTimeout(schau, 8); // der Name steht kurz da, auch wenn alles bereit ist
+    vorbau = null; vorbauAb = 0; try { v.wechsel(); dann(); } catch (e) { console.error('Kartenwechsel:', e); zieht = false; return sonst(); } zieht = false; vorhangAuf();
+  }; setTimeout(schau, 30);
+}
+function umziehen() {
+  const alt = S.save(), karte = JSON.parse(alt).karte, wer = S.cur, neuLaden = () => goto({ koop: KO || 1, karte, weiter: 1 }); mem.run = alt; store.set(); const bericht = report;
+  tausche(karte, () => { const g = G.createGame({ ancestor: mem.ancestor }); if (!g.load(alt)) throw Error('Spielstand passt nicht'); g.cur = wer; if (KO) { merkeKarte(karte); V.setSide(wer, true); } enter('run', g); report = bericht; changed(); }, neuLaden);
+}
+// Im Koop steht die Karte in der Adresse, damit ein Neuladen wieder hier landet
+function merkeKarte(karte) { try { const q = new URLSearchParams(G.FRAMED ? sessionStorage.getItem('ahnenwacht.wahl') || '' : location.search); q.set('koop', KO); q.set('karte', karte); if (G.WISH) { G.WISH.set('koop', KO); G.WISH.set('karte', karte); } keepWish(String(q)); } catch { /* nur Bequemlichkeit */ } }
 function blessed(id, stay) {
   const b = id && S.blessing(id), was = S.wave - 1, art = S.offerKind, reist = unterwegs(); S.chooseBlessing(id); clearTimeout(wait); const alt = $('#dBless'), gleich = reist && S.phase === 'bless' && !stay; if (alt && !stay && !gleich) alt.close();
   if (id && art !== 'karte') say(art === 'ereignis' ? `${b.name}: ${b.desc}` : art === 'lager' ? `${b.name}: ${b.desc}` : G.WEGE[id] ? `Euer Weg: ${b.name}.` : id === 'f_ahnen' && S.gift ? `Aus dem Grab erhebt sich: ${S.blessing(S.gift).name}.` : id === 'namenlos_k' && S.chosen ? `Auserwählt: ${nameOf(S.chosen)}. Verbannt: ${nameOf(S.banned)}.` : b.ghost ? `${b.ghost.name} wacht über euch.` : `Erhalten: ${b.name}.`, b.ghost || G.WEGE[id] ? 'boo' : '');
   if (S.lastReport.length) report = { title: reist ? 'Kampf überstanden' : `Welle ${was} überstanden`, rows: S.lastReport, gold: S.earned, leak: S.leaked, fund: S.fund && S.blessing(S.fund) };
   hideHint(); mem.hints = 1; changed(); if (!reist) return;
   if (gleich) { if (alt) alt.dispatchEvent(new Event('close')); /* sofort weg: close() meldet sich erst später und nähme das neue Fenster mit */ openBless(); const d = $('#dBless'); if (d) d.classList.add('gleich'); return; } // Fenster gehen ineinander über, das Schlachtfeld blitzt nicht dazwischen auf
-  if (S.umzug()) { const d = JSON.parse(S.save()); if (!net) goto({ koop: KO || 1, karte: d.karte, weiter: 1 }); return; } // neuer Akt: andere Landschaft, die Seite lädt sie. Online meldet der Server die neue Karte, siehe onRoom
+  if (S.umzug()) { if (!net) umziehen(); return; } // neuer Akt: andere Landschaft. Online meldet der Server die neue Karte, siehe onRoom
   const g = S; if (S.phase === 'bless') wait = setTimeout(() => S === g && S.phase === 'bless' && openBless(), stay ? 950 : 200);
 }
 // Gleiche Boni zusammengefasst, nach Rang sortiert: [[Rangname, [[id, Bonus, Anzahl], ...]], ...]
@@ -683,10 +718,11 @@ function byRank(ids) {
 }
 const rankHead = (key, name, note) => h('h3', { class: 'rhead ' + key }, name, h('small', {}, note));
 const ORIGIN = { fund: 'von unterwegs', gold: 'Segen der Geister', silber: 'aus dem Gefolge', bronze: 'aus der Beute', fluch: 'Handel mit dem Wald' };
+const bann = id => S.reise && S.reise.bann && S.reise.bann[id] || 0; // vom Händler gebannte Flüche
 function openBlessings() {
-  dialog('dList', [dhead('Eure Boni', 'dList'), schwurOf() && [rankHead('gold', 'Schwur', G.GHOSTS[S.schwur].name), h('ul', { class: 'blist' }, h('li', {}, h('span', { class: 'sig' }, icon(S.schwur)), h('div', {}, h('b', {}, schwurOf().name), h('p', {}, schwurOf().desc), h('span', { class: 'curse' }, schwurOf().price))))], byRank(S.blessings).map(([key, name, list]) => [rankHead(key, name, ORIGIN[key]), h('ul', { class: 'blist' }, list.map(([, b, n]) => {
+  dialog('dList', [dhead('Eure Boni', 'dList'), schwurOf() && [rankHead('gold', 'Schwur', G.GHOSTS[S.schwur].name), h('ul', { class: 'blist' }, h('li', {}, h('span', { class: 'sig' }, icon(S.schwur)), h('div', {}, h('b', {}, schwurOf().name), h('p', {}, schwurOf().desc), h('span', { class: 'curse' }, schwurOf().price))))], byRank(S.blessings).map(([key, name, list]) => [rankHead(key, name, ORIGIN[key]), h('ul', { class: 'blist' }, list.map(([id, b, n]) => {
     const [good, curse] = splitCurse(b);
-    return h('li', {}, b.ghost && h('span', { class: 'sig' }, icon(b.g)), h('div', {}, h('b', {}, b.name, n > 1 && h('span', { class: 'times' }, ` ${n}×`)), h('p', {}, good), curseEl(curse), b.ghost && h('p', { class: 'dim' }, `${b.ghost.name}. ${tierText(b)}`)));
+    return h('li', {}, b.ghost && h('span', { class: 'sig' }, icon(b.g)), h('div', {}, h('b', {}, b.name, n > 1 && h('span', { class: 'times' }, ` ${n}×`)), h('p', {}, good), curse && bann(id) >= n ? h('p', { class: 'dim' }, 'Der Fluch ist gebannt.') : curseEl(curse), b.ghost && h('p', { class: 'dim' }, `${b.ghost.name}. ${tierText(b)}`)));
   }))]),
     S.chosen && h('p', {}, `Auserwählt: ${nameOf(S.chosen)}. Nicht mehr anzuheuern: ${nameOf(S.banned)}.`)]);
 }
@@ -853,7 +889,7 @@ function resume() {
 }
 const tagesKnopf = () => { const t = heute(), w = G.CHRONIK.baum.stand.tage[t], f = () => goto({ koop: 1, karte: G.tagesKarte(t), los: 1, tag: t }), n = `Karte des Tages${w ? `, bisher ${w}/11` : ''}`; return mem.run ? sureBtn(n, 'Alten Run verwerfen?', f) : btn(n, f); };
 function showTitle() {
-  screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
+  vorbauWeg(); screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
   document.body.classList.remove('fighting'); document.body.classList.add('on-title'); $('#hud').hidden = true; $('#title').hidden = false; sizes.observe($('#title'));
   S = G.createGame({ sandbox: true, seed: 7 }); // Kulisse
   const [mc, mr] = midfield(), n = foot(); [['wache', -1, 0], ['speer', -1, 1], ['bogen', 0, -2], ['toten', 0, 2], ['glocke', 1, -1]].forEach(([k, dc, dr]) => putNear(S, k, 1, mc + dc * n, mr + dr * n));
@@ -911,10 +947,11 @@ function connect(code) {
     nacht(m) { if (!net.live) return; shut(); clearTimeout(wait); S.elfte(); prevPhase = 'won'; say(`${who(m.p)} kennt seinen Namen. Die elfte Nacht beginnt.`, 'boo'); },
   }, code);
 }
-function leaveNet(tell) { G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = 1; showTitle(); }
+function leaveNet(tell) { G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = mem.tempo || 1; showTitle(); }
 function onRoom(m) {
   const old = net.room; net.room = m; net.you = m.you;
   if (m.phase === 'lobby') { if (net.live || screen !== 'title') { net.live = false; clearTimeout(wait); shut(); showTitle(); } return openLobby(); }
+  if (net.zieht) return; if (m.koop === KO && m.karte !== G.MAPSEED && net.live && S.reise) { net.live = false; net.wait = false; net.zieht = true; const n = net; return tausche(m.karte, () => { merkeKarte(m.karte); n.zieht = false; if (net === n) onRoom(n.room); }, () => goto({ koop: m.koop, karte: m.karte, raum: m.code })); }
   if (m.koop !== KO || m.karte !== G.MAPSEED) return goto({ koop: m.koop, karte: m.karte, raum: m.code }); // andere Karte: Seite baut sich neu auf und kommt über den Raumcode zurück
   if (!me().da && !net.live) { if (!net.wait) { net.wait = true; const d = $('#dLobby'); if (d) d.close(); G.NETZ.send({ t: 'da' }); } return; }
   if (!net.live) return;
@@ -988,7 +1025,7 @@ function loop(t) {
   if (screen !== 'title') titelZeit = 0; else if (V.ready !== false && ++titelZeit > 90 && titelZeit % 20) return; // hinter dem Gemälde der Startansicht: erst vorwärmen, dann fast nichts mehr zeichnen
   burgTreffer(); V.frame(dt); // Effekttempo leitet die Darstellung aus S.time ab
   if (screen === 'title') return;
-  phaseChange(); tickHud();
+  phaseChange(); tickHud(); vorbauen(t);
   if ((slowT += dt) > .2) { slowT = 0; if (S.phase === 'fight') { demoNums(); if (ui.dmg && sel) { ui.dmg.textContent = num(sel.done || 0); ui.squad.textContent = men(sel); } } }
 }
 
@@ -1008,7 +1045,7 @@ function loading() {
 function fail(text) { const el = $('#load'); if (el) el.remove();  $('#titleBtns').replaceChildren(h('p', { class: 'fail', role: 'alert' }, text)); }
 function start(data) {
   const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
-  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null };
+  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null, tempo: merkTempo(saved.tempo) }; speed = mem.tempo; // das gewählte Tempo gilt, bis ihr es ändert
   G.CHRONIK.alt(mem.best || 0); NAME.benenne();
   if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
   if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');

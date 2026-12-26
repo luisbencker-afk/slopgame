@@ -426,9 +426,20 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Ein:** nur mit `createGame({ heer, reise: true })` auf Zufallskarten und im Koop. Alte Stände, die alte Karte und der Übungsplatz laufen wie bisher mit zehn Wellen.
 - **Karte:** `G.reiseKarte(S.trail)` liefert Knoten und Kanten für elf Etappen, immer gleich für denselben Samen. Der Knoten bestimmt Wetter (`w`), Tageszeit (`std`, abfragen über `S.stunde()`, nicht über `S.wave`) und Kopfgeld (`kg`).
 - **Ablauf:** Alles läuft über Phase `bless` und `S.chooseBlessing`, online also über die Abstimmung. `S.offerKind`: `beute`, `anfuehrer`, `karte`, `geister`, `truhe`, `lager`, `ereignis`. Der Händler ist Phase `prep` mit `S.reise.markt`; dort rückt `S.startWave` ohne Kampf weiter.
-- **Akte:** Etappe 1–3, 4–7, 8–11 mit eigenem Ort und Heer. Ist `S.umzug()` wahr, muss die neue Landschaft geladen werden: solo per `goto`, online über `Raum.umzug`. `S.load` sucht jedem Trupp dann den nächsten freien Platz auf seiner Seite.
+- **Akte:** Etappe 1–3, 4–7, 8–11 mit eigenem Ort und Heer. Ist `S.umzug()` wahr, muss die neue Landschaft geladen werden: im Hintergrund vorgebaut und getauscht (siehe „Kartenwechsel ohne Laden“), `goto` ist nur noch der Rückfall, online meldet es `Raum.umzug`. `S.load` sucht jedem Trupp dann den nächsten freien Platz auf seiner Seite.
 - **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist, `S.fehlt(a, b)` nennt die fehlenden Klassen zweier fertiger Trupps. Die Aktion `brief` lernt sie mitten im Run; bezahlt wird in der Oberfläche über `G.CHRONIK.baum.lehreJetzt`.
 - **Zahlen:** `G.REISE`, `G.BAUM`, `G.FUNDE`, `G.EREIGNISSE`, `G.FINSTER`. **Test:** `test/reise.test.js`, mit `-v` auch Siegquoten.
+
+## Händler auf der Wegekarte (js/reise.js, js/ui-haendler.js, style-haendler.css)
+- **Regeln:** `S.regeln.angebote()` nennt die Dienste und Waren mit Preis, `S.regeln.handeln(k)` kauft. Preise in `G.REISE.MARKT` (`MIT` = Aufschlag je weiterem Spieler). Trupps kommen wie sonst über `S.shop`, aber mit eigener, besserer Ware. Der normale Laden vor den Kämpfen ist davon getrennt (`G.MARKET`).
+- **Zustand** in `S.reise`: `stand` (Auslage), `stein` (Steinmetz benutzt), `bann` (gebannte Flüche je Kennung), `frisch` (Flüche dieses Besuchs, erst beim nächsten Händler bannbar). Fluchwirkungen immer über `fluch(id)` in `js/sim.js` abfragen, nie über `count`, sonst wirkt der Bann nicht. Der Gewinn eines gebannten Handels bleibt.
+- **Bild:** `G.UI_HAENDLER` legt `#dMarkt` über das ganze Bild, solange `S.reise.markt` gilt. Online ist `handeln` eine Aktion in `js/netz-regeln.js`.
+- **Kartenbilder:** Trägt ein Angebot `bild`, muss `assets/karten/<bild>.jpg` vorhanden sein.
+
+## Kartenwechsel ohne Laden (js/vorbau.js, js/vorbau-rechner.js)
+- Die Landschaft des nächsten Akts entsteht während des laufenden in kleinen Schritten: `vorbauen(t)` in `js/ui.js` treibt `G.VORBAU_AUF({ karte, V, frei })`, das Gelände rechnet ein eigener Faden, `tausche` übernimmt das Ergebnis. Ist es noch nicht fertig, wird es hinter dem Ortsnamen (`#umzug`) zu Ende gebaut.
+- **Jede Datei, die beim Laden etwas aus der Karte ableitet,** gehört in `G.jeKarte` (js/math.js) und in `G.KARTENTEILE`, sonst zeigt sie nach dem Wechsel die alte Karte. Lange Schleifen darin als Generator mit `yield`, damit kein Bild stockt.
+- Das gewählte Tempo steht in `mem.tempo` und gilt über Karten und Runs hinweg. **Test:** `test/vorbau.test.js` (gleiches Gelände und gleicher Kampf wie nach normalem Laden).
 
 ## Aufstellung je Klasse (js/crowd.js: `PLATZ`)
 Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` aus. Fusionen stehen wie der Elternteil mit derselben Kampfweise. Reine Darstellung, die Regeln kennen nur die Mitte des Trupps.

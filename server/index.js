@@ -2,7 +2,7 @@
 // Start: npm install && npm start, dann http://localhost:8080. PORT setzt den Anschluss, ORIGINS erlaubt weitere Herkunftsadressen (durch Komma getrennt), MAX_ROOMS begrenzt die Räume (je etwa 8 MB).
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto'), { WebSocketServer } = require('ws'), { Raum } = require('./raum');
 const ROOT = path.join(__dirname, '../prototyp'), PORT = +(process.env.PORT ?? 8080), ORIGINS = (process.env.ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean), MAXROOMS = +(process.env.MAX_ROOMS ?? 30), IDLE = 60 * 60e3;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
 // ---------- Dateien ----------
 const packed = new Map();

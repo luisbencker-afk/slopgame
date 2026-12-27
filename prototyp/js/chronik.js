@@ -26,7 +26,7 @@ G.TATEN = {
   endlos: { name: 'Kein Ende in Sicht', desc: 'Erreicht Welle 15.', ok: e => e.wave >= 15 },
 };
 const offen = (art, id) => Object.entries(G.TATEN).every(([t, d]) => !d.lohn || d.lohn.art !== art || d.lohn.id !== id || m.taten[t]);
-const id = g => g.trail + ':' + g.players.length, lauf = g => { if (!m.lauf || m.lauf.id !== id(g)) m.lauf = { id: id(g), wellen: [], seen: [] }; return m.lauf; };
+const id = g => g.trail + ':' + g.players.length, lauf = g => { if (!m.lauf || (m.lauf.basis || m.lauf.id) !== id(g)) m.lauf = { id: id(g), wellen: [], seen: [] }; return m.lauf; };
 const pruefen = e => { const neu = []; for (const [t, d] of Object.entries(G.TATEN)) if (!m.taten[t] && d.ok(e)) { m.taten[t] = 1; neu.push(t); if (Z) m.reise.ruhm += Z.RUHM.tat; } return neu; };
 const gutschrift = (rid, r, won) => { const q = m.reise; if (!Z || !r || q.gezahlt.includes(rid)) return null; const n = Math.round(r.ruhm * (1 + Z.FINSTER_RUHM * r.finster)); q.gezahlt = [rid, ...q.gezahlt].slice(0, 30); q.ruhm += n; const frei = won && r.finster >= q.finster && q.finster < G.FINSTER.length ? ++q.finster : 0; return { ruhm: n, frei }; };
 const name = k => G.def(k).name, num = n => Math.round(n).toLocaleString('de-DE');
@@ -67,15 +67,17 @@ G.CHRONIK = {
   // Rekorde von vor der Chronik zählen mit
   alt(best) { if (best >= 5 && !m.taten.welle5) m.taten.welle5 = 1; if (best > 10 && !m.taten.sieg) m.taten.sieg = 1; if (best >= 15) m.taten.endlos = 1; sichern(); },
   schwuere: () => Object.keys(G.SCHWUERE).filter(k => offen('schwur', k)), erbe: () => Object.keys(G.ERBE).filter(k => offen('erbe', k)), get wahl() { return m.erbe || null; }, set wahl(v) { m.erbe = v; sichern(); },
+  // Wellenspiel neu begonnen: Die Karte des Tages hat jedes Mal denselben Würfel, trotzdem zählt jeder Versuch für sich
+  neu(g) { if (g.wellen) { m.lauf = { id: id(g) + ':' + Date.now(), basis: id(g), wellen: [], seen: [] }; sichern(); } },
   vor(g) { const l = lauf(g); l.burg = g.castle; const neu = g.units.map(u => u.key).find(k => k.includes('+')); l.fusion = !l.seen.length && neu ? neu : null; if (neu) l.seen = [1]; },
   nach(g, eigen) { // nach jeder Welle, auch nach der letzten: liefert neue Taten
-    const l = lauf(g), w = g.phase === 'bless' ? g.wave - 1 : g.wave; if (!l.wellen.some(x => x.w === w)) l.wellen.push({ w, burg: Math.max(0, (l.burg === undefined ? g.castle : l.burg) - g.castle), tot: g.lastReport.filter(x => x.fell).length, neu: l.fusion || undefined }); l.fusion = null; lausche(g, l, w, eigen);
+    const l = lauf(g), w = g.phase === 'bless' ? g.wave - 1 : g.wave; if (!l.wellen.some(x => x.w === w)) l.wellen.push({ w, burg: Math.max(0, (l.burg === undefined ? g.castle : l.burg) - g.castle), tot: g.lastReport.filter(x => x.fell).length, neu: l.fusion || undefined }); l.fusion = null; if (g.wellen) { sichern(); return []; } lausche(g, l, w, eigen); // Wellenspiel: kein Ruhm, keine Taten, keine Buchstaben
     const won = g.phase === 'won', e = { won, wave: g.wave, g }; if (won) { const s = g.schwur; if (G.SCHWUERE[s] && !m.siege.includes(s)) m.siege.push(s); }
     const neu = pruefen(e); (l.taten || (l.taten = [])).push(...neu); sichern(); return neu;
   },
   ende(g, won) { // Sage und Taten dieses Runs; derselbe Run steht nur einmal im Buch
-    const l = lauf(g), text = sage(g, l, won), top = [...g.units].sort((a, b) => b.total - a.total)[0], e = { id: l.id, won: won || m.runs.some(x => x.id === l.id && x.won), wave: g.nacht ? G.CFG.WAVES : g.wave, ...(g.nacht ? { nacht: g.nacht } : {}), heer: g.heer, schwur: g.schwur, top: top ? top.key : null, text, n: g.players.length };
-    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; const lohn = g.reise ? gutschrift(l.id, g.reise, won) : null; if (g.reise && g.reise.tag) { const t = m.reise.tage, w = won ? 11 : g.reise.weg.length; t[g.reise.tag] = Math.max(t[g.reise.tag] || 0, w); } sichern(); return { text, taten, lohn, wort: l.wort && !g.endless && !g.nacht ? l.wort : null };
+    const l = lauf(g), text = sage(g, l, won), top = [...g.units].sort((a, b) => b.total - a.total)[0], e = { id: l.id, won: won || m.runs.some(x => x.id === l.id && x.won), wave: g.nacht ? G.CFG.WAVES : g.wave, ...(g.nacht ? { nacht: g.nacht } : {}), ...(g.wellen ? { wellen: 1 } : {}), heer: g.heer, schwur: g.schwur, top: top ? top.key : null, text, n: g.players.length };
+    m.runs = [e, ...m.runs.filter(x => x.id !== l.id)].slice(0, 20); const taten = l.taten || []; l.taten = []; const lohn = g.reise ? gutschrift(l.id, g.reise, won) : null; if (g.tag) { const t = m.reise.tage; t[g.tag] = Math.max(t[g.tag] || 0, g.wave); } sichern(); return { text, taten, lohn, wort: l.wort && !g.endless && !g.nacht ? l.wort : null };
   },
 };
 }

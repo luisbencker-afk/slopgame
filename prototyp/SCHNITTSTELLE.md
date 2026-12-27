@@ -229,6 +229,12 @@ Geht den Grenzen im Abschnitt „Realistische Karte" vor. Zielrechner RTX 3080, 
 - Auflösung: voll, `F.mid(build, q)` für Trupps, `F.low(build)` für Schatten, Gefallene und schwache Rechner.
 - Gelenke: `foreL/R`, `shinL/R`, `footL/R`. `F.pose` bewegt, `F.limp` legt hin, Angriffsstile: swing, thrust, shoot, bolt, throw, ring.
 
+## Wellenspiel (gewählte Karte, Karte des Tages)
+- `createGame({ heer: true, wellen: true, tag })`: `S.ziel` (sonst 10) = 15 Wellen auf einer Karte, der Anführer kommt zuletzt, danach der Endlos-Modus. Werte in `CFG.WELLEN`. Keine Reise, kein Ahnenbaum, alle Fusionen frei.
+- **Wo die letzte Welle zählt, immer `S.ziel` nehmen, nicht `CFG.WAVES`.** `G.waveScale(w, ziel)` und `G.waveDmg(w, ziel)` ebenso.
+- Ruhm, Taten und Buchstaben gibt es nur im Run (`js/chronik.js`, `g.wellen`). Rekord getrennt: `mem.bestWellen`.
+- **Start im Menü:** `goto({ koop, karte, los: 1, art: 'wellen' })`. Ohne `los` landet man in der Startansicht, ohne `art` beginnt ein Run. Online gibt es nur den Run. Test: `test/wellen.test.js`.
+
 ## Endlos-Modus
 - `S.goOn()` geht nur aus Phase `won` und setzt `S.endless`. Werte in `CFG.ENDLESS`: alle `BOSS` Wellen ein Anführer, `HP`/`DMG` je Welle, `MAX` Trupps.
 - `S.composition(w)` würfelt aus `S.trail` und der Welle, bleibt also nach dem Laden gleich.
@@ -427,7 +433,7 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Skripte in Node:** `orte` vor `terrain-koop` laden. **Test:** `test/orte.test.js`.
 
 ## Reise: Wegekarte, Ahnenbaum, Lehrbriefe (js/reise.js, js/ui-reise.js, style-reise.css)
-- **Ein:** nur mit `createGame({ heer, reise: true })` auf Zufallskarten und im Koop. Alte Stände, die alte Karte und der Übungsplatz laufen wie bisher mit zehn Wellen.
+- **Ein:** nur mit `createGame({ heer, reise: true })` auf Zufallskarten und im Koop. Alte Stände ohne Reise und der Übungsplatz laufen wie bisher mit zehn Wellen, gewählte Karten und die alte Karte als Wellenspiel.
 - **Karte:** `G.reiseKarte(S.trail)` liefert Knoten und Kanten für elf Etappen, immer gleich für denselben Samen. Der Knoten bestimmt Wetter (`w`), Tageszeit (`std`, abfragen über `S.stunde()`, nicht über `S.wave`) und Kopfgeld (`kg`).
 - **Ablauf:** Alles läuft über Phase `bless` und `S.chooseBlessing`, online also über die Abstimmung. `S.offerKind`: `beute`, `anfuehrer`, `karte`, `geister`, `truhe`, `lager`, `ereignis`. Der Händler ist Phase `prep` mit `S.reise.markt`; dort rückt `S.startWave` ohne Kampf weiter.
 - **Akte:** Etappe 1–3, 4–7, 8–11 mit eigenem Ort und Heer. Ist `S.umzug()` wahr, muss die neue Landschaft geladen werden: im Hintergrund vorgebaut und getauscht (siehe „Kartenwechsel ohne Laden“), `goto` ist nur noch der Rückfall, online meldet es `Raum.umzug`. `S.load` sucht jedem Trupp dann den nächsten freien Platz auf seiner Seite.

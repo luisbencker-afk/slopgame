@@ -56,6 +56,7 @@ G.createGame = function (opts = {}) {
     wege: !!opts.heer && opts.wege !== false && !opts.sandbox, weg: null, fund: null, // Wegwahl zwischen den Wellen: weg gilt für die kommende Welle, fund ist die Beute des Blutmonds
     bosse: opts.heer ? 1 : 0, // 1: Anführer mit zweiter Phase (kampf-neu.js), fehlt in älteren Ständen
     nacht: 0, // elfte Nacht, siehe namenlos.js
+    wellen: opts.wellen && opts.heer && !opts.sandbox ? 1 : 0, get ziel() { return S.wellen ? C.WELLEN.ZIEL : C.WAVES; }, tag: opts.wellen && opts.tag || 0, // Wellenspiel auf einer Karte; ziel = Welle des Sieges, tag = Karte des Tages
     endless: false, trail: (G.mulberry(seed + 4711)() * 1e6) | 0, // trail: Würfel für die Wellen des Endlos-Modus, wird mitgespeichert
   };
   for (const k of ['gold', 'bench', 'shop', 'eis', 'freeRolls', 'earned', 'schwur']) Object.defineProperty(S, k, { enumerable: true, get: () => S.players[S.cur][k], set: v => { S.players[S.cur][k] = v; } });
@@ -461,17 +462,22 @@ G.createGame = function (opts = {}) {
   }
 
   // ---------- Welle ----------
-  const bossWave = w => S.endless && w > C.WAVES && (w - C.WAVES) % C.ENDLESS.BOSS === 0, ORT = () => S.heer && G.HEERE[S.heer].ort, EIGEN = b => Object.keys(G.ENEMIES).filter(k => G.ENEMIES[k].ort === ORT() && !G.ENEMIES[k].boss === !b && k !== 'brocken'), BOSSES = () => [...(ORT() ? EIGEN(1) : []), 'leitwolf', 'hauptmann', 'koenig']; // Heere mit eigenem Ort mischen sich auch im Endlos-Modus ein
+  const bossWave = w => S.endless && w > S.ziel && (w - S.ziel) % C.ENDLESS.BOSS === 0, ORT = () => S.heer && G.HEERE[S.heer].ort, EIGEN = b => Object.keys(G.ENEMIES).filter(k => G.ENEMIES[k].ort === ORT() && !G.ENEMIES[k].boss === !b && k !== 'brocken'), BOSSES = () => [...(ORT() ? EIGEN(1) : []), 'leitwolf', 'hauptmann', 'koenig']; // Heere mit eigenem Ort mischen sich auch im Endlos-Modus ein
   S.bossWave = bossWave;
   // Endlos: aus Wellennummer und trail gewürfelt, damit Vorschau, Welle und Spielstand übereinstimmen
   S.composition = w => { const l = grund(w); return REISE.an() && w === S.wave ? REISE.komposition(l) : l; };
+  // Wellenspiel: Die zehn Wellen des Heeres auf ZIEL gestreckt, der Anführer kommt zuletzt
+  const lang = w => {
+    const L = C.WELLEN, H = G.HEERE[S.heer].waves, n = H.length; if (w < n) return H[w - 1]; const ende = w >= L.ZIEL, i = w - n, mehr = ende ? L.BOSS : L.MEHR[i];
+    return Object.fromEntries(Object.entries(H[ende ? n - 1 : L.VORLAGE[i] - 1]).map(([k, z]) => [k, G.ENEMIES[k].big ? z : Math.round(z * mehr)]));
+  };
   const grund = w => {
-    if (S.nacht === 1 && w > C.WAVES) return G.NACHT.WELLE;
-    if (!S.endless || w <= C.WAVES) {
-      const l = (S.heer ? G.HEERE[S.heer].waves : G.WAVES)[(w - 1) % G.WAVES.length]; if (S.weg !== 'w_flut' || w !== S.wave) return l;
+    if (S.nacht === 1 && w > S.ziel) return G.NACHT.WELLE;
+    if (!S.endless || w <= S.ziel) {
+      const l = S.wellen && S.heer ? lang(w) : (S.heer ? G.HEERE[S.heer].waves : G.WAVES)[(w - 1) % G.WAVES.length]; if (S.weg !== 'w_flut' || w !== S.wave) return l;
       return Object.fromEntries(Object.entries(l).map(([k, n]) => [k, G.ENEMIES[k].big ? n : Math.round(n * G.WEG.FLUT.MEHR)])); // Hochwasser: mehr Haufen, Große bleiben gleich viele
     }
-    const r = G.mulberry(S.trail * 31 + w * 7919), k = w - C.WAVES, out = {}, add = (key, n) => { if (n > 0) out[key] = (out[key] || 0) + n; }; let n = Math.min(C.ENDLESS.MAX, 10 + Math.floor(k / 2) + 2 * count('f_schar'));
+    const r = G.mulberry(S.trail * 31 + w * 7919), k = w - S.ziel, out = {}, add = (key, n) => { if (n > 0) out[key] = (out[key] || 0) + n; }; let n = Math.min(C.ENDLESS.MAX, 10 + Math.floor(k / 2) + 2 * count('f_schar'));
     if (bossWave(w)) { const i = k / C.ENDLESS.BOSS - 1; for (let b = 0; b <= Math.min(2, Math.floor(i / 3)); b++) add(BOSSES()[(i + b) % BOSSES().length], 1); n = Math.max(6, n - 4); }
     else if (k > 1 && r() < .5) { const c = Math.min(4, 1 + Math.floor(k / 5)); add('koloss', c); n -= c * 2; }
     const pool = ['pluen', 'wolf', 'schuetz', 'schild', 'wieder', 'kraehe'], kinds = ORT() ? EIGEN() : []; while (kinds.length < 3) kinds.push(...pool.splice((r() * pool.length) | 0, 1)); if (ORT()) { const [x, y, z] = kinds; kinds.splice(0, 3, ...(r() < .5 ? [x, z, y] : [z, x, y])); }
@@ -489,7 +495,7 @@ G.createGame = function (opts = {}) {
     if (G.KOOP) { if (side === undefined) side = x === undefined ? (rng() * N) | 0 : G.sideOf(x, z); } else side = 0;
     const lane = G.KOOP ? lanes[side][(rng() * lanes[side].length) | 0] : -1;
     if (lane >= 0 && x === undefined) { const p = entry(lane); x = p.x; z = p.z; }
-    const d = G.ENEMIES[key], sc = G.waveScale(S.wave) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave) * (has('namenlos_u') ? .88 : 1);
+    const d = G.ENEMIES[key], sc = G.waveScale(S.wave, S.ziel) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave, S.ziel) * (has('namenlos_u') ? .88 : 1);
     const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
     e.maxHp = e.hp *= (1 + .15 * fluch('f_blut')) * (d.boss ? 1 + .25 * fluch('f_ahnen') : 1); e.dmg *= 1 + .15 * fluch('f_klauen'); e.spd *= 1 + .12 * fluch('f_eile'); e.armor += 3 * fluch('f_rinde');
     if (S.weg === 'w_blut') { e.maxHp = e.hp *= G.WEG.BLUT.HP; e.dmg *= G.WEG.BLUT.DMG; } else if (S.weg === 'w_nebel') { e.spd *= G.WEG.NEBEL.SPD; if (e.range) e.range *= G.WEG.NEBEL.SICHT; }
@@ -693,22 +699,22 @@ G.createGame = function (opts = {}) {
     S.units.forEach(reset);
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }
-    if (REISE.an()) REISE.sieg(); if (S.wave === C.WAVES && !S.endless) { S.phase = 'won'; return; } if (S.nacht === 1) { S.nacht = 2; S.phase = 'won'; return; }
+    if (REISE.an()) REISE.sieg(); if (S.wave === S.ziel && !S.endless) { S.phase = 'won'; return; } if (S.nacht === 1) { S.nacht = 2; S.phase = 'won'; return; }
     advance(weg);
   }
   // Was der Spieler am Zug nach dieser Welle sicher bekommt, als [Name, Gold]. Anzeige und Auszahlung nutzen dieselbe Liste
   S.einkommen = (weg = S.weg) => [['Grundsold', S.schwur === 'knut' ? 0 : C.income(S.wave)], [G.CURSES.f_eile.name, 4 * count('f_eile')], [has('knut_a') ? G.BLESSINGS.knut_a.name : '', has('knut_a') ? Math.min(6, Math.floor(S.gold / 3)) : 0], [G.BOONS.s_sold.name, count('s_sold')], [G.WEGE.w_blut.name, weg === 'w_blut' ? G.WEG.BLUT.GOLD : 0], ...REISE.gold()].filter(x => x[1]);
   // Nach der letzten Welle folgt der Sieg und keine Auszahlung
-  S.zahltag = () => !S.sandbox && S.nacht !== 1 && (S.wave !== C.WAVES || S.endless);
+  S.zahltag = () => !S.sandbox && S.nacht !== 1 && (S.wave !== S.ziel || S.endless);
   function advance(weg) {
     each(() => { S.earned = S.einkommen(weg || null).reduce((a, x) => a + x[1], 0); S.gold += S.earned; const p = S.players[S.cur]; S.earned += p.sold; p.sold = 0; });
     S.wave++; if (weg === 'w_blut') { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); S.fund = G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; S.addBlessing(S.fund); }
     S.phase = 'bless'; S.offers = S.rollBlessings(); each(() => S.rollShop(true));
   }
   // Nach dem Sieg weiterkämpfen: der erste Handel eröffnet den Endlos-Modus
-  S.goOn = () => { if (S.phase !== 'won') return false; if (S.nacht) S.wave = C.WAVES; S.endless = true; advance(); return true; };
+  S.goOn = () => { if (S.phase !== 'won') return false; if (S.nacht) S.wave = S.ziel; S.endless = true; advance(); return true; };
   // Elfte Nacht: nach dem Sieg, statt des Endlos-Modus. Die Ahnen segnen noch einmal, dann kommt der Namenlose selbst
-  S.elfte = () => { if (S.phase !== 'won' || S.endless || S.nacht || !S.bosse || !S.heer) return false; S.nacht = 1; S.castle = Math.min(S.castleMax, S.castle + G.NACHT.BURG); advance(); return true; };
+  S.elfte = () => { if (S.phase !== 'won' || S.wellen || S.endless || S.nacht || !S.bosse || !S.heer) return false; S.nacht = 1; S.castle = Math.min(S.castleMax, S.castle + G.NACHT.BURG); advance(); return true; };
   S.abort = () => { if (S.sandbox && S.phase === 'fight') end('stopped'); };
 
   // ---------- Segen ----------
@@ -716,7 +722,7 @@ G.createGame = function (opts = {}) {
   const rollGold = n => {
     const cnt = g => S.blessings.filter(b => G.BLESSINGS[b] && G.BLESSINGS[b].g === g).length;
     const own = new Set([...S.units, ...benches()].flatMap(u => u ? G.parts(u.key) : []));
-    const pool = Object.entries(G.BLESSINGS).filter(([id, b]) => !has(id) && (b.tier !== 'u' || cnt(b.g) >= 1) && (!b.duo || b.duo.every(g => cnt(g) >= 1)) && (!b.cls || own.has(b.cls)) && !(id === 'namenlos_a' && S.castle <= 30) && !(id === 'knut_a' && S.wave >= C.WAVES && !S.endless))
+    const pool = Object.entries(G.BLESSINGS).filter(([id, b]) => !has(id) && (b.tier !== 'u' || cnt(b.g) >= 1) && (!b.duo || b.duo.every(g => cnt(g) >= 1)) && (!b.cls || own.has(b.cls)) && !(id === 'namenlos_a' && S.castle <= 30) && !(id === 'knut_a' && S.wave >= S.ziel && !S.endless))
       .map(([id, b]) => ({ id, w: (b.tier === 'u' || b.duo ? 5 : 1 + cnt(b.g) * .8) * (S.players.some(p => p.schwur === b.g) ? G.SCHWUR.LOCK : 1) }));
     if (S.ancestor && !has('ahne') && S.wave >= 3) pool.push({ id: 'ahne', w: 4 });
     const out = [];
@@ -725,17 +731,18 @@ G.createGame = function (opts = {}) {
   };
   // Belohnungen ohne Wirkung werden gar nicht erst angeboten
   const useful = {
-    b_burg: () => S.castle <= S.castleMax - 8, s_burg: () => S.castle <= S.castleMax - 18, s_drill: () => recruits().length, s_sold: () => S.wave < C.WAVES || S.endless,
+    b_burg: () => S.castle <= S.castleMax - 8, s_burg: () => S.castle <= S.castleMax - 18, s_drill: () => recruits().length, s_sold: () => S.wave < S.ziel || S.endless,
     b_ruestung: () => owned().some(u => G.def(u.key).kind === 'melee'), s_reichweite: () => owned().some(u => G.def(u.key).kind === 'ranged'),
     s_schaden: () => owned().length, s_leben: () => owned().length,
   };
   const owned = () => [...S.units, ...benches()];
   const recruits = () => owned().filter(u => G.CLASSES[u.key] && u.lvl === 1);
   // Nach den Wellen in C.GHOST_WAVES kommen die Geister, sonst gibt es Beute; selten mischt sich ein Geist darunter
+  const geister = () => S.wellen ? [...C.GHOST_WAVES, ...C.WELLEN.GEISTER] : C.GHOST_WAVES;
   S.rollBlessings = () => {
-    const done = S.wave - 1; if (REISE.an()) { const l = REISE.beute(); if (l) return l; } else if (S.wege && !S.endless && G.WEG.NACH.includes(done)) { S.offerKind = 'weg'; return S.gabelung(done); }
-    S.offerKind = C.GHOST_WAVES.includes(done) && !REISE.an() ? 'geister' : 'beute';
-    if (S.endless && done >= C.WAVES) { const k = (done - C.WAVES) % C.ENDLESS.BOSS; S.offerKind = k === 0 ? 'fluch' : k === C.ENDLESS.BOSS - 1 ? 'geister' : 'beute'; }
+    const done = S.wave - 1; if (REISE.an()) { const l = REISE.beute(); if (l) return l; } else if (S.wege && !S.endless && (G.WEG.NACH.includes(done) || S.wellen && C.WELLEN.WEGE.includes(done))) { S.offerKind = 'weg'; return S.gabelung(done); }
+    S.offerKind = geister().includes(done) && !REISE.an() ? 'geister' : 'beute';
+    if (S.endless && done >= S.ziel) { const k = (done - S.ziel) % C.ENDLESS.BOSS; S.offerKind = k === 0 ? 'fluch' : k === C.ENDLESS.BOSS - 1 ? 'geister' : 'beute'; }
     if (S.nacht === 1) S.offerKind = 'geister';
     if (S.offerKind === 'fluch') { const l = Object.keys(G.CURSES).filter(k => (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)), o = []; while (o.length < 3) o.push(...l.splice((rng() * l.length) | 0, 1)); return o; }
     if (S.offerKind === 'geister') { const g = rollGold(3); if (g.length || !S.endless && !S.nacht) return g; S.offerKind = 'beute'; } // im Endlos-Modus gehen die Segen irgendwann aus
@@ -749,9 +756,9 @@ G.createGame = function (opts = {}) {
     return out;
   };
   // Zwei Wege zur Wahl, aus dem gespeicherten Würfel: nach dem Laden dieselben, und in jedem Run kommt jeder Weg mindestens einmal vor
-  S.gabelung = done => { const r = G.mulberry(S.trail * 17 + 8231), l = Object.keys(G.WEGE), o = []; while (l.length) o.push(l.splice((r() * l.length) | 0, 1)[0]); const i = G.WEG.NACH.indexOf(done); return i === 0 ? [o[0], o[1]] : i === 1 ? [o[2], o[3]] : [o[(r() * 2) | 0], o[2 + ((r() * 2) | 0)]]; };
+  S.gabelung = done => { const r = G.mulberry(S.trail * 17 + 8231), l = Object.keys(G.WEGE), o = []; while (l.length) o.push(l.splice((r() * l.length) | 0, 1)[0]); const i = G.WEG.NACH.indexOf(done); if (i < 0) for (let j = C.WELLEN.WEGE.indexOf(done); j >= 0; j--) { r(); r(); } return i === 0 ? [o[0], o[1]] : i === 1 ? [o[2], o[3]] : [o[(r() * 2) | 0], o[2 + ((r() * 2) | 0)]]; };
   // Wellen bis zum nächsten sicheren Geisterbesuch, 1 = nach dieser Welle, 0 = keiner mehr
-  S.nextGhost = () => { if (REISE.an()) return 0; if (S.endless && S.wave > C.WAVES) return C.ENDLESS.BOSS - (S.wave - C.WAVES) % C.ENDLESS.BOSS; const w = C.GHOST_WAVES.find(x => x >= S.wave); return w ? w - S.wave + 1 : 0; };
+  S.nextGhost = () => { if (REISE.an()) return 0; if (S.endless && S.wave > S.ziel) return C.ENDLESS.BOSS - (S.wave - S.ziel) % C.ENDLESS.BOSS; const w = geister().find(x => x >= S.wave); return w ? w - S.wave + 1 : 0; };
   // Was eine Beute oder ein Handel jetzt ändern würde, als { was, von, auf, u, mehr }. Rechnet nur und ändert nichts; null, wenn es nichts zu vergleichen gibt
   S.wirkung = id => {
     const k = id.split(':')[0], mein = owned().filter(mineNow), probe = f => { S.blessings.push(id); try { return f(); } finally { S.blessings.pop(); } }, summe = () => S.einkommen().reduce((a, x) => a + x[1], 0);
@@ -823,7 +830,7 @@ G.createGame = function (opts = {}) {
   // ---------- Speichern ----------
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null;
-  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, ...(S.wege ? { wege: 1, weg: S.weg, fund: S.fund } : {}), ...(S.nacht ? { nacht: S.nacht } : {}), schwur: S.schwur, ...(S.reise ? { reise: S.reise, umzug: S.umzug() ? 1 : 0, baum: S.players[0].baum, lehr: S.players[0].lehr } : {}), erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, ...(S.eis ? { eis: true } : {}), phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: soll(), players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : G.KOOP ? { karte: soll() } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
+  S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, ...(S.wellen ? { wellen: 1, tag: S.tag } : {}), ...(S.wege ? { wege: 1, weg: S.weg, fund: S.fund } : {}), ...(S.nacht ? { nacht: S.nacht } : {}), schwur: S.schwur, ...(S.reise ? { reise: S.reise, umzug: S.umzug() ? 1 : 0, baum: S.players[0].baum, lehr: S.players[0].lehr } : {}), erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, ...(S.eis ? { eis: true } : {}), phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: soll(), players: S.players.map(p => ({ ...p, bench: p.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) })) } : G.KOOP ? { karte: soll() } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
     units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 ? [u.owner] : [])]), bench: S.bench.map(u => u && [u.key, u.lvl, Math.round(u.total)]) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
@@ -835,7 +842,7 @@ G.createGame = function (opts = {}) {
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     REISE.laden(d); (N > 1 ? d.players : [d]).forEach((p, i) => { S.players[i].baum = Array.isArray(p.baum) ? p.baum : undefined; S.players[i].lehr = Array.isArray(p.lehr) ? p.lehr : undefined; });
     S.pool = Array.isArray(d.pool) && d.pool.length ? d.pool.filter(k => G.CLASSES[k]) : G.CLASS_KEYS.slice(0, 8); // Stände von vor dem Aufgebot kennen nur die ersten acht
-    S.heer = G.HEERE[d.heer] ? d.heer : null; S.bosse = d.bosse ? 1 : 0; S.nacht = d.nacht === 1 || d.nacht === 2 ? d.nacht : 0; S.wege = !!d.wege; S.weg = G.WEGE[d.weg] ? d.weg : null; S.fund = d.fund || null; // Runs von vor den Wegen laufen ohne weiter
+    S.heer = G.HEERE[d.heer] ? d.heer : null; S.bosse = d.bosse ? 1 : 0; S.wellen = d.wellen && S.heer ? 1 : 0; S.tag = S.wellen && d.tag || 0; S.nacht = d.nacht === 1 || d.nacht === 2 ? d.nacht : 0; S.wege = !!d.wege; S.weg = G.WEGE[d.weg] ? d.weg : null; S.fund = d.fund || null; // Runs von vor den Wegen laufen ohne weiter
     if (N < 2) { S.eis = d.eis === true; S.schwur = d.schwur === undefined ? 'ohne' : d.schwur; S.players[0].erbe = d.erbe; } // Runs von vor den Schwüren laufen ohne weiter
     S.blessings = S.blessings.filter(known); S.offers = S.offers.filter(known); wall(); // ältere Stände kennen manches nicht oder anders
     if (d.offerKind === undefined) S.offerKind = 'geister';

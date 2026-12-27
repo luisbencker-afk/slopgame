@@ -27,7 +27,7 @@ G.KAMPF_NEU = X => {
   const zone = (q, dt) => {
     const B = G.BEFEHLE[q.k]; q.t += dt;
     if (q.k === 'pfeile') while (q.n < B.SALVEN && q.t >= B.VOR + q.n * B.DAUER / B.SALVEN) {
-      q.n++; fx('pfeilsalve', { x: q.x, z: q.z, r: q.r }); const d = B.DMG * G.waveScale(S.wave); for (const e of S.enemies) if (e.alive && dist(e, q) <= q.r) hit(e, d, null, { shot: 1 });
+      q.n++; fx('pfeilsalve', { x: q.x, z: q.z, r: q.r }); const d = B.DMG * G.waveScale(S.wave, S.ziel); for (const e of S.enemies) if (e.alive && dist(e, q) <= q.r) hit(e, d, null, { shot: 1 });
     }
     if (q.t < q.ende) return true; if (q.k === 'schild') fx('schildwallEnde', { x: q.x, z: q.z, r: q.r }); return false;
   };

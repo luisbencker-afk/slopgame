@@ -56,7 +56,7 @@ G.HEERE_NEU = X => {
     if (e.sog && e.alive && e.hp < e.maxHp) { e.hp = G.MATH.min(e.maxHp, e.hp + n * e.sog); fx('sog', { x: u.x, z: u.z, x2: e.x, z2: e.z }); }
   };
   const fiel = e => {
-    if (e.gift) { S.lachen.push({ x: e.x, z: e.z, r: W.LACHE.R, t: W.LACHE.T, takt: W.LACHE.TAKT, dmg: W.LACHE.DMG * G.waveDmg(S.wave) }); if (S.lachen.length > 24) S.lachen.shift(); fx('lache', { x: e.x, z: e.z, r: W.LACHE.R }); }
+    if (e.gift) { S.lachen.push({ x: e.x, z: e.z, r: W.LACHE.R, t: W.LACHE.T, takt: W.LACHE.TAKT, dmg: W.LACHE.DMG * G.waveDmg(S.wave, S.ziel) }); if (S.lachen.length > 24) S.lachen.shift(); fx('lache', { x: e.x, z: e.z, r: W.LACHE.R }); }
     if (e.zerfall) { fx('zerfall', { x: e.x, z: e.z }); for (const s of [-.55, .55]) { const [a, b] = G.outward(e.x, e.z), p = { x: e.x - b * s, z: e.z + a * s }, q = frei(p) ? p : e; S.spawn(e.zerfall, q.x, q.z, e.side).flow = e.flow; } }
   };
   // Aus stepEnemy, nur für Gegner mit eigen: true, wenn er in diesem Schritt nichts weiter tut

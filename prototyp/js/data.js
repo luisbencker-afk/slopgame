@@ -25,6 +25,8 @@ G.CFG = {
     WALL: 0.7, PASS_ARMOR: 2, PASS_DMG: 1.1,
   },
   WAVES: 10,
+  // Wellenspiel (createGame({ wellen: true }), js/ui.js: gewählte Karte und Karte des Tages): ZIEL Wellen auf einer Karte, dann endlos. Ruhm und Taten gibt es nur im Run
+  WELLEN: { ZIEL: 15, GEISTER: [11, 14], WEGE: [10, 12], VORLAGE: [7, 8, 6, 7, 9], MEHR: [1.1, 1.1, 1.25, 1.25, 1.25], BOSS: 1.3 }, // zu den üblichen dazu; Wellen 10 bis 14 nach VORLAGE mit MEHR Haufen, zuletzt der Anführer mit größerem Gefolge
   GHOST_WAVES: [3, 5, 8],    // danach kommen sicher die Geister
   STRAY_GHOST: 0.1,          // Chance, dass sonst eine der drei Karten von einem Geist stammt
   SILVER: w => 0.2 + 0.07 * w, // Anteil Silber nach Welle w
@@ -133,7 +135,7 @@ G.ENEMIES = {
   kraehe: { name: 'Aaskrähen',      hp: 60,   dmg: 0,  int: 1,   spd: 1.81, siege: 8,  color: 0x1f1f24, scale: 0.8, fly: 1 },
   koloss: { name: 'Wurzelkoloss',   hp: 620,  dmg: 34, int: 2.0, spd: 0.8, siege: 35, color: 0x4d4030, scale: 2, big: 1, armor: 2 },
   koenig: { name: 'Der Hirschkönig',hp: 1200, dmg: 40, int: 1.9, spd: 0.87, siege: 100, color: 0x3a3b33, scale: 2.7, big: 1, boss: 1, armor: 3 },
-  leitwolf:{ name: 'Die Graue Mutter',hp: 900, dmg: 38, int: 1.0, spd: 1.35, siege: 100, color: 0x4a4644, scale: 2.5, big: 1, boss: 1, beast: 1, calls: 'wolf' },
+  leitwolf:{ name: 'Die Graue Mutter', selbst: 'sie selbst', hp: 900, dmg: 38, int: 1.0, spd: 1.35, siege: 100, color: 0x4a4644, scale: 2.5, big: 1, boss: 1, beast: 1, calls: 'wolf' },
   hauptmann:{ name: 'Der Eiserne Hauptmann',hp: 1150, dmg: 46, int: 1.6, spd: 0.92, siege: 100, color: 0x54433c, scale: 1.9, big: 1, boss: 1, armor: 8, calls: 'schild' },
 };
 G.WAVES = [ // Zahl der Haufen, jeder etwa 20 Mann stark
@@ -187,8 +189,9 @@ G.WEGE = {
   w_nebel: { name: 'Nebel', desc: 'Gegner tasten sich voran: Sie kommen 20 % langsamer.', price: 'Alle Fernkämpfer sehen 20 % weniger weit, eure und die der Gegner.', kurz: 'Gegner kommen langsamer, Fernkämpfer sehen weniger weit.' },
   w_flut:  { name: 'Hochwasser', desc: 'Schlamm und Wasser bremsen Gegner im Tal, in Bächen am stärksten.', price: 'Es kommt ein Fünftel mehr Haufen.', kurz: 'Das Tal bremst Gegner, dafür kommen mehr.' },
 };
-G.waveScale = w => (1 + 0.76 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - G.CFG.WAVES));  // Leben der Gegner
-G.waveDmg = w => (1 + 0.32 * (Math.min(w, G.CFG.WAVES) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - G.CFG.WAVES));   // Schaden der Gegner
+// ziel = letzte Welle vor dem Endlos-Modus (S.ziel)
+G.waveScale = (w, ziel = G.CFG.WAVES) => (1 + 0.76 * (Math.min(w, ziel) - 1)) * G.MATH.pow(G.CFG.ENDLESS.HP, Math.max(0, w - ziel));  // Leben der Gegner
+G.waveDmg = (w, ziel = G.CFG.WAVES) => (1 + 0.32 * (Math.min(w, ziel) - 1)) * G.MATH.pow(G.CFG.ENDLESS.DMG, Math.max(0, w - ziel));   // Schaden der Gegner
 
 // tier: a = alle Trupps, k = eine Klassenlinie, u = ultimativ (braucht 1 früheren Segen desselben Geists), d = Duo
 G.GHOSTS = {

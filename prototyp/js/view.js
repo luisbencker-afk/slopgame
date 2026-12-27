@@ -506,7 +506,7 @@ G.createView = function (canvas, floatLayer) {
   }
 
   function threat() { // 0 ruhig bis 1 bedrohlich: im Kampf nach Zahl und Nähe der Gegner, davor nach der Welle
-    if (!S) return 0; if (S.phase !== 'fight') return clamp(S.wave / G.CFG.WAVES, 0, 1) * .4; let n = 0; for (const e of S.enemies) if (!e.gone && e.hp > 0) n += (e.boss ? 8 : e.big ? 3 : 1) * (.6 + .8 * clamp(G.prog(e.x, e.z) / 24, 0, 1)); return clamp(.35 + n / 40, 0, 1);
+    if (!S) return 0; if (S.phase !== 'fight') return clamp(S.wave / (S.ziel || G.CFG.WAVES), 0, 1) * .4; let n = 0; for (const e of S.enemies) if (!e.gone && e.hp > 0) n += (e.boss ? 8 : e.big ? 3 : 1) * (.6 + .8 * clamp(G.prog(e.x, e.z) / 24, 0, 1)); return clamp(.35 + n / 40, 0, 1);
   }
 
   // ----- Tageszeit: wandert mit den Wellen, sechs Wellen sind ein Tag; während der Schlacht rückt sie sichtbar vor.

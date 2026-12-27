@@ -84,18 +84,23 @@ function ortWahl(id, ort = '', wert = '', merke = () => {}) {
   return { nr, zahl, get ort() { return ort; }, karte: () => G.neueKarte(ort, zahl()), feld: h('div', { class: 'field' }, h('b', { id: id + 'Ort' }, 'Schauplatz'), h('div', { class: 'pick orte', role: 'group', 'aria-labelledby': id + 'Ort' }, knopf), satz) };
 }
 function coopMenu() {
-  const o = ortWahl('karte'), nr = o.nr, pick = o.karte;
-  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'), o.feld,
+  const o = ortWahl('karte'), nr = o.nr, pick = o.karte, alt = gespeichert('.koop'); let art = '';
+  const los = n => { const f = () => goto({ koop: n, karte: pick(), los: 1, ...(art ? { art } : {}) }), l = `${n} Seiten`; return alt ? sureBtn(l, 'Sicher?', f, n === (KO || 2) ? 'main' : '') : btn(l, f, n === (KO || 2) ? 'main' : ''); };
+  const arten = h('div', {}), satz = h('p', { class: 'dim' }), zeig = () => { arten.replaceChildren(segment('Spielart', [['', 'Run'], ['wellen', 'Wellenspiel']], art, v => { art = v; zeig(); arten.querySelector('[aria-pressed=true]').focus(); })); satz.textContent = art ? WELLENTEXT : 'Über die Wegekarte durch drei Orte bis zum letzten Boss. Bringt Ruhm.'; }; zeig();
+  dialog('dKoop', [dhead('Koop', 'dKoop'), h('p', {}, 'Eine sechseckige Burg, jeder hält eine Seite. Euer Kommandant steht auf dem Tor und stärkt eure Trupps, je näher sie stehen. Jede Karte wird neu ausgewürfelt.'), h('p', { class: 'note-line' }, 'Hier spielt ihr zusammen an einem Rechner. Für mehrere Rechner wählt „Online spielen“ auf der Startansicht.'),
+    alt && h('div', { class: 'stack' }, btn(`Gespeicherten Koop weiterspielen (${alt.koop} Seiten)`, () => goto({ koop: alt.koop, karte: alt.karte, weiter: 1 }), 'main')), h('div', { class: 'field' }, h('b', {}, 'Was wollt ihr spielen?'), arten, satz), o.feld,
     h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr, h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
-    h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(n => btn([h('b', {}, String(n)), ' Seiten'], () => goto({ koop: n, karte: pick() }), n === (KO || 2) ? 'main' : ''))))], { label: 'Koop' });
+    h('div', { class: 'field' }, h('b', { id: 'seiten' }, 'Wie viele Seiten? Damit geht es los.'), h('div', { class: 'pick', role: 'group', 'aria-labelledby': 'seiten' }, [2, 3, 4, 5, 6].map(los)), alt && h('p', { class: 'dim' }, 'Ein neues Spiel verwirft den gespeicherten Koop.'))], { label: 'Koop' });
 }
 
-// Solo: dieselbe Nummer ergibt immer dieselbe Landschaft
+// Gewählte Karten sind Wellenspiele (S.wellen), der Run zieht seine Karten selbst. Dieselbe Nummer ergibt immer dieselbe Landschaft
+const WELLENTEXT = `${G.CFG.WELLEN.ZIEL} Wellen auf einer Karte, danach geht es endlos weiter. Alle Fusionen sind frei. Ruhm gibt es nur im Run.`;
+const gespeichert = zusatz => { try { const d = JSON.parse(JSON.parse(localStorage.getItem('ahnenwacht.v1' + zusatz)).run); return d && d.v ? d : null; } catch { return null; } };
 function mapMenu() {
-  const o = ortWahl('karte'), nr = o.nr, go = e => { e.preventDefault(); goto({ koop: 1, karte: o.karte() }); };
-  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, 'Jeder Run beginnt auf einer neu ausgewürfelten Karte. Mit einer Kartennummer bekommt ihr dieselbe Landschaft noch einmal.'), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, G.kartenName(G.MAPSEED))), o.feld,
-    h('form', { class: 'field', onsubmit: go }, h('label', { for: 'karte' }, 'Kartennummer'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn main' }, 'Karte laden')), h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte.')),
-    h('div', { class: 'stack' }, btn('Die alte Karte', () => goto({ karte: 'alt' })))], { label: 'Karte wählen' });
+  const o = ortWahl('karte'), nr = o.nr, da = !!mem.run, wahl = (l, q, cls) => { const f = () => goto({ ...q(), los: 1, art: 'wellen' }); return da ? sureBtn(l, 'Alten Run verwerfen?', f, cls) : btn(l, f, cls); }, start = wahl('Karte spielen', () => ({ koop: 1, karte: o.karte() }), 'main'), go = e => { e.preventDefault(); start.click(); };
+  dialog('dKoop', [dhead('Karte wählen', 'dKoop'), h('p', {}, WELLENTEXT), SOLOKARTE && h('p', { class: 'note-line' }, 'Diese Karte: ', h('b', {}, G.kartenName(G.MAPSEED))), o.feld,
+    h('form', { class: 'field', onsubmit: go }, h('label', { for: 'karte' }, 'Kartennummer'), h('div', { class: 'coderow' }, nr, start), h('p', { class: 'dim' }, 'Leer lassen für eine zufällige Karte. Dieselbe Nummer ergibt dieselbe Landschaft.')),
+    h('div', { class: 'stack' }, SOLOKARTE && wahl('Diese Karte spielen', () => ({ koop: 1, karte: G.MAPSEED })), wahl('Die alte Karte spielen', () => ({ karte: 'alt' })))], { label: 'Karte wählen' });
 }
 
 // ---------- Kopfzeile ----------
@@ -130,7 +135,7 @@ const put = (el, key, val) => { if (ui.last[key] !== val) { ui.last[key] = val; 
 function tickHud() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
-  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : unterwegs() ? `Etappe ${S.regeln.knoten().z + 1}/${G.REISE.ZEILEN}` : `Welle ${S.wave}/${G.CFG.WAVES}`);
+  put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : unterwegs() ? `Etappe ${S.regeln.knoten().z + 1}/${G.REISE.ZEILEN}` : `Welle ${S.wave}/${S.ziel}`);
   put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.fielded()}/${S.cap()}`);
   put(ui.rest, 'r', fight ? String(S.remaining()) : ''); ui.restBox.hidden = !fight;
   ui.life.style.transform = `scaleX(${S.castle / S.castleMax})`; ui.castleBox.classList.toggle('low', S.castle < S.castleMax * .25);
@@ -196,7 +201,7 @@ const unterwegs = () => !!S.reise && S.regeln.an(), amMarkt = () => !!S.reise &&
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return; const kn = unterwegs() ? S.regeln.knoten() : null;
   if (amMarkt()) { ui.omen.hidden = true; return; } // eigener Laden, js/ui-haendler.js
-  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && h('p', { class: 'visit danger' }, icon('skull'), kn ? `${G.HEERE[S.heer].name}. Am Ende der Karte wartet: ${G.ENEMIES[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `${G.HEERE[S.heer].name}. In Welle ${G.CFG.WAVES} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), kn && kn.kg && h('p', { class: 'visit' }, icon('coin'), h('span', {}, h('b', {}, 'Kopfgeld'), `: ${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`)), kn && REISE.nacht(kn) && h('p', { class: 'visit' }, icon('w_ruhe'), `Nacht: Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.stunde()]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || S.wellen && S.wave === S.ziel || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && !(S.wellen && S.wave === S.ziel) && h('p', { class: 'visit danger' }, icon('skull'), kn ? `${G.HEERE[S.heer].name}. Am Ende der Karte wartet: ${G.ENEMIES[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `${G.HEERE[S.heer].name}. In Welle ${S.ziel} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), kn && kn.kg && h('p', { class: 'visit' }, icon('coin'), h('span', {}, h('b', {}, 'Kopfgeld'), `: ${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`)), kn && REISE.nacht(kn) && h('p', { class: 'visit' }, icon('w_ruhe'), `Nacht: Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.stunde()]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
@@ -635,10 +640,10 @@ function openSchwur() {
     if (r.err) return say(r.err, 'bad'); const d = $('#dBless'); if (d) { d.close(); d.remove(); }
     if (id !== 'ohne') say(`${G.GHOSTS[id].name} hört euren Schwur.`, 'boo'); if (KO && !net) { if (schwoeren()) return persist(); play(0); } if (absent().length) say(`Diesmal nicht im Aufgebot: ${listed(absent().map(nameOf))}.`); changed(); hint(0);
   });
-  const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${Z ? G.HEERE[Z.akte[2].heer].boss : H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, Z ? `${H.desc} Danach führt der Weg weiter: ${Z.akte.slice(1).map(a => G.ORTE[a.ort].name).join(', dann ')}. Am Ende wartet: ${G.ENEMIES[G.HEERE[Z.akte[2].heer].boss].name}.${Z.finster ? ` Finsternis Stufe ${Z.finster}.` : ''}${Z.tag ? ' Karte des Tages: Alle spielen dieselbe, ohne Ahnenbaum.' : ''}` : `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.`))),
+  const d = dialog('dBless', [h('h2', {}, KO && !net ? `Wem schwört Seite ${pName(S.cur)}?` : 'Wem schwört ihr?'), h('div', { class: 'heer' }, h('img', { src: `assets/karten/${Z ? G.HEERE[Z.akte[2].heer].boss : H.boss}.jpg`, alt: '' }), h('div', {}, h('b', {}, `Gegen euch zieht: ${H.name}`), h('span', {}, Z ? `${H.desc} Danach führt der Weg weiter: ${Z.akte.slice(1).map(a => G.ORTE[a.ort].name).join(', dann ')}. Am Ende wartet: ${G.ENEMIES[G.HEERE[Z.akte[2].heer].boss].name}.${Z.finster ? ` Finsternis Stufe ${Z.finster}.` : ''}${Z.tag ? ' Karte des Tages: Alle spielen dieselbe, ohne Ahnenbaum.' : ''}` : `${H.desc} Es führt: ${G.ENEMIES[H.boss].name}.${S.wellen ? ` Ihr haltet ${S.ziel} Wellen auf dieser Karte, danach geht es endlos weiter.` : ''}${S.tag ? ' Karte des Tages: Alle spielen dieselbe.' : ''}`))),
     !!G.KOOP && h('p', { class: 'ort' }, h('b', {}, `Schauplatz: ${G.ORTE[G.ORT].name}. `), G.ORTE[G.ORT].regel),
     h('div', { class: 'spirits' }, G.CHRONIK.angebot(S).map(id => [id, G.SCHWUERE[id]]).map(([id, o], i) => h('button', { type: 'button', class: 'boon geist malt', style: `--i:${i}`, onclick: () => swear(id) }, h('img', { class: 'gemalt', src: `assets/karten/${id}.jpg`, alt: '' }),
-      h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt den ganzen Run. Dieser Ahne segnet euch öfter.'))))),
+      h('span', { class: 'txt' }, h('span', { class: 'who' }, G.GHOSTS[id].name), h('h3', {}, o.name), h('span', { class: 'what' }, o.desc), h('span', { class: 'curse' }, o.price), h('span', { class: 'for' }, 'Gilt das ganze Spiel. Dieser Ahne segnet euch öfter.'))))),
     erbe.length > 0 && h('div', { class: 'erbe', role: 'group', 'aria-label': 'Erbstück' }, h('b', {}, 'Euer Erbstück'), erbe.map(k => { const b = btn(G.ERBE[k].name, () => { stueck = stueck === k ? null : k; G.CHRONIK.wahl = stueck; zeig(); }); b.dataset.k = k; return b; }), h('span', {})),
     btn('Ohne Schwur kämpfen', () => swear('ohne'), 'skip')], { lock: true, label: 'Schwur wählen' }); d.classList.add('schwur'); d.prepend(embers(26)); zeig(); return true;
   function zeig() { const e = $('#dBless .erbe'); if (!e) return; for (const b of e.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.k === stueck)); e.lastChild.textContent = stueck ? G.ERBE[stueck].desc : 'Wählt eines, es wirkt nur zum Start.'; }
@@ -657,7 +662,7 @@ function sage(g, won) { const e = G.CHRONIK.ende(g, won); return h('div', { clas
 function openChronik() {
   const R = G.CHRONIK.runs, n = Object.keys(G.TATEN).filter(t => G.CHRONIK.taten[t]).length;
   dialog('dChronik', [dhead('Chronik', 'dChronik'), NAME.tafel(), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
-    R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
+    R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.wellen ? 'Wellenspiel: ' : ''}${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
 }
 const FENSTER = { lager: ['Am Lagerfeuer', 'Was tut ihr heute Nacht?', 'Lager'], truhe: ['Eine alte Truhe', 'Wählt ein Fundstück. Es wirkt den ganzen Run.', 'Fundstück'], anfuehrer: ['Der Anführer ist gefallen', 'Nehmt ein Fundstück oder führt einen seiner Haufen als Gefangene mit.', 'Beute'], ereignis: ['', 'Was tut ihr?', 'Ereignis'] };
 function openBless() {
@@ -835,26 +840,28 @@ function renderSandDock() {
 // ---------- Ende ----------
 const FIRST = ['Konrad', 'Adelheid', 'Wulfram', 'Irmgard', 'Ottokar', 'Hedwig', 'Gerold', 'Kunigunde', 'Ruprecht', 'Sieglinde'], LAST = ['von Moorfeld', 'aus dem Nebel', 'von Rabenstein', 'mit der Narbe', 'vom letzten Tor', 'ohne Erben', 'von der Aschenwacht', 'im Eisenhemd'];
 const any = a => a[Math.random() * a.length | 0];
-const record = w => { const neu = w > (mem.best || 0); if (neu) mem.best = w; return neu; };
+const record = g => { const k = g.wellen ? 'bestWellen' : 'best', neu = g.wave > (mem[k] || 0); if (neu) mem[k] = g.wave; return neu; }; // Run und Wellenspiel haben eigene Rekorde
+// Wellenspiel: noch einmal dieselbe Karte, ohne neu zu laden
+const nochmal = (g, cls = '') => { if (!g.wellen) return btn('Neuer Run', () => { shut(); newRun(); }, cls); return btn('Karte noch einmal spielen', () => { shut(); G.WISH.set('art', 'wellen'); if (g.tag) G.WISH.set('tag', g.tag); newRun(true); }, cls); };
 function openEnd(won) {
   const g = S; if (net) return netEnd(won);
   if (won) {
-    if (!g.nacht) record(g.wave); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
-    return NAME.frage(g, dialog('dEnd', [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} ${g.reise ? 'Elf Etappen' : 'Zehn Wellen'}, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
+    if (!g.nacht) record(g); persist(); // der Sieg bleibt gespeichert, damit man auch später weiterkämpfen kann
+    return NAME.frage(g, dialog('dEnd', [h('h2', {}, NAME.sieg(g) || 'Der Wald schweigt'), h('p', {}, NAME.text(g, true) || `${g.heer ? G.HEERE[g.heer].fall : 'Der Hirschkönig liegt vor euren Mauern.'} ${g.reise ? 'Elf Etappen' : g.wellen ? 'Fünfzehn Wellen' : 'Zehn Wellen'}, ${num(g.kills)} Gegner, ${Math.ceil(g.castle)} Burgleben übrig.`), sage(g, true), h('ul', { class: 'bars' }, bestOf(g)),
       h('p', { class: 'will' }, 'Doch hinter den Bäumen regt sich mehr. Eure Trupps und Boni bleiben, die Wellen werden härter, und alle drei Wellen kommt ein Anführer.'),
-      h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), btn('Neuer Run', () => { shut(); newRun(); }), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' }), () => { shut(); g.elfte(); prevPhase = 'won'; persist(); });
+      h('div', { class: 'stack' }, btn('Weiterkämpfen: Endlos', () => { shut(); g.goOn(); prevPhase = 'won'; persist(); }, 'main'), nochmal(g), btn('Zur Startansicht', () => { shut(); showTitle(); }))], { lock: true, label: 'Sieg' }), !g.wellen && (() => { shut(); g.elfte(); prevPhase = 'won'; persist(); }));
   }
-  mem.run = null; const neu = !g.nacht && record(g.wave), old = mem.best;
+  mem.run = null; const neu = !g.nacht && record(g), old = g.wellen ? mem.bestWellen : mem.best;
   const fallen = { name: `${any(FIRST)} ${any(LAST)}`, cls: g.topClass(), wave: g.wave };
   mem.ancestor = fallen; store.set(); // sofort sichern, falls das Fenster zugeht
   const line = nameOf(fallen.cls), input = h('input', { id: 'lord', maxlength: 40, autocomplete: 'off', value: fallen.name });
   const form = h('form', { onsubmit: e => { e.preventDefault(); fallen.name = input.value.trim().slice(0, 40) || fallen.name; store.set(); risen(); } },
     h('label', { for: 'lord' }, 'Wer hat diese Burg gehalten?'), input,
     h('p', { class: 'will' }, `Ihr habt vor allem auf eine Klasse gebaut: ${line}. Dieser Geist wird sie in künftigen Runs stärken.`), h('button', { type: 'submit', class: 'btn main' }, 'Zu den Ahnen geleiten'));
-  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, NAME.text(g, false) || `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), g.endless && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
+  const d = dialog('dEnd', [h('h2', {}, 'Die Burg ist gefallen'), h('p', {}, NAME.text(g, false) || `Welle ${g.wave} hat das Tor durchbrochen. ${num(g.kills)} Gegner nahmt ihr mit.`), sage(g, false), (g.endless || g.wellen) && h('p', { class: 'record' }, neu ? `Neuer Rekord: Welle ${g.wave}!` : `Euer Rekord steht bei Welle ${old}.`), form], { lock: true, label: 'Niederlage' });
   input.focus(); input.select();
   const risen = () => { d.replaceChildren(h('div', { class: 'risen' }, face(fallen.cls, 256), h('h2', {}, fallen.name), h('p', {}, `spukt nun in diesen Mauern. Ab Welle 3 kann euch dieser Geist erscheinen: ${line} samt Fusionen, +40 % Schaden, +20 % Leben.`)),
-    h('div', { class: 'stack' }, btn('Neuer Run', () => { shut(); newRun(); }, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))); d.querySelector('button').focus(); };
+    h('div', { class: 'stack' }, nochmal(g, 'main'), btn('Zur Startansicht', () => { shut(); showTitle(); }))); d.querySelector('button').focus(); };
 }
 const bestOf = g => { const l = [...g.units].sort((a, b) => b.total - a.total).slice(0, 5), m = Math.max(1, ...l.map(u => u.total)); return l.map(u => h('li', {}, face(u.key, 96), h('span', {}, `${nameOf(u.key)} ${u.lvl}`), h('b', {}, num(u.total)), h('span', { class: 'bar' }, h('i', { style: `width:${u.total / m * 100}%` })))); };
 
@@ -870,11 +877,11 @@ const keepWish = q => { try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.w
 const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { return -1; } }; // -1: kein Run
 const heute = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 function aufgeben() { const g = mem.run && G.CHRONIK.baum.aufgegeben(mem.run); mem.run = null; if (g && g.ruhm) say(`Aufgegeben. Trotzdem ${g.ruhm} Ruhm für euren Ahnenbaum.`, 'boo'); } // auch ein abgebrochener Run bringt seinen Ruhm
-function newRun(here) { aufgeben();
-  if (here !== true && (G.KOOP || !G.WISH || G.WISH.get('karte') !== 'alt')) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte, außer man blieb bewusst auf der alten
-  if (SOLOKARTE) keepWish('');
-  parked = null; demo = null; hintStep = -1; const tag = !KO && G.WISH && /^\d{4}-\d\d-\d\d$/.test(G.WISH.get('tag') || '') ? G.WISH.get('tag') : 0; if (tag) G.WISH.delete('tag'); // Karte des Tages: überall gleich, darum ohne Ahnenbaum und Ahnen
-  const g = G.createGame({ ancestor: tag ? null : mem.ancestor, heer: true, reise: !!G.KOOP, ...(tag ? { tag, seed: +tag.replace(/-/g, '') } : {}) }); if (KO) V.setSide(0); enter('run', g); persist();
+function newRun(here) { aufgeben(); const W = G.WISH, nimm = k => { const v = W && W.get(k) || ''; if (W) W.delete(k); return v; }, wunsch = nimm('tag'), tag = !KO && /^\d{4}-\d\d-\d\d$/.test(wunsch) ? wunsch : 0, wellen = nimm('art') === 'wellen' || !!tag;
+  if (!wellen && (here !== true || !G.KOOP)) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte; auf der alten gibt es nur das Wellenspiel
+  if (SOLOKARTE) keepWish(''); else if (W) keepWish(String(W));
+  parked = null; demo = null; hintStep = -1; // Karte des Tages: überall gleich, darum ohne Ahnenbaum und Ahnen
+  const g = G.createGame({ ancestor: tag ? null : mem.ancestor, heer: true, ...(wellen ? { wellen: true } : { reise: true }), ...(tag ? { tag, seed: +tag.replace(/-/g, '') } : {}) }); if (KO) V.setSide(0); G.CHRONIK.neu(g); enter('run', g); persist();
   if (mem.ancestor && !tag) say(`${mem.ancestor.name} wandelt durch die Burg.`, 'boo'); schwoeren();
 }
 // Im Koop an einem Rechner schwört jede Seite nacheinander
@@ -888,7 +895,7 @@ function resume() {
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (schwoeren()) return; else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
   if (g.verlegt) say(g.verlegt === 1 ? 'Das Gelände hat sich verändert, ein Trupp hat den Platz gewechselt.' : `Das Gelände hat sich verändert, ${g.verlegt} Trupps haben den Platz gewechselt.`);
 }
-const tagesKnopf = () => { const t = heute(), w = G.CHRONIK.baum.stand.tage[t], f = () => goto({ koop: 1, karte: G.tagesKarte(t), los: 1, tag: t }), n = `Karte des Tages${w ? `, bisher ${w}/11` : ''}`; return mem.run ? sureBtn(n, 'Alten Run verwerfen?', f) : btn(n, f); };
+const tagesKnopf = () => { const t = heute(), w = G.CHRONIK.baum.stand.tage[t], f = () => goto({ koop: 1, karte: G.tagesKarte(t), los: 1, tag: t }), n = `Karte des Tages${w ? `, bisher Welle ${w}` : ''}`; return mem.run ? sureBtn(n, 'Alten Run verwerfen?', f) : btn(n, f); };
 function showTitle() {
   vorbauWeg(); screen = 'title'; demo = null; pal = null; sel = null; drag = null; parked = null; finishing = 0; clearTimeout(wait);
   document.body.classList.remove('fighting'); document.body.classList.add('on-title'); $('#hud').hidden = true; $('#title').hidden = false; sizes.observe($('#title'));
@@ -898,8 +905,8 @@ function showTitle() {
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `${G.kartenName(G.MAPSEED)}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
   else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
-  const frisch = !!KO || !gespielt && runMap() !== (SOLOKARTE ? G.MAPSEED : 0); // auf dieser Karte lief noch kein Run
-  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), btn('Online spielen', () => openOnline()), ...(KO ? [btn('Andere Karte', () => goto({ koop: KO, karte: newMap() })), btn('Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn(`Ahnenbaum, ${G.CHRONIK.baum.stand.ruhm} Ruhm`, () => REISE.baum(showTitle)), !KO && tagesKnopf(), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
+  const frisch = !gespielt && (KO ? !mem.run : runMap() !== (SOLOKARTE ? G.MAPSEED : 0)); // auf dieser Karte lief noch kein Run
+  $('#titleBtns').replaceChildren(...[mem.run && btn('Weiterspielen', resume, 'main'), mem.run ? sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)) : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), btn('Online spielen', () => openOnline()), ...(KO ? [btn('Karte oder Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Karte wählen', mapMenu), btn('Koop', coopMenu), btn('Übungsplatz', () => openSand())]), btn(`Ahnenbaum, ${G.CHRONIK.baum.stand.ruhm} Ruhm`, () => REISE.baum(showTitle)), !KO && tagesKnopf(), btn('Chronik', openChronik), musicRow(), soundRow()].filter(Boolean));
   layout();
 }
 
@@ -911,7 +918,7 @@ const me = () => net.room.players[net.you];
 const listNames = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1] : l[0] || '';
 const waiting = k => { const l = net.room.players.filter((p, i) => i !== net.you && p.on && (k === 'ready' ? !p.ready : p.vote === undefined)).map(p => p.name); return l.length ? `Warten auf ${listNames(l)}` : 'Gleich geht es los'; };
 const FIGS = ['wache', 'bogen', 'speer', 'alch', 'glocke', 'toten']; // wer auf welchem Platz steht
-const wishRaum = code => { try { const q = new URLSearchParams(location.search); code ? q.set('raum', code) : q.delete('raum'); history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '')); } catch { /* nur Bequemlichkeit */ } };
+const wishRaum = code => { if (G.WISH) code ? G.WISH.set('raum', code) : G.WISH.delete('raum'); try { const q = new URLSearchParams(location.search); code ? q.set('raum', code) : q.delete('raum'); history.replaceState(null, '', location.pathname + (String(q) ? '?' + q : '')); } catch { /* nur Bequemlichkeit */ } };
 
 function openOnline(code = '') {
   if (!G.NETZ.can) return dialog('dOnline', [dhead('Online spielen', 'dOnline'), h('p', {}, 'Hier geht das nicht: Online braucht unseren Spielserver, und diese Seite darf sich mit keinem Server verbinden.'), h('p', {}, 'Öffnet dafür das Spiel über die Adresse des Spielservers. Dort eröffnet einer einen Raum und schickt den anderen den Link.'), h('p', {}, 'An einem Rechner zusammen spielen geht auch hier.'), h('div', { class: 'stack' }, btn('Koop an einem Rechner', () => { shut(); coopMenu(); }, 'main'))], { label: 'Online spielen' });
@@ -1046,7 +1053,7 @@ function loading() {
 function fail(text) { const el = $('#load'); if (el) el.remove();  $('#titleBtns').replaceChildren(h('p', { class: 'fail', role: 'alert' }, text)); }
 function start(data) {
   const saved = data && (data.run || data.ancestor || data.screen) ? data : store.get();
-  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null, tempo: merkTempo(saved.tempo) }; speed = mem.tempo; // das gewählte Tempo gilt, bis ihr es ändert
+  mem = { run: typeof saved.run === 'string' ? saved.run : null, ancestor: saved.ancestor && G.CLASSES[saved.ancestor.cls] ? saved.ancestor : null, hints: saved.hints ? 1 : 0, best: +saved.best || 0, bestWellen: +saved.bestWellen || 0, density: DENSITY.some(d => d[0] === saved.density) ? saved.density : null, tempo: merkTempo(saved.tempo) }; speed = mem.tempo; // das gewählte Tempo gilt, bis ihr es ändert
   G.CHRONIK.alt(mem.best || 0); NAME.benenne();
   if (typeof THREE === 'undefined') return fail('Die 3D-Bibliothek three.js konnte nicht geladen werden. Prüft eure Internetverbindung und ladet die Seite neu.');
   if (!G.createView) return fail('Ein Teil der Darstellung (js/view.js) fehlt oder ist fehlerhaft. Bitte die Seite neu laden.');

@@ -6,12 +6,20 @@ const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // Feld für Feld gelaufene Ecken zu einer ruhigen Linie glätten, dann in gleichen Abständen abtasten
 function glatt(p) {
   let l = []; for (let i = 0; i < p.length; i++) { if (i) l.push([(p[i - 1][0] + p[i][0]) / 2, (p[i - 1][1] + p[i][1]) / 2]); l.push(p[i]); }
-  // An Fels- und Mauerecken bleibt ein Punkt stehen, statt in ein gesperrtes Feld zu rutschen; die Nachbarn legen sich darum
-  const eng = (x, z) => { for (const a of [-.3, 0, .3]) for (const b of [-.3, 0, .3]) if (G.blocked(Math.floor(x + a), Math.floor(z + b))) return true; return false; };
-  for (let k = 0; k < 14; k++) l = l.map((q, i) => { if (!i || i === l.length - 1) return q; const x = (l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, z = (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4; return eng(x, z) ? q : [x, z]; });
+  // Von Fels- und Mauerecken hält die Linie .4 Abstand: Wer beim Glätten zu nah kommt, wird vom gesperrten Feld weggeschoben
+  const frei = (x, z) => { for (let c = Math.floor(x) - 1, c1 = c + 2; c <= c1; c++) for (let r = Math.floor(z) - 1, r1 = r + 2; r <= r1; r++) { if (!G.blocked(c, r)) continue; const a = Math.max(c, Math.min(c + 1, x)), b = Math.max(r, Math.min(r + 1, z)), d = Math.hypot(x - a, z - b); if (d > 1e-6 && d < .4) { x = a + (x - a) / d * .4; z = b + (z - b) / d * .4; } } return G.blocked(Math.floor(x), Math.floor(z)) ? null : [x, z]; };
+  for (let k = 0; k < 40; k++) l = l.map((q, i) => !i || i === l.length - 1 ? q : frei((l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4) || q);
   const o = [l[0]], st = .16; let rest = st;
   for (let i = 1; i < l.length; i++) { const d = len(l[i - 1], l[i]); let t = rest; for (; t <= d; t += st) o.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * t / d, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * t / d]); rest = t - d; }
+  for (const p of o) { const g = steg(p[0], p[1]); if (g) { p[0] -= g.v * g.s * g.w; p[1] += g.v * g.c * g.w; } } // über Brücken mittig auf den Bohlen
   return o;
+}
+const weich = t => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t));
+// Brücke an einer Stelle: v Abstand von der Achse, c und s ihre Richtung, w wie stark sie gilt (0..1), y Höhe der Bohlen in der Mitte
+function steg(x, z) {
+  let t = null; for (const b of G.BRIDGES || []) { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c, h = b.len / 2, w = weich((h + 2 - Math.abs(u)) / 1.7) * weich((2 - Math.abs(v)) / .8);
+    if (w > 0 && (!t || w > t.w)) t = { v, w, c, s, y: Math.max(G.height(b.x + u * c, b.z + u * s), .16 + .1 * (1 - Math.min(1, (u / h) ** 2)) - Math.max(0, Math.abs(u) - h - .25) * .6) }; }
+  return t;
 }
 // Wo ein Weg auf einem schon gezeichneten läuft, reicht einer: Stücke [von, bis) der Linie l, die eigene Pfeile brauchen. Punkte liegen .16 auseinander.
 // Kurzes Kreuzen unterbricht nicht, und wer sich nur kurz löst (die Felder der Wege schwanken), bekommt dort keine eigenen. 1.15, weil auf gemeinsamer Strecke oft einer ein Feld neben dem anderen läuft
@@ -42,8 +50,8 @@ G.WEGPFEILE = (scene, { ton, calm }) => {
     const pos = [], weg = [], idx = [], alt = [], Q = [-1, -.5, 0, .5, 1];
     for (const roh of wege) {
       const ganz = glatt(roh), stuecke = G.WEGSTUECKE(ganz, alt); alt.push(...ganz);
-      for (const [von, bis] of stuecke) { const l = ganz.slice(von, bis), n = l.length, b0 = pos.length / 3; l.forEach((p, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(n - 1, i + 2)], d = len(a, b) || 1, nx = -(b[1] - a[1]) / d * LOOK.HALB, nz = (b[0] - a[0]) / d * LOOK.HALB, k = Math.min(1, i / 9, (n - 1 - i) / 7);
-        Q.forEach((q, j) => { const x = p[0] + nx * q, z = p[1] + nz * q; pos.push(x, G.height(x, z) + .085, z); weg.push((von + i) * .16, q, k); if (i && j) { const e = b0 + i * 5 + j; idx.push(e, e - 1, e - 6, e, e - 6, e - 5); } }); }); }
+      for (const [von, bis] of stuecke) { const l = ganz.slice(von, bis), n = l.length, b0 = pos.length / 3; l.forEach((p, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(n - 1, i + 2)], d = len(a, b) || 1, nx = -(b[1] - a[1]) / d * LOOK.HALB, nz = (b[0] - a[0]) / d * LOOK.HALB, k = Math.min(1, i / 9, (n - 1 - i) / 7), g = steg(p[0], p[1]);
+        Q.forEach((q, j) => { const x = p[0] + nx * q, z = p[1] + nz * q, y = G.height(x, z); pos.push(x, (g ? y + (g.y - y) * g.w : y) + .085, z); weg.push((von + i) * .16, q, k); if (i && j) { const e = b0 + i * 5 + j; idx.push(e, e - 1, e - 6, e, e - 6, e - 5); } }); }); }
     }
     mesh.geometry.dispose(); const g = mesh.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('weg', new THREE.Float32BufferAttribute(weg, 3)); g.setIndex(idx);
   }

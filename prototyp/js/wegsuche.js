@@ -41,13 +41,15 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, nass, ho
   const lang = (i, L) => { let sum = 0, [x, z] = ort(i, 2, L[2]), h = hoehe(x, z); for (let q = 2.5; q <= REIHEN - 1; q += .5) { const a = q | 0, f = q - a, [u, v] = ort(i, q, f ? L[a] * (1 - f) + L[a + 1] * f : L[a]), g = hoehe(u, v); sum += (Math.abs(u - x) + Math.abs(v - z)) * (nass(u, v) < .72 ? bremse : 1) + Math.max(0, g - h) * 1.1; x = u; z = v; h = g; } return sum + 3.2; };
   // wie viel von einem Lauf über hohe Berge führt, 0 = nichts; solche Läufe gewinnen nur, wenn es nichts Besseres gibt
   const oben = ({ H }, L) => { let n = 0; for (let q = 4; q < REIHEN; q++) n += Math.max(0, H[q * SPALTEN + HALB + Math.round(L[q])] - 1.1); return n * .03; };
+  // zu wenig getrennt: Auf mindestens 45 % der Strecke zwischen Tiefe 2 und 16 sollen die beiden eigenen Wege 5 Felder Abstand haben, sonst wird der Kampf eintönig
+  const eng = (A, B) => { let n = 0; for (let q = 4; q <= 18; q++) if (Math.abs(A[q] - B[q]) >= 5) n++; return Math.max(0, .45 - n / 15) * .5; };
   const punkte = (i, L, wald) => [...wald, ...L.filter((_, q) => q % 2 === 0 && q < REIHEN - 1).map((s, n) => ort(i, n * 2, s)), ort(i, 23.9, L[REIHEN - 3] * .3), W2(i, [23.8, 6.5])];
   const wald = (i, L) => { const t = s => i + s / radius(0) * 3 / Math.PI, u = clamp(L[1] - L[0], -.9, .9); return [at(t(L[0] - u * 4) + rr(-.05, .05), -12), at(t(L[0] - u * 2.6), -6.5)]; };
 
   const netze = [], eigene = []; let roh = 0;
   for (let i = 0; i < N; i++) { const g = netze[i] = netz(i); let best = null;
     for (let n = 0; n < 8 && (!best || best.wert > genau); n++) { const a = rr(-14, 14); let b = rr(-14, 14); if (Math.abs(a - b) < 7) b = a > 0 ? a - rr(7, 13) : a + rr(7, 13);
-      const A = lauf(i, g, a, [], 0), B = lauf(i, g, b, [A], rr(8, 21)), l = (lang(i, A) + lang(i, B)) / 2, ab = Math.abs(l / ziel - 1), wert = ab + oben(g, A) + oben(g, B); if (!best || wert < best.wert) best = { A, B, ab, wert }; }
+      const A = lauf(i, g, a, [], 0), B = lauf(i, g, b, [A], rr(8, 21)), l = (lang(i, A) + lang(i, B)) / 2, ab = Math.abs(l / ziel - 1), wert = ab + oben(g, A) + oben(g, B) + eng(A, B); if (!best || wert < best.wert) best = { A, B, ab, wert }; }
     roh = Math.max(roh, best.ab); eigene[i] = [best.A, best.B]; for (const L of eigene[i]) { ROUTES.push(punkte(i, L, wald(i, L))); ROUTE_SIDE.push(i); } }
   // an jeder Grenze ein gemeinsamer Anfang im Wald, der sich auf beide Seiten teilt
   for (const b of BORDERS) { let best = null;

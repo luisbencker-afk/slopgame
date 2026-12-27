@@ -194,7 +194,8 @@ if (G.KOOP) {
     let cut = 0, all = 0; for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (!G.blocked(c, r)) { all++; if (!seen.has(c * 128 + r)) cut++; }
     const gates = G.GATES.every(g => seen.has((g.x | 0) * 128 + (g.z | 0))), lo = Math.min(...room), hi = Math.max(...room);
     if (N === 1) { const len = [1, 2, 3].reduce((s, j) => s + G.ROUTES.reduce((s, L) => s + way(L, G.mulberry(j)), 0), 0) / 3 / G.ROUTES.length, off = Math.max(Math.abs(room[0] / SOLO.ROOM - 1), Math.abs(len / SOLO.WAY - 1) * .85, Math.abs(high[0] / SOLO.HIGH - 1) / 5); return { room, high, cut, len, open: gates, uneven: off, ok: gates && cut < all * .01 && off <= .04 }; } // allein gibt es keine Nachbarn zum Vergleich, dort gelten feste Zielwerte; Länge bis ±4,7 %, weil die Wege jetzt wirklich verschieden laufen
-    return { room, high, cut, open: gates, uneven: hi / Math.max(1, lo), ok: gates && cut < all * .01 && lo > 190 && hi / lo <= 1.1 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
+    const weg = Array(N).fill(0); G.ROUTES.forEach((L, k) => { const i = G.ROUTE_SIDE[k]; weg[i] += way(L, G.mulberry(1)) / G.routesOf(i).length; }); const weit = Math.max(...weg) / Math.min(...weg); // Wege je Seite im Mittel ähnlich lang
+    return { room, high, weg, weit, cut, open: gates, uneven: Math.max(hi / Math.max(1, lo), weit), ok: gates && cut < all * .01 && lo > 190 && hi / lo <= 1.1 && weit <= 1.13 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
   };
   // Besteht keiner der Entwürfe, gilt der gerechteste mit offenen Wegen
   if (FERTIG) { build(FERTIG.samen, true); G.MAPTRIES = FERTIG.versuche; return; }

@@ -277,7 +277,7 @@ G.createView = function (canvas, floatLayer) {
   const aimSide = () => { [MX, MZ] = loc(CU0, CV0); turnYaw = turnAt * PI / 3; camDirty = true; };
   function setSide(i, now) { if (!KO) return; side = i; turnTo = turnAt + ((i - turnAt) % 6 + 9) % 6 - 3; panX = panZ = 0; if (now) turnAt = turnTo; if (world.lookAt) world.lookAt(i); landList = null; near = null; camDirty = true; aimSide(); }
   let near = null; // Laternen nahe der betrachteten Seite
-  const fitP = [], box = [0, 0, 0, 0]; const addFit = (u, v, dy) => { const [x, z] = loc(u, v); fitP.push(new THREE.Vector3(x, G.height(x, z) + dy, z)); };
+  const fitP = [], box = [0, 0, 0, 0]; const addFit = (u, v, dy) => { const [x, z] = loc(u, v); fitP.push(new THREE.Vector3(x, Math.min(2.6, G.height(x, z)) + dy, z)); }; // ein Berg am Rand schiebt die Kamera nicht zurück
   // Kampfkamera: fährt zu Beginn der Welle einmal an die eigenen Trupps heran und bleibt dann stehen, damit die Landschaft gespeichert bleibt; nach der Welle zurück.
   // Wer selbst schiebt oder zoomt, übernimmt sofort und behält das Steuer bis zur nächsten Welle.
   const uv = (x, z) => { if (!KO) return [x, z]; const a = PI - turnAt * PI / 3, ox = Math.cos(a), oz = Math.sin(a), dx = x - KO.x, dz = z - KO.z; return [KO.ap + 24.2 - dx * ox - dz * oz, 6.5 + dx * oz - dz * ox]; };
@@ -314,7 +314,8 @@ G.createView = function (canvas, floatLayer) {
     placeCam(hi); measure(); const sx = ins.left + 4 + fw / 2 - (box[0] + box[2]) / 2, sy = ins.top + 4 + fh / 2 - (box[1] + box[3]) / 2, lim = Math.min(.8, (1 - Math.min(1, zoomF)) * 1.6);
     yaw = gier; pitch = nick; if (part && !reach) home = 1; reach = part ? Math.max(0, (VW + 1 - span) / 2) : 0; const rx = Math.max(reach && KO ? Math.max(9.5, reach) : reach, CU0 * lim, sturz ? 10 : 6), rz = KO ? Math.max(8, 14 * lim) : Math.max(4, CV0 * lim); // erster Blick auf die Burgseite; die generierte Karte ist tiefer, ihr vorderer Rand muss erreichbar bleiben
     panX = clamp(home ? reach * .6 : px, -rx, rx); panZ = clamp(pz, -rz, rz); home = 0;
-    placeCam(hi * zoomF); cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
+    placeCam(hi * zoomF); const unten = G.height(cam.position.x, cam.position.z) + 1.5; if (cam.position.y < unten) { cam.position.y = unten; cam.lookAt(loc(CU0 + panX, CV0 + panZ)[0], .8, loc(CU0 + panX, CV0 + panZ)[1]); cam.updateMatrixWorld(); } // ganz nah nie in einem Berg
+    cam.setViewOffset(w, h, -sx, -sy, w, h); ppu = h / (2 * Math.tan(cam.fov * PI / 360) * hi * zoomF); fog();
   }
   // Stufen: Auflösung, Kantenglättung, Umgebungsverdeckung (Proben), Leuchten, Schattenkarte, Truppdichte
   if (world.group) { duck(world.group); eigen(world.group, G.ORT); }
@@ -581,7 +582,7 @@ G.createView = function (canvas, floatLayer) {
   const local = (cx, cy) => { const r = canvas.getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
   function pickCell(cx, cy) {
     if (camDirty) fitCam(); const [x, y] = local(cx, cy); if (x < 0 || y < 0 || x > w || y > h) return null; cam.updateMatrixWorld(); ndc.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(ndc, cam); const o = ray.ray.origin, d = ray.ray.direction; if (d.y >= -.01) return null;
-    let p = (4.5 - o.y) / d.y; const end = (-1.5 - o.y) / d.y, at = q => o.y + d.y * q - G.height(o.x + d.x * q, o.z + d.z * q);
+    let p = Math.max(0, (6.5 - o.y) / d.y); /* höher als jeder Gipfel */ const end = (-1.5 - o.y) / d.y, at = q => o.y + d.y * q - G.height(o.x + d.x * q, o.z + d.z * q);
     for (let t = p; t < end; t += .1) { if (at(t) <= 0) { let a = p, b = t; for (let i = 0; i < 10; i++) { const m = (a + b) / 2; if (at(m) <= 0) b = m; else a = m; } const px = o.x + d.x * b, pz = o.z + d.z * b, c = Math.floor(px), r = Math.floor(pz); return c >= 0 && r >= 0 && c < W && r < H ? { c, r, x: px, z: pz } : null; } p = t; }
     return null;
   }

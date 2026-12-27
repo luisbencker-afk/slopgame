@@ -1,0 +1,23 @@
+// Alte Spielstände: Dieselbe Kartennummer ergibt nach einer Änderung am Gelände eine andere Landschaft. S.load rückt Trupps von Wasser, Fels und Steilhang auf den nächsten freien Platz ihrer Seite,
+// ersatzweise auf die Reserve. Gute Stände bleiben, wie sie sind, und alle Rechner kommen auf dasselbe Ergebnis
+const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
+const scripts = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim', 'netz-regeln'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
+const welt = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop}, MAPSEED: ${karte} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
+let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
+const abstand = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, frei = (S, i, c, r) => S.units.every((w, j) => j === i || Math.abs(w.c - c) > 1 || Math.abs(w.r - r) > 1);
+for (const [koop, karte] of [[1, 4711], [3, 77]]) {
+  const G = welt(koop, karte), H = welt(koop, karte), name = `${koop} Seiten: `, S = G.createGame({ seed: 5, heer: 'legion' }), gut = [], schlecht = [];
+  for (let c = 2; c < G.CFG.W - 2; c += 2) for (let r = 2; r < G.CFG.H - 2; r += 2) { const s = G.sideOf(c + 1, r + 1); if (G.canPlace(c, r)) gut.push([c, r, s]); else if (G.prog(c + 1, r + 1) > 4 && G.prog(c + 1, r + 1) < 21 && G.reach(c + 1, r + 1) > 1) schlecht.push([c, r, s, G.blocked(c, r) ? 'fels' : 'wasser']); }
+  for (let s = 0; s < koop; s++) for (const p of gut.filter(p => p[2] === s).slice(3, 6)) S.place('bogen', 2, p[0], p[1], s).total = 7 + s;
+  const heil = S.save(), lade = (W, str) => { const T = W.createGame({ seed: 1 }); return T.load(str) ? T : null; }, A = lade(G, heil); ok(A && A.save() === heil && A.verlegt === 0, name + 'guter Stand bleibt unverändert');
+  for (const art of ['fels', 'wasser']) { const d = JSON.parse(heil), wahl = Array.from({ length: koop }, (_, s) => schlecht.filter(p => p[2] === s && p[3] === art)[0]).filter(Boolean); ok(wahl.length > 0, name + 'Stelle gefunden: ' + art);
+    wahl.forEach((p, i) => { const u = d.units.find(u => (u[5] || 0) === p[2]); u[2] = p[0]; u[3] = p[1]; u[4] = 100 + i; }); const T = lade(G, JSON.stringify(d)), U = lade(H, JSON.stringify(d)); if (!T || !U) { ok(false, name + 'Stand lädt: ' + art); continue; }
+    ok(T.save() === U.save() && G.fingerprint && (koop < 2 || G.fingerprint(T) === H.fingerprint(U)), name + 'überall dasselbe Ergebnis'); ok(T.units.length === d.units.length && T.verlegt === wahl.length, name + 'niemand geht verloren');
+    T.units.forEach((u, i) => ok(G.canPlace(u.c, u.r) && frei(T, i, u.c, u.r), name + 'steht gut und allein')); const R = lade(H, T.save()); ok(R && R.verlegt === 0 && R.save() === T.save(), name + 'danach ein guter Stand');
+    wahl.forEach((p, i) => { const k = T.units.findIndex(u => u.total === 100 + i), u = T.units[k]; ok(u && G.sideOf(u.c + 1, u.r + 1) === p[2] && (u.owner || 0) === p[2], name + 'gleiche Seite, gleicher Spieler'); if (u) ok(gut.every(q => q[2] !== p[2] || abstand(q, p) >= abstand([u.c, u.r], p) || !frei(T, k, q[0], q[1])), name + 'nächster freier Platz'); });
+    for (const u of JSON.parse(heil).units) if (!wahl.some(p => p[2] === (u[5] || 0))) ok(T.units.some(w => w.c === u[2] && w.r === u[3]), name + 'wer gut stand, bleibt'); }
+  { const d = JSON.parse(heil), u = d.units; u[1][2] = u[0][2]; u[1][3] = u[0][3]; const T = lade(G, JSON.stringify(d)); ok(T && T.verlegt === 1 && T.units.length === u.length && T.units.every((w, i) => frei(T, i, w.c, w.r)), name + 'zwei auf einem Platz werden getrennt'); }
+  { const echt = G.canBuild, p = schlecht[0], d = JSON.parse(heil); d.units.forEach(u => { u[2] = p[0]; u[3] = p[1]; }); G.canBuild = () => false; const T = lade(G, JSON.stringify(d)); G.canBuild = echt; const platz = T ? T.players.flatMap(q => q.bench).filter(Boolean) : []; ok(T && !T.units.length && platz.length === d.units.length && platz.every(b => b.key === 'bogen' && b.lvl === 2), name + 'ohne freien Platz auf die Reserve'); }
+  { const d = JSON.parse(heil); d.units[0][0] = 'gibtsnicht'; ok(!lade(G, JSON.stringify(d)), name + 'unbekannte Trupps bleiben ungültig'); d.units[0][0] = 'bogen'; d.units[0][2] = 'x'; ok(!lade(G, JSON.stringify(d)), name + 'kaputte Plätze bleiben ungültig'); }
+}
+console.log('alterstand: ' + (bad ? bad + ' Fehler' : 'bestanden')); process.exitCode = bad ? 1 : 0;

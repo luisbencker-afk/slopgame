@@ -886,6 +886,7 @@ function resume() {
   const g = G.createGame({ ancestor: mem.ancestor });
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
   parked = null; demo = null; hintStep = -1; enter('run', g); if (g.phase === 'won') openEnd(true); else if (g.phase === 'bless') openBless(); else if (schwoeren()) return; else if (g.wave === 1 && !g.units.length) hint(g.bench.some(Boolean) ? 1 : 0);
+  if (g.verlegt) say(g.verlegt === 1 ? 'Das Gelände hat sich verändert, ein Trupp hat den Platz gewechselt.' : `Das Gelände hat sich verändert, ${g.verlegt} Trupps haben den Platz gewechselt.`);
 }
 const tagesKnopf = () => { const t = heute(), w = G.CHRONIK.baum.stand.tage[t], f = () => goto({ koop: 1, karte: G.tagesKarte(t), los: 1, tag: t }), n = `Karte des Tages${w ? `, bisher ${w}/11` : ''}`; return mem.run ? sureBtn(n, 'Alten Run verwerfen?', f) : btn(n, f); };
 function showTitle() {

@@ -55,7 +55,7 @@ class Raum {
       case 'fertig': { // Ende der Welle; die Uhr verhindert, dass jemand vorspult
         if (S.phase !== 'fight' || m.wave !== S.wave || !Number.isInteger(m.tick) || m.tick < 1 || m.tick > this.now() + 240 * this.speed) return; let g = null;
         if (m.rufe !== S.auftraege.filter(a => a.at < m.tick).length) return this.stand(ws); // ihm fehlte ein Befehl, der noch unterwegs war: neu rechnen lassen
-        if (m.lost) { S.phase = 'lost'; } else { g = this.G.createGame({ seed: this.seed }); if (typeof m.save !== 'string' || !g.load(m.save) || !(g.phase === 'won' ? g.wave === S.wave : g.phase === 'bless' && g.wave === S.wave + 1)) return this.stand(ws); this.S = g; }
+        if (m.lost) { S.phase = 'lost'; } else { g = this.G.createGame({ seed: this.seed }); if (typeof m.save !== 'string' || !g.load(m.save) || g.verlegt || !(g.phase === 'won' ? g.wave === S.wave : g.phase === 'bless' && g.wave === S.wave + 1)) return this.stand(ws); this.S = g; }
         this.stop(); this.all({ t: 'ende', tick: m.tick, fp: g ? this.G.fingerprint(g) : 0 }); return this.fresh();
       }
       case 'weiter': if (S.phase === 'won') { S.goOn(); this.all({ t: 'weiter' }); this.fresh(); } return;

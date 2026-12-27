@@ -409,6 +409,9 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 
 - `G.KOOP = 1` ist die Koop-Karte mit einer einzigen Seite, samt Kommandant und Burghof. `G.KOOP > 1` heißt mehrere Spieler, `G.KOOP` allein nur „gewürfelte Karte“. Die feste Karte aus `js/terrain.js` gilt ohne `G.KOOP`.
 - **Welche Karte:** ohne Angabe die des gespeicherten Runs, sonst eine neue. `?koop=1&karte=123` wählt eine Nummer, `?karte=alt` die feste Karte. Spielstände tragen `karte`; Stände ohne diese Zahl laufen auf der festen Karte weiter.
+- **Berge und Wege:** `js/berge.js` (`G.BERGE`) legt zuerst die Berge an (`G.FORM`: berg, zug, zwei, kuppen, ebene), danach sucht `js/wegsuche.js` (`G.WEGSUCHE`) die Gegnerwege durch flaches Gelände darum herum. Beide vor `terrain-koop` laden. `G.wegKosten` hält die Gegner nah am Weg und auf Brücke oder Furt; Brücken haben je eine eigene `len`.
+- **Alte Spielstände:** Passt ein Trupp nicht mehr auf seine Karte, setzt `S.load` ihn auf einen freien Platz, sonst in die Reserve, sonst gibt es Gold (`S.verlegt`). Test: `test/alterstand.test.js`.
+- **Werkzeuge:** `werkzeug/karten-uebersicht.cjs` (Karten von oben als Bild), `werkzeug/balance-karten.cjs` (Bot), `test/gelaendewege.test.js` (Wege gegen das Gelände).
 - **Gerechtigkeit:** `G.mapCheck()` vergleicht mit festen Zielen (`SOLO` in `js/terrain-koop.js`): Stellplätze und Weglänge je höchstens 4 % daneben. Wer am Kartenbau etwas ändert, ändert alle Kartennummern.
 - **Test:** `test/solokarte.test.js [Anzahl]`.
 

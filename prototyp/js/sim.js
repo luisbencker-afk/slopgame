@@ -23,7 +23,7 @@ G.terrainAt = (c, r) => grounds[c + ',' + r] || (grounds[c + ',' + r] = (() => {
 const toRoute = (x, z, P) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
 function flowField(rng, route) {
   const W = C.W, H = C.H, cost = [], d = new Array(W * H).fill(1e9), end = route[route.length - 1];
-  for (let i = 0; i < W * H; i++) cost[i] = 1 + rng() * .8 + Math.min(3, toRoute(i % W + .5, (i / W | 0) + .5, route)) * .6;
+  for (let i = 0; i < W * H; i++) { const x = i % W + .5, z = (i / W | 0) + .5, a = toRoute(x, z, route); cost[i] = 1 + rng() * .8 + (G.wegKosten ? G.wegKosten(x, z, a) : Math.min(3, a) * .6); } // wegKosten: Zufallskarten, siehe terrain-koop.js
   const goal = G.KOOP ? (end[1] | 0) * W + (end[0] | 0) : (G.GATE.z | 0) * W + W - 1, open = [goal]; d[goal] = 0;
   while (open.length) {
     let bi = 0; for (let i = 1; i < open.length; i++) if (d[open[i]] < d[open[bi]]) bi = i;

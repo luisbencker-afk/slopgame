@@ -73,6 +73,8 @@ const fl = v => (+v).toFixed(4), v3 = c => `vec3(${fl(c.r)}, ${fl(c.g)}, ${fl(c.
 }
 
 const ground = G.land, KO_AREA = G.KOOP || 0;
+// Karge Höhen der Zufallskarten: 0 bis KARG[0], also auf allen Hügeln, 1 ab KARG[1]. Weit draußen steigt der Wald sanft an und bleibt Wald
+const KARG = [2.7, 3.5], karg = KO ? (x, z) => { const y = ground(x, z); return y <= KARG[0] ? 0 : smooth(...KARG, y) * smooth(-10, -7, G.prog(x, z)); } : () => 0;
 const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
 const curve = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c; for (let k = 0; k < 4; k++) { const t = k / 4, f = n => .5 * (2 * b[n] + (c[n] - a[n]) * t + (2 * a[n] - 5 * b[n] + 4 * c[n] - d[n]) * t * t + (3 * b[n] - a[n] - 3 * c[n] + d[n]) * t * t * t); o.push([f(0), f(1)]); } } o.push(p[p.length - 1]); return o; };
 const lineDist = (L, x, z) => { let d = 9; for (let i = 1; i < L.length; i++) d = Math.min(d, segDist(x, z, L[i - 1], L[i])); return d; };
@@ -80,7 +82,9 @@ const lineDist = (L, x, z) => { let d = 9; for (let i = 1; i < L.length; i++) d 
 const gridDist = lines => { const S = .25, A = -8, n = Math.round((W + 16) / S) + 1, d = new Float32Array(n * n).fill(9); // jedes Wegstück trägt sich nur in seiner Nähe ein
   for (const L of lines) for (let i = 1; i < L.length; i++) { const a = L[i - 1], b = L[i], c0 = v => clamp(Math.floor((v - 3 - A) / S), 0, n - 1), c1 = v => clamp(Math.ceil((v + 3 - A) / S), 0, n - 1); for (let q = c0(Math.min(a[1], b[1])); q <= c1(Math.max(a[1], b[1])); q++) for (let p = c0(Math.min(a[0], b[0])); p <= c1(Math.max(a[0], b[0])); p++) { const k = q * n + p, v = segDist(A + p * S, A + q * S, a, b); if (v < d[k]) d[k] = v; } }
   return (x, z) => { const u = (x - A) / S, v = (z - A) / S, i = u | 0, j = v | 0; if (u < 0 || v < 0 || i >= n - 1 || j >= n - 1) return 9; const f = u - i, g = v - j, k = j * n + i; return (d[k] * (1 - f) + d[k + 1] * f) * (1 - g) + (d[k + n] * (1 - f) + d[k + n + 1] * f) * g; }; };
-const TRACKS = G.ROUTES.map(curve), pathDist = KO ? gridDist(TRACKS) : (x, z) => x < -13 || x > W + .4 ? 9 : Math.min(lineDist(TRACKS[0], x, z), lineDist(TRACKS[1], x, z) + .08);
+// Auf Zufallskarten liegen die Wegpunkte verschieden weit auseinander: die Tangenten richten sich nach den Abständen, sonst schlingert die Kurve in engen Biegungen. Bei gleichen Abständen dasselbe wie curve
+const bogen = p => { const o = [], L = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) || 1e-6; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c, l = L(b, c), l0 = p[i - 1] ? L(a, b) : l, l1 = p[i + 2] ? L(c, d) : l; for (let k = 0; k < 4; k++) { const t = k / 4, t2 = t * t, t3 = t2 * t, f = n => { const m0 = (c[n] - a[n]) / (l0 + l) * l, m1 = (d[n] - b[n]) / (l + l1) * l; return (2 * t3 - 3 * t2 + 1) * b[n] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[n] + (t3 - t2) * m1; }; o.push([f(0), f(1)]); } } o.push(p[p.length - 1]); return o; };
+const TRACKS = G.ROUTES.map(KO ? bogen : curve), pathDist = KO ? gridDist(TRACKS) : (x, z) => x < -13 || x > W + .4 ? 9 : Math.min(lineDist(TRACKS[0], x, z), lineDist(TRACKS[1], x, z) + .08);
 // Dorfstraße hinter der Burg und Feldweg im Vordergrund
 const LANES = [curve([[33.4, 15], [33.4, 10], [33.2, 4], [32.4, -2.6], [28, -4.6], [24.6, -4], [23.2, -5], [22.2, -6.1], [20, -6.2]]), curve([[-9, 17.4], [-3, 16.3], [3, 15.7], [G.streamX(15.6), 15.6], [9, 15.9], [15, 15.3], [21, 15.9], [27, 15.3], [33.4, 15], [42, 16]])];
 const laneDist = KO ? () => 9 : (x, z) => Math.min(lineDist(LANES[0], x, z), lineDist(LANES[1], x, z));
@@ -204,8 +208,11 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
         // Schlamm an Ufern und in Fahrspuren (glänzt), Kies im Bachbett
         if (vG.y > .02) { RD(mud, q, dx, dy) float wm = smoothstep(.36, .56, vG.y + ((.5 - ht) * .4 + (.5 - pp.a) * .2) * smoothstep(0., .25, vG.y)); col = mix(col, ${v3(lin(0x4b3d2a))} * mix(vec3(dot(cc, vec3(.33))), cc, .6), wm); nr = mix(nr, pp.rg * 2. - 1., wm); rg = mix(rg, pp.b * .6, wm); ht = mix(ht, pp.a, wm);
           float wp = smoothstep(.55, .95, vG.y); if (wp > .01) { RD(pebbles, q, dx, dy) wp = smoothstep(.35, .6, wp + (pp.a - ht) * .5); col = mix(col, ${v3(lin(0x5f584b))} * cc, wp); nr = mix(nr, pp.rg * 2. - 1., wp); rg = mix(rg, pp.b * .7, wp); } }
-        // Fels nur an steilen Stellen, dort von der Seite aufgebracht
-        float wr = smoothstep(.34, .52, slope + (med - .5) * .16); vec3 sT = vec3(nr.x, 0., nr.y);
+        // Hohe Berge: karger, oben Geröll
+        float karg = ${KO ? `smoothstep(${fl(KARG[0])}, ${fl(KARG[1])}, vP.y + (big - 1.) * .4) * smoothstep(${fl(KO.r + 10)}, ${fl(KO.r + 7)}, length(q - vec2(${fl(KO.x)}, ${fl(KO.z)})))` : '0.'};
+        ${KO ? `if (karg > .01) { RD(pebbles, q, dx, dy) float kg = smoothstep(.3, .62, karg * .75 + ((pp.a - ht) * .4 + (med - .5) * .35) * smoothstep(0., .3, karg)) * (1. - vG.x); col = mix(col * mix(1., .82, karg), ${v3(lin(0x6b6559))} * mix(vec3(dot(cc, vec3(.33))), cc, .5) * (.7 + .5 * big), kg * .85); nr = mix(nr, pp.rg * 2. - 1., kg); rg = mix(rg, pp.b, kg); ht = mix(ht, pp.a, kg); }` : ''}
+        // Fels nur an steilen Stellen, dort von der Seite aufgebracht; auf hohen Bergen schon an flacheren
+        float wr = smoothstep(.34, .52, slope + karg * .14 + (med - .5) * .16); vec3 sT = vec3(nr.x, 0., nr.y);
         if (wr > .01) { bool sx = abs(gn.x) > abs(gn.z); vec2 u = sx ? vP.zy : vP.xy; vec3 px = dPx, py = dPy; RD(rock, u, sx ? px.zy : px.xy, sx ? py.zy : py.xy) col = mix(col, ${v3(lin(0x615a4e))} * mix(vec3(dot(cc, vec3(.33))), cc, .5) * (.75 + .5 * big), wr); vec2 n = pp.rg * 2. - 1.; sT = mix(sT, sx ? vec3(0., n.y, n.x) : vec3(n.x, n.y, 0.), wr); rg = mix(rg, pp.b, wr); }
         ${BI && BI.boden || ''}
         diffuseColor.rgb = col * sCloud(q);`)
@@ -223,7 +230,7 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
   const can = (q, r) => q >= 0 && r >= 0 && q < W && r < H && G.canBuild(q, r), corner = (q, r) => { let n = 0; for (const a of [-1, 0]) for (const b of [-1, 0]) if (can(q + a, r + b)) n++; let far = 1; for (const a of [-2, 1]) for (const b of [-2, 1]) if (!can(q + a, r + b)) far -= .12; return [0, .12, .4, .75, 1][n] * far; };
   const gridMesh = (color, opacity) => {
     const v = [], a = [], put = (x, z, al) => { v.push(x, G.height(x, z) + .13, z); a.push(1, 1, 1, al); };
-    const edge = (q, r, dx, dz) => { if (!can(q, r) && !can(q - dz, r - dx) || Math.abs(G.land(q, r) - G.land(q + dx, r + dz)) > .95) return; const A = corner(q, r), B = corner(q + dx, r + dz), n = 6, w = .024, al = t => A + (B - A) * t;
+    const edge = (q, r, dx, dz) => { if (!can(q, r) && !can(q - dz, r - dx) || Math.abs(G.land(q, r) - G.land(q + dx, r + dz)) > (KO ? 1.15 : .95)) return; /* so steil darf ein Bauplatz an Bergflanken sein */ const A = corner(q, r), B = corner(q + dx, r + dz), n = 6, w = .024, al = t => A + (B - A) * t;
       for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + 1) / n; if (al(t0) + al(t1) < .01) continue;
         const x0 = q + dx * t0, z0 = r + dz * t0, x1 = q + dx * t1, z1 = r + dz * t1, ox = dz * w, oz = dx * w, Q = [[x0 - ox, z0 + oz, al(t0)], [x1 - ox, z1 + oz, al(t1)], [x0 + ox, z0 - oz, al(t0)], [x1 + ox, z1 - oz, al(t1)]]; for (const k of [0, 1, 2, 2, 1, 3]) put(...Q[k]); } };
     for (let q = 0; q <= W; q++) for (let r = 0; r <= H; r++) { edge(q, r, 1, 0); edge(q, r, 0, 1); }
@@ -250,7 +257,7 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
   // ---------- Felsen: Brocken im Feld und geschichtete Wände an den Steilkanten, zusammen ein Netz ----------
   yield; {
     const pos = [], col = [], idx = [], ca = lin(0x645f57), cb = lin(0x8d8574), warm = lin(0x7c674c), moss = lin(0x4a5330), mud = lin(0x5a4a35), c = new THREE.Color();
-    const shade = (x, y, z, ny, above) => { const n = noise(x * 1.1 + y, z * 1.1 - y * .6), n2 = noise(x * 4 + 9, z * 4 + y * 5); c.copy(ca).lerp(cb, n).lerp(warm, smooth(.55, .8, n2) * .4); c.lerp(moss, smooth(.45, .85, ny + (n2 - .5) * .7) * .8); c.lerp(mud, smooth(.22, -.02, above + (n2 - .5) * .15) * .75); return [c.r, c.g, c.b]; };
+    const shade = (x, y, z, ny, above) => { const n = noise(x * 1.1 + y, z * 1.1 - y * .6), n2 = noise(x * 4 + 9, z * 4 + y * 5); c.copy(ca).lerp(cb, n).lerp(warm, smooth(.55, .8, n2) * .4); c.lerp(moss, smooth(.45, .85, ny + (n2 - .5) * .7) * .8 * (1 - .8 * karg(x, z))); c.lerp(mud, smooth(.22, -.02, above + (n2 - .5) * .15) * .75); return [c.r, c.g, c.b]; };
     const add = (g, m4) => { g.applyMatrix4(m4); const p = g.attributes.position, b = pos.length / 3; for (let i = 0; i < p.count; i++) pos.push(p.getX(i), p.getY(i), p.getZ(i)); for (const i of g.index.array) idx.push(i + b); };
     const M = (x, y, z, r, s) => { dummy.position.set(x, y, z); dummy.rotation.set(...r); dummy.scale.set(...s); dummy.updateMatrix(); return dummy.matrix.clone(); };
     yield; for (const [i, [q, r]] of G.ROCKS.entries()) { yield;
@@ -363,7 +370,7 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
   const late = Promise.all([scanWalls().catch(e => console.info('Felsscans fehlen:', e.message)), renderer ? SURF.sky().then(h => { fresh = skyLight(renderer, h); }).catch(e => console.info('Himmelsfoto fehlt:', e.message)) : null]);
 
   // ---------- Bäume und Bauten ----------
-  const ctx = { K, SURF, P, OX, OZ, rng, ground, pathDist, laneDist, slope: G.slope, group, TIME, sun, LOOK, noise, HOUSES, CHURCH, FIELDS, WALL, LANES, built, fieldAt, nearCastle, inYard, KO, BOX, wild, stream };
+  const ctx = { K, SURF, P, OX, OZ, rng, ground, pathDist, laneDist, slope: G.slope, group, TIME, sun, LOOK, noise, HOUSES, CHURCH, FIELDS, WALL, LANES, built, fieldAt, nearCastle, inYard, KO, BOX, wild, stream, karg };
   const old = {}; // Übergang: alte Bauten, bis world-buildings.js da ist
   const land = (m, kind) => kind === 'stone' ? SURF.mat('stonewall', { vertexColors: true, proj: 'wall' }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 }), lambert = o => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
   const limb = (g, a, b, r, hex) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), m = K.add(g, 'taper', hex, [0, 0, 0], [r * 2, d.length(), r * 2]); m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };

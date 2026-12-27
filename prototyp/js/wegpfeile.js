@@ -11,6 +11,14 @@ function glatt(p) {
   for (let i = 1; i < l.length; i++) { const d = len(l[i - 1], l[i]); let t = rest; for (; t <= d; t += st) o.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * t / d, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * t / d]); rest = t - d; }
   return o;
 }
+// Wo ein Weg auf einem schon gezeichneten läuft, reicht einer: Stücke [von, bis) der Linie l, die eigene Pfeile brauchen. Punkte liegen .16 auseinander.
+// Kurzes Kreuzen unterbricht nicht, und wer sich nur kurz löst (die Felder der Wege schwanken), bekommt dort keine eigenen. 1.15, weil auf gemeinsamer Strecke oft einer ein Feld neben dem anderen läuft
+G.WEGSTUECKE = (l, alt) => {
+  const n = l.length, frei = l.map(p => !alt.some(q => len(p, q) < 1.15)), laeufe = []; for (let i = 0; i < n; i++) { const v = laeufe[laeufe.length - 1]; if (v && v[2] === frei[i]) v[1] = i + 1; else laeufe.push([i, i + 1, frei[i]]); }
+  const glaette = (art, unter, rand) => { for (const s of laeufe) if (s[2] === art && s[1] - s[0] < unter && (rand || s[0] > 0 && s[1] < n)) s[2] = !art; for (let i = laeufe.length - 1; i > 0; i--) if (laeufe[i][2] === laeufe[i - 1][2]) laeufe.splice(i - 1, 2, [laeufe[i - 1][0], laeufe[i][1], laeufe[i][2]]); };
+  glaette(true, 16, false); glaette(false, 24, false);
+  return laeufe.filter(s => s[2]).map(([a, b]) => [Math.max(0, a - 3), Math.min(n, b + 3)]).filter(([a, b]) => b - a >= 8);
+};
 G.WEGPFEILE = (scene, { ton, calm }) => {
   const farbe = c => { const q = ton(c); return new THREE.Vector3(q.r, q.g, q.b); };
   const u = { uT: { value: 0 }, uA: { value: 0 }, uF: { value: farbe(LOOK.FARBE) }, uH: { value: farbe(LOOK.HELL) }, uD: { value: farbe([.07, .03, .02]) } };
@@ -31,11 +39,9 @@ G.WEGPFEILE = (scene, { ton, calm }) => {
   function baue(wege) {
     const pos = [], weg = [], idx = [], alt = [], Q = [-1, -.5, 0, .5, 1];
     for (const roh of wege) {
-      let l = glatt(roh); // ab der Stelle, wo der Weg in einen schon gezeichneten mündet, reicht einer
-      let ende = l.length; if (alt.length) { while (ende > 0 && alt.some(p => len(p, l[ende - 1]) < .62)) ende--; if (ende < l.length) ende = Math.min(l.length, ende + 3); }
-      l = l.slice(0, ende); if (l.length < 8) continue; alt.push(...l); const n = l.length, b0 = pos.length / 3;
-      l.forEach((p, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(n - 1, i + 2)], d = len(a, b) || 1, nx = -(b[1] - a[1]) / d * LOOK.HALB, nz = (b[0] - a[0]) / d * LOOK.HALB, k = Math.min(1, i / 9, (n - 1 - i) / 7);
-        Q.forEach((q, j) => { const x = p[0] + nx * q, z = p[1] + nz * q; pos.push(x, G.height(x, z) + .085, z); weg.push(i * .16, q, k); if (i && j) { const e = b0 + i * 5 + j; idx.push(e, e - 1, e - 6, e, e - 6, e - 5); } }); });
+      const ganz = glatt(roh), stuecke = G.WEGSTUECKE(ganz, alt); alt.push(...ganz);
+      for (const [von, bis] of stuecke) { const l = ganz.slice(von, bis), n = l.length, b0 = pos.length / 3; l.forEach((p, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(n - 1, i + 2)], d = len(a, b) || 1, nx = -(b[1] - a[1]) / d * LOOK.HALB, nz = (b[0] - a[0]) / d * LOOK.HALB, k = Math.min(1, i / 9, (n - 1 - i) / 7);
+        Q.forEach((q, j) => { const x = p[0] + nx * q, z = p[1] + nz * q; pos.push(x, G.height(x, z) + .085, z); weg.push((von + i) * .16, q, k); if (i && j) { const e = b0 + i * 5 + j; idx.push(e, e - 1, e - 6, e, e - 6, e - 5); } }); }); }
     }
     mesh.geometry.dispose(); const g = mesh.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('weg', new THREE.Float32BufferAttribute(weg, 3)); g.setIndex(idx);
   }

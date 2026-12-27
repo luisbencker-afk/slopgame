@@ -828,7 +828,10 @@ G.createGame = function (opts = {}) {
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
     if (!d || d.v !== 2 || (d.koop || 1) !== N || (d.karte || 0) !== (G.KOOP ? G.MAPSEED : 0) || !(d.castle > 0) || !['prep', 'bless', 'won'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
-    if (!d.umzug && d.units.some(([k, , c, r], i) => !G.def(k) || !G.canPlace(c, r) || d.units.some(([, , a, b], j) => j < i && Math.abs(a - c) < FOOT && Math.abs(b - r) < FOOT))) return false;
+    if (d.units.some(([k, , c, r, , o = 0]) => !G.def(k) || !S.players[o] || !Number.isInteger(c) || !Number.isInteger(r))) return false;
+    // Dieselbe Kartennummer kann seit dem Speichern ein anderes Gelände bekommen haben: Wer noch gut steht, bleibt, alle anderen rücken unten auf den nächsten freien Platz ihrer Seite
+    const bleibt = []; if (!d.umzug) for (const u of d.units) if (G.canPlace(u[2], u[3]) && !bleibt.some(w => Math.abs(w[2] - u[2]) < FOOT && Math.abs(w[3] - u[3]) < FOOT)) bleibt.push(u);
+    if (!G.KOOP && bleibt.length < d.units.length) return false; // die feste Karte bleibt, wie sie ist: Dort ist so ein Stand kaputt
     for (const k of ['endless', 'trail', 'wave', 'gold', 'castle', 'blessings', 'chosen', 'banned', 'shop', 'phase', 'offers', 'ancestor', 'picks', 'kills', 'earned', 'lastReport', 'freeRolls', 'offerKind']) if (d[k] !== undefined) S[k] = d[k];
     REISE.laden(d); (N > 1 ? d.players : [d]).forEach((p, i) => { S.players[i].baum = Array.isArray(p.baum) ? p.baum : undefined; S.players[i].lehr = Array.isArray(p.lehr) ? p.lehr : undefined; });
     S.pool = Array.isArray(d.pool) && d.pool.length ? d.pool.filter(k => G.CLASSES[k]) : G.CLASS_KEYS.slice(0, 8); // Stände von vor dem Aufgebot kennen nur die ersten acht
@@ -838,8 +841,9 @@ G.createGame = function (opts = {}) {
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return u; });
     if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; S.eis = p.eis === true; if (p.dice !== undefined) S.players[i].dice = p.dice; S.schwur = p.schwur === undefined ? 'ohne' : p.schwur; S.players[i].erbe = p.erbe; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
-    if (d.umzug) d.units.forEach(([k, l, c, r, t, o = 0]) => { const q = REISE.platz(c, r), w = S.players[o], i = w.bench.indexOf(null), u = q ? S.place(k, l, q[0], q[1], o) : S.makeUnit(k, l, o); u.total = t; if (!q) { if (i >= 0) w.bench[i] = u; else w.gold += S.value(u); } });
-    else d.units.forEach(([k, l, c, r, t, o]) => { const u = S.place(k, l, c, r, o); if (u) u.total = t; });
+    for (const [k, l, c, r, t, o] of bleibt) S.place(k, l, c, r, o).total = t;
+    const rueckt = d.units.filter(u => !bleibt.includes(u)); S.verlegt = d.umzug ? 0 : rueckt.length; // verlegt: so viele stehen anders als gespeichert
+    rueckt.forEach(([k, l, c, r, t, o = 0]) => { const q = REISE.platz(c, r), w = S.players[o], i = w.bench.indexOf(null), u = q ? S.place(k, l, q[0], q[1], o) : S.makeUnit(k, l, o); u.total = t; if (!q) { if (i >= 0) w.bench[i] = u; else w.gold += S.value(u); } });
     if (d.wuerfel !== undefined) dice.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;
   };

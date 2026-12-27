@@ -29,6 +29,8 @@ G.ACTS_NEU = X => {
     const ok = p => dist(p, u) <= u.s.range && dist(p, u) > 1.8 && !G.blocked(p.x | 0, p.z | 0) && !S.traps.some(t => t.alive && dist(t, p) < 1.5) && !S.units.some(n => n.alive && dist(n, p) < 1.5);
     let b = null, bs = -1e9;
     for (let k = 0; k < 14; k++) { const q = road[(rng() * road.length) | 0], p = { x: q.x + rng() * 1.4 - .7, z: q.z + rng() * 1.4 - .7 }; if (!ok(p)) continue; const s = P(u) - P(p) > -.5 ? 3 - Math.abs(dist(p, u) - 3.4) * .5 : -4; if (s > bs) { bs = s; b = p; } }
+    // Zufallskarten: Wege biegen ab, geradeaus vor dem Trupp läuft oft keiner. Dann ein Stück Weg in Reichweite, das nicht hinter ihm liegt
+    if (!b && G.KOOP) { const l = road.filter(q => dist(q, u) < u.s.range && P(u) - P(q) > -.5); for (let k = 0; k < 6 && l.length; k++) { const q = l[(rng() * l.length) | 0], p = { x: q.x + rng() * 1.4 - .7, z: q.z + rng() * 1.4 - .7 }; if (ok(p)) return p; } }
     if (!b) for (let k = 0; k < 6; k++) { const p = out(u, 2 + rng() * (u.s.range - 2.5)); p.x = clamp(p.x + rng() - .5, .5, C.W - 1); p.z = clamp(p.z + rng() * 3 - 1.5, .5, C.H - .5); if (ok(p)) return p; }
     return b;
   };

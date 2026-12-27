@@ -13,9 +13,9 @@ const cell = key => cells.filter(([c, r]) => G.terrainAt(c, r).key === key).sort
 const put = (S, key, lvl, c, r) => { const u = S.place(key, lvl, c, r); if (!u) throw Error(`Ungültige Testaufstellung: ${key} auf ${c},${r}`); return u; };
 // Aufstellung: Nahkämpfer quer über beide Straßen, Schützen dahinter vor dem Tor
 const FRONT = [[15, 6], [16, 10], [13, 6], [14, 10], [16, 8], [11, 6]], BACK = [[18, 8], [18, 6], [18, 10], [20, 8], [20, 6], [20, 10], [18, 4], [14, 8]];
-// Bot: kauft passend, kombiniert, stellt grob sinnvoll auf
+// Bot: kauft passend, kombiniert, stellt grob sinnvoll auf. opts.front und opts.back: eigene Plätze für andere Karten
 function bot(seed, log, far, opts = {}) {
-  const S = G.createGame({ seed, ...opts }); if (opts.schwur) S.swear(opts.schwur); S.times = []; const R = G.mulberry(seed + 99);
+  const vorn = opts.front || FRONT, hinten = opts.back || BACK, S = G.createGame({ seed, ...opts }); if (opts.schwur) S.swear(opts.schwur); S.times = []; const R = G.mulberry(seed + 99);
   for (let guard = 0; guard < (far ? 400 : 60); guard++) {
     if (S.phase === 'bless') { S.chooseBlessing(S.offers[(R() * S.offers.length) | 0]); continue; }
     if (far && S.phase === 'won') { S.goOn(); continue; }
@@ -31,10 +31,10 @@ function bot(seed, log, far, opts = {}) {
       break;
     }
     const pool = [...S.units, ...S.bench].filter(Boolean).sort((a, b) => S.value(b) - S.value(a));
-    for (const u of pool.slice(0, S.cap())) if (u.c < 0) { const d = G.def(u.key), l = d.kind === 'melee' ? [...FRONT, ...BACK] : [...BACK, ...FRONT]; const p = l.find(([c, r]) => !S.unitAt(c, r)); if (S.units.length >= S.cap()) { const weak = [...S.units].sort((a, b) => S.value(a) - S.value(b))[0]; S.sell(weak); } if (p) S.move(u, { c: p[0], r: p[1] }); }
+    for (const u of pool.slice(0, S.cap())) if (u.c < 0) { const d = G.def(u.key), l = d.kind === 'melee' ? [...vorn, ...hinten] : [...hinten, ...vorn]; const p = l.find(([c, r]) => !S.unitAt(c, r)); if (S.units.length >= S.cap()) { const weak = [...S.units].sort((a, b) => S.value(a) - S.value(b))[0]; S.sell(weak); } if (p) S.move(u, { c: p[0], r: p[1] }); }
     const w = S.wave; S.startWave(); const t = run(S); S.times.push(t); if (log) console.log('Welle', w, 'Burg', S.castle, 'Zeit', Math.round(t), 'Einheiten', S.units.map(u => G.def(u.key).name + u.lvl).join(', '));
   }
   return S;
 }
-for (const [c, r] of [...FRONT, ...BACK]) if (!G.canPlace(c, r)) throw Error(`Testaufstellung passt nicht mehr zum Gelände: ${c},${r}`);
+if (!G.KOOP) for (const [c, r] of [...FRONT, ...BACK]) if (!G.canPlace(c, r)) throw Error(`Testaufstellung passt nicht mehr zum Gelände: ${c},${r}`);
 module.exports = { put, FRONT, BACK, C, ok, run, verbose, done, COMP, cells, cell, bot };

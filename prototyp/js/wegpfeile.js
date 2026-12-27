@@ -6,7 +6,9 @@ const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 // Feld für Feld gelaufene Ecken zu einer ruhigen Linie glätten, dann in gleichen Abständen abtasten
 function glatt(p) {
   let l = []; for (let i = 0; i < p.length; i++) { if (i) l.push([(p[i - 1][0] + p[i][0]) / 2, (p[i - 1][1] + p[i][1]) / 2]); l.push(p[i]); }
-  for (let k = 0; k < 14; k++) l = l.map((q, i) => i && i < l.length - 1 ? [(l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4] : q);
+  // An Fels- und Mauerecken bleibt ein Punkt stehen, statt in ein gesperrtes Feld zu rutschen; die Nachbarn legen sich darum
+  const eng = (x, z) => { for (const a of [-.3, 0, .3]) for (const b of [-.3, 0, .3]) if (G.blocked(Math.floor(x + a), Math.floor(z + b))) return true; return false; };
+  for (let k = 0; k < 14; k++) l = l.map((q, i) => { if (!i || i === l.length - 1) return q; const x = (l[i - 1][0] + 2 * q[0] + l[i + 1][0]) / 4, z = (l[i - 1][1] + 2 * q[1] + l[i + 1][1]) / 4; return eng(x, z) ? q : [x, z]; });
   const o = [l[0]], st = .16; let rest = st;
   for (let i = 1; i < l.length; i++) { const d = len(l[i - 1], l[i]); let t = rest; for (; t <= d; t += st) o.push([l[i - 1][0] + (l[i][0] - l[i - 1][0]) * t / d, l[i - 1][1] + (l[i][1] - l[i - 1][1]) * t / d]); rest = t - d; }
   return o;

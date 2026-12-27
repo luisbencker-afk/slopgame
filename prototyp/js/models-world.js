@@ -342,12 +342,12 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
         float foam = smoothstep(.5, .72, fo) * (smoothstep(.09, .015, d) * .55 + vD.z * smoothstep(.55, .8, w0 + fo * .25) * .9) * (1. - .8 * uFlut);
         diffuseColor.rgb = mix(${v3(lin(0x55614c))}, ${v3(lin(0x26363a))}, smoothstep(.05, .32, d)) * (.8 + .5 * w0); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .105, .07) * (.7 + .7 * w0), uFlut * .6); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .64, .6), clamp(foam, 0., 1.));
         diffuseColor.a = smoothstep(0., .05, d) * mix(.5, .9, smoothstep(.03, .3, d)); diffuseColor.a = max(diffuseColor.a, foam * .8 * smoothstep(-.02, .01, d)); ${BI && BI.wasser || ''}`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .8, clamp(foam, 0., 1.));')
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = mix(roughness, .8, clamp(foam, 0., 1.)); ${G.ORT === 'winter' ? 'roughnessFactor = max(roughnessFactor, .5 * (1. - uFlut));' : ''}`)
         .replace('#include <normal_fragment_maps>', 'normal = normalize(normal - (mat3(viewMatrix) * vec3(wn.x, 0., wn.y)) * .075);')
         .replace('#include <fog_fragment>', `{ // Spiegelbild: Himmel, davor die Umrisse des Waldrands hinten und links
           vec3 V = normalize(-vViewPosition), Rr = reflect(V, normal) * mat3(viewMatrix); float fr = .06 + .94 * pow(1. - max(dot(-V, normal), 0.), 4.);
           vec3 sk = mix(${v3(lin(0xd6cbb4))}, ${v3(lin(0x86a2c6))}, smoothstep(.1, .8, Rr.y)) * 1.1; float t1 = Rr.z < -.05 ? (-3. - vP.z) / Rr.z : 99., t2 = Rr.x < -.05 ? (-1.5 - vP.x) / Rr.x : 99., tt = t1 < 0. ? 99. : min(t1, t2); vec2 hp = vP.xz + Rr.xz * tt; float top = 2.6 + 2.6 * abs(fract((hp.x + hp.y) * .9) - .5) * (1. + sN(hp * 1.3)) + sN(hp * .5) * 1.5;
-          sk = mix(sk, vec3(.012, .02, .012), smoothstep(.25, -.25, Rr.y * tt - top) * .92); gl_FragColor.rgb += sk * fr * 1.5 * (1. - clamp(foam, 0., 1.)); }
+          sk = mix(sk, vec3(.012, .02, .012), smoothstep(.25, -.25, Rr.y * tt - top) * .92); gl_FragColor.rgb += sk * fr * ${G.ORT === 'winter' ? 'mix(.6, 1.5, uFlut)' : '1.5'} * (1. - clamp(foam, 0., 1.)); }
         #include <fog_fragment>`);
     }; m.customProgramCacheKey = () => 'welt-bach';
     const eng = yield* wasser(false), water = new THREE.Mesh(eng, m); let breit = null;

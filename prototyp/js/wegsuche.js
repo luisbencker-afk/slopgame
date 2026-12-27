@@ -1,15 +1,60 @@
 // Wege der Gegner auf den Zufallskarten. Reine Rechnung ohne Grafik, läuft auch in Node, im Worker und auf dem Server. Geladen vor terrain-koop.js
 // G.WEGSUCHE(a) → { ROUTES, ROUTE_SIDE }: Punktlisten vom Wald (Tiefe −12) bis zum Tor und die Seite, zu der jeder Weg gehört.
 // Reihenfolge ist Vertrag: zuerst je Seite zwei eigene Wege (der gerade Index 2·i bekommt eine Brücke), dann je Grenze einer für jede der beiden Seiten.
-// a = { N, BORDERS, rng, rr, at(t, p, seite), W2(seite, [tiefe, quer]), clamp, prog, reach, ringAt(t) (Tiefe des Bachs), nass(x, z) (< .72 = Wasser), hoehe(x, z) (Hügel ohne Kleinkram) }
+// a = { N, BORDERS, rng, rr, at(t, p, seite), W2(seite, [tiefe, quer]), clamp, noise, prog, reach, nass(x, z) (< .72 = Wasser), hoehe(x, z) (Hügel ohne Kleinkram),
+//       smooth, bremse (Wasser zählt so viel wie trockener Weg), ziel (gewünschte Länge der beiden eigenen Wege im Mittel), genau (ab dieser Abweichung wird nicht weiter gesucht) }
+// Suche: Jede Seite hat ein Netz aus Tiefe (Reihen vom Wald zum Tor) und seitlichem Versatz (Spalten). Der billigste Lauf geht Reihe für Reihe nach innen, darum gibt es keine Schleifen.
+// Teuer sind Höhe, Hang, Wasser und Kartenrand, dazu ein Rauschen, das auch auf flachem Land Bögen macht. Richtungswechsel kosten ebenfalls, das hält die Wege ruhig.
 {
 const Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
-G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp }) => {
-  const ROUTES = [], ROUTE_SIDE = [], route = (side, pts) => { ROUTES.push(pts); ROUTE_SIDE.push(side); };
-  for (let i = 0; i < N; i++) { const m = rng() < .5 ? 1 : -1; for (const s of [-m, m]) {
-    const a = rr(3.5, 9) * s, b = rr(.6, 1.7), q = rr(0, 6), f = rr(.24, .4), pts = []; for (const p of [-12, -6, -2, 1.5, 5, 8.5, 12, 15.5, 18.8]) pts.push(at(i, p, a * Math.pow(clamp(1 - p / 23, 0, 1), .8) + Math.sin(p * f + q) * b * clamp((23 - p) / 8, 0, 1)));
-    route(i, [...pts, W2(i, [21.4, 6.5 + rr(-.6, .6)]), W2(i, [23.8, 6.5])]); } }
-  for (const b of BORDERS) { const t0 = rr(-.04, .04); for (const [side, s] of [[b, -1], [b + 1, 1]]) { const w = rr(.1, .17), pts = []; for (const [p, k] of [[-12, 0], [-5, 0], [0, .1], [4, .5], [8, 1], [12, 1.3], [16, 1.9]]) pts.push(at(b + .5 + t0 + s * w * k, p, rr(-.7, .7))); route(side % 6, [...pts, at(side - s * .13, 19.6), W2(side % 6, [21.7, 6.5]), W2(side % 6, [23.8, 6.5])]); } }
-  return { ROUTES, ROUTE_SIDE };
+const VORN = -2, REIHEN = 25, HALB = 21, SPALTEN = HALB * 2 + 1, SEIT = 3, ZUEGE = SEIT * 2 + 1, STEIL = .6, RAND = 1.1; // Reihen von Tiefe −2 bis 22, Schritt 1 Feld
+const HERZ = [1, 1.35, 2.1, 3.0]; // Bogen je Reihe: so lang ist ein Schritt mit 0 bis 3 Feldern Versatz ungefähr
+G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, nass, hoehe, smooth, bremse, ziel, genau }) => {
+  const ROUTES = [], ROUTE_SIDE = [], radius = q => 35.46 - VORN - q, breit = q => radius(q) * Math.PI / 6;
+  const ort = (i, q, s) => at(i, VORN + q, s);
+  // Grundkosten je Netzpunkt einer Seite
+  const netz = i => {
+    const F = new Float32Array(REIHEN * SPALTEN), H = new Float32Array(REIHEN * SPALTEN), X = new Float32Array(REIHEN * SPALTEN), Z = new Float32Array(REIHEN * SPALTEN);
+    for (let q = 0; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) { const k = q * SPALTEN + j, [x, z] = ort(i, q, j - HALB); X[k] = x; Z[k] = z; if (Math.abs(j - HALB) > breit(q) + 2) { F[k] = 40; continue; } H[k] = hoehe(x, z) * smooth(-5, 3, VORN + q); }
+    for (let q = 0; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) {
+      const k = q * SPALTEN + j; if (F[k]) continue; const x = X[k], z = Z[k], l = j ? k - 1 : k, r = j < SPALTEN - 1 ? k + 1 : k, u = q ? k - SPALTEN : k, d = q < REIHEN - 1 ? k + SPALTEN : k;
+      const h = (H[k] * 2 + H[l] + H[r] + H[u] + H[d]) / 6, hang = Math.hypot(H[r] - H[l], H[d] - H[u]) / 2, w = nass(x, z), p = prog(x, z);
+      let f = 1 + h * 2 + hang * 3 + Math.max(0, hang - STEIL) * 14; if (p < 21) f += w < .72 ? 5 : Math.max(0, 1 - (w - .72) / 1.3) * 1.6;
+      if (N < 6) f += Math.max(0, 3 - reach(x, z)) * 5; F[k] = f + Math.max(0, Math.abs(j - HALB) - breit(q) * .92) * 1.2; }
+    return { F, H, X, Z };
+  };
+  // billigster Lauf vom Waldrand nahe Spalte s0 zum Tor. fern: Wege, von denen er bis zur Reihe treff Abstand hält; danach ist es auf ihnen billiger
+  const D = new Float64Array(REIHEN * SPALTEN * ZUEGE), VON = new Int8Array(REIHEN * SPALTEN * ZUEGE), K = new Float32Array(REIHEN * SPALTEN);
+  const lauf = (i, { F, X, Z }, s0, fern, treff) => {
+    const ox = rr(0, 300), oz = rr(0, 300), art = rr(.13, .22), kraft = rr(1.2, 2.6);
+    for (let q = 0; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) { const k = q * SPALTEN + j; let f = F[k]; if (f < 30) { f += noise(X[k] * art + ox, Z[k] * art + oz) * kraft;
+      let d = 99; for (const L of fern) d = Math.min(d, Math.abs(j - HALB - L[q])); f += q < treff ? Math.max(0, 1 - d / 6) * 3.5 : -Math.max(0, 1 - d / 2) * .6; } K[k] = Math.max(.3, f); }
+    D.fill(1e9); for (let j = 0; j < SPALTEN; j++) for (let s = 0; s < ZUEGE; s++) D[j * ZUEGE + s] = Math.pow(j - HALB - s0, 2) * .5 + Math.pow(s - SEIT, 2) * 2;
+    for (let q = 1; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) { const k = q * SPALTEN + j; if (K[k] > 30) continue; // s: Versatz, mit dem der Lauf hier ankommt
+      for (let s = 0; s < ZUEGE; s++) { const v = j - s + SEIT; if (v < 0 || v >= SPALTEN) continue; const e = (k - j - SPALTEN + v), w = (K[e] + K[k]) / 2 * HERZ[Math.abs(s - SEIT)] + (q > REIHEN - 6 ? (s - SEIT) * (s - SEIT) * 1.1 : 0); let b = 1e9, a = 0;
+        for (let t = 0; t < ZUEGE; t++) { const c = D[e * ZUEGE + t] + (s - t) * (s - t) * .8; if (c < b) { b = c; a = t; } } D[k * ZUEGE + s] = b + w; VON[k * ZUEGE + s] = a; } }
+    let j = HALB, s = SEIT, b = 1e9; for (let t = 0; t < ZUEGE; t++) { const c = D[((REIHEN - 1) * SPALTEN + j) * ZUEGE + t] + Math.pow(t - SEIT, 2) * 1.5; if (c < b) { b = c; s = t; } }
+    let L = Array(REIHEN); for (let q = REIHEN - 1; q >= 0; q--) { L[q] = j - HALB; const a = VON[(q * SPALTEN + j) * ZUEGE + s]; j -= s - SEIT; s = a; }
+    for (let n = 0; n < 3; n++) L = L.map((v, q) => q && q < REIHEN - 1 ? (L[q - 1] + v * 2 + L[q + 1]) / 4 : v); return L;
+  };
+  // Länge, wie die Gegner sie auf den Feldern laufen: Wasser und Anstiege zählen mehr
+  const lang = (i, L) => { let sum = 0, [x, z] = ort(i, 2, L[2]), h = hoehe(x, z); for (let q = 2.5; q <= REIHEN - 1; q += .5) { const a = q | 0, f = q - a, [u, v] = ort(i, q, f ? L[a] * (1 - f) + L[a + 1] * f : L[a]), g = hoehe(u, v); sum += (Math.abs(u - x) + Math.abs(v - z)) * (nass(u, v) < .72 ? bremse : 1) + Math.max(0, g - h) * 1.1; x = u; z = v; h = g; } return sum + 3.2; };
+  // wie viel von einem Lauf über hohe Berge führt, 0 = nichts; solche Läufe gewinnen nur, wenn es nichts Besseres gibt
+  const oben = ({ H }, L) => { let n = 0; for (let q = 4; q < REIHEN; q++) n += Math.max(0, H[q * SPALTEN + HALB + Math.round(L[q])] - 1.1); return n * .03; };
+  const punkte = (i, L, wald) => [...wald, ...L.filter((_, q) => q % 2 === 0 && q < REIHEN - 1).map((s, n) => ort(i, n * 2, s)), ort(i, 23.9, L[REIHEN - 3] * .3), W2(i, [23.8, 6.5])];
+  const wald = (i, L) => { const t = s => i + s / radius(0) * 3 / Math.PI, u = clamp(L[1] - L[0], -.9, .9); return [at(t(L[0] - u * 4) + rr(-.05, .05), -12), at(t(L[0] - u * 2.6), -6.5)]; };
+
+  const netze = [], eigene = []; let roh = 0;
+  for (let i = 0; i < N; i++) { const g = netze[i] = netz(i); let best = null;
+    for (let n = 0; n < 8 && (!best || best.wert > genau); n++) { const a = rr(-14, 14); let b = rr(-14, 14); if (Math.abs(a - b) < 7) b = a > 0 ? a - rr(7, 13) : a + rr(7, 13);
+      const A = lauf(i, g, a, [], 0), B = lauf(i, g, b, [A], rr(8, 21)), l = (lang(i, A) + lang(i, B)) / 2, ab = Math.abs(l / ziel - 1), wert = ab + oben(g, A) + oben(g, B); if (!best || wert < best.wert) best = { A, B, ab, wert }; }
+    roh = Math.max(roh, best.ab); eigene[i] = [best.A, best.B]; for (const L of eigene[i]) { ROUTES.push(punkte(i, L, wald(i, L))); ROUTE_SIDE.push(i); } }
+  // an jeder Grenze ein gemeinsamer Anfang im Wald, der sich auf beide Seiten teilt
+  for (const b of BORDERS) { let best = null;
+    for (let n = 0; n < 4 && (!best || best.wert > genau * 2); n++) { const t0 = rr(-.08, .08), l = [[b, .5], [(b + 1) % 6, -.5]].map(([i, s]) => { const s0 = (s + t0) * Math.PI / 3 * radius(0); return { i, s0, L: lauf(i, netze[i], s0, eigene[i], rr(9, 18)) }; });
+      const wert = l.reduce((m, { i, L }) => { const x = lang(i, L); return Math.max(m, Math.abs(x / (ziel * RAND) - 1) + oben(netze[i], L)); }, 0); if (!best || wert < best.wert) best = { l, t0, wert }; }
+    const { l, t0 } = best; for (const { i, s0, L } of l) { ROUTES.push(punkte(i, L, [at(b + .5 + t0, -12), at(b + .5 + t0 + (L[0] - (L[1] - L[0]) * 1.5 - s0) * .5 / radius(0) * 3 / Math.PI, -6.5)])); ROUTE_SIDE.push(i); } }
+  // ROH: größte Abweichung von der gewünschten Länge
+  return { ROUTES, ROUTE_SIDE, ROH: roh };
 };
 }

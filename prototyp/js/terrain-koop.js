@@ -58,9 +58,10 @@ if (G.KOOP) {
   const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
   const lineD = (L, x, z) => { let d = 99; for (let i = 1; i < L.length; i++) d = Math.min(d, segD(x, z, L[i - 1], L[i])); return d; };
   const TAFELN = G.TAFELN = {}, FERTIG = G.FERTIG; // fertige Raster samt Entwurf aus js/vorbau-rechner.js
-  const table = (name, x0, z0, x1, z1, st, f) => { // vorgerechnetes Raster mit weichem Zwischenwert
-    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, da = FERTIG && FERTIG[name], d = TAFELN[name] = da || new Float32Array(nx * nz), k = 1 / st; if (!da) for (let j = 0, n = 0; j < nz; j++) for (let i = 0; i < nx; i++) d[n++] = f(x0 + i * st, z0 + j * st);
-    return (x, z) => { const u = clamp((x - x0) * k, 0, nx - 1.001), v = clamp((z - z0) * k, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, n = j * nx + i; return (d[n] * (1 - f) + d[n + 1] * f) * (1 - g) + (d[n + nx] * (1 - f) + d[n + nx + 1] * f) * g; };
+  let offen = {}, ganz = !!FERTIG; const fertigTafeln = () => { ganz = true; for (const k in offen) offen[k](); };
+  const table = (name, x0, z0, x1, z1, st, f) => { // Raster mit weichem Zwischenwert. Beim Suchen einer Karte entstehen Punkte erst beim ersten Zugriff, so kosten verworfene Entwürfe wenig; fertigTafeln() rechnet am Ende den Rest
+    const nx = Math.round((x1 - x0) / st) + 1, nz = Math.round((z1 - z0) / st) + 1, da = FERTIG && FERTIG[name], d = TAFELN[name] = da || new Float32Array(nx * nz).fill(NaN), k = 1 / st, hol = n => { const v = d[n]; return v === v ? v : (d[n] = f(x0 + n % nx * st, z0 + (n / nx | 0) * st), d[n]); }; rest = () => { for (let n = 0; n < nx * nz; n++) hol(n); }; if (!da) ganz ? rest() : offen[name] = rest;
+    return (x, z) => { const u = clamp((x - x0) * k, 0, nx - 1.001), v = clamp((z - z0) * k, 0, nz - 1.001), i = u | 0, j = v | 0, f = u - i, g = v - j, n = j * nx + i; return (hol(n) * (1 - f) + hol(n + 1) * f) * (1 - g) + (hol(n + nx) * (1 - f) + hol(n + nx + 1) * f) * g; };
   };
   // ---------- Tore und Kommandanten: auf jeder Karte gleich ----------
   const W2 = (i, p) => G.toWorld(i, ...p);
@@ -71,7 +72,7 @@ if (G.KOOP) {
   G.routesOf = i => G.ROUTES.filter((_, k) => G.ROUTE_SIDE[k] === i);
   G.streamX = () => -1e3; G.waterY = () => -.2;
 
-  const build = (seed, last) => {
+  const build = (seed, last) => { offen = {};
   const rng = G.mulberry(seed), rr = (a, b) => a + rng() * (b - a), nx = rr(0, 400), nz = rr(0, 400); noise = (x, z) => noise0(x + nx, z + nz);
 
   // ---------- Bach: schlängelt sich als Ring um die Burg, mal nah, mal fern; dazu Nebenarme und Teiche ----------
@@ -88,15 +89,16 @@ if (G.KOOP) {
   // Orte mit viel Wasser: alles breiter, dazu Tümpel quer über das Feld. Der Würfel dafür liegt hinter allen anderen des Bachs und läuft im Waldland nie
   if (BREIT > 1) { for (const w of G.WATERS) w.w *= BREIT; for (const p of G.PONDS) p.r *= BREIT; }
   for (let i = 0; i < 6; i++) for (let k = 0; k < (ORT.teiche || 0); k++) { const [x, z] = at(i + (k + rr(.1, .9)) / ORT.teiche - .5, rr(8, 18)); G.PONDS.push({ x, z, r: rr(.8, 1.7) }); }
+  for (const w of G.WATERS) { const X = w.line.map(p => p[0]), Z = w.line.map(p => p[1]); w.x0 = Math.min(...X); w.x1 = Math.max(...X); w.z0 = Math.min(...Z); w.z1 = Math.max(...Z); } // Rahmen: weit entfernte Arme überspringen
   // Abstand zum Wasser: < .72 = nass, außen in Feldern ab der Bachmitte gezählt
   const wetness = (x, z) => { let s = Math.abs(G.prog(x, z) - bend(Math.atan2(z - O, x - O))); if (BREIT > 1) s /= BREIT; const add = e => { s = Math.min(s, e); };
-    for (const { line, w } of G.WATERS) { const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
+    for (const { line, w, x0, x1, z0, z1 } of G.WATERS) { if (Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, z0 - z, z - z1)) - w >= s) continue; const e = lineD(line, x, z) - w; add(e < 0 ? .72 * (1 + e / w) : .72 + e); } for (const p of G.PONDS) { const e = Math.hypot(x - p.x, z - p.z) * (1 + (noise(x * .7, z * .7) - .5) * .4) - p.r; add(e < 0 ? .72 * (1 + e / p.r) : .72 + e); } return s; };
   let water = null; G.waterDist = (x, z) => x > 0 && z > 0 && x < C.W && z < C.H ? (water || (water = table('wasser', 0, 0, C.W, C.H, .2, wetness)))(x, z) : wetness(x, z);
 
   // ---------- Berge (js/berge.js) stehen zuerst, dann suchen sich die Wege ihren Lauf dazwischen (js/wegsuche.js) ----------
   const swell = rr(.3, .8), berge = G.BERGE({ N, rng, rr, at, lineD, smooth }), { HILLS, hill } = berge; G.MOUNDS = berge.MOUNDS;
   const hoehe = (x, z) => { let h = 0; for (const H of HILLS) { const q = hill(H, x, z); if (q > .01) h = smax(h, q, .35); } return h; };
-  Object.assign(G, G.WEGSUCHE({ N, BORDERS, rng, rr, at, W2, clamp, prog: G.prog, reach: G.reach, ringAt, nass: wetness, hoehe }));
+  Object.assign(G, G.WEGSUCHE({ N, BORDERS, rng, rr, at, W2, clamp, noise, smooth, prog: G.prog, reach: G.reach, nass: G.waterDist, hoehe, bremse: NASS, ziel: SOLO.WAY, genau: N === 1 ? .02 : .03 }));
 
   // Brücken und Furten: wo Wege den Bachring kreuzen
   const cross = L => { for (let i = 1; i < L.length; i++) for (let k = 0; k < 20; k++) { const x = L[i - 1][0] + (L[i][0] - L[i - 1][0]) * k / 20, z = L[i - 1][1] + (L[i][1] - L[i - 1][1]) * k / 20, a = Math.atan2(z - O, x - O); if (G.prog(x, z) > bend(a)) return { x, z, a }; } return { x: L[3][0], z: L[3][1], a: 0 }; };
@@ -105,8 +107,8 @@ if (G.KOOP) {
   const bridgeAt = (x, z) => { for (const b of G.BRIDGES) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 4) continue; const c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c; if (Math.abs(u) < b.len / 2 && Math.abs(v) < b.wide / 2) return 1 - Math.pow(u / (b.len / 2), 2); } return -1; };
   G.inWater = (x, z) => G.waterDist(x, z) < .72 && bridgeAt(x, z) < 0;
 
-  // Allein: Entwürfe mit viel zu kurzem oder langem Weg fallen schon hier durch, bevor das teure Gelände entsteht
-  if (N === 1 && !last) { let sum = 0; for (const L of G.ROUTES) for (let i = 1; i < L.length; i++) { const [ax, az] = L[i - 1], [bx, bz] = L[i], ds = (Math.abs(bx - ax) + Math.abs(bz - az)) / 8; for (let k = 0; k < 8; k++) { const x = ax + (bx - ax) * (k + .5) / 8, z = az + (bz - az) * (k + .5) / 8; if (G.prog(x, z) > .3) sum += ds * (wetness(x, z) < .72 && bridgeAt(x, z) < 0 ? NASS : 1); } } G.roughWay = sum / 2; if (Math.abs(sum / 2 / SOLO.ROUGH - 1) > .07) return false; }
+  // Allein: Entwürfe, für die die Wegsuche keine passende Länge fand, fallen schon hier durch, bevor das teure Gelände entsteht
+  if (N === 1 && !last && G.ROH > .04) return false;
 
   // ---------- Höhen ----------
   function raw(x, z) {
@@ -191,12 +193,12 @@ if (G.KOOP) {
     const seen = new Set(), todo = G.GATES.slice(0, 1).map(g => [g.x | 0, g.z | 0]); for (const [c, r] of todo) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (c + a) * 128 + r + b; if (!seen.has(k) && !G.blocked(c + a, r + b)) { seen.add(k); todo.push([c + a, r + b]); } }
     let cut = 0, all = 0; for (let c = 0; c < C.W; c++) for (let r = 0; r < C.H; r++) if (!G.blocked(c, r)) { all++; if (!seen.has(c * 128 + r)) cut++; }
     const gates = G.GATES.every(g => seen.has((g.x | 0) * 128 + (g.z | 0))), lo = Math.min(...room), hi = Math.max(...room);
-    if (N === 1) { const len = [1, 2, 3].reduce((s, j) => s + G.ROUTES.reduce((s, L) => s + way(L, G.mulberry(j)), 0), 0) / 3 / G.ROUTES.length, off = Math.max(Math.abs(room[0] / SOLO.ROOM - 1), Math.abs(len / SOLO.WAY - 1), Math.abs(high[0] / SOLO.HIGH - 1) / 5); return { room, high, cut, len, open: gates, uneven: off, ok: gates && cut < all * .01 && off <= .04 }; } // allein gibt es keine Nachbarn zum Vergleich, dort gelten feste Zielwerte
+    if (N === 1) { const len = [1, 2, 3].reduce((s, j) => s + G.ROUTES.reduce((s, L) => s + way(L, G.mulberry(j)), 0), 0) / 3 / G.ROUTES.length, off = Math.max(Math.abs(room[0] / SOLO.ROOM - 1), Math.abs(len / SOLO.WAY - 1) * .85, Math.abs(high[0] / SOLO.HIGH - 1) / 5); return { room, high, cut, len, open: gates, uneven: off, ok: gates && cut < all * .01 && off <= .04 }; } // allein gibt es keine Nachbarn zum Vergleich, dort gelten feste Zielwerte; Länge bis ±4,7 %, weil die Wege jetzt wirklich verschieden laufen
     return { room, high, cut, open: gates, uneven: hi / Math.max(1, lo), ok: gates && cut < all * .01 && lo > 190 && hi / lo <= 1.1 && Math.min(...high) >= 45 && Math.max(...high) / Math.min(...high) < 2.2 };
   };
   // Besteht keiner der Entwürfe, gilt der gerechteste mit offenen Wegen
   if (FERTIG) { build(FERTIG.samen, true); G.MAPTRIES = FERTIG.versuche; return; }
   let tries = 0, best = null, samen = 0; for (; tries < (N === 1 ? 400 : 24); tries++) { const s = G.MAPSEED * 13 + tries * 7919; if (build(s) === false) continue; const m = G.mapCheck(); if (m.ok) { best = null; samen = s; break; } if (m.open && (!best || m.uneven < best.uneven)) best = { s, uneven: m.uneven }; }
-  if (best) build(samen = best.s, true); G.MAPTRIES = tries; G.MAPSAMEN = samen;
+  if (best) build(samen = best.s, true); fertigTafeln(); G.MAPTRIES = tries; G.MAPSAMEN = samen;
 }
 });

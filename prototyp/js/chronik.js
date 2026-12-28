@@ -4,8 +4,10 @@
 const KEY = 'ahnenwacht.chronik', leer = () => ({ taten: {}, runs: [], lauf: null, siege: [], name: {} }); // name: gefundene Buchstaben, siehe G.NAME in namenlos.js
 let m = leer(); try { m = Object.assign(m, JSON.parse(localStorage.getItem(KEY))); } catch { /* kein Speicher */ }
 // Fortschritt der Reise (js/reise.js): ruhm = Guthaben, baum = gelernte Fähigkeiten, lehr = gelernte Klassen, finster = höchste freie Stufe, stufe = zuletzt gewählte, gezahlt = Runs, deren Ruhm schon gutgeschrieben ist, tage = Karten des Tages
-const Z = G.REISE, anfang = () => ({ ruhm: 0, baum: [], lehr: [...Z.START], finster: 0, stufe: 0, gezahlt: [], tage: {} });
+const Z = G.REISE, anfang = () => ({ ruhm: 0, baum: [], lehr: [...Z.START], finster: 0, stufe: 0, gezahlt: [], tage: {}, preis: {} });
 if (Z && !m.reise) { m.reise = anfang(); const n = Object.keys(m.taten).length; m.reise.ruhm = n * Z.RUHM.tat; if (n || m.runs.length) m.reise.lehr = [...G.CLASS_KEYS]; } // wer schon gespielt hat, behält seine Fusionen und bekommt Ruhm für alte Taten
+const ALT = [0, 3, 4, 5, 6, 8]; // Preise des ersten, kleinen Baums: Was damals gelernt wurde, bleibt und bringt beim Zurückgeben nur das zurück
+if (Z && !m.reise.preis) m.reise.preis = Object.fromEntries(m.reise.baum.map(k => [k, ALT[+k[1]] || 0]));
 const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch { /* gesperrt */ } };
 const schwur = id => ({ art: 'schwur', id }), erbe = id => ({ art: 'erbe', id });
 // e: { won, wave, g: Spielstand, lauf }
@@ -48,12 +50,12 @@ G.CHRONIK = {
   // Ahnenbaum und Lehrbriefe. lerne/lehre kaufen mit Ruhm und liefern true, wenn es geklappt hat
   baum: Z && {
     get stand() { return m.reise; }, hat: k => m.reise.baum.includes(k), offen: k => !G.BAUM[k].ab || G.BAUM[k].ab.some(a => m.reise.baum.includes(a)),
-    lerne(k) { const q = m.reise, b = G.BAUM[k]; if (!b || q.baum.includes(k) || !this.offen(k) || q.ruhm < b.kost) return false; q.ruhm -= b.kost; q.baum.push(k); sichern(); return true; },
+    lerne(k) { const q = m.reise, b = G.BAUM[k]; if (!b || q.baum.includes(k) || !this.offen(k) || q.ruhm < b.kost) return false; q.ruhm -= b.kost; q.baum.push(k); q.preis[k] = b.kost; sichern(); return true; },
     lehre(k) { const q = m.reise; if (!G.CLASSES[k] || q.lehr.includes(k) || q.ruhm < Z.LEHR) return false; q.ruhm -= Z.LEHR; q.lehr.push(k); sichern(); return true; },
     // Lehrbriefe im laufenden Run: Der dort schon verdiente Ruhm zählt mit. Das Guthaben darf bis zum Ende des Runs ins Minus, dann wird er gutgeschrieben
     reicht: (ks, verdient = 0) => m.reise.ruhm + verdient - Z.LEHR * ks.filter(k => !m.reise.lehr.includes(k)).length,
     lehreJetzt(ks) { const q = m.reise; for (const k of ks) if (G.CLASSES[k] && !q.lehr.includes(k)) { q.ruhm -= Z.LEHR; q.lehr.push(k); } sichern(); },
-    verteile() { const q = m.reise; q.ruhm += q.baum.reduce((s, k) => s + (G.BAUM[k] ? G.BAUM[k].kost : 0), 0); q.baum = []; sichern(); },
+    verteile() { const q = m.reise; q.ruhm += q.baum.reduce((s, k) => s + (q.preis[k] || 0), 0); q.baum = []; q.preis = {}; sichern(); },
     vonVorn() { const q = m.reise; m.reise = { ...anfang(), gezahlt: q.gezahlt, tage: q.tage }; sichern(); },
     set stufe(n) { m.reise.stufe = Math.max(0, Math.min(m.reise.finster, n)); sichern(); }, get stufe() { return Math.min(m.reise.stufe, m.reise.finster); },
     // Ein aufgegebener Run (Spielstand als Text) bringt seinen Ruhm trotzdem

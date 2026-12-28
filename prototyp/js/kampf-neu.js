@@ -5,29 +5,30 @@
 {
 const Math = G.MATH, SEK = 60; // Schritte je Sekunde
 G.KAMPF_NEU = X => {
-  const { S, C, fx, hit, dist, clamp, P, out, rng } = X; let tote = [], letzte = {};
+  const { S, C, fx, hit, dist, clamp, P, out, rng } = X; let tote = [], letzte = {}, doppelt = {}; // doppelt: Zweites Horn, je Spieler und Befehl einmal
+  const rang = (p, k) => S.regeln ? S.regeln.rang(p, k) : 0, frist = (p, k) => G.BEFEHLE[k].CD * (1 - .1 * rang(p, 'm3')), horn = (p, k) => rang(p, 'm8') && !doppelt[p + k];
   S.auftraege = []; S.zonen = []; S.schritt = 0; let N = null, M = null; // N: Regeln der neuen Heere (heere-neu.js), M: elfte Nacht (namenlos.js)
   const leeren = () => { S.zonen = []; tote = []; if (N) N.leeren(); if (M) M.leeren(); };
-  const start = () => { leeren(); S.auftraege = []; S.schritt = 0; letzte = {}; };
+  const start = () => { leeren(); S.auftraege = []; S.schritt = 0; letzte = {}; doppelt = {}; };
 
   // ---------- Befehle ----------
   // Sekunden, bis Spieler p den Befehl wieder geben kann
-  S.abkling = (p, k) => { const t = letzte[p + k]; return t === undefined ? 0 : Math.max(0, G.BEFEHLE[k].CD - (S.schritt - t) / SEK); };
+  S.abkling = (p, k) => { const t = letzte[p + k]; return t === undefined || horn(p, k) ? 0 : Math.max(0, frist(p, k) - (S.schritt - t) / SEK); };
   S.wirken = (p, k, x, z, at = S.schritt) => {
     if (S.phase !== 'fight') return { err: 'Das geht nur während der Welle.' };
     if (!Object.hasOwn(G.BEFEHLE, k) || !S.players[p] || !Number.isFinite(x) || !Number.isFinite(z) || x < 0 || z < 0 || x > C.W || z > C.H) return { err: 'Dort reicht der Befehl nicht hin.' };
     if (!Number.isInteger(at) || at < S.schritt) return { err: 'Der Befehl kam zu spät.', spaet: 1 };
-    const t = letzte[p + k]; if (t !== undefined && at - t < G.BEFEHLE[k].CD * SEK) return { err: `${G.BEFEHLE[k].name} ist noch nicht wieder bereit.` };
+    const t = letzte[p + k]; if (t !== undefined && at - t < frist(p, k) * SEK) { if (!horn(p, k)) return { err: `${G.BEFEHLE[k].name} ist noch nicht wieder bereit.` }; doppelt[p + k] = 1; }
     letzte[p + k] = at; S.auftraege.push({ p, k, x, z, at }); return { ok: 1 };
   };
   const beginnen = ({ p, k, x, z }) => {
-    const B = G.BEFEHLE[k]; S.zonen.push({ k, p, x, z, r: B.R, t: 0, n: 0, ende: B.VOR + B.DAUER });
-    fx('befehl', { p, k, x, z }); fx(k === 'pfeile' ? 'pfeilhagel' : 'schildwall', { x, z, r: B.R, dur: B.VOR + B.DAUER });
+    const B = G.BEFEHLE[k], dauer = B.DAUER + (k === 'schild' && rang(p, 'm5') ? 3 : 0); S.zonen.push({ k, p, x, z, r: B.R, t: 0, n: 0, ende: B.VOR + dauer });
+    fx('befehl', { p, k, x, z }); fx(k === 'pfeile' ? 'pfeilhagel' : 'schildwall', { x, z, r: B.R, dur: B.VOR + dauer });
   };
   const zone = (q, dt) => {
     const B = G.BEFEHLE[q.k]; q.t += dt;
     if (q.k === 'pfeile') while (q.n < B.SALVEN && q.t >= B.VOR + q.n * B.DAUER / B.SALVEN) {
-      q.n++; fx('pfeilsalve', { x: q.x, z: q.z, r: q.r }); const d = B.DMG * G.waveScale(S.wave, S.ziel); for (const e of S.enemies) if (e.alive && dist(e, q) <= q.r) hit(e, d, null, { shot: 1 });
+      q.n++; fx('pfeilsalve', { x: q.x, z: q.z, r: q.r }); const d = B.DMG * G.waveScale(S.wave, S.ziel) * (rang(q.p, 'm4') ? 1.4 : 1); for (const e of S.enemies) if (e.alive && dist(e, q) <= q.r) hit(e, d, null, { shot: 1 });
     }
     if (q.t < q.ende) return true; if (q.k === 'schild') fx('schildwallEnde', { x: q.x, z: q.z, r: q.r }); return false;
   };

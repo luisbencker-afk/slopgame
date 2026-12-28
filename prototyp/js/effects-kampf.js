@@ -72,6 +72,7 @@ G.FX_KAMPF = X => {
     R.ground(e.x, e.z, 0, 3.2, C(0x070605), .5 * f, 0, 32); for (let i = 0; i < 3; i++) { const q = X.calm ? (i + 1) / 3 : (k * 2.2 + i / 3) % 1, r = .9 + q * 3.4; R.ground(e.x, e.z, r - .5, r, c, 0, .5 * (1 - q) * f, 44, 0, TAU, .07); }
     RUFT[e.key](e, k, c, y, dt);
   };
+  const ZEICHEN = { panzer: 0xa9b4c0, teilt: 0xc79a4c, heilt: 0x6fbf5a, treibt: 0xe2642a, dornen: 0xb04a6a, brut: 0x9aa84a, schirm: 0xe8c860, rache: 0xd0301f, platzt: 0x8fae3a, frost: 0x86c8f0 };
   const wall = e => { const s = e.boss ? 1 : .78, n = e.boss ? 9 : 5, r = e.boss ? 1.75 : 1.02, k = Math.min(1, (G.BOSS.hauptmann.DAUER - e.wall) * 5, e.wall * 4), c = C(FARBE.hauptmann), a = PI / 2 - (e.face || 0); // face: Winkel um y, 0 zeigt nach +z
     R.ground(e.x, e.z, r * .5, r * 1.15, c, 0, .45 * k, 26); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * (e.boss ? .27 : .4); schild(e.x + cos(w) * r, e.z + sin(w) * r, w, k, s, C(i % 2 ? P.ironDark : 0x33302e), C(P.rust), 0); } };
   return {
@@ -80,6 +81,7 @@ G.FX_KAMPF = X => {
       for (const q of S.zonen || []) if (!bilder.some(b => b.q === q)) bilder.push({ q, weg: 0 });
       for (const b of bilder) { if (!(S.zonen || []).includes(b.q)) b.weg += dt; if (b.weg < WEG) ZEICHNE[b.q.k](b, b.q, b.weg, dt); } if (bilder.some(b => b.weg >= WEG)) bilder = bilder.filter(b => b.weg < WEG);
       if (S.bosse) for (const e of S.enemies) { if (!e.alive) continue; if (e.ruf > 0 && G.BOSS[e.key]) anfuehrer(e, dt); if (e.wall > 0) wall(e); }
+      for (const e of S.enemies) if (e.anf && e.alive) for (const [i, z] of e.zeichen.entries()) { const c = C(ZEICHEN[z]), r = 1.75 + i * .42, p = X.calm ? 0 : S.time * (i ? -.5 : .4); R.ground(e.x, e.z, r - .5, r, c, 0, .5, 44, 0, TAU, .07); for (let q = 0; q < 6; q++) R.ground(e.x, e.z, r - .16, r + .1, c, .9, .9, 8, p + q * TAU / 6, .42, .09); }
       if (H) H.draw(S);
     },
   };

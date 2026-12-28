@@ -7,7 +7,7 @@
 const Z = G.REISE = {
   ZEILEN: 11, SPALTEN: 5, AKTE: [0, 3, 7], // erste Zeile jedes Akts
   STATION: .7,                              // Anteil des Solds an Stationen ohne Kampf
-  ELITE: { HP: 1.2, DMG: 1.1, GOLD: 4 }, NACHT: { GOLD: 2, SPD: 1.08 },
+  ELITE: { HP: 1.2, DMG: 1.1, GOLD: 6 }, NACHT: { GOLD: 2, SPD: 1.08 },
   RAST: 18, RAST_GUT: 26, RAST_BEST: 32, NACHSCHUB: 2,     // je Rast so viele Haufen mehr beim Boss
   RUHM: { kampf: 1, blut: 2, elite: 3, boss: 8, kopf: 2, tat: 5 }, FINSTER_RUHM: .15,
   // Preise beim Händler. MIT: Aufschlag je weiterem Spieler, weil die Ware für alle wirkt. STEIN: Burgleben
@@ -96,6 +96,14 @@ G.REISE_REGELN = X => {
   const an = () => !!S.reise && !S.endless && !S.nacht, karte = () => G.reiseKarte(S.trail), knoten = () => an() ? karte().liste[S.reise.pos] : null, kampf = k => !!k && (k.art === 'kampf' || k.art === 'elite' || k.art === 'boss');
   const hat = id => S.players.some(p => p.baum && p.baum.includes(id)), von = (i, id) => { const b = S.players[i] && S.players[i].baum; return !!b && b.includes(id); }, selbst = id => von(S.cur, id);
   // Rang einer Fähigkeit, 0 = nicht gelernt: bei Spieler i, oder der höchste in der Gruppe
+  // Welches Ereignis an einem Knoten wartet: passend zu Ort und Schwur und in einem Run nie zweimal, solange der Vorrat reicht
+  const ereignis = k => {
+    const r = G.mulberry(S.trail * 37 + 613), l = G.EREIGNISSE.map((_, i) => i), o = []; while (l.length) o.push(l.splice((r() * l.length) | 0, 1)[0]);
+    const eide = S.players.map(p => p.schwur), passt = (i, z) => { const e = G.EREIGNISSE[i]; return (!e.ort || e.ort === S.reise.akte[G.aktVon(z)].ort) && (!e.schwur || eide.includes(e.schwur)); };
+    o.sort((a, b) => (G.EREIGNISSE[b].schwur ? 1 : 0) - (G.EREIGNISSE[a].schwur ? 1 : 0)); // Ereignisse eures Schwurs kommen sicher vor
+    const fragen = Object.values(karte().liste).filter(q => q.art === 'frage').sort((a, b) => a.z - b.z || a.s - b.s); let w = 0; for (const q of fragen) { let i = o.findIndex(x => passt(x, q.z)); w = i < 0 ? q.e : o.splice(i, 1)[0]; if (q.id === k.id) break; } return w;
+  };
+  const chefVon = k => G.anfuehrer(S.trail, k, G.aktVon(k.z) > 1 || S.reise.finster > 5 ? 2 : 1);
   const rang = (i, id) => von(i, id + '_3') ? 3 : von(i, id + '_2') ? 2 : von(i, id) ? 1 : 0, bester = id => S.players.reduce((m, _, i) => M.max(m, rang(i, id)), 0);
   const grenze = z => M.max(3, C.cap(M.min(C.WAVES, z + 1)) - 2);
   function neu(tag) { // der erste Akt spielt dort, wo man ist; danach zwei andere Orte, jeder mit einem seiner Heere
@@ -117,6 +125,7 @@ G.REISE_REGELN = X => {
     const k = knoten(); each(() => { S.earned = M.floor(S.einkommen(null).reduce((a, x) => a + x[1], 0) * (hat('i7') ? 1 : Z.STATION)); S.gold += S.earned; }); S.lastReport = [];
     each(ersteWahl); S.reise.lager = null; S.reise.markt = 0; S.reise.stand = S.reise.frisch = null; S.wave = M.min(C.WAVES, k.z + 2); each(() => S.rollShop(true)); zurKarte();
   }
+  const leute = i => [...S.units.filter(u => u.owner === i), ...S.players[i].bench].filter(Boolean);
   const bereit = () => { S.phase = 'prep'; S.offers = []; each(() => { S.eis = false; }); S.units.forEach(reset); };
   function betrete(id) {
     const R = S.reise, K = karte(), k = K.liste[id], war = G.aktVon(K.liste[R.pos].z); if (!K.kant.some(e => e[0] === R.pos && e[1] === id)) R.schleich = 0;
@@ -127,7 +136,7 @@ G.REISE_REGELN = X => {
     if (k.art === 'schrein') { S.offerKind = 'geister'; S.offers = rollGold(hat('i2') ? 4 : 3); if (hat('i8') && !R.zwie && S.offers.length > 1) R.zwie = 1; if (!S.offers.length) { S.offerKind = 'beute'; S.offers = fuell([], 3); } }
     else if (k.art === 'truhe') { S.offerKind = 'truhe'; S.offers = fuell(fundListe(3), 3); if (hat('i3')) each(() => { S.gold += bester('i3') > 1 ? 10 : 6; }); }
     else if (k.art === 'lager') { S.offerKind = 'lager'; S.offers = Object.keys(G.LAGER); }
-    else { S.offerKind = 'ereignis'; S.offers = G.EREIGNISSE[k.e].o.map((_, i) => `e_${k.e}_${i}`); }
+    else { S.offerKind = 'ereignis'; const n = ereignis(k), kann = o => S.players.every((p, i) => (!(o.gold < 0) || p.gold >= -o.gold) && (!o.opfer || leute(i).length > 1)); S.offers = G.EREIGNISSE[n].o.map((o, i) => [o, `e_${n}_${i}`]).filter(([o]) => kann(o)).map(x => x[1]); } // was sich jemand nicht leisten kann, steht nicht zur Wahl
   }
   // ---------- Händler ----------
   // Was außer Trupps ausliegt: zwei Segen, ein Fundstück, ein Mann fürs Gefolge und unter der Theke ein Geschenk mit Fluch. Es gehört allen Spielern gemeinsam
@@ -155,7 +164,11 @@ G.REISE_REGELN = X => {
     if (id === 'r_rast') { burg(rast()); R.rast++; } else if (id === 'r_drill') S.addBlessing('s_drill');
     else if (k === 'g') R.gefangen.push(a);
     else if (k === 'e') {
-      const o = G.EREIGNISSE[a].o[b]; if (o.burg) burg(o.burg); if (o.ruhm) R.ruhm += o.ruhm; if (o.fluch) S.addBlessing(o.fluch); if (o.fund) S.addBlessing(fundListe(1)[0] || silber());
+      const e = G.EREIGNISSE[a].o[b]; let o = e; S.folge = ''; if (e.glueck) { const t = e.glueck[rng() < e.glueck[0] ? 1 : 2]; S.folge = t.text; o = { ...e, ...t, gold: (e.gold || 0) + (t.gold || 0) }; }
+      if (o.mauer) { R.mauer = (R.mauer || 0) + o.mauer; X.wall(); burg(o.mauer); } if (o.hinter) R.hinter = (R.hinter || 0) + 1; if (o.segen) S.addBlessing(rollGold(1)[0] || silber()); if (o.silber) S.addBlessing(silber()); for (let i = 0; i < (o.drill || 0); i++) S.addBlessing('s_drill');
+      if (o.gefangen) R.gefangen.push(pick(Object.keys(G.HEERE[S.heer].waves[M.min(8, knoten().z)]).filter(x => !G.ENEMIES[x].boss && !G.ENEMIES[x].fly && !G.ENEMIES[x].big)));
+      if (o.wuerfe) each(() => { S.freeRolls += o.wuerfe; }); if (o.opfer) each(i => { const u = leute(i).sort((a, b) => S.value(a) - S.value(b) || (a.c < 0 ? -1 : 0) - (b.c < 0 ? -1 : 0))[0], j = S.bench.indexOf(u); if (j >= 0) S.bench[j] = null; else S.units = S.units.filter(w => w !== u); });
+      if (o.burg) burg(o.burg); if (o.ruhm) R.ruhm += o.ruhm; if (o.fluch) S.addBlessing(o.fluch); if (o.fund) S.addBlessing(fundListe(1)[0] || silber());
       each(() => { if (o.trupp) { const i = S.bench.indexOf(null); if (i < 0 || S.gold + o.gold < 0) return; S.bench[i] = S.makeUnit(pick(X.classPool()), 2); } if (o.gold) S.gold = M.max(0, S.gold + o.gold); }); const g = bester('i1'); if (g > 1) each(() => { S.gold += g > 2 ? 4 : 2; });
     } else S.addBlessing(id);
   }
@@ -169,20 +182,20 @@ G.REISE_REGELN = X => {
   }
   // Gewonnener Kampf: Ruhm und Kopfgeld. S.kopf = true oder false, wenn eines ausgesetzt war
   function sieg() {
-    const k = knoten(), R = S.reise, r = Z.RUHM; R.ruhm += k.art === 'boss' ? r.boss : k.art === 'elite' ? r.elite + (hat('i4') ? 2 : 0) : k.w === 'w_blut' ? r.blut : r.kampf; S.kopf = null;
+    const k = knoten(), R = S.reise, r = Z.RUHM; R.hinter = 0; R.ruhm += k.art === 'boss' ? r.boss : k.art === 'elite' ? r.elite + (hat('i4') ? 2 : 0) : k.w === 'w_blut' ? r.blut : r.kampf; S.kopf = null;
     if (k.kg) { S.kopf = k.kg === 'heil' ? !S.leaked : k.kg === 'nah' ? !S.units.some(u => G.def(u.key).kind === 'ranged') : S.players.every((_, i) => S.units.filter(u => u.owner === i).length <= grenze(k.z)); if (S.kopf) { R.ruhm += r.kopf; const g = bester('i6') * 3; if (g) each(() => { S.gold += g; S.players[S.cur].sold += g; }); } }
     if (hat('b6')) burg(bester('b6'));
   }
   const mehr = (l, n) => { const o = { ...l }, k = Object.keys(o).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].big).sort((a, b) => o[b] - o[a])[0]; o[k] += n; return o; };
   return {
-    von, rang, ersteWahl, angebote, handeln, rabatt, an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
+    ereignis, zeichen: k => chefVon(k).zeichen, anfuehrer: k => chefVon(k).name, von, rang, ersteWahl, angebote, handeln, rabatt, an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
     haelt: () => { const R = S.reise; if (!an() || !R.retter) return false; R.retter = 0; S.castle = 20; S.gateT = 4; return true; },
-    komposition(l) { const k = knoten(), f = S.reise.finster, schar = X.fluch('f_schar'); if (schar > 0) l = mehr(l, 2 * schar); if (k.art === 'kampf' && f > 8) l = mehr(l, 2); if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
+    komposition(l) { const k = knoten(), f = S.reise.finster, schar = X.fluch('f_schar'); if (schar > 0) l = mehr(l, 2 * schar); if (S.reise.hinter > 0) l = mehr(l, 2 * S.reise.hinter); if (k.art === 'kampf' && f > 8) l = mehr(l, 2); if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
     gegner(e) { const k = knoten(), f = S.reise.finster; let hp = (f > 0 ? 1.15 : 1) * (f > 5 ? 1.25 : 1) * (f > 9 ? 1.4 : 1), dmg = (f > 3 ? 1.15 : 1) * (f > 9 ? 1.3 : 1); if (f > 6) e.spd *= 1.06; if (k.art === 'elite') { hp *= Z.ELITE.HP; dmg *= Z.ELITE.DMG; } e.maxHp = e.hp *= hp; e.dmg *= dmg; if (G.isNight(k.std + 1)) e.spd *= Z.NACHT.SPD; },
     gold: () => { const k = knoten(); return !k ? [] : [['Beute des Anführers', k.art === 'elite' ? Z.ELITE.GOLD : 0], ['Beute im Dunkeln', kampf(k) && G.isNight(k.std + 1) ? Z.NACHT.GOLD : 0], ['Zinsen', M.min(rang(S.cur, 'k6'), M.floor(S.gold / 8))]]; },
     start() { S.units.forEach(u => { const r = u.s.kind === 'ranged' ? rang(u.owner, 'm6') : 0; if (r) { u.haste = 8; u.hasteF = 1 + .1 * r; u.hasteVon = null; } }); if (has('u_trommel')) S.units.forEach(u => { u.haste = 10; u.hasteF = 1.25; u.hasteVon = null; }); if (!an()) return; // Gefangene stehen vor dem Tor und kämpfen bis zum Ende der Welle
       S.reise.gefangen.forEach((key, i) => { const d = G.ENEMIES[key], g = homeOf(i % N), p = out(g, 4.5), sc = G.waveScale(S.wave), [a, b] = G.outward(p.x, p.z), q = (i % 3 - 1) * 1.6; summon('shadow', p.x - b * q, p.z + a * q, d.hp * sc * 1.5, d.dmg * G.waveDmg(S.wave) * 1.5, null, { ttl: 999, scale: 1.15, von: key }); }); },
-    mauer: () => S.reise ? [0, 10, 15, 20][bester('b1')] + (hat('b3') ? 10 : 0) - (S.reise.finster > 7 ? 25 : 0) : 0,
+    mauer: () => S.reise ? [0, 10, 15, 20][bester('b1')] + (hat('b3') ? 10 : 0) - (S.reise.finster > 7 ? 25 : 0) + (S.reise.mauer || 0) : 0,
     // Freischaltungen eines Spielers, einmal vor der ersten Welle: Fähigkeiten, gelernte Klassen, Stufe der Finsternis
     baum(ids, lehr, finster) {
       const p = S.players[S.cur], R = S.reise; if (!R || R.tag || S.phase !== 'prep' || S.wave !== 1 || R.weg.length > 1 || p.baum) return { err: 'Der Ahnenbaum wirkt nur vor dem ersten Kampf.' };

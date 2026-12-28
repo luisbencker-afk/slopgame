@@ -35,6 +35,26 @@ Alle Vorlagen sind gemeinfreie Gemälde, entnommen den Titelbildern von [Standar
 | walburga | The Penitent Magdalen, ca. 1640 by Georges de La Tour | m-r-james_short-fiction |
 | namenlos | Saint Francis in Meditation, between 1635 and 1639 by Francisco de Zurbarán | fyodor-dostoevsky_the-brothers-karamazov_constance-garnett |
 | ahne | Herbert Beerbohm Tree as King John, in 1900 by Charles August Buchel | william-shakespeare_king-john |
+| x_hexen | El Conjuro o Las Brujas, between 1797 and 1798 by Francisco Goya | arthur-machen_the-three-impostors |
+| x_schloss | View of Bentheim Castle, circa 1650 by Jacob van Ruisdael | ann-radcliffe_the-mysteries-of-udolpho |
+| x_tisch | My Gems, in 1888 by William Harnett | charles-dickens_the-old-curiosity-shop |
+| x_sturm | De Windstoot, circa 1680 by Willem van de Velde the Younger | edgar-allan-poe_the-narrative-of-arthur-gordon-pym-of-nantucket |
+| x_alter | Man Smoking a Pipe, in 1859 by James McNeill Whistler | george-eliot_silas-marner |
+| x_hoehle | A Grotto in the Campagna, in 1776 by John Robert Cozens | h-rider-haggard_she |
+| x_banner | Standard-Bearer on the Battlefield, in 1889 by Józef Brandt | henryk-sienkiewicz_with-fire-and-sword_jeremiah-curtin |
+| x_irr | The Flying Dutchman, in 1887 by Albert Pinkham Ryder | herman-melville_moby-dick |
+| x_bach | An Old Clearing, in 1881 by Alexander Helwig Wyant | jack-london_before-adam |
+| x_hund | Winternight, between 1849 and 1915 by Alfred Kowalski | jack-london_the-call-of-the-wild |
+| x_waffen | In the Gun Factory at Woolwich Arsenal, in 1918 by George Clausen | jack-london_the-iron-heel |
+| x_wald | At the Edge of the Forest, circa 1820 by August Heinrich | lord-dunsany_the-king-of-elflands-daughter |
+| x_muli | Don Quixote and the Dead Mule, circa 1864 by Honoré Daumier | miguel-de-cervantes-saavedra_don-quixote_john-ormsby |
+| x_schwert | And When They Came to the Sword That the Hand Held, King Arthur Took It Up, in 1919 by N. C. Wyeth | thomas-malory_le-morte-darthur |
+| x_ritter | The Abduction of Rebecca, in 1846 by Eugène Delacroix | walter-scott_ivanhoe |
+| x_lady | An Angel, in 1889 by Fernand Khnopff | william-hope-hodgson_the-night-land |
+| x_reiter | March of the Goths, in 1881 by Arnold Böcklin | william-morris_the-house-of-the-wolfings |
+| x_krone | Richard II Resigning the Crown to Bolingbroke, in 1876 by John Gilbert | william-shakespeare_richard-ii |
+| x_lear | King Lear, in 1788 by Benjamin West | william-shakespeare_king-lear |
+| x_flut | Shipwreck Off a Rocky Coast, c. 1810 by Thomas Buttersworth | charles-robert-maturin_melmoth-the-wanderer |
 | w_ruhe | A Wintry Moon, in 1886 by John Atkinson Grimshaw | henry-james_the-turn-of-the-screw |
 | w_blut | Italian Landscape of Ruins in the Moonlight, in 1850 by Joseph Magnus Stäck | bram-stoker_dracula |
 | w_nebel | Riesengebirgslandschaft mit aufsteigendem Nebel, in 1820 by Caspar David Friedrich | arthur-conan-doyle_the-hound-of-the-baskervilles |

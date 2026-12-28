@@ -22,8 +22,29 @@ K=dict(
  walburga=('m-r-james_short-fiction',0.05,0.95,0.015,1.2), namenlos=('fyodor-dostoevsky_the-brothers-karamazov_constance-garnett',0.07,0.92,0.06,1.2),
  ahne=('william-shakespeare_king-john',.08,.95,.12,1.15),
  w_ruhe=('henry-james_the-turn-of-the-screw',.0,.80,.02,.88), w_blut=('bram-stoker_dracula',.10,.92,.04,.85),
+ # Fundstücke und Ereignisse (js/funde.js)
+ x_hexen=('arthur-machen_the-three-impostors',0.12,0.98,0.18,1.3),
+ x_schloss=('ann-radcliffe_the-mysteries-of-udolpho',0.22,0.7,0.0,0.85),
+ x_tisch=('charles-dickens_the-old-curiosity-shop',0.05,0.98,0.12,1.15),
+ x_sturm=('edgar-allan-poe_the-narrative-of-arthur-gordon-pym-of-nantucket',0.3,1.0,0.1,1.1),
+ x_alter=('george-eliot_silas-marner',0.08,0.92,0.0,1.05),
+ x_hoehle=('h-rider-haggard_she',0.12,0.62,0.0,1.0),
+ x_banner=('henryk-sienkiewicz_with-fire-and-sword_jeremiah-curtin',0.12,0.95,0.05,0.8),
+ x_irr=('herman-melville_moby-dick',0.25,0.8,0.0,1.0),
+ x_bach=('jack-london_before-adam',0.08,0.95,0.02,1.15),
+ x_hund=('jack-london_the-call-of-the-wild',0.42,0.92,0.0,0.8),
+ x_waffen=('jack-london_the-iron-heel',0.18,0.6,0.0,1.25),
+ x_wald=('lord-dunsany_the-king-of-elflands-daughter',.30,.80,.04,.62),
+ x_muli=('miguel-de-cervantes-saavedra_don-quixote_john-ormsby',0.05,0.5,0.05,1.2),
+ x_schwert=('thomas-malory_le-morte-darthur',0.05,0.75,0.1,0.75),
+ x_ritter=('walter-scott_ivanhoe',0.08,0.92,0.08,1.25),
+ x_lady=('william-hope-hodgson_the-night-land',0.08,0.98,0.02,1.7),
+ x_reiter=('william-morris_the-house-of-the-wolfings',0.05,0.55,0.0,1.1),
+ x_krone=('william-shakespeare_richard-ii',0.1,0.98,0.1,1.05),
+ x_lear=('william-shakespeare_king-lear',0.25,0.75,0.0,1.2),
+ x_flut=('charles-robert-maturin_melmoth-the-wanderer',0.25,0.75,0.0,0.95),
  w_nebel=('arthur-conan-doyle_the-hound-of-the-baskervilles',.52,.98,.05,.72), w_flut=('jack-london_the-sea-wolf',.22,.80,.50,.62))
-TON=dict(b=((.55,.34,.14),.20),s=((.34,.42,.54),.30),f=((.62,.11,.06),.30),g=((.14,.50,.47),.33)) # Farbton, Anteil
+TON=dict(b=((.55,.34,.14),.20),s=((.34,.42,.54),.30),f=((.62,.11,.06),.30),g=((.14,.50,.47),.33),x=((.44,.36,.26),.14)) # Farbton, Anteil
 WEG=dict(w_ruhe=((.30,.42,.62),.22),w_blut=((.62,.17,.10),.8),w_nebel=((.45,.50,.54),.72),w_flut=((.24,.38,.46),.74))
 def hole(q,n,pfad,datei):
     p=os.path.join(q,n+datei)
@@ -34,7 +55,7 @@ def bild(k,q,ziel):
     im=im.crop((int(l*im.width),int(o*im.height),int(r*im.width),int(o*im.height+hoch))); hp=round(im.height*f); im=im.resize((W,hp),Image.LANCZOS)
     if f<1.2: im=im.filter(ImageFilter.UnsharpMask(1.2,45,2))
     a=(np.asarray(im,np.float32)/255)*1.; a=np.clip(a*hell,0,1.35); a=a/(1+.18*a**2); lum=(a@np.array([.30,.59,.11],np.float32))[...,None]
-    c,t=WEG.get(k) or TON[k[0] if k[:2] in('b_','s_','f_') else 'g']; t=.06 if k=='mechthild' else t; c=np.array(c,np.float32); c/=c@np.array([.30,.59,.11]); a=a*(1-t)+t*np.clip(lum*c,0,1)
+    c,t=WEG.get(k) or TON[k[0] if k[:2] in('b_','s_','f_','x_') else 'g']; t=.06 if k=='mechthild' else t; c=np.array(c,np.float32); c/=c@np.array([.30,.59,.11]); a=a*(1-t)+t*np.clip(lum*c,0,1)
     a=np.clip(a,0,1); a=a*.45+.55*(a*a*(3-2*a)) # Kontrast
     y,x=np.mgrid[0:hp,0:W].astype(np.float32); ende=min(hp-6,920); s=np.clip((ende-y)/(ende-520),0,1); s=s*s*(3-2*s); v=1-.55*np.clip(np.hypot((x-W/2)/(W*.62),(y-380)/640)-.55,0,1)**1.3
     g=np.zeros((H,W,3),np.float32); g[:]=np.array([.022,.018,.016]) if k[0]!='f' else np.array([.03,.012,.010]); g[:hp]=a*(s*v)[...,None]+g[:hp]*(1-s)[...,None]

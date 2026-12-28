@@ -1,7 +1,7 @@
 // Alte Spielstände: Dieselbe Kartennummer ergibt nach einer Änderung am Gelände eine andere Landschaft. S.load rückt Trupps von Wasser, Fels und Steilhang auf den nächsten freien Platz ihrer Seite,
 // ersatzweise auf die Reserve. Gute Stände bleiben, wie sie sind, und alle Rechner kommen auf dasselbe Ergebnis
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
-const scripts = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim', 'netz-regeln'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
+const scripts = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'sim', 'netz-regeln'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const welt = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop}, MAPSEED: ${karte} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
 const abstand = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2, frei = (S, i, c, r) => S.units.every((w, j) => j === i || Math.abs(w.c - c) > 1 || Math.abs(w.r - r) > 1);

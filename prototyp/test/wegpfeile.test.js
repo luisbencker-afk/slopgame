@@ -1,6 +1,6 @@
 // Angezeigte Wege (S.pfade, js/wegpfeile.js): führen bis ans Tor, echte Gegner folgen ihnen, und das Anzeigen ändert am Spiel nichts
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
-const scripts = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
+const scripts = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'sim'].map(f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' }));
 const welt = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = ${karte ? `{ KOOP: ${koop}, MAPSEED: ${karte} }` : '{}'}`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } }, werte = [];
 for (const [koop, karte] of [[1, 0], [1, 4711], [1, 101], [1, 202], [2, 1587846], [3, 77], [6, 5]]) {

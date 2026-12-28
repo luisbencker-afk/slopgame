@@ -441,6 +441,14 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist, `S.fehlt(a, b)` nennt die fehlenden Klassen zweier fertiger Trupps. Die Aktion `brief` lernt sie mitten im Run; bezahlt wird in der Oberfläche über `G.CHRONIK.baum.lehreJetzt`.
 - **Zahlen:** `G.REISE`, `G.BAUM`, `G.FUNDE`, `G.EREIGNISSE`, `G.FINSTER`. **Test:** `test/reise.test.js`, mit `-v` auch Siegquoten.
 
+### Abwechslung: Fundstücke, Ereignisse, Anführer (js/funde.js, Bilder `assets/karten/x_*`)
+
+- **Laden:** nach `reise.js`, vor `sim.js`; jede Liste mit Regeldateien (Server, Tests) braucht `funde`.
+- **Fundstücke:** `G.FUNDE[u_…]`, liegen in `S.blessings`. Wirkungen stehen in `G.FUNDE_NEU(X)`, `sim.js` ruft sie bei Schaden, Treffer, Tod, Start und jedem Schritt auf.
+- **Ereignisse:** `G.EREIGNISSE`, neue **nur hinten anhängen** (gespeicherte Angebote heißen `e_<nr>_<wahl>`). `ort` und `schwur` schränken ein. `S.regeln.ereignis(k)` bestimmt das Ereignis eines Knotens aus dem Würfel des Runs, ohne Wiederholung. `glueck: [Chance, gut, schlecht]` würfelt mit `rng`, der Ausgang steht in `S.folge`. Wahlen, die sich jemand nicht leisten kann, fehlen in `S.offers`.
+- **Anführer:** `G.ZEICHEN`; `S.regeln.zeichen(k)` und `S.regeln.anfuehrer(k)` liefern Eigenschaften und Namen, ab Akt 3 oder Finsternis 6 zwei. Im Kampf ist es der erste Koloss je Seite: `e.anf`, `e.zeichen`, `e.name`.
+- **Test:** `test/funde.test.js`.
+
 ## Händler auf der Wegekarte (js/reise.js, js/ui-haendler.js, style-haendler.css)
 - **Regeln:** `S.regeln.angebote()` nennt die Dienste und Waren mit Preis, `S.regeln.handeln(k)` kauft. Preise in `G.REISE.MARKT` (`MIT` = Aufschlag je weiterem Spieler). Trupps kommen wie sonst über `S.shop`, aber mit eigener, besserer Ware. Der normale Laden vor den Kämpfen ist davon getrennt (`G.MARKET`).
 - **Zustand** in `S.reise`: `stand` (Auslage), `stein` (Steinmetz benutzt), `bann` (gebannte Flüche je Kennung), `frisch` (Flüche dieses Besuchs, erst beim nächsten Händler bannbar). Fluchwirkungen immer über `fluch(id)` in `js/sim.js` abfragen, nie über `count`, sonst wirkt der Bann nicht. Der Gewinn eines gebannten Handels bleibt.

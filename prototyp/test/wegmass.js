@@ -1,7 +1,7 @@
 // Messlatte für die Wege der Gegner auf Zufallskarten. Gemeinsam für test/gelaendewege.test.js, werkzeug/karten-uebersicht.cjs und werkzeug/balance-karten.cjs
 // welt(koop, karte) → G in eigener Umgebung · miss(G) → { koop, karte, seiten: [Kennzahlen je Seite] } als reine Daten
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js');
-const FILES = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'sim'];
+const FILES = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'sim'];
 // WEG_DAZU=datei.js: Entwurf, der nach wegsuche.js geladen wird und G.WEGSUCHE oder G.BERGE ersetzen darf, ohne prototyp/js anzufassen
 const DAZU = process.env.WEG_DAZU, scripts = FILES.flatMap(f => [path.join(JS, f + '.js'), ...(f === 'wegsuche' && DAZU ? [path.resolve(DAZU)] : [])]).map(p => new vm.Script(fs.readFileSync(p, 'utf8'), { filename: path.basename(p) }));
 const welt = (koop, karte) => { const ctx = vm.createContext({ console }); vm.runInContext(`globalThis.G = { KOOP: ${koop}, MAPSEED: ${karte} }`, ctx); for (const s of scripts) s.runInContext(ctx); return ctx.G; };

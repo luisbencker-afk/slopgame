@@ -105,6 +105,7 @@ G.createGame = function (opts = {}) {
       if (R('h7') && u.lvl > 2) { hp *= 1.08; dmg *= 1.08; } if (R('h8') && G.parts(u.key).length > 1) { hp *= 1.1; dmg *= 1.1; } if (k && (k.art === 'elite' || k.art === 'boss')) dmg *= 1 + .05 * R('w2');
     }
     if (S.reise && REISE.hat('b8') && S.castle <= S.castleMax * .4) dmg *= 1.15;
+    { const s = { dmg }; FUND.stats(u, s); dmg = s.dmg; }
     if (S.ancestor && has('ahne') && line(u, S.ancestor.cls)) { dmg *= 1.4; hp *= 1.2; }
     hp *= 1 + .03 * count('b_leben') + .1 * count('s_leben', u); dmg *= 1 + .03 * count('b_schaden') + .08 * count('s_schaden', u); hp *= 1 + .18 * count('f_klauen'); dmg *= 1 + .16 * count('f_blut');
     if (d.kind === 'melee') armor += count('b_ruestung') + (has('u_helm') ? 2 : 0);
@@ -241,6 +242,7 @@ G.createGame = function (opts = {}) {
     if (e.mark > 0) amount *= 1.35;
     if (e.wall > 0) amount *= 1 - G.BOSS.hauptmann.SCHUTZ;
     if (e.lit > 0) amount *= 1 + e.litF;
+    amount = FUND.schaden(e, amount, src, o);
     if (e.sleep > 0 && !o.dot && !o.shared) { amount *= 2; e.sleep = 0; fx('crit', { x: e.x, z: e.z }); }
     if (e.honey && !o.shared) {
       const g = S.enemies.filter(x => x.alive && x !== e && x.honey === e.honey);
@@ -251,7 +253,7 @@ G.createGame = function (opts = {}) {
     { const w = src && (src.unit ? src : src.owner); if (w && w.unit) { if (src.unit && w.haste > 0 && w.hasteF > 1) helfer(w.hasteVon, w, real * (1 - 1 / w.hasteF)); if (e.lit > 0) helfer(e.litVon, w, real * (1 - 1 / (1 + e.litF))); if (e.mark > 0) helfer(e.markVon, w, real * (1 - 1 / 1.35)); } }
     e.hp -= amount; e.flash = 0.12;
     if (!o.dot && has('mechthild_a') && rng() < 0.3) burn(e, 7 + S.wave * 1.5, 3, src);
-    if (!o.dot && src) { const w = src.unit ? src : src.owner; if (w && w.unit) element(w, e); }
+    if (!o.dot && src) { const w = src.unit ? src : src.owner; if (w && w.unit) element(w, e); if (e.alive) FUND.traf(src, e, real); }
     if (e.alive && e.hp <= 0) die(e, src);
   }
   // Schwüre mit Elementen: wirken bei jedem direkten Treffer eines Trupps oder seiner Beschworenen
@@ -271,7 +273,7 @@ G.createGame = function (opts = {}) {
     if (e.letzter) return KAMPF.letzter(e);
     e.hp = 0;
     if (e.revive) { e.revive = 0; e.down = 2.2; e.alive = false; fx('puff', { x: e.x, z: e.z, color: 0x6d7a68 }); return; }
-    e.alive = false; e.gone = true; S.kills++; KAMPF.fiel(e);
+    e.alive = false; e.gone = true; S.kills++; KAMPF.fiel(e); FUND.tod(e);
     fx('death', { x: e.x, z: e.z, scale: e.scale });
     if (e.burn && has('mechthild_u')) { fx('ring', { x: e.x, z: e.z, r: 2.4, color: 0xe2642a }); const d = 30 + e.maxHp * 0.15; later(0.12, () => foes(e, 2.4).forEach(x => { hit(x, d, null, { dot: 1 }); burn(x, 10, 2); })); }
     if (e.burn && has('duo_gold') && rng() < 0.5) { const w = src && (src.unit ? src : src.owner); S.players[w && w.unit ? w.owner : e.side].gold++; fx('proc', { x: e.x, z: e.z, text: '+1 Gold' }); }
@@ -305,7 +307,7 @@ G.createGame = function (opts = {}) {
     if (S.allies.some(w => w.alive && w.kind === 'pavese' && P(u) > P(w) - 0.2 && dist(w, u) < 3.2)) amount *= 0.5;
     if (u.guard > 0) amount *= .5;
     u.fing += Math.max(0, roh - amount) + Math.min(amount, Math.max(0, u.hp)); u.hp -= amount; u.flash = 0.1;
-    if (a.hurt) a.hurt(u, amount, e); if (e) KAMPF.traf(u, amount, e);
+    if (a.hurt) a.hurt(u, amount, e); if (e) { KAMPF.traf(u, amount, e); FUND.verletzt(u, amount, e); }
     if (e && oath(u.owner, 'balduin')) { // Dornen, und nach je einem Viertel verlorenen Lebens ein Beben
       const W = G.SCHWUR.STEIN; if (!e.range) hit(e, amount * W.BACK, u, { dot: 1, shared: 1 }); u.wut += amount;
       if (u.wut >= u.maxHp * W.AT) { u.wut = 0; fx('blast', { x: u.x, z: u.z, r: 2.8, color: 0x7a624a, dirt: 1 }); fx('spike', { x: u.x, z: u.z, r: 2.5, flag: 1 }); foes(u, 2.8, x => !x.fly).forEach(x => { hit(x, u.s.dmg * W.DMG, u, { dot: 1, shared: 1 }); stun(x, W.STUN); }); }
@@ -324,7 +326,7 @@ G.createGame = function (opts = {}) {
     kill(u);
   }
   function kill(u) {
-    u.alive = false; u.hp = 0; u.dying = 0; u.temp = 0;
+    u.alive = false; u.hp = 0; u.dying = 0; u.temp = 0; FUND.gefallen();
     fx('death', { x: u.x, z: u.z, scale: 1 });
     if (oath(u.owner, 'walburga') && !u.geist) { u.geist = true; u.s.dmg *= G.SCHWUR.GEIST; u.cd = Math.max(u.cd, .6); fx('proc', { x: u.x, z: u.z, text: 'Wacht weiter' }); }
     if (has('walburga_a')) S.units.forEach(n => { if (n.alive && n !== u && dist(n, u) < 3) heal(n, n.maxHp * 0.5); });
@@ -448,6 +450,7 @@ G.createGame = function (opts = {}) {
   };
   const NEU = G.ACTS_NEU({ S, C, HALF, FOOT, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, summon, mine, L, shoot, lineFoes, boom, melee, spear, id: () => nid++ });
   S.ACT = Object.assign(ACT, NEU.acts);
+  const FUND = G.FUNDE_NEU({ S, C, N, fx, hit, hurt, burn, slow, near, foes, dist, out, summon, later, each, has }); S.fundBefehl = FUND.befehl;
   const KAMPF = G.KAMPF_NEU({ S, C, fx, hit, hurt, later, dist, clamp, P, out, rng });
 
   // ---------- Zielwahl ----------
@@ -506,7 +509,7 @@ G.createGame = function (opts = {}) {
     const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
     e.maxHp = e.hp *= (1 + .15 * fluch('f_blut')) * (d.boss ? 1 + .25 * fluch('f_ahnen') : 1); e.dmg *= 1 + .15 * fluch('f_klauen'); e.spd *= 1 + .12 * fluch('f_eile'); e.armor += 3 * fluch('f_rinde');
     if (S.weg === 'w_blut') { e.maxHp = e.hp *= G.WEG.BLUT.HP; e.dmg *= G.WEG.BLUT.DMG; } else if (S.weg === 'w_nebel') { e.spd *= G.WEG.NEBEL.SPD; if (e.range) e.range *= G.WEG.NEBEL.SICHT; }
-    if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93;
+    if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93; FUND.spawn(e);
     S.enemies.push(e); return e;
   };
   // Wege, die die Gegner einer Seite nehmen: Felder vom Waldrand bis zum Tor, nur zum Anzeigen (js/wegpfeile.js)
@@ -527,7 +530,7 @@ G.createGame = function (opts = {}) {
     if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
     snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; S.riegel = has('u_riegel'); S.atem = {}; KAMPF.start();
     S.units.forEach(u => { u.done = u.fing = u.half = 0; u.hasteVon = null; reset(u); });
-    S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); }); REISE.start();
+    S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); }); REISE.start(); FUND.start();
     queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
     (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => {
     const list = []; for (const [k, n] of Object.entries(c)) for (let i = 0; i < n; i++) list.push(k);
@@ -603,7 +606,7 @@ G.createGame = function (opts = {}) {
     }
     if (e.boss && KAMPF.boss(e, dt)) return;
     if (e.eigen && KAMPF.eigen(e, dt)) return;
-    e.cd -= dt * (sf < 1 ? .75 : 1);
+    e.cd -= dt * (sf < 1 ? .75 : 1) * (e.eil > 0 ? 1.2 : 1);
     if (e.conf > 0) {
       e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 4), e);
       if (t) { if (dist(t, e) > C.TOUCH + .15) walkTo(e, t, dt, sf); else if (e.cd <= 0) { e.cd = e.int; e.anim = .3; fx('slash', { x: e.x, z: e.z, x2: t.x, z2: t.z }); hit(t, Math.max(8, e.dmg) * .7 * (e.confSrc ? L(e.confSrc) : 1), e.confSrc); } return; }
@@ -663,7 +666,7 @@ G.createGame = function (opts = {}) {
     if (e.root > 0) { e.bump = null; return; }
     let dx = p.x - e.x, dz = p.z - e.z; const m = Math.hypot(dx, dz) || 1; dx /= m; dz /= m;
     const up = (G.height(e.x + dx * .3, e.z + dz * .3) - G.height(e.x, e.z)) / .3;
-    const s = Math.min(m, e.spd * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? S.weg === 'w_flut' ? G.WEG.FLUT.WASSER : G.WASSER || .55 : S.weg === 'w_flut' && G.height(e.x, e.z) < T.HILL ? G.WEG.FLUT.TAL : 1));
+    const s = Math.min(m, e.spd * (e.eil > 0 ? 1.2 : 1) * f * dt * (up > 0 ? 1 / (1 + up * 1.1) : Math.min(1.25, 1 - up * .25)) * (G.inWater(e.x, e.z) ? S.weg === 'w_flut' ? G.WEG.FLUT.WASSER : G.WASSER || .55 : S.weg === 'w_flut' && G.height(e.x, e.z) < T.HILL ? G.WEG.FLUT.TAL : 1));
     const nx = e.x + dx * s, nz = clamp(e.z + dz * s, .2, C.H - .2);
     e.face = Math.atan2(dx, dz); e.bump = null;
     if (step(e, nx, nz) || e.bump) return;
@@ -684,7 +687,7 @@ G.createGame = function (opts = {}) {
 
   S.step = dt => {
     if (S.phase !== 'fight') return;
-    S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt);
+    S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt); FUND.step(dt);
     while (queue.length && queue[0].t <= S.time) { const q = queue.shift(); S.spawn(q.k, undefined, undefined, q.side).sold = 1; }
     const due = []; timers = timers.filter(t => (t.t -= dt) > 0 || (due.push(t), false)); due.forEach(t => t.fn());
     for (const b of S.units) b.eng = 0; for (const b of S.allies) b.eng = 0;

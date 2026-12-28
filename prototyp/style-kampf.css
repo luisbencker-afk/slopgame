@@ -27,3 +27,10 @@
 @media (max-width: 759px) { #boss { width: calc(100% - 2 * var(--pad)); } .rahmen { height: 30px; } .befehl { width: 92px; height: 92px; font-size: 16px; } .befehl img { width: 54px; height: 54px; } }
 @media (max-height: 520px) { #befehle { left: auto; right: var(--pad); transform: none; bottom: 8px; } .befehl { width: 80px; height: 80px; font-size: 14px; } .befehl img { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .anfuehrer, .ruft p, .ruft .rahmen { animation: none; } .spur { transition: none; } }
+
+/* Anführer der Wegekarte: Eigenschaften unter dem Namen */
+.anfuehrer .marken { display: flex; justify-content: center; gap: 8px; margin: -2px 0 2px; } .marken i { font-style: normal; font-weight: 700; font-size: 15px; padding: 2px 10px; color: #ffd9b0; background: #2a0f0ae0; border: 1px solid #a8542c; box-shadow: 0 1px 4px #000; }
+.zeichen { display: grid; gap: 6px; } .zeichen li { display: grid; padding: 6px 10px; background: #2a0f0a99; border-left: 3px solid #d0562c; } .zeichen b { color: #ffb48a; } .chef div > p { margin-top: 4px; }
+/* Breite Wahlkarten (zwei Wege): dunkler Grund hinter dem Text, damit er auch auf hellen Gemälden lesbar bleibt; Karte nicht breiter als das Bild */
+@media (min-width: 761px) { .boon.malt .txt::before { content: ""; position: absolute; z-index: -1; inset: -70px 0 0; background: linear-gradient(#07060500, #070605d9 38%, #070605f5); pointer-events: none; } .boon.malt .txt { z-index: 0; } .spirits:has(> .malt:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 430px)); justify-content: center; }
+  .feld .ktafel:has(.zeichen) { width: 470px; max-height: 700px; gap: 7px; } .feld .ktafel:has(.zeichen) .gegner { column-gap: 14px; } }

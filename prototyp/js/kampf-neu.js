@@ -6,7 +6,7 @@
 const Math = G.MATH, SEK = 60; // Schritte je Sekunde
 G.KAMPF_NEU = X => {
   const { S, C, fx, hit, dist, clamp, P, out, rng } = X; let tote = [], letzte = {}, doppelt = {}; // doppelt: Zweites Horn, je Spieler und Befehl einmal
-  const rang = (p, k) => S.regeln ? S.regeln.rang(p, k) : 0, frist = (p, k) => G.BEFEHLE[k].CD * (1 - .1 * rang(p, 'm3')), horn = (p, k) => rang(p, 'm8') && !doppelt[p + k];
+  const rang = (p, k) => S.regeln ? S.regeln.rang(p, k) : 0, frist = (p, k) => G.BEFEHLE[k].CD * (1 - .1 * rang(p, 'm3')) * (S.blessings.includes('u_uhr') ? .75 : 1), horn = (p, k) => rang(p, 'm8') && !doppelt[p + k];
   S.auftraege = []; S.zonen = []; S.schritt = 0; let N = null, M = null; // N: Regeln der neuen Heere (heere-neu.js), M: elfte Nacht (namenlos.js)
   const leeren = () => { S.zonen = []; tote = []; if (N) N.leeren(); if (M) M.leeren(); };
   const start = () => { leeren(); S.auftraege = []; S.schritt = 0; letzte = {}; doppelt = {}; };
@@ -21,7 +21,7 @@ G.KAMPF_NEU = X => {
     const t = letzte[p + k]; if (t !== undefined && at - t < frist(p, k) * SEK) { if (!horn(p, k)) return { err: `${G.BEFEHLE[k].name} ist noch nicht wieder bereit.` }; doppelt[p + k] = 1; }
     letzte[p + k] = at; S.auftraege.push({ p, k, x, z, at }); return { ok: 1 };
   };
-  const beginnen = ({ p, k, x, z }) => {
+  const beginnen = ({ p, k, x, z }) => { if (S.fundBefehl) S.fundBefehl(p);
     const B = G.BEFEHLE[k], dauer = B.DAUER + (k === 'schild' && rang(p, 'm5') ? 3 : 0); S.zonen.push({ k, p, x, z, r: B.R, t: 0, n: 0, ende: B.VOR + dauer });
     fx('befehl', { p, k, x, z }); fx(k === 'pfeile' ? 'pfeilhagel' : 'schildwall', { x, z, r: B.R, dur: B.VOR + dauer });
   };

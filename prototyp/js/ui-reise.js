@@ -11,7 +11,7 @@ G.UI_REISE = U => {
   const kopf = k => G.KOPFGELD[k.kg].replace('ANZAHL', U.S().regeln.grenze(k.z)); // im Koop gilt die Zahl je Seite
 
   function zeichne(feld, W, blick, frei, waehle) {
-    const S = U.S(), K = G.reiseKarte(S.trail), R = S.reise, SZ = 92, OBEN = 150, n = Z.ZEILEN - 1, H = OBEN + n * SZ + 64; feld.style.height = H + 'px';
+    const S = U.S(), K = G.reiseKarte(S.trail, S.reise.alt), R = S.reise, SZ = 92, OBEN = 150, n = Z.ZEILEN - 1, H = OBEN + n * SZ + 64; feld.style.height = H + 'px';
     const X = k => k.art === 'boss' ? W / 2 : W * (.13 + k.s * .185 + k.dx), Y = k => k.art === 'boss' ? 86 : OBEN + (n - 1 - k.z) * SZ + 46 + k.dy * SZ, l = Object.values(K.liste), pts = l.map(k => [X(k), Y(k)]);
     const grenze = z => OBEN + (n - z) * SZ;
     const platz = y => { const o = [.1, .27, .46, .64, .8].map(f => W * f).map(x => [Math.max(86, Math.min(W - 86, x)), Math.min(...pts.map(p => Math.max(Math.abs(p[0] - x) / 100, Math.abs(p[1] - y) / 45)))]); return (o.find(q => q[1] > 1) || o.sort((a, b) => b[1] - a[1])[0])[0]; }; // freie Stelle für den Namen eines Akts
@@ -38,7 +38,7 @@ G.UI_REISE = U => {
   }
   // waehle(id): die Gruppe steht vor der Wahl; ohne sie ist die Karte nur zum Nachsehen
   function karte(waehle) {
-    const S = U.S(), K = G.reiseKarte(S.trail), frei = waehle ? [...S.offers] : [], feld = h('div', { class: 'feld' }), rolle = h('div', { class: 'rolle', tabindex: 0, 'aria-label': 'Wegekarte' }, feld), seite = h('div', { class: 'ktafel', 'aria-live': 'polite' }); let blick = frei.length === 1 ? frei[0] : null;
+    const S = U.S(), K = G.reiseKarte(S.trail, S.reise.alt), frei = waehle ? [...S.offers] : [], feld = h('div', { class: 'feld' }), rolle = h('div', { class: 'rolle', tabindex: 0, 'aria-label': 'Wegekarte' }, feld), seite = h('div', { class: 'ktafel', 'aria-live': 'polite' }); let blick = frei.length === 1 ? frei[0] : null;
     // Die Tafel hängt an der gewählten Station, auf dem Handy liegt sie unter der Karte
     const haenge = () => {
       const e = blick && feld.querySelector(`[data-k="${blick}"]`), schmal = innerWidth <= 860; seite.hidden = !e; if (schmal) { seite.style.cssText = ''; brett.append(seite); return; } feld.append(seite); if (!e) return;

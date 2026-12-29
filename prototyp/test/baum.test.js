@@ -5,13 +5,13 @@ const B = G.BAUM, alle = Object.keys(B), neu = (b = [], f = 0, seed = 3) => { co
 const kopie = S => { const T = G.createGame({ seed: 77 }); ok(T.load(S.save()), 'lädt'); return T; };
 const auf = (S, art, f = () => true) => { for (let t = 1; t < 900; t++) { const { liste, kant } = G.reiseKarte(t), k = Object.values(liste).find(k => k.art === art && k.z > 0 && f(k)); if (!k) continue; S.trail = t; const v = kant.find(e => e[1] === k.id)[0]; S.reise.pos = v; S.wave = Math.min(10, k.z + 1); S.phase = 'bless'; S.offerKind = 'karte'; S.offers = kant.filter(e => e[0] === v).map(e => e[1]); S.chooseBlessing(k.id); return k; } throw Error('kein ' + art); };
 { // Aufbau
-  const summe = alle.reduce((s, k) => s + B[k].kost, 0); ok(alle.length === 75 && summe > 950 && summe < 1250, `Umfang: ${alle.length} Käufe, ${summe} Ruhm`);
+  const summe = alle.reduce((s, k) => s + B[k].kost, 0); ok(alle.length === 75 && summe > 1600 && summe < 2000, `Umfang: ${alle.length} Käufe, ${summe} Ruhm`);
   for (const k of alle) { const b = B[k]; ok(G.GHOSTS[b.ast] && b.desc && b.name && b.kost > 0 && (!b.ab || b.ab.every(a => B[a])), k); if (b.rang > 1) ok(b.kost > B[b.ab[0]].kost * 1.4, k + ' teurer als der Rang davor'); }
   const da = new Set(); for (let i = 0; i < 80; i++) for (const k of alle) if (!B[k].ab || B[k].ab.some(a => da.has(a))) da.add(k); ok(da.size === alle.length, 'alles erreichbar');
 }
 { // alter Fortschritt: Gelerntes bleibt und bringt nur den alten Preis zurück
   const q = G.CHRONIK.baum; ok(q.hat('k5') && q.stand.ruhm === 4 && q.stufe === 2, 'bleibt'); q.verteile(); ok(q.stand.ruhm === 4 + 3 + 4 + 8 && !q.stand.baum.length, 'alter Preis ' + q.stand.ruhm);
-  ok(!q.lerne('b1_2') && q.lerne('b1') && q.lerne('b1_2') && !q.lerne('b1_3'), 'Ränge der Reihe nach'); ok(q.stand.ruhm === 19 - 11, 'bezahlt'); q.verteile(); ok(q.stand.ruhm === 19, 'zurück');
+  ok(!q.lerne('b1_2') && q.lerne('b1') && q.lerne('b1_2') && !q.lerne('b1_3'), 'Ränge der Reihe nach'); ok(q.stand.ruhm === 19 - B.b1.kost - B.b1_2.kost, 'bezahlt'); q.verteile(); ok(q.stand.ruhm === 19, 'zurück');
 }
 const st = (b, key = 'wache', lvl = 1, wie = () => {}) => { const S = neu(b); wie(S); return S.stats({ key, lvl }); }, nah = (a, b) => Math.abs(a / b - 1) < .02;
 ok(neu(['b1', 'b1_2', 'b1_3', 'b3']).castleMax === 130 && neu(['b1', 'b1_2', 'b1_3', 'b3']).castle === 130, 'Mauern'); ok(neu(['b2', 'b2_2']).regeln.rast() === 32 && neu(['b2']).regeln.rast() === 26, 'Suppe');

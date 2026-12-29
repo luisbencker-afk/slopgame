@@ -261,7 +261,7 @@ G.createView = function (canvas, floatLayer) {
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
-  let fogC = null, dunst = 0, wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
+  let fogC = null, dunst = 0, wegbild = G.createWegBild ? G.createWegBild({ scene, world, post, seite: () => side }) : null; // Blutmond, Nebel, Hochwasser: js/wege.js
   function fog() { // Nebel hängt vom Kameraabstand ab: Feld bleibt klar, die Ferne versinkt
     const f = world.fog; if (!f) { scene.background = scene.background || new THREE.Color(0x7d8284); return; }
     if (f.isFog || f.isFogExp2) { scene.fog = f; scene.background = f.color; return; }
@@ -720,7 +720,7 @@ G.createView = function (canvas, floatLayer) {
   function wechseln(n) { // js/vorbau.js hat das gemeinsame G gerade auf die neue Karte gestellt
     clear(); S = null; if (chiefs) for (const c of chiefs) give(c.r); chiefs = null; const alt = [world, life, magic].filter(Boolean).map(o => o.group); scene.remove(...alt); if (wegbild) wegbild.weg();
     ({ world, life, magic } = n); sun = world.sun; for (const o of [world, life, magic]) if (o) scene.add(o.group); scene.environment = n.env; raeume(alt); naechster = null;
-    sun1 = sun.intensity; hemi1 = world.hemi.intensity; tageslicht(); hour = lichtUhr = -1; wegbild = G.createWegBild ? G.createWegBild({ scene, world, cam, post, oben: () => ins.top / h }) : null; dunst = 0;
+    sun1 = sun.intensity; hemi1 = world.hemi.intensity; tageslicht(); hour = lichtUhr = -1; wegbild = G.createWegBild ? G.createWegBild({ scene, world, post, seite: () => side }) : null; dunst = 0;
     trod.fill(0); trodTex.needsUpdate = true; gridWas = landList = near = lightWas = null; unitsWas = ''; sorted = 0; sunAt = -1; post.held = post.haze = null; post.shot = false; post.stale = true; camDirty = true; fahrt = vorher = torVon = null; nah = false; if (world.lookAt) world.lookAt(side);
   }
 

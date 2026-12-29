@@ -408,7 +408,7 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Gabelung:** nach Welle 2, 4 und 7 (`G.WEG.NACH`) steht statt der Beute die Wahl zwischen zwei Wegen an: `S.offerKind === 'weg'`, `S.offers = ['w_…', 'w_…']`. Danach kommen erst wieder die Geister, nie zwei Dialoge hintereinander. `S.gabelung(w)` rechnet das Angebot aus `S.trail`, in jedem Run kommt jeder Weg vor.
 - **Wahl:** wie jeder Segen über `S.chooseBlessing(id)`, online also über die Abstimmung (`wahl`, `segen`). `S.weg` gilt für genau eine Welle, `S.fund` nennt danach die Beute des Blutmonds.
 - **Nur neue Runs mit Heer** (`S.wege`), nicht auf dem Übungsplatz. `wege`, `weg` und `fund` stehen im Spielstand, `weg` und `fund` auch im Fingerabdruck.
-- **Bild:** `G.createWegBild` mischt Licht und Dunst, zeichnet Schwaden und Mond und stellt über `world.flut(0..1)` das Wasser höher. Erst wenn der Übergang steht, setzt es einmal `post.stale`, damit die feste Landschaft neu entsteht. Zum Ansehen: `G.CFG_VIEW.weg = 'w_blut'` in der Konsole.
+- **Bild:** `G.createWegBild` mischt Licht und Dunst, zeichnet Schwaden und den Mond (eine Kugel mit festem Platz hinter dem Waldrand, je Seite einer) und stellt über `world.flut(0..1)` das Wasser höher. Erst wenn der Übergang steht, setzt es einmal `post.stale`, damit die feste Landschaft neu entsteht. Zum Ansehen: `G.CFG_VIEW.weg = 'w_blut'` in der Konsole.
 - **Test:** `test/wege.test.js`, Gleichlauf in `test/netz.test.js`.
 
 ## Zufallskarten im Solo

@@ -4,7 +4,7 @@
 const PI = Math.PI, TAU = PI * 2, sin = Math.sin, cos = Math.cos, clamp = (v, a, b) => v < a ? a : v > b ? b : v, rnd = (a, b) => a + Math.random() * (b - a), out = k => 1 - (1 - k) ** 3, h1 = n => { const s = sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
 const GEIST = 0x9fe0cf, FARBE = { leitwolf: 0xa9bfd6, koenig: 0x6fae98, hauptmann: 0xc4512e, ...(G.HEERE_BILD || {}).FARBE }, CHIP = 0, DUST = 1, GLOW = 2, FLUG = .6, WEG = 1.1;
 G.FX_KAMPF = X => {
-  const { E, C, P, gy, part, burst } = X, R = E.rib; let bilder = []; const uhr = new WeakMap(), H = G.FX_HEERE ? G.FX_HEERE(X) : null; // H: Bilder der neuen Heere, heere-bild.js
+  const { E, C, P, gy, part, burst } = X, R = E.rib; let bilder = []; const uhr = new WeakMap(), H = G.FX_HEERE ? G.FX_HEERE(X) : null, EL = G.FX_ELEMENTE ? G.FX_ELEMENTE(X) : null; // H: Bilder der neuen Heere, heere-bild.js
   const start = f => {
     const { x, z } = f, y = x === undefined ? 0 : gy(x, z);
     switch (f.t) {
@@ -16,7 +16,7 @@ G.FX_KAMPF = X => {
       case 'pfeilsalve': X.kick(.09); return true;
       case 'bossWallEnde': case 'schildwallEnde': burst(DUST, 9, x, y + .2, z, 1.6, .4, 1, .4, 0, C(P.path)); return true;
       case 'befehl': case 'pfeilhagel': return true;
-      default: return H ? H.start(f) : false;
+      default: return !!(EL && EL.start(f)) || (H ? H.start(f) : false);
     }
   };
   // Setzschild: Bohlen, Eisenrand, Buckel. a = Blickrichtung nach außen, k 0..1 aus dem Boden gestemmt
@@ -76,13 +76,13 @@ G.FX_KAMPF = X => {
   const wall = e => { const s = e.boss ? 1 : .78, n = e.boss ? 9 : 5, r = e.boss ? 1.75 : 1.02, k = Math.min(1, (G.BOSS.hauptmann.DAUER - e.wall) * 5, e.wall * 4), c = C(FARBE.hauptmann), a = PI / 2 - (e.face || 0); // face: Winkel um y, 0 zeigt nach +z
     R.ground(e.x, e.z, r * .5, r * 1.15, c, 0, .45 * k, 26); for (let i = 0; i < n; i++) { const w = a + (i - (n - 1) / 2) * (e.boss ? .27 : .4); schild(e.x + cos(w) * r, e.z + sin(w) * r, w, k, s, C(i % 2 ? P.ironDark : 0x33302e), C(P.rust), 0); } };
   return {
-    start, clear() { bilder = []; },
+    start, clear() { bilder = []; if (EL) EL.clear(); },
     draw(S, dt) {
       for (const q of S.zonen || []) if (!bilder.some(b => b.q === q)) bilder.push({ q, weg: 0 });
       for (const b of bilder) { if (!(S.zonen || []).includes(b.q)) b.weg += dt; if (b.weg < WEG) ZEICHNE[b.q.k](b, b.q, b.weg, dt); } if (bilder.some(b => b.weg >= WEG)) bilder = bilder.filter(b => b.weg < WEG);
       if (S.bosse) for (const e of S.enemies) { if (!e.alive) continue; if (e.ruf > 0 && G.BOSS[e.key]) anfuehrer(e, dt); if (e.wall > 0) wall(e); }
       for (const e of S.enemies) if (e.anf && e.alive) for (const [i, z] of e.zeichen.entries()) { const c = C(ZEICHEN[z]), r = 1.75 + i * .42, p = X.calm ? 0 : S.time * (i ? -.5 : .4); R.ground(e.x, e.z, r - .5, r, c, 0, .5, 44, 0, TAU, .07); for (let q = 0; q < 6; q++) R.ground(e.x, e.z, r - .16, r + .1, c, .9, .9, 8, p + q * TAU / 6, .42, .09); }
-      if (H) H.draw(S);
+      if (H) H.draw(S); if (EL) EL.draw(S, dt);
     },
   };
 };

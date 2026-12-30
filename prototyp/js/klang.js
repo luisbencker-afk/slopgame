@@ -109,9 +109,10 @@
     slash: f => f.foe ? 'feindhieb' : 'hieb', thrust: 'stoss', dash: 'huschen', bite: 'feindhieb', crit: 'wucht',
     shot: f => PFEILE.has(f.color) ? 'pfeil' : 'wurf', bolt: 'bolzen', row: 'bolzen',
     death: f => f.scale > 1.8 ? 'todgross' : 'tod', puff: f => f.color === 0x2a2433 ? 'schatten' : 'graben',
+    dampf: 'feuer', gas: 'explosion', eisbruch: 'beben', schock: 'blitz', donner: 'blitz', boe: 'huschen', spalt: 'beben', erstarrt: 'beben', entfacht: 'feuer', flut: 'wucht', // Elemente
     blast: f => f.dirt ? 'beben' : 'explosion', firework: 'explosion', star: 'huschen', smoke: 'feuer',
     ring: f => (f.color === 0x9fe0cf && f.r === 1.4) || f.r === .9 ? undefined : RING[f.color], // Verschmelzen meldet ui.js selbst, .9 sind die Ringe beim Ziehen
-    zap: 'blitz', spike: f => f.glow ? undefined : 'beben', castle: 'burg', midnight: 'dong', soul: 'schatten', hands: 'schatten', strings: 'schatten', dance: 'schatten',
+    zap: 'blitz', kette: 'blitz', spike: f => f.glow ? undefined : 'beben', castle: 'burg', midnight: 'dong', soul: 'schatten', hands: 'schatten', strings: 'schatten', dance: 'schatten',
     swarm: 'schwarm', rats: 'getrippel', notes: 'lockruf', shine: 'licht', beam: 'licht', flash: 'licht', ward: 'licht', cage: 'falle', snap: 'falle', snare: 'falle', dig: 'graben',
     sog: 'feindhieb', lache: 'graben', zerfall: 'beben', segnen: 'feuer', satz: 'huschen', eisbann: 'frost', eisbruch: 'frost', brut: 'graben', mauerwurf: 'wucht', mauertreffer: 'beben', // Heere aus heere-neu.js
     befehl: f => f.k === 'schild' ? 'horn' : undefined, pfeilhagel: 'pfeil', pfeilsalve: 'einschlag', schildwall: 'licht', bossRuf: 'boss', bossRudel: 'lockruf', bossErweckt: 'schatten', bossWall: 'wucht', // Kommandanten und Bosse

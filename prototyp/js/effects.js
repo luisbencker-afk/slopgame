@@ -129,7 +129,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
   }
   const burst = (k, n, x, y, z, sp, up, t, s, g, c) => { if (calm) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = Math.random() * TAU, v = sp * rnd(.4, 1); part(k, x + Math.cos(a) * .08, y, z + Math.sin(a) * .08, Math.cos(a) * v, up * rnd(.5, 1.1), Math.sin(a) * v, t * rnd(.7, 1.15), s * rnd(.6, 1.2), g, c); } };
   // Einmalige Rahmen für effects-neu.js: Explosionen, Fallen, Flöte, Licht
-  let kick = 0; const X = { E, Z, C, soft, P, gy, mid: e => mid(e), part, burst, bug: (...a) => bug(...a), kick: v => { if (!calm) kick = Math.max(kick, v); }, go: f => start(f), live: (f, dur) => { if (f.t !== 'fleck' || live.length < 200) begin(f, dur); }, fight: true, get calm() { return calm; }, get T() { return T; }, get voll() { return np / MAXP; } }, N = G.FX_NEU ? G.FX_NEU(X) : null, KF = G.FX_KAMPF ? G.FX_KAMPF(X) : null; // KF: Anführer und Befehle, effects-kampf.js
+  let kick = 0; const X = { root, E, Z, C, soft, P, gy, mid: e => mid(e), part, burst, bug: (...a) => bug(...a), kick: v => { if (!calm) kick = Math.max(kick, v); }, go: f => start(f), live: (f, dur) => { if (f.t !== 'fleck' || live.length < 200) begin(f, dur); }, fight: true, get calm() { return calm; }, get T() { return T; }, get voll() { return np / MAXP; } }, N = G.FX_NEU ? G.FX_NEU(X) : null, KF = G.FX_KAMPF ? G.FX_KAMPF(X) : null; // KF: Anführer und Befehle, effects-kampf.js
   function particles(dt) {
     const drag = Math.exp(-dt * 3.2), light0 = Math.exp(-dt * .5);
     for (let i = np - 1; i >= 0; i--) {

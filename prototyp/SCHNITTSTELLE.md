@@ -145,6 +145,13 @@ Schnittstelle: weiterhin `S.offers` (ids), `S.chooseBlessing(id)`, `S.blessings`
 - **Männer kleiner** (Wunsch der Nutzer): einfache Männer etwa 25 % kleiner als bisher in crowd.js, Hauptmann und Fahnenträger etwa 15 % kleiner und damit weiter erkennbar. Riesen behalten ihre Größe. Feldzeichen bleiben groß, sie tragen die Lesbarkeit. Alles über EINEN Wert `G.CFG_VIEW.man` (Standard 0.75) in crowd.js einstellbar.
 - **Truppbild, verbindlich** (Nutzer: bisher "komplett cramped", soll nach echten Truppen aussehen; ersetzt die Größenangaben darüber): `G.CFG_VIEW.man` Standard **0.55** der bisherigen Männergröße, Hauptmann und Fahnenträger 0.68. Abstand von Mann zu Mann mindestens das 2-fache der Schulterbreite, zwischen den Männern muss Boden sichtbar sein. Beispiel Block: 6 breit × 4 tief auf 1.7 × 1.7 Feldern, zum Nachbartrupp mindestens 0.3 Felder frei. Klare Umrisse: Rechteck (Schildwachen, Speerträger), zwei bis drei lange dünne Reihen (Schützen), Keil (Assassinen), loser Haufen (Plünderer).
 
+### Heerzug: Gegner marschieren als Kolonne (js/crowd.js: `MARSCH`)
+Wunsch der Nutzer: ein durchgehender Strom statt einzelner Haufen. In den Regeln bleibt ein Haufen EIN Gegner, nur das Bild verteilt seine Männer auf der Weglinie (`e.linie`, `e.s`). Fehlen die Felder oder ist `e.linie` −1, gilt die alte Kampfform.
+- Die Kolonne reicht von `VOR` = .6 Feldern vor `e.s` bis `lang − VOR` dahinter. **`G.MARSCH[key].lang` ist zugleich der Abstand, bei dem zwei Haufen nahtlos anschließen** (2.5 bis 3 Felder; bei zwei Arten hintereinander `VOR` des hinteren plus `lang − VOR` des vorderen = `lang` des vorderen). Dort stehen auch Reihen, Breite, Streuung, Gleichschritt und Nachzügler je Art. Ohne Eintrag marschiert eine Art wie Plünderer.
+- Mit `e.tgt`, bei `conf`, `lure`, mehr als einem Feld neben der Linie oder nach .7 s Stillstand rücken die Hinteren auf dem Weg auf und fächern in die Kampfform. `stun`, `sleep`, `frost`, `root`, `down` halten jeden, wo er ist.
+- Am Waldrand hängt das Bild hinter `e.s` zurück (`sicht`, höchstens 4 Felder, aufgeholt nach 8), damit niemand am Kartenrand aufploppt. Ist ein Haufen im Tor (`e.gone`), läuft der Rest seiner Kolonne noch hinein.
+- `engeOf` staucht die Breite an Felsen, Mauern und Brücken. Riesen, Anführer, Flieger und eigene Trupps sind nicht betroffen.
+
 ### Lage im Gelände (js/terrain.js), Angaben als Felder c,r (Ecke oben links der 2×2-Stellfläche)
 - **Kuppe**: c 9-15, r 0-2, Höhe bis 2.4, etwa +29 bis +31 % Reichweite, Steilwand nach vorn (r 3-4, c 9-12, unpassierbar). Gute Plätze: 9,1 · 11,1 · 13,1. **Sattel** c 14-16, r 2-3, zweiter Rücken c 15-19, r 0-1.
 - **Terrasse** (Südrücken): c 10-13, r 7-9, Höhe 1.1-1.5, flacher Absatz bis c 18 (etwa 1.0). Gute Plätze: 10,8 · 12,8 · 15,8.

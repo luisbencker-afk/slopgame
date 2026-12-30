@@ -1,0 +1,67 @@
+/* Karten-Look, gemeinsame Grundlage. Lädt nach allen älteren Stilen und legt Farben, Schrift und Bausteine neu fest. Danach kommen je Ansicht:
+   style-k-vorbereitung.css (Kopfzeile, Infotafel, Kartenhand, Truppkarte), style-k-kampf.css (Befehle, Boss, Trupps, Auswertung), style-k-wahl.css (Beute, Waffen, Händler), style-k-fenster.css (Start, Wegekarte, Ahnenbaum, Bücher, Menü).
+   Regeln: Das Schlachtfeld bleibt frei. Schrift steht ohne Kasten im Bild; Rahmen tragen nur Karten, Tafeln und der eine rote Hauptknopf. Bronze ist Linie, nie Fläche. Gold heißt „jetzt wichtig", Rot Gefahr, Grün Vorteil, Lila episch, Orange legendär. Kein Holz, keine Schnörkel, kein Leuchten außer an der Karte, um die es gerade geht.
+   Vorbild: Entwurfsbilder in werkzeug/ui/hand */
+@font-face { font-family: Grenze; font-weight: 500; font-display: swap; src: url(assets/ui/karte/grenze-500.woff2) format("woff2"); }
+@font-face { font-family: Grenze; font-weight: 700; font-display: swap; src: url(assets/ui/karte/grenze-700.woff2) format("woff2"); }
+:root {
+  --title: Grenze, "Palatino Linotype", Georgia, serif; --body: Grenze, "Palatino Linotype", Georgia, serif;
+  --night: #0a0706; --schwarz: #0a0706; --bone: #d3c7ae; --head: #efe5cd; --dim: #a89c86; --gold: #eed08e; --ghost: #9fd3c4; --blood: #e0755a; --gut: #9ec98a; --bronze: #94703c; --line: #94703c55; --ink: #d3c7ae; --ink2: #a89c86; --episch: #b98be0; --legende: #f0a04a;
+  --pad: 24px; --cut: 0 1px 2px #000; --imbild: 0 1px 2px #000, 0 0 9px #000d;
+  --rand: url(assets/ui/karte/rand.webp); --knopf: url(assets/ui/karte/knopf.webp); --rahmen: url(assets/ui/karte/rahmen.webp); --rahmen-glatt: url(assets/ui/karte/rahmen-glatt.webp);
+  --tafel: linear-gradient(#0d0a09f7, #0a0706fa) padding-box, var(--rand) 0 0 / 200px 200px border-box; --linie: inset 0 0 0 3px #0a0706, inset 0 0 0 4.5px var(--bronze);
+  --stein: radial-gradient(circle at 42% 36%, #f3dca8, #c0924c 45%, #5d4220 78%); --stein-aus: radial-gradient(circle at 42% 36%, #8b8175, #4d463e 45%, #221e1a 78%);
+}
+@media (max-width: 759px) { :root { --pad: 12px; } }
+html, body { font: 500 18px/1.32 var(--body); }
+h1, h2, h3 { color: var(--head); text-shadow: var(--cut); letter-spacing: 0; } h2 { font-size: 32px; line-height: 1.1; } h3 { font-size: 23px; line-height: 1.1; }
+b, strong { font-weight: 700; color: var(--head); }
+.krieger { object-fit: cover; object-position: 50% 18%; }
+
+/* Tafel: dunkles Leder, innen eine feine Bronzelinie */
+dialog, #card, #info, #zugeteilt { border: 9px solid #0000; border-image: none; border-radius: 11px; background: var(--tafel); box-shadow: var(--linie), 0 14px 34px #000c; color: var(--bone); padding: 20px 22px; }
+.toast, #tip, #hint { border: 1.5px solid var(--bronze); border-image: none; border-radius: 6px; background: #0a0706f0; box-shadow: 0 0 0 1px #000, 0 8px 20px #000a; color: var(--bone); padding: 9px 14px; text-shadow: var(--cut); }
+/* Kein Pergament mehr */
+#hint, .blist, .ground, .keys, #demo .note, #card .more { --dim: #a89c86; --gold: #eed08e; --ghost: #9fd3c4; --blood: #e0755a; --head: #efe5cd; --bone: #d3c7ae; --line: #94703c55; color: var(--bone); text-shadow: var(--cut); }
+.blist, .ground, .keys, #demo .note, #card .more { border: 0; border-image: none; background: none; filter: none; box-shadow: none; padding: 0; }
+
+/* Knopf: im Bild nur Schrift, in Tafeln eine feine Linie, die Hauptsache in rotem Leder */
+.btn { border: 0; border-image: none; border-radius: 5px; background: none; box-shadow: none; color: var(--head); font-weight: 700; font-size: 19px; text-shadow: var(--imbild); padding: 2px 12px; }
+.btn:hover, .btn.x:hover { filter: none; background: none; color: var(--gold); } .btn:active { filter: brightness(.85); }
+.btn:disabled { background: none; color: #7d7466; } .btn[aria-pressed=true] { background: none; box-shadow: none; color: var(--gold); } .btn.warn { background: none; color: var(--blood); }
+:is(dialog, #card, #info) .btn:not(.main, .x) { box-shadow: inset 0 0 0 1.5px #94703c99; } :is(dialog, #card, #info) .btn:not(.main, .x):is(:hover, [aria-pressed=true]) { box-shadow: inset 0 0 0 1.5px #d8ac66; background: #94703c26; }
+.btn.main, .btn.main:hover, .btn.main:disabled { border: 0; border-image: none; background: none; box-shadow: none; isolation: isolate; min-height: 64px; padding: 6px 34px; font: 700 24px/1.05 var(--title); color: var(--head); text-shadow: 0 2px 3px #000, 0 0 8px #0009; }
+.btn.main::before { content: ""; position: absolute; z-index: -1; inset: -5px; border: solid #0000; border-width: 30px 34px; border-image: var(--knopf) 58 62 fill / 30px 34px; filter: drop-shadow(0 6px 10px #000b); transition: filter .15s; }
+.btn.main:hover::before { filter: brightness(1.25) drop-shadow(0 6px 12px #000b); } .btn.main:disabled { color: #a99d8b; } .btn.main:disabled::before { filter: saturate(.25) brightness(.6); }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Auswahl, Regler, Schalter, Eingabe */
+.seg { gap: 2px; } .seg .btn { margin: 0; padding: 2px 9px; color: var(--dim); } .seg .btn[aria-pressed=true] { color: var(--gold); }
+.regler::-webkit-slider-runnable-track { height: 6px; border: 0; border-image: none; border-radius: 3px; background: linear-gradient(90deg, #7a5626, #d8ac66) 0 0 / calc(var(--knauf) / 2 + var(--f) * (100% - var(--knauf))) 100% no-repeat, #000; box-shadow: 0 0 0 1px #94703c; } .regler { --knauf: 22px; }
+.regler::-moz-range-track { height: 6px; border: 0; border-image: none; border-radius: 3px; background: linear-gradient(90deg, #7a5626, #d8ac66) 0 0 / calc(var(--knauf) / 2 + var(--f) * (100% - var(--knauf))) 100% no-repeat, #000; box-shadow: 0 0 0 1px #94703c; } .regler::-webkit-slider-thumb { margin-top: -8px; }
+.schalter::before { inset: 11px 0; border: 1.5px solid var(--bronze); border-image: none; border-radius: 12px; background: #000; box-shadow: none; } .schalter::after { left: 4px; top: 14px; width: 16px; height: 16px; filter: none; } .schalter[aria-checked=true]::before { background: #5a3d18; } .schalter[aria-checked=true]::after { transform: translateX(38px); }
+input:not(:where([type=range])) { border: 1.5px solid var(--bronze); border-image: none; border-radius: 5px; background: #000a; box-shadow: none; padding: 0 14px; color: var(--head); } input:focus { border-color: var(--gold); }
+.toggle, .stackable, .mix { border: 1.5px solid #94703c66; border-image: none; border-radius: 6px; background: #0a0706a6; box-shadow: none; padding: 9px 12px; } :is(.toggle, .stackable, .mix):hover { border-color: #d8ac66; filter: none; } .toggle[aria-pressed=true], .stackable.on, .mix.on { border-color: #d8ac66; background: #2a1c0c; }
+.toggle::before { width: 16px; height: 16px; margin: 4px 0 0; border-radius: 50%; }
+
+/* Werte, Balken, Liste */
+.stat { border: 0; border-image: none; background: none; box-shadow: none; height: 40px; padding: 0; color: var(--head); font-weight: 700; text-shadow: var(--imbild); } .stat.wave { color: var(--head); font: 700 26px/1 var(--title); }
+.life, .bar, .gauge { height: 5px; border-radius: 0; background: #000; box-shadow: 0 0 0 1px #94703c88; } .life i { background: #7d9c5c; } .low .life i { background: #b3402c; } .bar i, .gauge i { background: linear-gradient(90deg, #7a5626, #d8ac66); }
+.fus.ready { border: 1.5px solid #d8ac66; border-image: none; border-radius: 6px; background: #2a1c0c; box-shadow: none; } .fus.ready.zu { border: 1.5px solid #94703c55; background: #0a0706; } .fus.ready small { color: var(--dim); } .fus { border-top-color: #94703c33; } .fus:hover { background: #94703c1f; }
+.fus img, .fus.ready img, .mix img { width: 50px; height: 50px; border-radius: 0; background: #000; box-shadow: 0 0 0 1.5px var(--bronze); }
+.pips i, .lvl i { width: 8px; height: 8px; background: #e2b96c; box-shadow: 0 0 0 1.5px #000; }
+/* Rundes Bild im Bronzering: Befehle, Stationen der Wegekarte, Gegner */
+.rund, .foe img, .bars img { border: 0; border-radius: 50%; background-color: #000; box-shadow: 0 0 0 1.5px var(--bronze), 0 0 0 4px #1b1714, 0 0 0 5px #6d5432; }
+
+/* Karte: Bild, darüber der Rahmen mit drei Fassungen (Preis oben links, Schaden unten links, Leben unten rechts). Verhältnis 640 : 900; Fassungen bei 10.6 % / 8.1 %, 11.6 % / 91.8 % und 88.4 % / 91.8 % */
+.offer, .offer:is(:hover, .sel, .better, .fusion, .fits, .gone), .offer[aria-disabled=true]:not(.sel) { border: 0; border-image: none; background: none; box-shadow: none; filter: none; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; } ::-webkit-scrollbar-track, ::-webkit-scrollbar-track:horizontal { background: #0000; border: 0; box-shadow: none; }
+:is(::-webkit-scrollbar-thumb, ::-webkit-scrollbar-thumb:horizontal) { border: 0; }
+::-webkit-scrollbar-thumb, ::-webkit-scrollbar-thumb:horizontal, ::-webkit-scrollbar-thumb:hover, ::-webkit-scrollbar-thumb:horizontal:hover { border: 0; border-radius: 4px; box-shadow: none; background: #94703c; }
+
+/* Alter Schmuck fort: Goldrahmen, Horn und Würfel an Knöpfen */
+.btn .dinge { display: none; }
+:is(.title-btns, #dLobby, .stack, .mfuss, .detail, #dBless, .run-dock) .btn.main, .btn.go.horn { border: 0; border-image: none; background: none; color: var(--head); box-shadow: none; } .btn.go.ready { color: #cfe8b0; } .btn.go.ready::before { filter: hue-rotate(75deg) saturate(.7); }
+:is(#dLobby .btn:not(.main), #dBless .skip, #dBless.visit .skip) { border: 0; border-image: none; background: none; }

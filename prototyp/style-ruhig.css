@@ -1,5 +1,5 @@
-/* Entwurf: ruhiger Rahmen im Run. Lädt zuletzt und gilt nur in #hud.
-   Regel: Der geschnitzte Goldrahmen gehört allein „Welle beginnen". Alles andere ist dunkles Leder mit feiner Bronzekante; Gold = Geld und Auswahl, Grün = passt, Lila und Orange = Seltenheit. */
+/* Oberfläche im Run. Lädt zuletzt und gilt nur in #hud. Geschmiedete Rahmen, Leiste und Hirschschädel: werkzeug/ui/teile.py → assets/ui/schmiede.
+   Volutenrahmen (karte) = Ware und Befehle, schlichter Rahmen (klein) = Truppkarte und Ware auf dem Handy, Gold mit Rubin (haupt) = nur „Welle beginnen". Alles andere bleibt bei der feinen Bronzekante */
 #hud { --leder: linear-gradient(#ffe0a80d, #0000 45%), #17100a; --leder2: linear-gradient(#ffe0a812, #0000 45%), linear-gradient(#120a0499, #120a04b3), #2b1c10 var(--m-eiche); --kante: #8d683566; --kante2: #c9994f; --licht: inset 0 1px 0 #ffe2ac1f, 0 2px 5px #0009; }
 
 /* Knöpfe */
@@ -72,3 +72,30 @@
   #hud #omen { width: auto; padding: 8px 12px 9px; background: #0c0805d1; } #hud #omen h2 { font-size: 22px; } #hud .foe img { width: 28px; height: 28px; } #hud #omen .foe b { font-size: 15px; } #hud #omen .was { min-height: 34px; border-radius: 17px; }
 }
 @media (max-width: 759px) and (max-width: 420px) { #hud #top .stat { padding: 0 7px; } }
+
+/* ---------- Geschmiedetes ---------- */
+#hud { --s-karte: url(assets/ui/schmiede/karte.webp); --s-gold: url(assets/ui/schmiede/karte-gold.webp); --s-haupt: url(assets/ui/schmiede/haupt.webp); --s-klein: url(assets/ui/schmiede/klein.webp); --s-kleingold: url(assets/ui/schmiede/klein-gold.webp); --s-leiste: url(assets/ui/schmiede/leiste.webp); --eck: 34px; --eck2: 14px; }
+#hud #dock { padding-top: 38px; background: var(--s-leiste) 0 0 / 142px 26px repeat-x, linear-gradient(#0000 13px, #000c 26px, #0000 60px), linear-gradient(#0f0a0633, #0f0a0680), var(--m-bohlen) 0 13px / 560px 560px; -webkit-mask: none; mask: none; }
+#hud #top { height: auto; padding-bottom: 14px; box-shadow: none; background: var(--s-leiste) 0 100% / 76px 14px repeat-x, linear-gradient(#0c080599, #0c0805cc) 0 0 / 100% calc(100% - 7px) no-repeat, var(--m-bohlen) 0 0 / 420px 420px; background-clip: border-box; filter: drop-shadow(0 5px 7px #000a); -webkit-mask: linear-gradient(#000 calc(100% - 1px), #0000); mask: linear-gradient(#000 calc(100% - 1px), #0000); }
+/* Rahmen liegen als eigene Ebene über dem Bild */
+#hud :is(.shop .offer, .btn.go, .befehl)::after { content: ""; position: absolute; inset: -8px; z-index: 3; pointer-events: none; box-shadow: none; border: var(--eck) solid #0000; border-image: var(--s-karte) 37% / var(--eck) round; background: none; border-radius: 0; filter: drop-shadow(0 3px 3px #000a); transition: filter .15s; }
+#hud .shop .offer::after { inset: -6px; border-width: 17px; border-image: var(--s-klein) 23.5% / 17px round; }
+#hud .shop { gap: 15px; padding: 0 6px; } #hud .shop .offer, #hud .shop .offer:hover, #hud .shop .offer.fits, #hud .shop .offer[aria-disabled=true] { overflow: visible; border: 0; border-radius: 0; box-shadow: none; } #hud .shop .offer .fig { overflow: hidden; } #hud .shop .offer::before { box-shadow: inset 0 0 18px #000c; }
+#hud .shop .offer:is(:hover, .fits, .fusion)::after { border-image-source: var(--s-kleingold); } #hud .shop .offer.fits::before { box-shadow: inset 0 0 18px #2fc48e99; } #hud .shop .offer.gone::after { filter: brightness(.45); } #hud .shop .offer:hover::after { filter: brightness(1.2) drop-shadow(0 0 7px #ffb34799); }
+#hud .shop .offer .cost { top: -13px; right: -13px; z-index: 5; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: 0; background: url(assets/ui/muenze.webp) center / 100% no-repeat; box-shadow: none; filter: drop-shadow(0 2px 3px #000c); font-size: 20px; color: #fff3cf; text-shadow: 0 1px 2px #1c0d02, 0 0 5px #1c0d02; } #hud .shop .offer .cost::before { display: none; } #hud .shop .offer[aria-disabled=true] .cost { background-image: url(assets/ui/muenze-rot.webp); }
+#hud .shop .offer .wappen { top: 6px; left: 8px; } #hud .shop .offer .paar { top: 34px; right: 9px; z-index: 4; } #hud .shop .offer .who { padding-bottom: 13px; } #hud .shop .offer:has(.paar) .who { padding-bottom: 13px; }
+#hud .befehl { border: 0; } #hud .befehl .taste { z-index: 4; } #hud .befehl .name { bottom: 9px; z-index: 4; } #hud .befehl[aria-pressed=true]::after { border-image-source: var(--s-gold); } #hud #befehle { gap: 26px; }
+#hud .btn.go { position: relative; border: 0; background: radial-gradient(ellipse at 50% 60%, #ff5a2a40, #0000 70%), #8c1c12 var(--m-rot); box-shadow: inset 0 0 26px #1c0200cc; overflow: visible; } #hud .btn.go::after { inset: -9px; border-image-source: var(--s-haupt); } #hud .btn.go .dinge { display: none; } #hud .btn.go { padding: 0 18px; font-size: 32px; line-height: .95; white-space: normal; text-wrap: balance; }
+#hud .btn.go::before { content: ""; position: absolute; left: 50%; bottom: calc(100% - 34px); width: 168px; aspect-ratio: 1.38; translate: -50% 0; z-index: 4; background: url(assets/ui/schmiede/hirsch.webp) center bottom / contain no-repeat; filter: drop-shadow(0 4px 5px #000c); pointer-events: none; } #hud .btn.go:hover::before { filter: drop-shadow(0 0 10px #5fe8c8aa) brightness(1.12); } #hud .btn.go.horn > span:last-child { padding-top: 34px; max-width: 5.2em; }
+#hud .btn.go.ready { background: radial-gradient(ellipse at 50% 60%, #6fe0bd40, #0000 70%), #12453a var(--m-gruen); }
+#hud .slot.full { overflow: visible; } #hud .slot:not(.full) { border-color: #8d68354d; }
+#hud :is(#card, #zugeteilt) { border: 9px solid #2b2622; border-image: var(--s-klein) 23.5% / 20px round; border-radius: 0; background-clip: padding-box; box-shadow: 0 10px 24px #000a; }
+#hud .foe img { border-radius: 50%; }
+
+@media (max-width: 759px) {
+  #hud { --eck: 21px; --eck2: 11px; } #hud .shop { gap: 9px; padding: 0 4px; } #hud .shop .offer::after { inset: -5px; border-width: 13px; border-image-width: 13px; } #hud #dock { padding-top: 35px; background-size: 120px 22px, auto, auto, 560px 560px; } #hud #top { padding-bottom: 12px; background-size: 60px 11px, 100% calc(100% - 6px), 420px 420px; }
+  #hud .shop .offer .cost { top: -10px; right: -9px; width: 30px; height: 30px; font-size: 16px; } #hud .shop .offer .wappen { top: 4px; left: 4px; } #hud .shop .offer .paar { top: 23px; right: 5px; } #hud .shop .offer .who, #hud .shop .offer:has(.paar) .who { padding-bottom: 9px; }
+  #hud .run-dock { gap: 10px; } #hud .btn.go { margin: 4px 6px 4px 4px; font-size: 22px; } #hud .btn.go::after { inset: -6px; } #hud .btn.go::before { left: 24px; bottom: 4px; width: 58px; translate: -50% 0; } #hud .btn.go.horn > span:last-child { padding: 0 0 0 34px; max-width: none; white-space: nowrap; } #hud .btn.go { padding: 0 6px; }
+  #hud :is(#card, #zugeteilt) { border-width: 7px; border-image-width: 15px; }
+}
+#hud #card { z-index: 5; } /* vor dem Geweih */

@@ -33,7 +33,7 @@ G.ELEMENTE_NEU = X => {
       const l = [e], n = foes(e, 9, x => x !== e && nass(x)).sort((a, b) => dist(a, e) - dist(b, e)); for (let i = 0; i < l.length && l.length < 14; i++) for (const x of n) if (l.length < 14 && !l.includes(x) && dist(x, l[i]) < 3.2) { l.push(x); fx('kette', { x: l[i].x, z: l[i].z, x2: x.x, z2: x.z }); }
       let r = 1.2; for (const x of l) r = Math.max(r, dist(x, e) + .8); fx('schock', { x: e.x, z: e.z, r: Math.min(5, r) }); for (const x of l) { hit(x, d * 1.4, u, KEIN); stun(x, .7); }
     },
-    starr(e, u, d) { e.nass = 0; const im = wasser(e) || auf('pfuetze', e); for (const x of [e, ...foes(e, 1.9, x => x !== e && nass(x))]) { const t = x.big ? .5 : 1.5; stun(x, 1.5); x.frost = Math.max(x.frost || 0, t); x.kalt = 3; x.nass = 0; hit(x, d * .9, u, KEIN); } fx('spike', { x: e.x, z: e.z, r: 1.7, glow: 1 }); if (im) flaeche('eis', e.x, e.z, 2.1, 6, u, d); },
+    starr(e, u, d) { e.nass = 0; const im = wasser(e) || auf('pfuetze', e); for (const x of [e, ...foes(e, 1.9, x => x !== e && nass(x))]) { const t = x.big ? .5 : 1.5; stun(x, 1.5); x.frost = Math.max(x.frost || 0, t); x.kalt = 3; x.nass = 0; hit(x, d * .9, u, KEIN); } fx('starr', { x: e.x, z: e.z, r: 1.9 }); if (im) flaeche('eis', e.x, e.z, 2.1, 6, u, d); },
   };
   // Element el trifft Gegner e mit Grundschaden d. rein = nur die Reaktion, ohne die eigene Wirkung (für Schwüre)
   function trifft(el, e, d, u, rein) {

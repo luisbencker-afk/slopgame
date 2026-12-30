@@ -20,14 +20,15 @@ G.FX_ELEMENTE = X => {
   const F1 = new THREE.Color(1, 1, 1), farbe = c => c === undefined ? F1 : typeof c === 'number' ? X.C(c) : c;
   // Fläche am Gelände: runde Scheibe, die der Bodenhöhe folgt. frag: q = Ort in -1..1 (Rand bei length(q) = 1), P = freie Werte, F = Farbe, W = Ort in der Welt
   // put(wer, x, z, r, [p0, p1, p2, p3], farbe): wer = beliebiges Objekt, das die Fläche über die Frames wiedererkennt
+  const spiegel = (x, z) => { const y = X.gy(x, z); return G.waterDist && G.waterY && G.waterDist(x, z) < 1.3 ? Math.max(y, G.waterY(z)) : y; }; // im Bach zählt der Wasserspiegel, nicht das Bachbett
   const boden = (frag, { max = 10, order = 3, lift = .06, kopf, ringe = 9, ecken = 34, maske } = {}) => {
     const vert = (maske ? 'attribute float mk; varying float M; ' : '') + 'attribute vec2 lok; uniform vec4 uP; uniform vec3 uF; varying vec2 q; varying vec4 P; varying vec3 F, W; void main() { q = lok; P = uP; F = uF; W = position; ' + (maske ? 'M = mk; ' : '') + ' gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }';
     const frei = [], an = new Map(), idx = []; for (let j = 0; j < ringe; j++) for (let i = 0; i < ecken; i++) { const a = j * (ecken + 1) + i, b = a + ecken + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const lok = []; for (let j = 0; j <= ringe; j++) for (let i = 0; i <= ecken; i++) { const w = i / ecken * Math.PI * 2, d = j / ringe; lok.push(Math.cos(w) * d, Math.sin(w) * d); }
     const bau = () => { const g = new THREE.BufferGeometry(); g.setIndex(idx); g.setAttribute('lok', new THREE.Float32BufferAttribute(lok, 2)); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lok.length / 2 * 3), 3)); if (maske) g.setAttribute('mk', new THREE.BufferAttribute(new Float32Array(lok.length / 2), 1)); return dazu(new THREE.Mesh(g, stoff(vert, frag, { kopf: (maske ? 'varying float M; ' : '') + (kopf || ''), uniforms: { uP: { value: new THREE.Vector4() }, uF: { value: new THREE.Color() } } })), order); };
-    const pool = { neu() { for (const o of an.values()) o.da = false; }, ende() { for (const [k, o] of an) if (!o.da) { o.m.visible = false; an.delete(k); frei.push(o.m); } }, put(wer, x, z, r, p = [1, 0, 0, 0], c) {
+    frei.push(bau()); const pool = { neu() { for (const o of an.values()) o.da = false; }, ende() { for (const [k, o] of an) if (!o.da) { o.m.visible = false; an.delete(k); frei.push(o.m); } }, put(wer, x, z, r, p = [1, 0, 0, 0], c) {
       let o = an.get(wer); if (!o) { if (an.size >= max) return; o = { m: frei.pop() || bau(), da: true, x: NaN, r: 0 }; an.set(wer, o); } o.da = true; const m = o.m; m.visible = true;
-      if (o.x !== x || o.z !== z || o.r !== r) { o.x = x; o.z = z; o.r = r; const A = m.geometry.attributes.position, d = A.array; for (let i = 0; i < lok.length / 2; i++) { const u = x + lok[i * 2] * r, v = z + lok[i * 2 + 1] * r; d[i * 3] = u; d[i * 3 + 1] = X.gy(u, v) + lift; d[i * 3 + 2] = v; if (maske) m.geometry.attributes.mk.array[i] = maske(u, v); } A.needsUpdate = true; if (maske) m.geometry.attributes.mk.needsUpdate = true; }
+      if (o.x !== x || o.z !== z || o.r !== r) { o.x = x; o.z = z; o.r = r; const A = m.geometry.attributes.position, d = A.array; for (let i = 0; i < lok.length / 2; i++) { const u = x + lok[i * 2] * r, v = z + lok[i * 2 + 1] * r; d[i * 3] = u; d[i * 3 + 1] = spiegel(u, v) + lift; d[i * 3 + 2] = v; if (maske) m.geometry.attributes.mk.array[i] = maske(u, v); } A.needsUpdate = true; if (maske) m.geometry.attributes.mk.needsUpdate = true; }
       m.material.uniforms.uP.value.set(p[0] || 0, p[1] || 0, p[2] || 0, p[3] || 0); m.material.uniforms.uF.value.copy(farbe(c)); } }; pools.push(pool); return pool;
   };
   // Tafeln, immer zur Kamera gedreht. frag wie oben, q.y = 1 oben. put(x, y, z, breite, höhe, p, farbe): Mitte und halbe Maße. steht: true dreht nur um die Hochachse (Flammen, Gischt)
@@ -47,11 +48,14 @@ G.FX_ELEMENTE = X => {
   const A = { ...X, X, get T() { return X.calm ? 0 : X.T; }, get calm() { return X.calm; }, root, stoff, dazu, zeit, boden, tafeln, baender, rnd: (a, b) => a + Math.random() * (b - a), clamp: (v, a, b) => v < a ? a : v > b ? b : v, h1: n => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); }, nr: b => b.nr || (b.nr = Math.random() * 90 + 1), CHIP: 0, DUST: 1, GLOW: 2, WOOD: 3, FUNKE: 4 };
   const teile = G.FX_EL.map(f => f(A)), flaeche = Object.assign({}, ...teile.map(t => t.flaeche)), stoss = Object.assign({}, ...teile.map(t => t.stoss)); let laeuft = [];
   const alle = f => { for (const p of pools) p[f](); };
+  // Die Grafikkarte übersetzt einen Shader erst, wenn er zum ersten Mal gezeichnet wird, und stockt dabei. Darum kommt schon in der Vorbereitung je Bild einer an die Reihe, mit leerem Netz
+  const kalt = []; root.traverse(m => { if (m.isMesh || m.isPoints) kalt.push(m); }); let warm = null, takt = 0;
+  const waermen = () => { if (warm) { warm.m.geometry.setDrawRange(0, warm.n); warm.m.visible = warm.v; warm = null; } if (!kalt.length || ++takt % 3) return; const m = kalt.pop(); if (m.visible) return; warm = { m, n: m.geometry.drawRange.count, v: false }; m.geometry.setDrawRange(0, 0); m.visible = true; };
   return {
-    clear() { laeuft = []; alle('neu'); alle('ende'); },
+    clear() { laeuft = []; for (const t of teile) if (t.clear) t.clear(); alle('neu'); alle('ende'); },
     start(f) { const s = stoss[f.t]; if (!s) return false; if (s.start) s.start(f); if (s.dauer && laeuft.length < 60) laeuft.push({ ...f, saat: Math.random() * 90, k: 0 }); return true; },
     draw(S, dt) {
-      zeit.value = (X.calm ? 0 : X.T) % 600; alle('neu'); for (const b of S.boden || []) if (flaeche[b.k]) flaeche[b.k](b, A.clamp(Math.min(b.t * 4 + .1, (b.ende - b.t) * 2), 0, 1), dt, S);
+      waermen(); zeit.value = (X.calm ? 0 : X.T) % 600; alle('neu'); for (const b of S.boden || []) if (flaeche[b.k]) flaeche[b.k](b, A.clamp(Math.min(b.t * 4 + .1, (b.ende - b.t) * 2), 0, 1), dt, S);
       for (const o of laeuft) { stoss[o.t].draw(o, o.k, dt); o.k += dt / stoss[o.t].dauer; } if (laeuft.some(o => o.k >= 1)) laeuft = laeuft.filter(o => o.k < 1); for (const t of teile) if (t.draw) t.draw(S, dt); alle('ende');
     },
   };

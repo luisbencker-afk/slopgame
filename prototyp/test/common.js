@@ -1,6 +1,6 @@
 // Gemeinsames für alle Logiktests
 const fs = require('fs'), path = require('path');
-for (const f of ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'ausruestung', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
+for (const f of ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'elemente', 'ausruestung', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
 const C = G.CFG; let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
 const run = (S, max = 200) => { let t = 0; while (S.phase === 'fight' && t < max) { S.step(1 / 30); S.fx.length = 0; t += 1 / 30; for (const e of S.enemies) if (!Number.isFinite(e.x + e.z + e.hp)) throw Error('NaN ' + e.key); } return t; };
 const COMP = { pluen: 4, wolf: 2, schuetz: 2, koloss: 1 };
@@ -15,7 +15,7 @@ const put = (S, key, lvl, c, r) => { const u = S.place(key, lvl, c, r); if (!u) 
 const FRONT = [[15, 6], [16, 10], [13, 6], [14, 10], [16, 8], [11, 6]], BACK = [[18, 8], [18, 6], [18, 10], [20, 8], [20, 6], [20, 10], [18, 4], [14, 8]];
 // Bot: kauft passend, kombiniert, stellt grob sinnvoll auf. opts.front und opts.back: eigene Plätze für andere Karten
 function bot(seed, log, far, opts = {}) {
-  const vorn = opts.front || FRONT, hinten = opts.back || BACK, S = G.createGame({ seed, ...opts }); if (opts.baum) S.baum(opts.baum, G.CLASS_KEYS, opts.finster || 0); if (opts.schwur) S.swear(opts.schwur); S.times = []; const R = G.mulberry(seed + 99);
+  const vorn = opts.front || FRONT, hinten = opts.back || BACK, S = G.createGame({ seed, ...opts }); if (opts.baum) S.baum(opts.baum, G.CLASS_KEYS, opts.finster || 0); if (opts.schwur) S.swear(opts.schwur); S.times = []; if (opts.nackt) S.dinge.verteile = S.dinge.gib = () => {}; const R = G.mulberry(seed + 99);
   for (let guard = 0; guard < (far ? 400 : 60); guard++) {
     if (S.phase === 'bless') { S.chooseBlessing(S.offers[(R() * S.offers.length) | 0]); continue; }
     if (far && S.phase === 'won') { S.goOn(); continue; }

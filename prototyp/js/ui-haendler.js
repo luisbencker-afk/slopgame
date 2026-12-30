@@ -1,13 +1,13 @@
 // Der Händler auf der Wegekarte: ein eigener Laden über dem ganzen Bild, das Schlachtfeld bleibt verdeckt. Regeln: js/reise.js (angebote, handeln). Aufgerufen aus ui.js
 // G.UI_HAENDLER({ ..., S, waren, tafel, los }) → { zeige(), weg() }   zeige() öffnet den Laden oder zeichnet ihn neu, solange S.reise.markt gilt
-//  - waren(): Trupps im Angebot als Karten. tafel(u): Karte eines eigenen Trupps. los(): Knopf zum Weiterziehen. seiten(): Seitenwahl im Koop an einem Rechner oder nichts
+//  - waren(): Trupps im Angebot als Karten. tafel(u): Karte eines eigenen Trupps. geht(d): Zeile, wer Stück d bekäme. los(): Knopf zum Weiterziehen. seiten(): Seitenwahl im Koop an einem Rechner oder nichts
 G.UI_HAENDLER = U => {
   const { h, btn, icon, face, wappen, grund, dialog, nameOf } = U, Z = G.REISE, ART = { segen: 'Segen der Ahnen', fund: 'Fundstück', silber: 'Gefolge', ding: 'Ausrüstung', fluch: 'Geschenk mit Fluch' };
   const GRUSS = ['Seht euch ruhig um. Was hier liegt, hat noch keiner zurückgebracht.', 'Für euch nur das Beste. Der Rest ist auf dem Rückweg verloren gegangen.', 'Fragt nicht, woher ich es habe. Fragt, was es kostet.'];
   const offen = () => document.getElementById('dMarkt');
   const preis = (n, arm) => h('span', { class: 'preis' + (arm ? ' arm' : '') }, n ? [h('img', { src: 'assets/ui/muenze.webp', alt: '' }), String(n)] : 'Umsonst');
   // Eine Zeile: Bild, Name, was es bringt, Preis. Ein Druck kauft
-  const zeile = (a, bild, wer, name, text, fluch) => { const arm = U.S().gold < a.preis; return h('button', { type: 'button', class: 'gut ' + a.art + (a.art === 'ding' ? ' r' + G.DING.rang(a.id) : ''), 'data-k': a.k, 'aria-disabled': arm ? 'true' : null, onclick: () => U.kauf(a, name) }, h('img', { class: 'gb', src: bild.startsWith('a_') ? `assets/dinge/${G.DING.bild(bild)}.webp` : `assets/karten/${bild}.jpg`, alt: '' }), h('span', { class: 'gt' }, h('small', {}, wer), h('b', {}, name), h('span', {}, text), fluch && h('span', { class: 'curse' }, 'Fluch: ' + fluch)), preis(a.preis, arm)); };
+  const zeile = (a, bild, wer, name, text, fluch) => { const arm = U.S().gold < a.preis; return h('button', { type: 'button', class: 'gut ' + a.art + (a.art === 'ding' ? ' r' + G.DING.rang(a.id) : ''), 'data-k': a.k, 'aria-disabled': arm ? 'true' : null, onclick: () => U.kauf(a, name) }, h('img', { class: 'gb', src: bild.startsWith('a_') ? `assets/dinge/${G.DING.bild(bild)}.webp` : `assets/karten/${bild}.jpg`, alt: '' }), h('span', { class: 'gt' }, h('small', {}, wer), h('b', {}, name), h('span', {}, text), a.art === 'ding' && U.geht(a.id), fluch && h('span', { class: 'curse' }, 'Fluch: ' + fluch)), preis(a.preis, arm)); };
   function gut(a) {
     const S = U.S(); if (a.art === 'stein') return zeile(a, 's_burg', 'Steinmetz', 'Mauer flicken', `Die Burg erhält ${Z.MARKT.STEIN} Leben zurück. Einmal je Besuch.`);
     if (a.art === 'boten') return zeile(a, 'w_nebel', 'Falscher Bote', 'Den Boss in die Irre führen', `Er bringt ${Z.NACHSCHUB} Haufen weniger mit. Tilgt eine Rast.`);

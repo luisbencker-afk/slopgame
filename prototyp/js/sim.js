@@ -47,9 +47,9 @@ G.createGame = function (opts = {}) {
   const N = G.SIDES, FULL = C.CASTLE_HP + C.KOOP.CASTLE * (N - 1);
   const S = {
     // Gold, Reserve, Laden und Gratiswürfe hat jeder Spieler selbst; S.gold usw. meinen immer den Spieler S.cur (solo der einzige)
-    players: Array.from({ length: N }, (_, i) => ({ gold: C.START_GOLD, bench: new Array(C.BENCH).fill(null), shop: [], eis: false, freeRolls: 0, earned: 0, schwur: null, sold: 0, ruest: [], neuDing: [], dice: (seed + 7919 * (i + 1)) | 0 })), cur: 0,
+    players: Array.from({ length: N }, (_, i) => ({ gold: C.START_GOLD, bench: new Array(C.BENCH).fill(null), shop: [], eis: false, freeRolls: 0, earned: 0, schwur: null, sold: 0, ruest: [], hand: [], neuDing: [], dice: (seed + 7919 * (i + 1)) | 0 })), cur: 0,
     phase: 'prep', wave: 1, castle: FULL, castleMax: FULL,
-    units: [], blessings: [], offers: [],
+    units: [], blessings: [], offers: [], zuteilung: [], // zuteilung: Ausrüstung, die sich gerade selbst einen Trupp gesucht hat, nur für die Anzeige
     enemies: [], allies: [], fx: [], procs: {}, time: 0, sandbox: !!opts.sandbox,
     chosen: null, banned: null, ancestor: opts.ancestor || null, kills: 0, lastReport: [], picks: {}, leaked: 0, offerKind: 'beute',
     heer: G.HEERE[opts.heer] ? opts.heer : opts.heer ? (l => l[(G.mulberry(seed + 60606)() * l.length) | 0])(G.HEERE_HIER()) : null, // eigener Würfel, damit alles andere gleich fällt
@@ -151,14 +151,14 @@ G.createGame = function (opts = {}) {
   // a wird auf b gezogen; das Ergebnis steht dort, wo b war
   S.combine = (a, b) => {
     const res = S.canCombine(a, b); if (!res || S.phase !== 'prep' || !mineNow(a)) return null;
-    const other = a.key; removeUnit(a);
+    const other = a.key, vor = [...S.players[b.owner].ruest]; removeUnit(a);
     b.key = res.key; b.lvl = res.lvl; b.total += a.total; DING.vereint(a, b);
     if (b.c >= 0) { reset(b); fx('ring', { x: b.x, z: b.z, r: 1.4, color: res.type === 'fuse' ? 0x9fe0cf : 0xd8d2b0 }); }
     if (res.type === 'fuse') {
       S.picks[res.key] = 1;
       if (has('zwilling_u')) { const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = S.makeUnit(other, 1); }
     }
-    return res;
+    DING.verteile(b.owner, vor); return res;
   };
   // Ziel: {c,r} oder {bench:i}. Tauscht oder kombiniert automatisch.
   S.move = (u, to) => {
@@ -182,7 +182,7 @@ G.createGame = function (opts = {}) {
   };
   S.place = (key, lvl, c, r, owner) => { if (!free(null, c, r)) return null; const u = S.makeUnit(key, lvl, owner); u.c = c; u.r = r; S.units.push(u); reset(u); return u; };
   S.value = u => G.parts(u.key).length > 1 ? 10 * Math.pow(2, u.lvl - 1) : (u.lvl === 1 ? 2 : u.lvl === 2 ? 5 : 11);
-  S.sell = u => { if (S.phase !== 'prep' || !mineNow(u)) return; S.gold += S.value(u); removeUnit(u); DING.ablegen(u); };
+  S.sell = u => { if (S.phase !== 'prep' || !mineNow(u)) return; const vor = [...S.players[u.owner].ruest]; S.gold += S.value(u); removeUnit(u); DING.ablegen(u); DING.verteile(u.owner, vor); };
   S.ruesten = (u, d) => !u || S.phase !== 'prep' || !mineNow(u) ? { err: 'Das geht gerade nicht.' } : DING.ruesten(u, d);
   S.frisch = u => { if (u.c >= 0) reset(u); };
 
@@ -219,7 +219,7 @@ G.createGame = function (opts = {}) {
     S.picks[key] = (S.picks[key] || 0) + 1;
     let copy = false;
     if (lvl === 1 && G.CLASSES[key] && has('zwilling_a') && rng() < 0.2) { const j = S.bench.indexOf(null); if (j >= 0) { S.bench[j] = S.makeUnit(key, lvl); copy = true; } }
-    return { ok: 1, copy };
+    DING.verteile(S.cur); return { ok: 1, copy };
   };
 
   // ---------- Schaden ----------
@@ -261,12 +261,12 @@ G.createGame = function (opts = {}) {
   // Schwüre mit Elementen: wirken bei jedem direkten Treffer eines Trupps oder seiner Beschworenen
   function element(u, e) {
     const id = S.players[u.owner].schwur, W = G.SCHWUR;
-    if (id === 'mechthild') burn(e, u.s.dmg * W.FEUER.DPS, 3, u);
+    if (id === 'mechthild') { if (ELEM.nass(e)) ELEM.trifft('feuer', e, u.s.dmg * .5, u, 1); else burn(e, u.s.dmg * W.FEUER.DPS, 3, u); }
     else if (id === 'isolde') {
       slow(e, W.FROST.SLOW, 2); e.kalt = 2; if (++u.ladung % W.FROST.EVERY || e.hp <= 0) return;
-      const t = e.big ? W.FROST.TIME * .35 : W.FROST.TIME; stun(e, W.FROST.TIME); e.frost = Math.max(e.frost || 0, t); fx('ring', { x: e.x, z: e.z, r: 1.3, color: 0x9fd8ff }); fx('spike', { x: e.x, z: e.z, r: 1, glow: 1 });
+      const t = e.big ? W.FROST.TIME * .35 : W.FROST.TIME; stun(e, W.FROST.TIME); e.frost = Math.max(e.frost || 0, t); fx('ring', { x: e.x, z: e.z, r: 1.3, color: 0x9fd8ff }); fx('spike', { x: e.x, z: e.z, r: 1, glow: 1 }); ELEM.trifft('frost', e, u.s.dmg * .5, u, 1);
     } else if (id === 'zwilling') {
-      if (++u.ladung % W.STURM.EVERY) return; const seen = [e]; let cur = e;
+      if (++u.ladung % W.STURM.EVERY) return; ELEM.trifft('blitz', e, u.s.dmg * .5, u, 1); const seen = [e]; let cur = e;
       for (let i = 0; i < W.STURM.JUMPS; i++) { const n = near(foes(cur, 4, x => !seen.includes(x)), cur); if (!n) break; fx('zap', { x: cur.x, z: cur.z, x2: n.x, z2: n.z }); seen.push(n); cur = n; }
       for (const x of seen.slice(1)) hit(x, u.s.dmg * W.STURM.DMG, u, { dot: 1, shared: 1 }); if (seen.length < 2) { fx('zap', { x: u.x, z: u.z, x2: e.x, z2: e.z }); hit(e, u.s.dmg * W.STURM.DMG, u, { dot: 1, shared: 1 }); }
     }
@@ -453,7 +453,8 @@ G.createGame = function (opts = {}) {
   const NEU = G.ACTS_NEU({ S, C, HALF, FOOT, rng, dist, clamp, P, out, later, proc, fx, dmgOf, foes, near, burn, bees, stun, slow, hit, heal, summon, mine, L, shoot, lineFoes, boom, melee, spear, id: () => nid++ });
   S.ACT = Object.assign(ACT, NEU.acts);
   const FUND = G.FUNDE_NEU({ S, C, N, fx, hit, hurt, burn, slow, near, foes, dist, out, summon, later, each, has }); S.fundBefehl = FUND.befehl;
-  const DING = S.dinge = G.AUSRUESTUNG({ S, fx, hit, burn, slow, stun, near, foes, dist, rng });
+  S.boden = []; const ELEM = G.ELEMENTE_NEU({ S, C, fx, hit, burn, slow, stun, foes, dist, knock });
+  const DING = S.dinge = G.AUSRUESTUNG({ S, fx, hit, burn, slow, stun, near, foes, dist, rng, ELEM });
   const KAMPF = G.KAMPF_NEU({ S, C, fx, hit, hurt, later, dist, clamp, P, out, rng });
 
   // ---------- Zielwahl ----------
@@ -531,7 +532,7 @@ G.createGame = function (opts = {}) {
   S.startWave = comp => {
     if (S.phase !== 'prep') return false; if (S.reise && S.reise.markt) { REISE.weiter(); return true; } // vom Händler geht es ohne Kampf weiter
     if (N > 1) S.units.sort((a, b) => a.owner - b.owner || a.c - b.c || a.r - b.r); // gleiche Reihenfolge auf jedem Rechner
-    snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; S.riegel = has('u_riegel'); S.atem = {}; KAMPF.start();
+    S.players.forEach((_, i) => DING.verteile(i)); snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; S.riegel = has('u_riegel'); S.atem = {}; KAMPF.start(); ELEM.leeren();
     S.units.forEach(u => { u.done = u.fing = u.half = 0; u.hasteVon = null; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); }); REISE.start(); FUND.start(); DING.start(); S.players.forEach(p => { p.neuDing = []; });
     queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
@@ -690,7 +691,7 @@ G.createGame = function (opts = {}) {
 
   S.step = dt => {
     if (S.phase !== 'fight') return;
-    S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt); FUND.step(dt); DING.step(dt);
+    S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt); FUND.step(dt); DING.step(dt); ELEM.step(dt);
     while (queue.length && queue[0].t <= S.time) { const q = queue.shift(); S.spawn(q.k, undefined, undefined, q.side).sold = 1; }
     const due = []; timers = timers.filter(t => (t.t -= dt) > 0 || (due.push(t), false)); due.forEach(t => t.fn());
     for (const b of S.units) b.eng = 0; for (const b of S.allies) b.eng = 0;
@@ -706,10 +707,10 @@ G.createGame = function (opts = {}) {
     if (!queue.length && !S.enemies.length) end('won');
   };
   function end(res) {
-    timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = []; KAMPF.leeren(); const weg = S.weg; S.weg = S.fund = null;
+    timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = []; KAMPF.leeren(); ELEM.leeren(); const weg = S.weg; S.weg = S.fund = null;
     S.units.forEach(u => u.total += u.done);
     S.lastReport = S.units.map(u => ({ owner: u.owner, key: u.key, lvl: u.lvl, done: Math.round(u.done), fing: Math.round(u.fing), half: Math.round(u.half), fell: !u.alive })).sort((a, b) => b.done - a.done);
-    if (res === 'won' && !S.sandbox && S.heer) DING.sieg(REISE.an() && REISE.knoten().art === 'elite');
+    if (res === 'won' && !S.sandbox && S.heer) { const elite = REISE.an() && REISE.knoten().art === 'elite'; DING.sieg(elite, elite && !S.reise.element); } // beim ersten Anführer wählt ihr das Stück selbst
     S.units.forEach(reset);
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }
@@ -814,7 +815,8 @@ G.createGame = function (opts = {}) {
   };
   const voll = () => FULL + REISE.mauer(), wall = () => { S.castleMax = Math.max(25, voll() - 15 * fluch('f_tor')); S.castle = Math.min(S.castle, S.castleMax); };
   S.dropBlessing = id => { const i = S.blessings.indexOf(id); if (i >= 0) S.blessings.splice(i, 1); wall(); if (id === 'namenlos_k') S.chosen = S.banned = null; S.units.forEach(reset); };
-  S.chooseBlessing = id => { if (S.phase !== 'bless') return; if (REISE.an()) return REISE.wahl(id); S.phase = 'prep'; S.offers = []; if (id) S.addBlessing(id); each(() => { S.eis = false; }); };
+  S.chooseBlessing = id => { if (S.phase !== 'bless') return; const vor = S.players.map(p => [...p.ruest]); waehle(id); S.players.forEach((_, i) => DING.verteile(i, vor[i])); }; // neue Trupps und Opfer
+  const waehle = id => { if (REISE.an()) return REISE.wahl(id); S.phase = 'prep'; S.offers = []; if (id) S.addBlessing(id); each(() => { S.eis = false; }); };
 
   // ---------- Reise über die Wegekarte (js/reise.js) ----------
   const silber = () => { const id = pick(Object.keys(G.BOONS).filter(k => G.BOONS[k].rank === 'silber' && (!useful[k] || useful[k]()))); return G.BOONS[id].line ? id + ':' + pick([...new Set(owned().flatMap(u => G.parts(u.key)))]) : id; };
@@ -837,7 +839,7 @@ G.createGame = function (opts = {}) {
   S.erben = id => {
     const e = Object.hasOwn(G.ERBE, id) && G.ERBE[id], p = S.players[S.cur]; if (!e || S.phase !== 'prep' || S.wave !== 1 || p.erbe || !S.heer) return { err: 'Dieses Erbstück geht jetzt nicht.' };
     const i = S.bench.indexOf(null); if (e.trupp && i < 0) return { err: 'Die Reserve ist voll.' };
-    p.erbe = id; const mal = REISE.selbst('w6') ? 2 : 1; S.gold += (e.gold || 0) * mal; S.freeRolls += (e.wuerfe || 0) * mal; if (e.trupp) S.bench[i] = S.makeUnit(pick(classPool()), mal); return { ok: 1 };
+    p.erbe = id; const mal = REISE.selbst('w6') ? 2 : 1; S.gold += (e.gold || 0) * mal; S.freeRolls += (e.wuerfe || 0) * mal; if (e.trupp) S.bench[i] = S.makeUnit(pick(classPool()), mal); DING.verteile(S.cur); return { ok: 1 };
   };
   S.schwuere = (l = Object.keys(G.SCHWUERE)) => { l = [...l]; const r = G.mulberry(S.trail * 13 + S.cur * 977 + 5), o = []; while (o.length < 3) o.push(l.splice((r() * l.length) | 0, 1)[0]); return o; };
 
@@ -845,7 +847,7 @@ G.createGame = function (opts = {}) {
   // Während der Welle gilt der Stand vor ihrem Beginn, sonst ließen sich Gold und Burgschaden verfälschen
   let snap = null; const platz = u => u && [u.key, u.lvl, Math.round(u.total), ...(u.ding ? [u.ding] : [])], trag = (u, d) => { if (d && G.DING.kennt(d) && G.DING.passt(d, u.key)) { u.ding = d; S.frisch(u); } return u; };
   S.save = () => S.phase === 'fight' ? snap : JSON.stringify({ v: 2, pool: S.pool, endless: S.endless, trail: S.trail, wave: S.wave, heer: S.heer, bosse: S.bosse, ...(S.wellen ? { wellen: 1, tag: S.tag } : {}), ...(S.wege ? { wege: 1, weg: S.weg, fund: S.fund } : {}), ...(S.nacht ? { nacht: S.nacht } : {}), schwur: S.schwur, ...(S.reise ? { reise: S.reise, umzug: S.umzug() ? 1 : 0, baum: S.players[0].baum, lehr: S.players[0].lehr } : {}), erbe: S.players[0].erbe, gold: S.gold, castle: S.castle, blessings: S.blessings, chosen: S.chosen, banned: S.banned, shop: S.shop, ...(S.eis ? { eis: true } : {}), phase: S.phase, freeRolls: S.freeRolls, offerKind: S.offerKind, earned: S.earned, lastReport: S.lastReport, offers: S.offers, ...(N > 1 ? { wuerfel: dice.get(), koop: N, karte: soll(), players: S.players.map(p => ({ ...p, bench: p.bench.map(platz) })) } : G.KOOP ? { karte: soll() } : {}), ancestor: S.ancestor, picks: S.picks, kills: S.kills,
-    units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 || u.ding ? [u.owner] : []), ...(u.ding ? [u.ding] : [])]), bench: S.bench.map(platz), ...(N < 2 && S.players[0].ruest.length ? { ruest: S.players[0].ruest } : {}), ...(N < 2 && S.players[0].neuDing.length ? { neuDing: S.players[0].neuDing } : {}) });
+    units: S.units.map(u => [u.key, u.lvl, u.c, u.r, Math.round(u.total), ...(N > 1 || u.ding ? [u.owner] : []), ...(u.ding ? [u.ding] : [])]), bench: S.bench.map(platz), ...(N < 2 && S.players[0].ruest.length ? { ruest: S.players[0].ruest } : {}), ...(N < 2 && S.players[0].neuDing.length ? { neuDing: S.players[0].neuDing } : {}), ...(N < 2 && DING.alle(0).length ? { hand: S.players[0].hand } : {}) });
   S.load = str => {
     let d; try { d = JSON.parse(str); } catch { return false; }
     if (!d || d.v !== 2 || (d.koop || 1) !== N || (d.karte || 0) !== (G.KOOP ? G.MAPSEED : 0) || !(d.castle > 0) || !['prep', 'bless', 'won'].includes(d.phase)) return false; // beendete Runs und Stände des alten, kleinen Feldes passen nicht mehr
@@ -862,10 +864,11 @@ G.createGame = function (opts = {}) {
     if (d.offerKind === undefined) S.offerKind = 'geister';
     S.units = []; const unpack = l => l.map(b => { if (!b) return null; const u = S.makeUnit(b[0], b[1]); u.total = b[2]; return trag(u, b[3]); });
     if (N > 1) each(i => { const p = d.players[i]; for (const k of ['gold', 'shop', 'freeRolls', 'earned']) S[k] = p[k]; S.eis = p.eis === true; if (p.dice !== undefined) S.players[i].dice = p.dice; S.schwur = p.schwur === undefined ? 'ohne' : p.schwur; S.players[i].erbe = p.erbe; S.bench = unpack(p.bench); }); else S.bench = unpack(d.bench);
-    (N > 1 ? d.players : [d]).forEach((p, i) => { S.players[i].ruest = Array.isArray(p.ruest) ? p.ruest.filter(G.DING.kennt) : []; S.players[i].neuDing = Array.isArray(p.neuDing) ? p.neuDing.filter(G.DING.kennt) : []; });
+    (N > 1 ? d.players : [d]).forEach((p, i) => { S.players[i].ruest = Array.isArray(p.ruest) ? p.ruest.filter(G.DING.kennt) : []; S.players[i].neuDing = Array.isArray(p.neuDing) ? p.neuDing.filter(G.DING.kennt) : []; S.players[i].hand = Array.isArray(p.hand) ? p.hand.filter(k => typeof k === 'string' && Object.hasOwn(G.DINGE, k)) : []; });
     for (const [k, l, c, r, t, o, x] of bleibt) trag(S.place(k, l, c, r, o), x).total = t;
     const rueckt = d.units.filter(u => !bleibt.includes(u)); S.verlegt = d.umzug ? 0 : rueckt.length; // verlegt: so viele stehen anders als gespeichert
     rueckt.forEach(([k, l, c, r, t, o = 0, x]) => { const q = REISE.platz(c, r), w = S.players[o], i = w.bench.indexOf(null), u = q ? S.place(k, l, q[0], q[1], o) : S.makeUnit(k, l, o); u.total = t; trag(u, x); if (!q) { if (i >= 0) w.bench[i] = u; else { w.gold += S.value(u); DING.ablegen(u); } } });
+    (N > 1 ? d.players : [d]).forEach((p, i) => { if (!Array.isArray(p.hand)) S.players[i].hand = [...S.units.filter(u => u.owner === i), ...S.players[i].bench].filter(u => u && u.ding).map(u => G.DING.id(u.ding)).sort(); }); // Ältere Stände: Damals gab der Spieler jedes Stück selbst
     if (d.wuerfel !== undefined) dice.set(d.wuerfel); // sonst liefen Mitspieler nach dem Wiedereinstieg auseinander
     return true;
   };

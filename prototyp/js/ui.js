@@ -105,7 +105,7 @@ function mapMenu() {
 
 // ---------- Kopfzeile ----------
 function buildHud() {
-  const hud = $('#hud'); hud.replaceChildren(); report = null; cardOpen = false;
+  const hud = $('#hud'); hud.replaceChildren(); RUEST.umbau(); report = null; cardOpen = false;
   const speeds = [['pause', 0], ['1×', 1], ['2×', 2], ['4×', 4]];
   ui.speed = speeds.map(([l, v]) => btn(v ? l : icon('pause'), () => setSpeed(v), '', { 'aria-label': v ? `Tempo ${l}` : 'Pause' }));
   ui.wave = h('span'); ui.castle = h('b'); ui.life = h('i'); ui.gold = h('b'); ui.men = h('b'); ui.rest = h('b');
@@ -168,7 +168,7 @@ function layout() {
   else {
     top = ui.top.offsetHeight; bottom = Math.max(ui.dock.offsetHeight, ui.demo.offsetHeight);
     if (ui.sides) { ui.sides.style.top = top + 6 + 'px'; top += ui.sides.offsetHeight + 6; } KB.oben = top + 6; ui.omen.style.top = top + 8 + 'px'; ui.hint.style.bottom = (S && S.phase === 'fight' ? Math.max(bottom, 122) : bottom) + 10 + 'px';
-    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + KB.hoehe + 'px'; if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
+    const sign = ui.omen.offsetWidth > innerWidth / 2 - 300 && ui.omen.offsetHeight; toastTop = top + (sign ? sign + 18 : 14) + KB.hoehe + 'px'; { const z = $('#zugeteilt'); if (z) z.style.top = $('#dMarkt') ? '' : toastTop; toastTop = parseFloat(toastTop) + RUEST.hoehe() + 'px'; } if (!modal()) $('#toasts').style.top = toastTop; // kein Platz daneben: unter die Tafel statt darauf
     const narrow = innerWidth < 760;
     ui.card.style.top = narrow ? 'auto' : top + 8 + 'px'; ui.card.style.bottom = narrow ? bottom + 8 + 'px' : 'auto';
     ui.card.style.maxHeight = narrow ? '' : innerHeight - top - bottom - 16 + 'px';
@@ -185,7 +185,7 @@ function render() {
   document.body.classList.toggle('fighting', fight);
   const n = S.blessings.length; ui.bless.replaceChildren(...[icon('medal'), h('span', { class: 'label' }, 'Boni'), String(n)]); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n && !schwurOf() : fight;
   if (ui.abort) ui.abort.hidden = !fight;
-  if (amMarkt() || $('#dMarkt')) HAENDLER.zeige(); renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); layout();
+  if (amMarkt() || $('#dMarkt')) HAENDLER.zeige(); renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); if (inRun()) RUEST.hinweis(); layout();
   V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
   V.showGrid(!fight && S.phase === 'prep');
 }
@@ -653,9 +653,9 @@ const schwurOf = () => G.SCHWUERE[S.schwur];
 // ---------- Chronik ----------
 const FUSION = G.UI_FUSIONEN({ h, btn, icon, face, wappen, grund, dialog: (...a) => dialog(...a), dhead: (...a) => dhead(...a), nameOf, S: () => S, eigene: () => owned(), fort: () => absent(), waehle: u => { shut(); select(u); }, buch: k => { shut(); openBook(k); } });
 const REISE = G.UI_REISE({ h, btn, icon, face, dialog: (...a) => dialog(...a), dhead: (...a) => dhead(...a), shut: () => shut(), say, sureBtn, nameOf, S: () => S });
-const HAENDLER = G.UI_HAENDLER({ h, btn, icon, face, wappen, grund, nameOf, dialog: (...a) => dialog(...a), S: () => S, da: () => inRun() && S.phase === 'prep' && amMarkt(), malt: k => MALT.has(k), gewaehlt: () => sel, waehle: u => { sel = u; cardOpen = true; render(); }, tafel: u => unitCard(u),
+const HAENDLER = G.UI_HAENDLER({ h, btn, icon, face, wappen, grund, nameOf, dialog: (...a) => dialog(...a), S: () => S, da: () => inRun() && S.phase === 'prep' && amMarkt(), malt: k => MALT.has(k), gewaehlt: () => sel, waehle: u => { sel = u; cardOpen = true; render(); }, tafel: u => unitCard(u), geht: d => RUEST.geht(d, [S.cur]),
   waren: () => [warenKarten(), h('div', { class: 'mwurf' }, wurfKnopf())], los: () => losKnopf(), seiten: () => KO && !net && h('div', { class: 'pick seiten', role: 'group', 'aria-label': 'Wer kauft?' }, S.players.map((p, i) => btn(`${pName(i)}, ${p.gold} Gold`, () => play(i), '', { style: `--own:${pCol(i)}`, 'aria-pressed': String(i === S.cur) }))),
-  kauf: (a, name) => act('handeln', [a.k], r => { if (r.err) return say(r.err, 'bad'); say(a.art === 'bann' ? `Gebannt: ${name}.` : a.art === 'boten' ? 'Der Boss wartet auf Verstärkung, die nicht kommt.' : a.art === 'stein' ? 'Die Mauer steht wieder fester.' : `Erhalten: ${name}.`, a.art === 'segen' || a.art === 'bann' ? 'boo' : ''); changed(); }) });
+  kauf: (a, name) => act('handeln', [a.k], r => { if (r.err) return say(r.err, 'bad'); if (a.art !== 'ding') say(a.art === 'bann' ? `Gebannt: ${name}.` : a.art === 'boten' ? 'Der Boss wartet auf Verstärkung, die nicht kommt.' : a.art === 'stein' ? 'Die Mauer steht wieder fester.' : `Erhalten: ${name}.`, a.art === 'segen' || a.art === 'bann' ? 'boo' : ''); changed(); }) });
 const NAME = G.UI_NAME(); // Rätsel um den Namenlosen: js/namenlos-ui.js
 const lohn = t => { const l = G.TATEN[t].lohn; return !l ? 'Nur der Ruhm zählt.' : l.art === 'schwur' ? `Neu: ${G.SCHWUERE[l.id].name}.` : `Neues Erbstück: ${G.ERBE[l.id].name}.`; };
 const tat = t => { const d = G.TATEN[t], da = G.CHRONIK.taten[t], l = d.lohn; if (d.geheim && !da) return NAME.tat(); return h('li', { class: da ? 'da' : '' }, l && l.art === 'schwur' ? h('img', { src: `assets/karten/${l.id}.jpg`, alt: '' }) : h('span', { class: 'sym', 'aria-hidden': 'true' }, !l ? icon('medal') : h('img', { class: 'ding', src: `assets/ui/${{ beutel: 'muenze', becher: 'wuerfel', knappe: 'w-ruestung' }[l.id]}.webp`, alt: '' })), h('span', {}, h('b', {}, d.name), h('span', {}, d.desc), h('em', {}, l ? (l.art === 'schwur' ? G.SCHWUERE[l.id].name : `Erbstück: ${G.ERBE[l.id].name}`) : 'Ruhm'))); };
@@ -665,8 +665,8 @@ function openChronik() {
   dialog('dChronik', [dhead('Chronik', 'dChronik'), NAME.tafel(), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
     R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.wellen ? 'Wellenspiel: ' : ''}${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
 }
-const RUEST = G.UI_AUSRUESTUNG({ h, btn, S: () => S, act: (...a) => act(...a), changed: () => changed(), zeichne: () => { cardOpen = true; render(); }, say: (...a) => say(...a), nameOf, eigene: () => owned(), nur: () => net ? net.you : S.players.length > 1 ? -1 : 0, name: i => pName(i) });
-const FENSTER = { lager: ['Am Lagerfeuer', 'Was tut ihr heute Nacht?', 'Lager'], truhe: ['Eine alte Truhe', 'Wählt ein Fundstück. Es wirkt den ganzen Run.', 'Fundstück'], anfuehrer: ['Der Anführer ist gefallen', 'Nehmt ein Fundstück oder führt einen seiner Haufen als Gefangene mit.', 'Beute'], ereignis: ['', 'Was tut ihr?', 'Ereignis'] };
+const RUEST = G.UI_AUSRUESTUNG({ h, btn, S: () => S, act: (...a) => act(...a), changed: () => changed(), zeichne: () => { cardOpen = true; render(); }, say: (...a) => say(...a), nameOf, face, eigene: () => owned(), darf: () => S.phase === 'prep' || S.phase === 'fight', neu: () => layout(), oeffne: u => { if (u.owner !== S.cur) play(u.owner); sel = u; report = null; pal = null; cardOpen = true; render(); }, nur: () => net ? net.you : S.players.length > 1 ? -1 : 0, name: i => pName(i) });
+const FENSTER = { element: ['Die Waffe des Anführers', 'Jede trägt ein Element. Wählt eine, baut eure Aufstellung darum.', 'Waffe'], lager: ['Am Lagerfeuer', 'Was tut ihr heute Nacht?', 'Lager'], truhe: ['Eine alte Truhe', 'Wählt ein Fundstück. Es wirkt den ganzen Run.', 'Fundstück'], anfuehrer: ['Der Anführer ist gefallen', 'Nehmt ein Fundstück oder führt einen seiner Haufen als Gefangene mit.', 'Beute'], ereignis: ['', 'Was tut ihr?', 'Ereignis'] };
 function openBless() {
   if ($('#dBless')) return; const kn = unterwegs() && S.regeln.knoten(); document.body.classList.toggle('aufkarte', !!kn && !S.regeln.zumKampf()); // an einer Station ohne Kampf bleibt die Wegekarte der Hintergrund
   if (S.offerKind === 'karte') { let fest = false; const d = REISE.karte(id => { if (net) return G.NETZ.send({ t: 'wahl', id }); if (fest) return; fest = true; REISE.zieh(id, () => S === g0 && S.phase === 'bless' && blessed(id)); }), g0 = S; if (net) { d.stimmen = showVotes; showVotes(); } return; }
@@ -679,7 +679,7 @@ function openBless() {
   };
   const g = S;
   const d = dialog('dBless', [h('h2', {}, ereignis ? ereignis.name : F ? F[0] : weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, F ? F[1] : weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'), ereignis && h('p', { class: 'lagebericht' }, ereignis.text), RUEST.beute(),
-    h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
+    h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : S.offerKind === 'element' ? RUEST.wahl(id, () => done(id), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
     !weg && !muss && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: F ? F[2] + ' wählen' : weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.stunde() + 1) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();
 }

@@ -1,6 +1,6 @@
 // Nächste Landschaft im Hintergrund (js/vorbau.js): gleiches Gelände und gleicher Kampf wie nach einem normalen Laden, die laufende Karte bleibt dabei unberührt
 const fs = require('fs'), path = require('path'), vm = require('vm'), JS = path.join(__dirname, '../js'), lies = f => new vm.Script(fs.readFileSync(path.join(JS, f + '.js'), 'utf8'), { filename: f + '.js' });
-const regeln = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'ausruestung', 'sim'].map(lies), vorbau = lies('vorbau');
+const regeln = ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'elemente', 'ausruestung', 'sim'].map(lies), vorbau = lies('vorbau');
 const welt = (karte, koop = 1) => { const ctx = vm.createContext({ console: { log: console.log, warn() {}, info() {} }, performance }); vm.runInContext(`globalThis.G = { KOOP: ${koop}, MAPSEED: ${karte}, M: {} }`, ctx); for (const s of regeln) s.runInContext(ctx); return ctx; };
 let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
 const bild = G => { let s = G.ORT; for (let c = 0; c < G.CFG.W; c++) for (let r = 0; r < G.CFG.H; r++) s += (G.blocked(c, r) ? '#' : G.canPlace(c, r) ? '.' : ' ') + G.terrain(c, r).key[0]; for (let i = 0; i < 400; i++) s += ',' + G.land((i * 7.31) % G.CFG.W, (i * 3.17) % G.CFG.H).toFixed(5); return s; };

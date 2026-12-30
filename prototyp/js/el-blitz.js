@@ -1,12 +1,12 @@
 // Blitz: Einschlag vom Himmel (donner), Sprung von Gegner zu Gegner (kette) und Strom, der durchs Wasser läuft (schock). Bausteine: elemente-bild.js
 G.FX_EL.push(A => {
-  let stand = null; const spuren = []; const nassAn = (x, z) => { const d = G.waterDist ? G.waterDist(x, z) : 9; let m = A.clamp((1.15 - d) / .5, 0, 1); for (const b of stand && stand.boden || []) if (b.k === 'pfuetze' || b.k === 'welle') m = Math.max(m, A.clamp((b.r - Math.hypot(b.x - x, b.z - z)) / .4, 0, 1)); return m; };
+  let stand = null; const spuren = []; const nassAn = (x, z) => { const d = G.waterDist ? G.waterDist(x, z) : 9; let m = A.clamp((.95 - d) / .5, 0, 1); for (const b of stand && stand.boden || []) if (b.k === 'pfuetze' || b.k === 'welle') m = Math.max(m, A.clamp((b.r - Math.hypot(b.x - x, b.z - z)) / .4, 0, 1)); return m; };
   // Strom auf dem Wasser: verästelte Adern in zwei Größen, die ruckweise umspringen; eine helle Front läuft nach außen. P = Alter 0..1, Saat, Radius
   const netz = A.boden(`float r = length(q), front = 1. - pow(1. - min(P.x * 2.6, 1.), 2.); vec2 p = q * P.z; float takt = floor(uT * 13.) * 3.7 + P.y; vec2 v = vec2(fbm(p * 1.1 + takt), fbm(p * 1.1 - takt + 9.)) - .47;
       vec2 a = p * .75 + v * 1.5 + P.y; float g1 = ader(a), g2 = ader(a * 2.1 + 11.) / 2.1, g3 = ader(a * 4.3 - 5.) / 4.3;
       float d1 = .00042 / (g1 * g1 + .00016), d2 = .00016 / (g2 * g2 + .00012) * (1. - smoothstep(.05, .5, g1)), d3 = .00006 / (g3 * g3 + .00008) * (1. - smoothstep(.03, .22, g2)), hof = exp(-g1 * 9.) + .5 * exp(-g2 * 14.);
       float rand = 1. - smoothstep(front - .22, front + .02, r + (rau(p * 2.4 + P.y) - .5) * .3), fr = exp(-pow((r - front * .93) * 6., 2.)) * (1. - smoothstep(.25, .6, P.x));
-      float nass = mix(.03, 1., M), ab = pow(max(0., 1. - P.x), 1.4), zuck = .55 + .45 * step(.35, h1(vec2(takt, 2.))), tief = fbm(p * 1.7 + uT * .8);
+      float nass = smoothstep(.12, .7, M), ab = pow(max(0., 1. - P.x), 1.4), zuck = .55 + .45 * step(.35, h1(vec2(takt, 2.))), tief = fbm(p * 1.7 + uT * .8);
       vec3 c = vec3(.55, .95, 2.6) * d1 * 1.5 + vec3(.35, .6, 2.2) * d2 * 1.1 + vec3(.3, .5, 1.9) * d3 * .9 + vec3(.03, .10, .42) * hof; c += vec3(.0, .035, .12) * tief * M + fr * vec3(.06, .16, .5) * (.4 + tief);
       c *= rand * nass * ab * zuck; gl_FragColor = fertig(c, .25 * rand * M * ab);`, { max: 6, lift: .1, order: 4, ringe: 14, ecken: 44, maske: nassAn, kopf: 'float ader(vec2 p) { const float e = .06; float n = rau(p); vec2 g = vec2(rau(p + vec2(e, 0.)) - n, rau(p + vec2(0., e)) - n) / e; return abs(n - .5) / (length(g) + .22); }' });
   // Brandspur: vom Einschlag nach außen gezweigte Risse, die nachglühen
@@ -38,6 +38,7 @@ G.FX_EL.push(A => {
         for (let i = 0; i < 11; i++) { const sa = o.saat + i * 13 + Math.floor((f + i) / 2) * 71; if (A.h1(sa + 1) < .25) continue; const w = A.h1(sa) * 6.28, d = Math.sqrt(A.h1(sa + 2)) * o.r * .85 * vor, x = o.x + Math.cos(w) * d, z = o.z + Math.sin(w) * d, v = w + (A.h1(sa + 3) - .5) * 3, m = .55 + A.h1(sa + 4) * 1.1, x2 = x + Math.cos(v) * m, z2 = z + Math.sin(v) * m; if (nassAn(x, z) < .4 || nassAn(x2, z2) < .4) continue; bogen(x, z, x2, z2, .25 + A.h1(sa + 5) * .75, h * .8, sa); schein.put(x, A.gy(x, z) + .1, z, .35, .35, [h * .2], HELL); }
         schein.put(o.x, A.gy(o.x, o.z) + .3, o.z, o.r * .9, o.r * .55, [.12 * Math.pow(1 - k, 2)], HELL); } },
     },
+    clear() { spuren.length = 0; },
     // Unter Strom: kleine Bögen zucken über die Leiber
     draw(S, dt) { stand = S; for (const s of spuren) { s.t += dt / 2.6; if (s.t < 1) spur.put(s, s.x, s.z, 1.7, [s.t, s.s, 0, 0]); } while (spuren.length && spuren[0].t >= 1) spuren.shift();
       let n = 0; if (!A.calm) for (const e of S.enemies) if (e.alive && e.stun > 0 && e.nass > 0 && n++ < 16) for (let i = 0; i < 3; i++) { const sa = e.id * 7 + i * 31 + Math.floor(A.T * 14 + i * .4) * 5.3, w = A.h1(sa) * 6.28, x = e.x + Math.cos(w) * .6, z = e.z + Math.sin(w) * .45, y = A.gy(e.x, e.z); if (A.h1(sa + 9) > .3) faden(zacken([x, y + .15, z], [e.x + (A.h1(sa + 1) - .5) * .9, y + .55 + A.h1(sa + 2) * .5, e.z + (A.h1(sa + 3) - .5) * .7], 3, .5, sa), .022, .012, 4, .22, HELL, 4); } },

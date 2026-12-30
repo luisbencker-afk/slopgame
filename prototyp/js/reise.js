@@ -134,7 +134,7 @@ G.REISE_REGELN = X => {
   const fuell = (o, n) => { for (let i = 0; o.length < n && i < 60; i++) { const s = silber(); if (!o.some(x => x.split(':')[0] === s.split(':')[0])) o.push(s); } return o; };
   // Beute nach einem Kampf; null = die übliche
   function beute() {
-    const k = knoten(); if (k.art !== 'elite') return null; const l = Object.keys(G.HEERE[S.heer].waves[k.z]).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].fly && !G.ENEMIES[e].big);
+    const k = knoten(); if (k.art !== 'elite') return null; if (!S.reise.element) { S.offerKind = 'element'; return S.dinge.elemente(); } const l = Object.keys(G.HEERE[S.heer].waves[k.z]).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].fly && !G.ENEMIES[e].big);
     S.offerKind = 'anfuehrer'; return [...fuell(fundListe(2), 2), 'g_' + pick(l)];
   }
   // Eine Station ohne Kampf ist vorbei: halber Sold, die nächste Etappe, frische Ware
@@ -159,7 +159,7 @@ G.REISE_REGELN = X => {
   // Was außer Trupps ausliegt: zwei Segen, ein Fundstück, ein Mann fürs Gefolge und unter der Theke ein Geschenk mit Fluch. Es gehört allen Spielern gemeinsam
   function auslage() {
     const l = [...rollGold(2).map(id => [id, 'segen']), ...fundListe(1).map(id => [id, 'fund'])]; for (let i = 0; i < 30; i++) { const s = silber(); if (/^s_(schaden|leben|reichweite|tempo)/.test(s) && !s.endsWith('undefined')) { l.push([s, 'silber']); break; } }
-    const f = Object.keys(G.CURSES).filter(k => !has(k) && (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)); if (f.length) l.push([pick(f), 'fluch']); { const d = S.dinge.zufall(S.cur, 'markt', (k, r) => S.players.some((_, i) => S.dinge.hat(i, k, r))); if (d) l.unshift([d, 'ding']); } return l.map(([id, art]) => ({ id, art }));
+    const f = Object.keys(G.CURSES).filter(k => !has(k) && (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)); if (f.length) l.push([pick(f), 'fluch']); if (rng() < G.FALL.CHANCE.markt) { const d = S.dinge.zufall(S.cur, 'markt', (k, r) => S.players.some((_, i) => S.dinge.hat(i, k, r))); if (d) l.unshift([d, 'ding']); } return l.map(([id, art]) => ({ id, art }));
   }
   const rabatt = () => S.reise && S.reise.markt ? (selbst('k3') ? Z.RABATT : 0) - (S.reise.finster > 6 ? 2 : 0) : 0;
   // Alles, was der Händler neben den Trupps gerade tut: [{ k, art, id, preis }]. k benennt es für handeln()
@@ -193,7 +193,9 @@ G.REISE_REGELN = X => {
   // Jede Wahl der Reise läuft über S.chooseBlessing, online also über die Abstimmung. Die Karte selbst, das Lager und Ereignisse kann man nicht ausschlagen
   function wahl(id) {
     const art = S.offerKind, muss = art === 'karte' || art === 'lager' || art === 'ereignis'; if (!S.offers.includes(id)) id = muss ? S.offers[S.offers.length - 1] : null;
-    if (art === 'karte') return betrete(id); if (id) wirke(id);
+    if (art === 'karte') return betrete(id);
+    if (art === 'element') { S.reise.element = id || '-'; if (id) S.players.forEach((_, i) => S.dinge.gib(i, id)); S.offers = beute(); return; } // danach die übliche Beute des Anführers
+    if (id) wirke(id);
     if (art === 'lager' && hat('b4') && !S.reise.lager) { S.reise.lager = id; S.offers = S.offers.filter(o => o !== id); return; }
     if (art === 'geister' && S.reise.zwie === 1) { S.reise.zwie = 2; S.offers = S.offers.filter(o => o !== id); if (id && S.offers.length) return; } // Zwiegespräch: noch ein Segen vom selben Schrein
     if (kampf(knoten())) zurKarte(); else weiter();

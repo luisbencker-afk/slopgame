@@ -486,7 +486,7 @@ G.createView = function (canvas, floatLayer) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
     const an = drag || gridOn && sel ? 'stark' : gridOn; umkreis(dt, an); const show = an || fleck[2] > 0 && gridWas; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
     if (pfeile) pfeile.update(dt, T, S, sel && sel.c >= 0 && S.units.includes(sel) ? sel.owner || 0 : -1);
-    if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); if (sel.ding && G.DINGE[G.DING.id(sel.ding)].banner && v) Qg.circle(v.x, v.z, G.DING.NAH, .06, 0xffb84a, .8, 72, .07); // so weit wirkt das Banner
+    if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); if (sel.ding && G.DINGE[G.DING.id(sel.ding)].banner && G.DING.rang(sel.ding) < 3 && v) Qg.circle(v.x, v.z, G.DING.NAH, .06, 0xffb84a, .8, 72, .07); // so weit wirkt das Banner
       rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
     const c = drag && drag.cell;

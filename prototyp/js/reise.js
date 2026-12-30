@@ -11,7 +11,7 @@ const Z = G.REISE = {
   RAST: 18, RAST_GUT: 26, RAST_BEST: 32, NACHSCHUB: 2,     // je Rast so viele Haufen mehr beim Boss
   RUHM: { kampf: 1, blut: 2, elite: 2, boss: 5, kopf: 1, tat: 3 }, FINSTER_RUHM: .1,
   // Preise beim Händler. MIT: Aufschlag je weiterem Spieler, weil die Ware für alle wirkt. STEIN: Burgleben
-  MARKT: { ding: 14, segen: 15, fund: 12, silber: 7, fluch: 0, bann: 12, stein: 6, boten: 5, MIT: 2, STEIN: 15 },
+  MARKT: { segen: 15, fund: 12, silber: 7, fluch: 0, bann: 12, stein: 6, boten: 5, MIT: 2, STEIN: 15 },
   RABATT: 2, LEHR: 4, START: ['wache', 'bogen', 'speer', 'alch', 'glocke'],
 };
 G.ARTEN = {
@@ -151,7 +151,7 @@ G.REISE_REGELN = X => {
     if (k.art === 'markt') { R.markt = 1; bereit(); R.stand = auslage(); R.frisch = []; R.stein = 0; return each(() => S.rollShop(true)); }
     S.phase = 'bless';
     if (k.art === 'schrein') { S.offerKind = 'geister'; S.offers = rollGold(hat('i2') ? 4 : 3); if (hat('i8') && !R.zwie && S.offers.length > 1) R.zwie = 1; if (!S.offers.length) { S.offerKind = 'beute'; S.offers = fuell([], 3); } }
-    else if (k.art === 'truhe') { S.offerKind = 'truhe'; S.offers = fuell(fundListe(3), 3); S.dinge.fallen(); if (hat('i3')) each(() => { S.gold += bester('i3') > 1 ? 10 : 6; }); }
+    else if (k.art === 'truhe') { S.offerKind = 'truhe'; S.offers = fuell(fundListe(3), 3); S.dinge.fallen('truhe'); if (hat('i3')) each(() => { S.gold += bester('i3') > 1 ? 10 : 6; }); }
     else if (k.art === 'lager') { S.offerKind = 'lager'; S.offers = Object.keys(G.LAGER); }
     else { S.offerKind = 'ereignis'; const n = ereignis(k), kann = o => S.players.every((p, i) => (!(o.gold < 0) || p.gold >= -o.gold) && (!o.opfer || leute(i).length > 1)); S.offers = G.EREIGNISSE[n].o.map((o, i) => [o, `e_${n}_${i}`]).filter(([o]) => kann(o)).map(x => x[1]); } // was sich jemand nicht leisten kann, steht nicht zur Wahl
   }
@@ -159,19 +159,19 @@ G.REISE_REGELN = X => {
   // Was außer Trupps ausliegt: zwei Segen, ein Fundstück, ein Mann fürs Gefolge und unter der Theke ein Geschenk mit Fluch. Es gehört allen Spielern gemeinsam
   function auslage() {
     const l = [...rollGold(2).map(id => [id, 'segen']), ...fundListe(1).map(id => [id, 'fund'])]; for (let i = 0; i < 30; i++) { const s = silber(); if (/^s_(schaden|leben|reichweite|tempo)/.test(s) && !s.endsWith('undefined')) { l.push([s, 'silber']); break; } }
-    const f = Object.keys(G.CURSES).filter(k => !has(k) && (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)); if (f.length) l.push([pick(f), 'fluch']); { const d = S.dinge.zufall(S.cur, k => S.players.some((_, i) => S.dinge.hat(i, k))); if (d) l.unshift([d, 'ding']); } return l.map(([id, art]) => ({ id, art }));
+    const f = Object.keys(G.CURSES).filter(k => !has(k) && (k !== 'f_tor' || S.castleMax > 45) && (k !== 'f_ahnen' || rollGold(1).length)); if (f.length) l.push([pick(f), 'fluch']); { const d = S.dinge.zufall(S.cur, 'markt', (k, r) => S.players.some((_, i) => S.dinge.hat(i, k, r))); if (d) l.unshift([d, 'ding']); } return l.map(([id, art]) => ({ id, art }));
   }
   const rabatt = () => S.reise && S.reise.markt ? (selbst('k3') ? Z.RABATT : 0) - (S.reise.finster > 6 ? 2 : 0) : 0;
   // Alles, was der Händler neben den Trupps gerade tut: [{ k, art, id, preis }]. k benennt es für handeln()
   function angebote() {
     const R = S.reise, P = Z.MARKT, preis = (art, mit) => P[art] && M.max(1, P[art] + (mit ? P.MIT * (N - 1) : 0) - rabatt()), l = []; if (!R || !R.markt) return l;
-    (R.stand || []).forEach((w, i) => { if (w) l.push({ k: 'w' + i, art: w.art, id: w.id, preis: preis(w.art, w.art !== 'ding') }); });
+    (R.stand || []).forEach((w, i) => { if (w) l.push({ k: 'w' + i, art: w.art, id: w.id, preis: w.art === 'ding' ? M.max(1, G.FALL.PREIS[G.DING.rang(w.id)] - rabatt()) : preis(w.art, 1) }); });
     for (const id of Object.keys(G.CURSES)) if (X.fluch(id) > (R.frisch || []).filter(k => k === id).length) l.push({ k: id, art: 'bann', id, preis: preis('bann') });
     if (!R.stein && S.castle < S.castleMax) l.push({ k: 'stein', art: 'stein', preis: preis('stein') }); if (R.rast > 0) l.push({ k: 'boten', art: 'boten', preis: preis('boten') }); return l;
   }
   function handeln(k) {
     const R = S.reise; if (!R || !R.markt || S.phase !== 'prep') return { err: 'Hier ist kein Händler.' }; const a = angebote().find(x => x.k === k); if (!a) return { err: 'Das ist schon weg.' }; if (S.gold < a.preis) return { err: 'Nicht genug Gold.' };
-    if (a.art === 'ding' && S.dinge.hat(S.cur, a.id)) return { err: 'Das habt ihr schon.' };
+    if (a.art === 'ding' && S.dinge.hat(S.cur, a.id, G.DING.rang(a.id))) return { err: 'Das habt ihr schon, und mindestens so gut.' };
     S.gold -= a.preis; if (a.art === 'ding') { R.stand[+k.slice(1)] = null; S.dinge.gib(S.cur, a.id); } else if (a.art === 'stein') { burg(Z.MARKT.STEIN); R.stein = 1; } else if (a.art === 'boten') R.rast--;
     else if (a.art === 'bann') { R.bann = { ...R.bann, [a.id]: ((R.bann || {})[a.id] || 0) + 1 }; X.wall(); }
     else { R.stand[+k.slice(1)] = null; if (a.art === 'fluch') R.frisch.push(a.id); S.addBlessing(a.id); } return { ok: 1, art: a.art, id: a.id }; // ein frischer Fluch lässt sich erst beim nächsten Händler bannen
@@ -237,7 +237,7 @@ G.REISE_REGELN = X => {
     bild(id) { // Name und Beschreibung für die Oberfläche
       const [k, a, b] = id.split('_'); if (G.FUNDE[id]) return { ...G.FUNDE[id], rank: 'fund', source: 'gilt den ganzen Run' };
       if (G.LAGER[id]) return { ...G.LAGER[id], ...(id === 'r_rast' ? { desc: `Die Burg erhält ${rast()} Leben zurück.`, price: 'Der Wald rückt nach: Beim Boss kommen zwei Haufen mehr.' } : {}), rank: 'fund', source: 'Lagerfeuer' };
-      if (k === 'a' && G.DINGE[id]) return { ...G.DINGE[id], rank: 'ding', source: 'Ausrüstung' };
+      if (k === 'a' && G.DING.kennt(id)) return { name: G.DING.name(id), desc: G.DING.desc(id), rank: 'ding', source: `${G.DING.selten(id)}, Ausrüstung` };
       if (k === 'g' && G.ENEMIES[a]) return { name: `Gefangene: ${G.ENEMIES[a].name}`, desc: 'Ein Haufen von ihnen kämpft vermummt für euch vor dem Tor, in jedem Kampf.', rank: 'fund', source: 'gilt den ganzen Run', bild: 'f_schar' };
       if (k === 'e' && G.EREIGNISSE[a] && G.EREIGNISSE[a].o[b]) return { ...G.EREIGNISSE[a].o[b], desc: G.EREIGNISSE[a].o[b].desc.replace(N > 1 ? '~' : ' für jeden', ''), bild: G.EREIGNISSE[a].bild, rank: 'fund', source: G.EREIGNISSE[a].name };
       const n = k === 'k' && S.reise && karte().liste[id]; return n ? { name: G.ARTEN[n.art].name, desc: '', rank: 'fund', source: 'Wegekarte' } : null;

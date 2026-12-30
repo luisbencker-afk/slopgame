@@ -473,9 +473,9 @@ Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` a
 - `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.
 
 ## Ausrüstung (`js/ausruestung.js`)
-- 18 Stücke in `G.DINGE`: zehn Waffen, acht Banner. Ein Trupp trägt höchstens eines (`u.ding`), der Rest liegt in der Kammer des Spielers (`S.players[i].ruest`). Jeder Spieler hat jedes Stück höchstens einmal. `fuer`: `nah`, `fern` oder `alle`.
-- Ein Stück ist eine Zeichenkette, das Veteranenbanner mit Zähler: `a_veteran:3`. `G.DING.id`, `.zahl`, `.passt(stück, klasse)` lesen sie aus.
-- Beute: Anführer, Endlos-Bosse und die Truhe geben jedem Spieler ein Stück, zuerst eines, das einer seiner Trupps tragen kann. Beim Händler liegt immer eines aus; wer kauft, bekommt es. `neuDing` ist nur die Meldung über der Beute.
+- 18 Stücke in `G.DINGE`: zehn Waffen, acht Banner, jedes in vier Seltenheiten (`G.SELTEN`): gewöhnlich, selten, episch, legendär. Legendäre tragen einen eigenen Namen (`held`) und haben meist eine Sonderwirkung. Ein Trupp trägt höchstens eines (`u.ding`), der Rest liegt in der Kammer des Spielers (`S.players[i].ruest`). Jeder Spieler hat jedes Stück höchstens einmal. `fuer`: `nah`, `fern` oder `alle`.
+- Ein Stück ist eine Zeichenkette: `a_beil` gewöhnlich, `a_beil~1` selten, `~2` episch, `~3` legendär, das Veteranenbanner mit Zähler dahinter: `a_veteran~2:3`. `G.DING.id`, `.rang`, `.zahl`, `.wert`, `.name`, `.desc`, `.passt(stück, klasse)` lesen sie aus.
+- Beute: Chancen, Anteile der Seltenheiten und Händlerpreise stehen in `G.FALL`. Jeder gewonnene Kampf lässt je Spieler mit 20 % Chance etwas fallen, Anführer, Endlos-Bosse und die Truhe immer. Ein besseres Stück ersetzt das alte an Ort und Stelle, ein schlechteres fällt nicht. Ausgewählt wird zuerst eines, das einer seiner Trupps tragen kann. Beim Händler liegt immer eines aus; wer kauft, bekommt es. `neuDing` ist nur die Meldung über der Beute.
 - Kombinieren: Das Stück am Zielort bleibt, das andere rückt nach oder geht in die Kammer. Verkaufte und geopferte Trupps geben ihres zurück.
 - Aktion `['ruesten', [trupp, stück oder null]]`. Gespeichert wird das Stück als letzter Eintrag eines Trupps, alte Stände laden weiter.
 - Oberfläche: `js/ui-ausruestung.js` (Truppkarte, Reserve, Beute). Auf dem Feld steht bewusst kein Zeichen, das Bild wäre sonst überladen. Bilder: `assets/dinge/<id>.webp`, geformt mit `werkzeug/figuren/klassen/ding.py`, dann `dinge.py` und `dinge-fertig.py`.

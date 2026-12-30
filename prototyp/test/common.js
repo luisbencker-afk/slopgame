@@ -33,7 +33,7 @@ function bot(seed, log, far, opts = {}) {
     const pool = [...S.units, ...S.bench].filter(Boolean).sort((a, b) => S.value(b) - S.value(a));
     for (const u of pool.slice(0, S.cap())) if (u.c < 0) { const d = G.def(u.key), l = d.kind === 'melee' ? [...vorn, ...hinten] : [...hinten, ...vorn]; const p = l.find(([c, r]) => !S.unitAt(c, r)); if (S.units.length >= S.cap()) { const weak = [...S.units].sort((a, b) => S.value(a) - S.value(b))[0]; S.sell(weak); } if (p) S.move(u, { c: p[0], r: p[1] }); }
     // Ausrüstung: das Beste zuerst an die wertvollsten Trupps auf dem Feld
-    if (!opts.nackt) for (const u of [...S.units].sort((a, b) => S.value(b) - S.value(a))) if (!u.ding) { const d = S.players[0].ruest.find(x => G.DING.passt(x, u.key)); if (d) S.ruesten(u, d); }
+    if (!opts.nackt) for (const u of [...S.units].sort((a, b) => S.value(b) - S.value(a))) { const d = S.players[0].ruest.filter(x => G.DING.passt(x, u.key)).sort((a, b) => G.DING.rang(b) - G.DING.rang(a))[0]; if (d && (!u.ding || G.DING.rang(d) > G.DING.rang(u.ding))) S.ruesten(u, d); }
     const w = S.wave; S.startWave(); const t = run(S); S.times.push(t); if (log) console.log('Welle', w, 'Burg', S.castle, 'Zeit', Math.round(t), 'Einheiten', S.units.map(u => G.def(u.key).name + u.lvl).join(', '));
   }
   return S;

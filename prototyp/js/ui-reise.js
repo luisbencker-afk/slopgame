@@ -9,7 +9,7 @@ G.UI_REISE = U => {
   const kopf = k => G.KOPFGELD[k.kg].replace('ANZAHL', U.S().regeln.grenze(k.z)); // im Koop gilt die Zahl je Seite
   const und = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' und ' + l[l.length - 1];
   // Bild einer Station: Anführer und Boss zeigen ihren Krieger, alles andere ein Gemälde. Dritter Wert: Ausschnitt
-  const BILD = { kampf: ['w_ruhe', '50% 22%'], markt: ['s_sold', '50% 2%'], schrein: ['isolde', '50% 8%'], lager: ['r_rast', '50% 62%'], truhe: ['x_tisch', '50% 20%'], frage: ['namenlos', '50% 4%'], w_blut: ['w_blut', '40% 6%'], w_nebel: ['w_nebel', '50% 30%'], w_flut: ['w_flut', '40% 10%'], w_ruhe: ['w_ruhe', '50% 22%'] };
+  const BILD = { kampf: ['w_ruhe', '50% 22%'], markt: ['s_sold', '50% 2%'], schrein: ['isolde', '50% 8%'], lager: ['r_rast', '38% 62%'], truhe: ['x_tisch', '50% 20%'], frage: ['namenlos', '50% 4%'], w_blut: ['w_blut', '40% 6%'], w_nebel: ['w_nebel', '50% 30%'], w_flut: ['w_flut', '40% 10%'], w_ruhe: ['w_ruhe', '50% 22%'] };
   const bild = k => { if (k.art === 'boss' || k.art === 'elite') return `background-image:url(assets/krieger/${k.art === 'boss' ? boss() : 'koloss'}.webp);background-position:50% 12%`; const [b, o] = BILD[k.w] || BILD[k.art]; return `background-image:url(assets/karten/${b}.jpg);background-position:${o}`; };
 
   // Quer läuft der Weg von links nach rechts, hochkant von unten nach oben

@@ -710,7 +710,7 @@ G.createGame = function (opts = {}) {
     timers = []; S.allies = []; S.enemies = []; S.traps = []; queue = []; KAMPF.leeren(); ELEM.leeren(); const weg = S.weg; S.weg = S.fund = null;
     S.units.forEach(u => u.total += u.done);
     S.lastReport = S.units.map(u => ({ owner: u.owner, key: u.key, lvl: u.lvl, done: Math.round(u.done), fing: Math.round(u.fing), half: Math.round(u.half), fell: !u.alive })).sort((a, b) => b.done - a.done);
-    if (res === 'won' && !S.sandbox && S.heer) { const elite = REISE.an() && REISE.knoten().art === 'elite'; DING.sieg(elite, elite && !S.reise.element); } // beim ersten Anführer wählt ihr das Stück selbst
+    if (res === 'won' && !S.sandbox && S.heer) DING.sieg(REISE.an() && REISE.knoten().art === 'elite');
     S.units.forEach(reset);
     if (S.sandbox) { S.phase = 'prep'; S.result = res; return; }
     if (res === 'lost') { S.phase = 'lost'; return; }

@@ -63,7 +63,7 @@ G.BAUM = {};
     ['Segen der Alten', 'Alle eure Trupps haben 2 % mehr Leben.', 'Alle eure Trupps haben 4 % mehr Leben.', 'Alle eure Trupps haben 6 % mehr Leben.'], ['Weihwasser', 'Gegen Anführer und Bosse richten eure Trupps 5 % mehr Schaden an.', 'Gegen Anführer und Bosse richten eure Trupps 10 % mehr Schaden an.'], ['Volle Karren', 'Nach einem Kampf liegen vier statt drei Beutestücke aus.'], ['Letzter Atem', 'Euer erster gefallener Trupp jedes Kampfes steht mit 40 % Leben wieder auf.'], ['Fluchbrecher', 'Der erste Fluch jedes Runs wirkt nicht. Den Gewinn behaltet ihr.'],
     ['Altes Erbe', 'Euer Erbstück wirkt doppelt, der Knappe kommt auf Stufe 2.'], ['Grabbeigabe', 'Ihr beginnt jeden Run mit einem zufälligen Fundstück.'], ['Die Ahnen wachen', 'Ihr beginnt jeden Run mit einem zufälligen Segen.']]);
 }
-G.FINSTER = ['Gegner haben 15 % mehr Leben.', 'Anführer bringen einen Wurzelkoloss mehr mit.', 'Rasten heilt 6 Leben weniger.', 'Gegner richten 15 % mehr Schaden an.', 'Der Boss kommt mit vier Haufen mehr.', 'Gegner haben noch einmal 25 % mehr Leben.', 'Beim Händler kostet alles 2 Gold mehr, und Gegner laufen 6 % schneller.', 'Die Burg hat 25 Leben weniger.', 'In jedem gewöhnlichen Kampf kommen zwei Haufen mehr.', 'Gegner haben noch einmal 40 % mehr Leben und richten 30 % mehr Schaden an.'];
+G.FINSTER = ['Gegner haben 20 % mehr Leben.', 'Anführer bringen einen Wurzelkoloss mehr mit.', 'Rasten heilt 6 Leben weniger.', 'Gegner richten 35 % mehr Schaden an.', 'Der Boss kommt mit vier Haufen mehr.', 'Gegner haben noch einmal 25 % mehr Leben.', 'Beim Händler kostet alles 2 Gold mehr, und Gegner laufen 6 % schneller.', 'Die Burg hat 25 Leben weniger, und Gegner haben noch einmal 15 % mehr Leben.', 'In jedem gewöhnlichen Kampf kommen zwei Haufen mehr.', 'Gegner haben noch einmal 30 % mehr Leben und richten 30 % mehr Schaden an.'];
 
 // ---------- Karte: Wege laufen von unten nach oben und kreuzen sich nie ----------
 const bekannt = new Map(), kid = (z, s) => `k_${z}_${s}`;
@@ -134,7 +134,7 @@ G.REISE_REGELN = X => {
   const fuell = (o, n) => { for (let i = 0; o.length < n && i < 60; i++) { const s = silber(); if (!o.some(x => x.split(':')[0] === s.split(':')[0])) o.push(s); } return o; };
   // Beute nach einem Kampf; null = die übliche
   function beute() {
-    const k = knoten(); if (k.art !== 'elite') return null; if (!S.reise.element) { S.offerKind = 'element'; return S.dinge.elemente(); } const l = Object.keys(G.HEERE[S.heer].waves[k.z]).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].fly && !G.ENEMIES[e].big);
+    const k = knoten(); if (k.art !== 'elite') return null; if (S.reise.element === 1) { S.offerKind = 'element'; return S.dinge.elemente(); } const l = Object.keys(G.HEERE[S.heer].waves[k.z]).filter(e => !G.ENEMIES[e].boss && !G.ENEMIES[e].fly && !G.ENEMIES[e].big);
     S.offerKind = 'anfuehrer'; return [...fuell(fundListe(2), 2), 'g_' + pick(l)];
   }
   // Eine Station ohne Kampf ist vorbei: halber Sold, die nächste Etappe, frische Ware
@@ -194,7 +194,7 @@ G.REISE_REGELN = X => {
   function wahl(id) {
     const art = S.offerKind, muss = art === 'karte' || art === 'lager' || art === 'ereignis'; if (!S.offers.includes(id)) id = muss ? S.offers[S.offers.length - 1] : null;
     if (art === 'karte') return betrete(id);
-    if (art === 'element') { S.reise.element = id || '-'; if (id) S.players.forEach((_, i) => S.dinge.gib(i, id)); S.offers = beute(); return; } // danach die übliche Beute des Anführers
+    if (art === 'element') { S.reise.element = 0; if (id) S.players.forEach((_, i) => S.dinge.gib(i, id)); S.offers = beute(); return; } // danach die übliche Beute des Anführers
     if (id) wirke(id);
     if (art === 'lager' && hat('b4') && !S.reise.lager) { S.reise.lager = id; S.offers = S.offers.filter(o => o !== id); return; }
     if (art === 'geister' && S.reise.zwie === 1) { S.reise.zwie = 2; S.offers = S.offers.filter(o => o !== id); if (id && S.offers.length) return; } // Zwiegespräch: noch ein Segen vom selben Schrein
@@ -211,7 +211,7 @@ G.REISE_REGELN = X => {
     ereignis, zeichen: k => chefVon(k).zeichen, anfuehrer: k => chefVon(k).name, von, rang, ersteWahl, angebote, handeln, rabatt, an, knoten, zumKampf: () => kampf(knoten()), neu, beute, wahl, sieg, weiter, hat, selbst, rast, grenze,
     haelt: () => { const R = S.reise; if (!an() || !R.retter) return false; R.retter = 0; S.castle = 20; S.gateT = 4; return true; },
     komposition(l) { const k = knoten(), f = S.reise.finster, schar = X.fluch('f_schar'); if (schar > 0) l = mehr(l, 2 * schar); if (S.reise.hinter > 0) l = mehr(l, 2 * S.reise.hinter); if (k.art === 'kampf' && f > 8) l = mehr(l, 2); if (k.art === 'elite') return { ...l, koloss: (l.koloss || 0) + 1 + (f > 1 ? 1 : 0) }; if (k.art === 'boss' && (S.reise.rast || f > 4)) return mehr(l, S.reise.rast * Z.NACHSCHUB + (f > 4 ? 4 : 0)); return l; },
-    gegner(e) { const k = knoten(), f = S.reise.finster; let hp = (f > 0 ? 1.15 : 1) * (f > 5 ? 1.25 : 1) * (f > 9 ? 1.4 : 1), dmg = (f > 3 ? 1.15 : 1) * (f > 9 ? 1.3 : 1); if (f > 6) e.spd *= 1.06; if (k.art === 'elite') { hp *= Z.ELITE.HP; dmg *= Z.ELITE.DMG; } e.maxHp = e.hp *= hp; e.dmg *= dmg; if (G.isNight(k.std + 1)) e.spd *= Z.NACHT.SPD; },
+    gegner(e) { const k = knoten(), f = S.reise.finster; let hp = (f > 0 ? 1.2 : 1) * (f > 5 ? 1.25 : 1) * (f > 7 ? 1.15 : 1) * (f > 9 ? 1.3 : 1), dmg = (f > 3 ? 1.35 : 1) * (f > 9 ? 1.3 : 1); if (f > 6) e.spd *= 1.06; if (k.art === 'elite') { hp *= Z.ELITE.HP; dmg *= Z.ELITE.DMG; } e.maxHp = e.hp *= hp; e.dmg *= dmg; if (G.isNight(k.std + 1)) e.spd *= Z.NACHT.SPD; },
     gold: () => { const k = knoten(); return !k ? [] : [['Beute des Anführers', k.art === 'elite' ? Z.ELITE.GOLD : 0], ['Beute im Dunkeln', kampf(k) && G.isNight(k.std + 1) ? Z.NACHT.GOLD : 0], ['Zinsen', M.min(rang(S.cur, 'k6'), M.floor(S.gold / 8))]]; },
     start() { S.units.forEach(u => { const r = u.s.kind === 'ranged' ? rang(u.owner, 'm6') : 0; if (r) { u.haste = 8; u.hasteF = 1 + .1 * r; u.hasteVon = null; } }); if (has('u_trommel')) S.units.forEach(u => { u.haste = 10; u.hasteF = 1.25; u.hasteVon = null; }); if (!an()) return; // Gefangene stehen vor dem Tor und kämpfen bis zum Ende der Welle
       S.reise.gefangen.forEach((key, i) => { const d = G.ENEMIES[key], g = homeOf(i % N), p = out(g, 4.5), sc = G.waveScale(S.wave), [a, b] = G.outward(p.x, p.z), q = (i % 3 - 1) * 1.6; summon('shadow', p.x - b * q, p.z + a * q, d.hp * sc * 1.5, d.dmg * G.waveDmg(S.wave) * 1.5, null, { ttl: 999, scale: 1.15, von: key }); }); },

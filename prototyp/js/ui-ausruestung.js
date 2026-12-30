@@ -2,17 +2,19 @@
 // G.UI_AUSRUESTUNG({ h, btn, S, act, changed, say, nameOf, face, eigene, name, oeffne, darf }) → { karte(u), beute(), geht(d), hinweis(), hoehe(), marke(u), bild(id) }
 G.UI_AUSRUESTUNG = U => {
   const { h, btn } = U, D = d => G.DINGE[G.DING.id(d)], bild = (d, cls) => h('img', { class: cls || '', src: `assets/dinge/${G.DING.bild(d)}.webp`, alt: '' });
-  const FUER = { nah: 'Nur Nahkämpfer können', fern: 'Nur Schützen können', alle: 'Jeder Trupp kann' }; const R = d => 'r' + G.DING.rang(d), N = G.DING.name, nachRang = (a, b) => G.DING.rang(b) - G.DING.rang(a); let gehoert = ''; let offen = null; // Nummer des Trupps, dessen Kammer aufgeklappt ist
+  const R = d => 'r' + G.DING.rang(d), N = G.DING.name, nachRang = (a, b) => G.DING.rang(b) - G.DING.rang(a); let gehoert = ''; let offen = null; // Nummer des Trupps, dessen Kammer aufgeklappt ist
   const text = d => (G.DING.desc(d) + (G.DING.zahl(d) ? ` Bisher ${G.DING.zahl(d) * G.DING.wert(d)} %.` : '')).replace(/ %/g, '\u00a0%');
   const umwelt = d => { const k = G.DING.element(d), e = k && G.ELEMENTE[k]; return e ? h('p', { class: 'umwelt', style: `--el:#${e.farbe.toString(16).padStart(6, '0')}` }, h('b', {}, e.name + ': '), e.umwelt) : null; };
   const wer = u => `${U.nameOf(u.key)}, Stufe ${u.lvl}`, traeger = (d, i) => [...U.S().units.filter(u => u.owner === i), ...U.S().players[i].bench].find(u => u && u.ding && G.DING.id(u.ding) === G.DING.id(d));
+  // Auf Karten und Tafeln steht nur, was die Waffe besonders macht; alle Zahlen stehen auf der Truppkarte
+  const kurz = d => { const k = D(d).kurz, r = G.DING.rang(d); return k && r > 1 ? k[r - 2] : text(d); };
   const seiten = () => U.nur() < 0 ? U.S().players.map((_, i) => i) : [U.nur()];
   // Zeile, wer ein Stück bekommt. u = null: niemand kann es gerade tragen
-  const zeile = (u, i, rest) => h('span', { class: 'geht' + (u ? '' : ' wartet') }, u && U.face(u.key, 96), h('span', {}, U.nur() < 0 && `Seite ${U.name(i)}: `, u ? ['Geht an: ', h('b', {}, wer(u)), u.c < 0 && ' in der Reserve', rest] : rest || 'Wartet, bis ein passender Trupp da ist'));
+  const zeile = (u, i, rest) => h('span', { class: 'geht' + (u ? '' : ' wartet') }, u && U.face(u.key, 96), h('span', {}, U.nur() < 0 && `Seite ${U.name(i)}: `, u ? ['Geht an ', h('b', {}, wer(u)), u.c < 0 && ' in der Reserve', rest] : rest || 'Wartet, bis ein passender Trupp da ist'));
   // Vorschau für Stücke, die noch zur Wahl stehen oder beim Händler liegen; dort kauft immer nur einer
   const geht = (d, l = seiten()) => l.map(i => { const z = U.S().dinge.ziel(i, d); return zeile(z.u, i, z.hat ? 'Habt ihr schon, mindestens so gut' : z.alt && `. Legt dafür ab: ${N(z.alt)}, ${G.DING.selten(z.alt)}`); });
   // Karte für die Waffenwahl nach dem ersten Anführer
-  const wahl = (d, pick, i) => h('button', { type: 'button', class: 'boon waffe ' + R(d), style: `--i:${i};--el:#${G.ELEMENTE[G.DING.element(d)].farbe.toString(16).padStart(6, '0')}`, onclick: pick }, bild(d, 'wbild'), h('span', { class: 'txt' }, h('span', { class: 'who' }, `${G.ELEMENTE[G.DING.element(d)].name}, ${G.DING.selten(d)}`), h('h3', {}, N(d)), geht(d), h('span', { class: 'what' }, text(d)), h('span', { class: 'umwelt' }, G.ELEMENTE[G.DING.element(d)].umwelt), seiten().some(i => !U.S().dinge.ziel(i, d).u) && h('span', { class: 'for' }, FUER[D(d).fuer] + ' sie tragen.')));
+  const wahl = (d, pick, i) => h('button', { type: 'button', class: 'boon waffe ' + R(d), style: `--i:${i};--el:#${G.ELEMENTE[G.DING.element(d)].farbe.toString(16).padStart(6, '0')}`, onclick: pick }, bild(d, 'wbild'), h('span', { class: 'txt' }, h('span', { class: 'who' }, `${G.ELEMENTE[G.DING.element(d)].name}, ${G.DING.selten(d)}`), h('h3', {}, N(d)), h('span', { class: 'what' }, kurz(d)), h('span', { class: 'umwelt' }, G.ELEMENTE[G.DING.element(d)].umwelt), geht(d)));
   function karte(u) {
     const S = U.S(), prep = S.phase === 'prep' && u.owner === S.cur, alle = S.dinge.alle(u.owner); if (!u.ding && (!prep || !alle.length)) return null;
     const auf = prep && offen === u.id, rest = alle.filter(d => d !== u.ding), geht = rest.filter(d => G.DING.passt(d, u.key)).sort(nachRang), nicht = rest.length - geht.length, traegt = d => U.eigene().find(w => w.ding === d);
@@ -26,7 +28,7 @@ G.UI_AUSRUESTUNG = U => {
   function beute() {
     const S = U.S(), l = S.players.flatMap((p, i) => (U.nur() < 0 || U.nur() === i ? p.neuDing : []).map(d => [d, i])); if (!l.length) return null;
     const hoch = Math.max(...l.map(([d]) => G.DING.rang(d))), was = S.wave + '|' + l.join(); if (was !== gehoert) { gehoert = was; if (hoch > 1 && G.KLANG) G.KLANG.signal(hoch > 2 ? 'sieg' : 'schwur'); }
-    return h('div', { class: 'erbeutet' + (l.length > 1 ? ' viele' : '') }, l.map(([d, i]) => h('div', { class: 'fall ' + R(d) }, h('span', { class: 'schein' }, bild(d)), h('div', {}, h('small', {}, S.players.length > 1 && U.nur() < 0 ? `Für Seite ${U.name(i)}` : 'Erbeutet', ', ', h('span', { class: 'art' }, G.DING.selten(d))), h('b', {}, N(d)), h('p', {}, text(d)), umwelt(d), !traeger(d, i) && h('small', { class: 'fuer' }, FUER[D(d).fuer] + ' es tragen.'), zeile(traeger(d, i), i)))));
+    return h('div', { class: 'erbeutet' + (l.length > 1 ? ' viele' : '') }, l.map(([d, i]) => h('div', { class: 'fall ' + R(d) }, h('span', { class: 'schein' }, bild(d)), h('div', {}, h('small', {}, S.players.length > 1 && U.nur() < 0 ? `Für Seite ${U.name(i)}` : 'Erbeutet', ', ', h('span', { class: 'art' }, G.DING.selten(d))), h('b', {}, N(d)), h('p', {}, kurz(d)), zeile(traeger(d, i), i)))));
   }
   // Hinweis nach dem Nehmen: wer trägt jetzt was. S.zuteilung wird hier geleert; gezeigt wird erst, wenn man auch etwas ändern kann, also nicht unter einem Fenster
   let warte = [], zeigt = [], tafel = null, uhr = 0; const weg = () => { clearTimeout(uhr); if (tafel) tafel.remove(); tafel = null; zeigt = []; };

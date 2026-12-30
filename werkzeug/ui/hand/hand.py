@@ -29,7 +29,7 @@ def lege(o,c,cx,cy,b,dreh,schein=False,heb=1):
     if schein:
         for r,v in((22,.50),(6,.75)): o.paste((206,150,72),(x-pad,y-pad),S.filter(ImageFilter.GaussianBlur(r)).point(lambda p:min(255,int(p*v))))
     o.paste(c,(x,y),c)
-feld=im(D+'../geist/seite/feld.jpg').convert('RGB').resize((int(W*1.32),int(584*F*1.32)),3); o=Image.new('RGB',(W,H),(12,8,7)); o.paste(feld,(-int(W*.24),-20*F))
+feld=im(D+'../geist/seite/feld.jpg').convert('RGB').resize((int(W*1.32),int(584*F*1.32)),3); o=Image.new('RGB',(W,H),(12,8,7)); o.paste(feld,(-int(W*.24),0))
 v=np.asarray(o,float); Y,X=np.mgrid[0:H,0:W]; u=np.clip((Y/H-.66)/.34,0,1); u=u*u*(3-2*u); t=np.clip((.11-Y/H)/.11,0,1)*.75; v=v*((1-u*.90)*(1-t))[...,None]+np.array([7,5,5])*(u)[...,None]; o=Image.fromarray(np.clip(v,0,255).astype('uint8'))
 # oben: nur Schrift
 x=24*F; schrift(o,'Etappe 5/11',x,26*F,25*F,'lm')

@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Ahnenwacht: Geistermagie</title>
+<meta name="claude:search" content="Anklickbarer Entwurf der Spieloberfläche von Ahnenwacht. Krieger treten aus Runensteinen, beim Anheuern löst sich der Stein in Geisterlicht auf, ein steinernes Siegel startet die Welle. Dunkles Fantasy-Spiel, Laden und Startknopf.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700&family=Grenze+Gotisch:wght@500;600&display=swap">
+<style>
+:root { color-scheme: dark; --t: "Grenze Gotisch", "UnifrakturCook", serif; --b: "Alegreya Sans", sans-serif; --s: min(25vh, 13vw); }
+* { box-sizing: border-box; margin: 0; }
+body { height: 100dvh; overflow: hidden; background: #07080a; color: #e6e0d2; font: 500 17px/1.3 var(--b); user-select: none; -webkit-user-select: none; }
+#feld { -webkit-mask: linear-gradient(#000 62%, #0000); mask: linear-gradient(#000 62%, #0000); position: absolute; inset: 0; width: 100%; height: 86%; object-fit: cover; object-position: 72% 50%; filter: saturate(.72) brightness(.82); }
+body::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 85% 75% at 50% 38%, #0000 45%, #050608b8), linear-gradient(#050608b0, #0000 16%); }
+canvas { position: absolute; pointer-events: none; } #nebel { left: 0; bottom: 0; width: 100%; height: 58%; z-index: 1; } #funken { inset: 0; width: 100%; height: 100%; z-index: 6; }
+#oben { position: absolute; z-index: 3; top: 0; left: 0; right: 0; padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 2px 30px; align-items: baseline; text-shadow: 0 1px 3px #000, 0 0 14px #000; }
+h1 { font: 500 30px/1 var(--t); color: #ece3cc; } #oben b { font-weight: 700; font-size: 21px; color: #f3ecda; } #oben span { color: #b5ad9c; } #hin { margin-left: auto; font-size: 16px; }
+#unten { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding: 0 3vw 20px; display: grid; grid-template-columns: 1fr auto auto; align-items: end; gap: 2.6vw; transition: translate .9s cubic-bezier(.6, 0, .8, .4), opacity .8s; }
+.weg #unten { translate: 0 45%; opacity: 0; }
+#laden { display: flex; gap: calc(var(--s) * .1); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.karte { --l: 0; --kx: 0; --ky: 0; position: relative; width: var(--s); aspect-ratio: 3 / 4.2; perspective: 700px; outline: 0; touch-action: manipulation; }
+.karte > div { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(calc(var(--kx) * 9deg)) rotateX(calc(var(--ky) * -7deg)) translateY(calc(var(--l) * -3%)); transition: transform .25s ease-out; }
+.karte img { position: absolute; pointer-events: none; } .stein, .glut { inset: 0; width: 100%; height: 100%; } .stein { filter: brightness(calc(.92 + var(--l) * .16)) drop-shadow(0 10px 12px #000b); }
+.karte .tor { left: 21.4%; top: 13%; width: 57.2%; height: 67%; opacity: calc(.38 + var(--l) * .5); clip-path: polygon(50% 0, 62% 7%, 76% 17%, 88% 29%, 96% 41%, 100% 54%, 100% 100%, 0 100%, 0 54%, 4% 41%, 12% 29%, 24% 17%, 38% 7%); }
+.glut { opacity: calc(.10 + var(--l) * .75); }
+.fig { left: 50%; bottom: 20.5%; height: 66%; max-width: none; transform-origin: 50% 100%; transform: translateX(-50%) translateZ(26px) scale(calc(1 + var(--l) * .17)); filter: brightness(calc(.80 + var(--l) * .38)) saturate(.9) drop-shadow(0 0 9px #000); -webkit-mask: linear-gradient(#000 74%, #0000 98%); mask: linear-gradient(#000 74%, #0000 98%); transition: transform .35s cubic-bezier(.2, .8, .3, 1); }
+.name { position: absolute; left: -6%; right: -6%; bottom: 19.5%; text-align: center; font: 500 calc(var(--s) * .148)/1 var(--t); color: #efe7d3; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 14px #000; transform: translateZ(34px); }
+.preis { position: absolute; right: 7%; top: 5%; font: 700 calc(var(--s) * .155)/1 var(--b); color: #e9c878; text-shadow: 0 1px 2px #000, 0 0 8px #000, 0 0 3px #000; transform: translateZ(30px); }
+.karte:focus-visible .stein, #siegel:focus-visible .stein { filter: drop-shadow(0 0 3px #fff); }
+.fort { pointer-events: none; } .fort > div { animation: fort .55s ease-in forwards; } @keyframes fort { 25% { filter: brightness(1.7); opacity: 1; } to { filter: brightness(1.3) blur(7px); opacity: 0; } }
+.neu > div { animation: neu 1.3s cubic-bezier(.2, .7, .2, 1) both; } @keyframes neu { from { translate: 0 32%; filter: brightness(.2) blur(6px); opacity: 0; } }
+.nein > div { animation: nein .3s; } @keyframes nein { 30% { translate: -5px 0; } 70% { translate: 5px 0; } }
+#reserve { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; width: calc(var(--s) * .94); }
+.platz { position: relative; aspect-ratio: 1; } .platz img { position: absolute; inset: 0; width: 100%; height: 100%; } .platz .glut { opacity: 0; transition: opacity 1.4s; } .platz.auf .glut { opacity: .8; transition: opacity .1s; }
+.platz i { position: absolute; inset: 17%; border-radius: 50%; overflow: hidden; } .platz i img { inset: auto; left: 50%; top: 5%; width: auto; height: 150%; max-width: none; transform: translateX(-50%); animation: rein .6s ease-out; } @keyframes rein { from { opacity: 0; filter: brightness(3) blur(5px); } } .platz:not(.voll) { opacity: .62; }
+#siegel { --l: 0; position: relative; width: calc(var(--s) * 1.4); aspect-ratio: 1; border-radius: 50%; outline: 0; transition: scale .2s; } #siegel:active { scale: .97; }
+#siegel img, #siegel canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #siegel .stein { filter: brightness(calc(.95 + var(--l) * .15)) drop-shadow(0 12px 14px #000c); } #siegel .tor { inset: 22.5%; width: 55%; height: 55%; border-radius: 50%; opacity: calc(.3 + var(--l) * .55); }
+#siegel .glut { opacity: calc(.14 + var(--l) * .5); } #siegel .lade { opacity: 1; -webkit-mask: conic-gradient(#000 calc(var(--w, 0) * 1turn), #0000 calc(var(--w, 0) * 1.03turn)); mask: conic-gradient(#000 calc(var(--w, 0) * 1turn), #0000 calc(var(--w, 0) * 1.03turn)); }
+#siegel span { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 500 calc(var(--s) * .245)/.92 var(--t); color: #f3ebd6; text-shadow: 0 2px 3px #000, 0 0 12px #000, 0 0 22px #000; }
+#ruf { position: absolute; z-index: 5; inset: 34% 0 auto; text-align: center; font: 500 clamp(32px, 5vw, 60px)/1 var(--t); color: #f3ebd6; text-shadow: 0 2px 4px #000, 0 0 26px #000, 0 0 40px #000; opacity: 0; letter-spacing: .03em; transition: opacity .8s, letter-spacing 2.4s ease-out; pointer-events: none; } .weg #ruf { opacity: 1; letter-spacing: .08em; }
+@media (max-aspect-ratio: 1/1) {
+  :root { --s: 21.6vw; } #oben { padding: 14px 16px; gap: 2px 13px; } #hin { margin: 4px 0 0; flex-basis: 100%; font-size: 15px; } #feld { object-position: 78% 50%; height: 86%; } #oben > span:not(#hin) { font-size: 16px; } h1 { font-size: 26px; }
+  #unten { padding: 0 3vw 16px; grid-template-columns: 1fr auto; gap: 18px 14px; align-items: center; } #laden { grid-column: 1 / -1; justify-content: space-between; gap: 0; } #reserve { width: 100%; grid-template-columns: repeat(4, 1fr); gap: 2px; } #siegel { width: calc(var(--s) * 1.62); } .preis { font-size: 17px; } .name { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .karte *, #unten { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<img id="feld" src="feld.jpg" alt="Das Schlachtfeld vor der Burg">
+<canvas id="nebel"></canvas>
+<header id="oben"><h1>Etappe 5/11</h1><span>Burg <b>100</b></span><span>Gold <b id="gold">57</b></span><span>Trupps <b>5/8</b></span><span id="hin">Entwurf: Krieger und Siegel anklicken</span></header>
+<main id="unten"><div id="laden"></div><div id="reserve" aria-label="Reserve"></div>
+<button id="siegel"><img class="stein" src="siegel.webp" alt=""><canvas class="tor" width="150" height="150"></canvas><img class="glut" src="siegel-glut.webp" alt=""><img class="glut lade" src="siegel-glut.webp" alt=""><span>Welle<br>beginnen</span></button></main>
+<div id="ruf" role="status">Die Ahnen wachen</div>
+<canvas id="funken"></canvas>
+<script>
+{
+const $ = s => document.querySelector(s), still = matchMedia('(prefers-reduced-motion: reduce)').matches, rnd = (a, b) => a + Math.random() * (b - a);
+const ART = [['Speerträger', 'speer'], ['Bogenschütze', 'bogen'], ['Totengräber', 'toten'], ['Assassine', 'assa'], ['Alchemist', 'alch']];
+const RAUSCH = `precision highp float;uniform vec2 R;uniform float T,L;uniform vec3 M;
+float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float F(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}`;
+function flaeche(c, code) { // kleiner Shader auf eine Zeichenfläche
+  const g = c.getContext('webgl', { premultipliedAlpha: true, preserveDrawingBuffer: true }); if (!g) return null;
+  const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'], [g.FRAGMENT_SHADER, RAUSCH + code]]) { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); g.attachShader(p, o); }
+  g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; g.useProgram(p); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
+  const u = {}; for (const k of 'RTLM') u[k] = g.getUniformLocation(p, k);
+  return (t, l, m) => { g.viewport(0, 0, c.width, c.height); g.uniform2f(u.R, c.width, c.height); g.uniform1f(u.T, t); g.uniform1f(u.L, l); g.uniform3fv(u.M, m || [0, 0, 0]); g.drawArrays(g.TRIANGLES, 0, 3); };
+}
+// Nebel: dunkel, zieht langsam, blasses Licht nur nahe am Zeiger und beim Beschwören
+const nebel = flaeche($('#nebel'), `void main(){vec2 q=gl_FragCoord.xy/R;float s=R.x/R.y;vec2 p=vec2(q.x*s,q.y)*1.7;
+vec2 w=vec2(F(p+vec2(T*.035,-T*.05)),F(p+vec2(5.2-T*.03,1.3)));float f=F(p*1.2+w*1.9+vec2(-T*.03,-T*.04));
+float d=smoothstep(1.,.16,q.y+(f-.5)*.95);d=pow(d,1.25);float faden=pow(1.-abs(f-.5)*2.,9.)*smoothstep(.95,.35,q.y);
+float nah=exp(-dot((q-M.xy)*vec2(s,1.),(q-M.xy)*vec2(s,1.))*7.);
+vec3 c=mix(vec3(.016,.021,.025),vec3(.20,.25,.25),smoothstep(.34,.86,f)*(.35+q.y*.9));c+=vec3(.30,.44,.39)*faden*(.10+nah*M.z*.34+L*.8);
+float a=clamp(d*.99,0.,1.);gl_FragColor=vec4(c*a,a);}`);
+const torC = Object.assign(document.createElement('canvas'), { width: 130, height: 190 }), tor = flaeche(torC, `void main(){vec2 q=gl_FragCoord.xy/R-.5;q.x*=R.x/R.y;float r=length(q),a=atan(q.y,q.x);vec2 p=vec2(cos(a+r*5.-T*.22),sin(a+r*5.-T*.22))*r*4.;
+float f=F(p*1.3+F(p+T*.1)*1.4);float k=pow(f,2.2)*2.1*smoothstep(.62,.05,r);gl_FragColor=vec4(vec3(.42,.58,.52)*k*(.55+.45*L)+vec3(.02,.03,.03),1.);}`);
+
+// Funken
+const fc = $('#funken'), fx = fc.getContext('2d'); let F = [], wellen = [], stoss = 0, maus = [.5, .4, 0], W, H, dpr;
+const punkt = document.createElement('canvas'); punkt.width = punkt.height = 32; { const g = punkt.getContext('2d'), v = g.createRadialGradient(16, 16, 0, 16, 16, 16); v.addColorStop(0, 'rgba(236,246,238,1)'); v.addColorStop(.25, 'rgba(160,200,184,.55)'); v.addColorStop(1, 'rgba(90,140,124,0)'); g.fillStyle = v; g.fillRect(0, 0, 32, 32); }
+const mass = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; fc.width = W * dpr; fc.height = H * dpr; const n = $('#nebel'); n.width = W * .5; n.height = H * .29; }; addEventListener('resize', mass); mass();
+const funke = o => F.length < 1600 && F.push({ t: 0, vx: 0, vy: 0, g: 3, ...o });
+
+// Karten
+let gold = 57, platz = 0, folge = 0; const karten = [], laden = $('#laden'), reserve = $('#reserve');
+reserve.innerHTML = '<div class="platz"><img src="fassung.webp" alt=""><i></i><img class="glut" src="fassung-glut.webp" alt=""></div>'.repeat(4);
+function fuelle(k) { const [name, bild] = ART[folge++ % ART.length]; k.art = bild; k.e.setAttribute('aria-label', name + ' anheuern, 3 Gold'); k.e.innerHTML = `<div><img class="stein" src="tafel.webp" alt=""><canvas class="tor" width="130" height="190"></canvas><img class="glut" src="tafel-glut.webp" alt=""><img class="fig" src="${bild}.webp" alt=""><div class="name">${name}</div><div class="preis">3</div></div>`; k.c = k.e.querySelector('canvas').getContext('2d'); }
+for (let i = 0; i < 4; i++) {
+  const e = document.createElement('button'), k = { e, l: 0, ziel: 0, zeit: rnd(0, 50) }; e.className = 'karte'; laden.append(e); karten.push(k); fuelle(k);
+  e.onpointermove = v => { const r = e.getBoundingClientRect(); e.style.setProperty('--kx', ((v.clientX - r.left) / r.width - .5) * 2); e.style.setProperty('--ky', ((v.clientY - r.top) / r.height - .5) * 2); };
+  e.onpointerenter = e.onfocus = () => k.ziel = 1; e.onpointerleave = e.onblur = () => { k.ziel = 0; e.style.setProperty('--kx', 0); e.style.setProperty('--ky', 0); };
+  e.onclick = () => kaufe(k);
+}
+function kaufe(k) {
+  if (k.e.classList.contains('fort')) return; if (gold < 3) { k.e.classList.remove('nein'); void k.e.offsetWidth; k.e.classList.add('nein'); return; }
+  gold -= 3; $('#gold').textContent = gold; const r = k.e.getBoundingClientRect(), p = reserve.children[platz++ % 4], z = p.getBoundingClientRect(), zx = z.left + z.width / 2, zy = z.top + z.height / 2, bild = k.art;
+  stoss = Math.max(stoss, .5); k.e.classList.remove('neu'); k.e.classList.add('fort');
+  if (!still) for (let i = 0; i < 420; i++) { const x = r.left + rnd(.12, .88) * r.width, y = r.top + rnd(.06, .95) * r.height; funke({ x, y, x0: x, y0: y, mx: (x + zx) / 2 + rnd(-90, 90), my: Math.min(y, zy) - rnd(30, 190), zx: zx + rnd(-8, 8), zy: zy + rnd(-8, 8), wart: rnd(0, .35), d: rnd(.65, 1.25), g: rnd(1.2, 4.2) }); }
+  setTimeout(() => { p.classList.add('voll', 'auf'); p.children[1].innerHTML = `<img src="${bild}.webp" alt="">`; setTimeout(() => p.classList.remove('auf'), 250); }, still ? 0 : 1050);
+  setTimeout(() => { fuelle(k); k.e.classList.remove('fort'); k.e.classList.add('neu'); }, 1500);
+}
+// Siegel
+const S = $('#siegel'), sc = S.querySelector('canvas').getContext('2d'); let sl = 0, sz = 0, lade = -1;
+S.onpointerenter = S.onfocus = () => sz = 1; S.onpointerleave = S.onblur = () => sz = 0;
+S.onclick = () => { if (lade < 0) lade = 0; };
+function los() {
+  const r = S.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2; stoss = 1; wellen.push({ x, y, t: 0 });
+  if (!still) for (let i = 0; i < 260; i++) { const a = rnd(0, 7), v = rnd(60, 420); funke({ x: x + Math.cos(a) * r.width * .4, y: y + Math.sin(a) * r.width * .4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, d: rnd(.6, 1.6), g: rnd(1.2, 4) }); }
+  document.body.classList.add('weg'); setTimeout(() => { lade = -1; S.style.setProperty('--w', 0); gold = 57; $('#gold').textContent = gold; document.body.classList.remove('weg'); }, 3200);
+}
+addEventListener('pointermove', v => { const n = $('#nebel').getBoundingClientRect(); maus = [v.clientX / W, 1 - (v.clientY - n.top) / n.height, 1]; });
+
+let alt = 0, bildnr = 0;
+function bild(ms) {
+  requestAnimationFrame(bild); const t = ms / 1000, dt = Math.min(.05, t - alt); alt = t; bildnr++; const z = still ? 3 : t;
+  stoss = Math.max(0, stoss - dt * .75); if (nebel && (!still || bildnr < 4)) nebel(z, stoss * stoss, maus);
+  const zu = 1 - Math.exp(-dt * 7);
+  for (const k of karten) { k.l += (k.ziel - k.l) * zu; k.e.style.setProperty('--l', k.l.toFixed(3)); if (tor) { tor(z + k.zeit, k.l); k.c.drawImage(torC, 0, 0); }
+    if (!still && k.l > .5 && Math.random() < .16) { const r = k.e.getBoundingClientRect(); funke({ x: r.left + rnd(.2, .8) * r.width, y: r.top + r.height * .8, vx: rnd(-6, 6), vy: rnd(-48, -20), d: rnd(1.2, 2.4), g: rnd(1, 2.2), leise: 1 }); } }
+  if (lade >= 0 && lade < 1) { lade = Math.min(1, lade + dt / 1.05); S.style.setProperty('--w', lade.toFixed(3)); if (lade === 1) los(); }
+  sl += ((lade >= 0 ? 1 : sz) - sl) * zu; S.style.setProperty('--l', sl.toFixed(3)); if (tor) { tor(z * (1 + (lade > 0 ? 1 : 0)) + 90, sl); sc.drawImage(torC, 0, 20, 130, 130, 0, 0, 150, 150); }
+  fx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.clearRect(0, 0, W, H); fx.globalCompositeOperation = 'lighter';
+  F = F.filter(p => { if (p.wart > 0) { p.wart -= dt; fx.globalAlpha = .5; fx.drawImage(punkt, p.x - p.g, p.y - p.g, p.g * 2, p.g * 2); return true; } p.t += dt / p.d; if (p.t >= 1) return false;
+    if (p.zx !== undefined) { const e = p.t * p.t * (3 - 2 * p.t), i = 1 - e; p.x = i * i * p.x0 + 2 * i * e * p.mx + e * e * p.zx; p.y = i * i * p.y0 + 2 * i * e * p.my + e * e * p.zy; } else { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 1.6; p.vy *= 1 - dt * 1.2; }
+    fx.globalAlpha = Math.sin(Math.PI * Math.min(1, p.t * .9 + .1)) * (p.leise ? .55 : .8); fx.drawImage(punkt, p.x - p.g, p.y - p.g, p.g * 2, p.g * 2); return true; });
+  wellen = wellen.filter(w => { w.t += dt / 1.3; if (w.t >= 1) return false; const r = Math.max(W, H) * .95 * (1 - (1 - w.t) ** 3), g = fx.createRadialGradient(w.x, w.y, r * .72, w.x, w.y, r); g.addColorStop(0, 'rgba(150,190,174,0)'); g.addColorStop(.86, `rgba(170,206,190,${.30 * (1 - w.t)})`); g.addColorStop(1, 'rgba(150,190,174,0)'); fx.globalAlpha = 1; fx.fillStyle = g; fx.fillRect(0, 0, W, H); return true; });
+}
+requestAnimationFrame(bild);
+}
+</script>
+</body>
+</html>

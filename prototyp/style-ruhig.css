@@ -1,0 +1,74 @@
+/* Entwurf: ruhiger Rahmen im Run. Lädt zuletzt und gilt nur in #hud.
+   Regel: Der geschnitzte Goldrahmen gehört allein „Welle beginnen". Alles andere ist dunkles Leder mit feiner Bronzekante; Gold = Geld und Auswahl, Grün = passt, Lila und Orange = Seltenheit. */
+#hud { --leder: linear-gradient(#ffe0a80d, #0000 45%), #17100a; --leder2: linear-gradient(#ffe0a812, #0000 45%), linear-gradient(#120a0499, #120a04b3), #2b1c10 var(--m-eiche); --kante: #8d683566; --kante2: #c9994f; --licht: inset 0 1px 0 #ffe2ac1f, 0 2px 5px #0009; }
+
+/* Knöpfe */
+#hud .btn:not(.main, .x), #hud .stat, #hud .toggle { border: 1px solid var(--kante); border-image: none; border-radius: 3px; background: var(--leder2); box-shadow: var(--licht); }
+#hud .btn:not(.main, .x):hover { border-color: var(--kante2); filter: none; background: linear-gradient(#ffe0a833, #0000 60%), linear-gradient(#120a0459, #120a0480), #3a2616 var(--m-eiche); }
+#hud .btn:not(.main, .x):disabled { background: #120d09; color: #94887a; border-color: #8d68352e; }
+#hud .btn.warn { border-color: #c2543c; color: #ffc9b8; }
+
+/* Kopf: ein Band statt vieler Kästen */
+#hud #top { gap: 0; min-height: 54px; padding: 0 var(--pad); background: linear-gradient(#0c080599, #0c0805cc), var(--m-bohlen) 0 0 / 420px 420px; box-shadow: 0 1px 0 #c9994f73, 0 2px 0 #000, 0 6px 14px #0007; }
+#hud #top .stat { height: 34px; padding: 0 18px; border: 0; background: none; box-shadow: none; font-size: 21px; gap: 8px; }
+#hud #top .stat + .stat { border-left: 1px solid #c9994f3d; border-radius: 0; }
+#hud #top .stat.wave { padding-left: 4px; font-size: 30px; color: #ffdf9a; } #hud #top .stat svg { width: 21px; height: 21px; color: #b99a68; } #hud #top .stat.purse svg { color: var(--gold); }
+#hud #top .stat .plus { font-size: 17px; } #hud #top .low svg, #hud #top .low b { color: var(--blood); }
+#hud .life { width: 110px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 1px #000, 0 0 0 2px #8d683580; } #hud .life i { border-radius: 4px; }
+#hud .tools { gap: 2px; align-items: center; } #hud .tools > .btn { min-width: 44px; min-height: 42px; padding: 0 12px; border-color: #0000; background: none; box-shadow: none; font-size: 17px; color: #e2d3b6; } #hud .tools > .btn svg { color: #c9a25e; }
+#hud .tools > .btn:hover { background: #ffe0a81a; border-color: #0000; color: #fff3d6; } #hud .tools > .buchknopf { display: none; }
+#hud .tools .seg { margin: 0 10px; border: 1px solid var(--kante); border-radius: 4px; background: #0a0705; overflow: hidden; } #hud .tools .seg .btn { min-width: 42px; min-height: 34px; margin: 0; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 16px; color: #b9a98c; }
+#hud .tools .seg .btn + .btn { border-left: 1px solid #8d683540; } #hud .tools .seg .btn[aria-pressed=true] { background: linear-gradient(#e0ad5a, #a8742c); color: #201204; text-shadow: none; } #hud .tools .seg .btn svg { width: 17px; height: 17px; }
+
+/* Fuß */
+#hud #dock { padding: 24px var(--pad) calc(12px + env(safe-area-inset-bottom)); background: var(--m-leiste) 0 -3px / 150px 31px repeat-x, linear-gradient(#0000 14px, #0a0604 14px, #0a060400 44px), linear-gradient(#0f0a0633, #0f0a068c), var(--m-bohlen) 0 16px / 560px 560px; filter: drop-shadow(0 -3px 8px #000a); }
+#hud .run-dock { gap: 18px; } #hud .shop { gap: 10px; }
+
+/* Ware: Die Figur füllt die Karte */
+#hud .offer { overflow: hidden; border: 1px solid #a37a3f; border-image: none; border-radius: 4px; background: #120c07; box-shadow: 0 0 0 1px #000, 0 4px 9px #000a; transition: transform .15s, border-color .15s; }
+#hud .offer:hover { filter: none; border-color: #ffd890; transform: translateY(-3px); } #hud .offer:hover .fig img { filter: brightness(1.16) saturate(1.08) drop-shadow(0 1px 5px #0009); }
+#hud .shop .offer .fig { inset: 0; } #hud .shop .offer .fig img { top: -3%; height: 128%; }
+#hud .offer::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 3px; box-shadow: inset 0 0 0 1px #0009, inset 0 1px 0 1px #ffe6b22b; }
+#hud .offer .who { z-index: 1; padding: 34px 6px 9px; font: 700 18px/1.02 var(--body); color: #fff2d5; background: linear-gradient(#0c070400, #0c0704d9 46%, #0c0704f5); }
+#hud .offer .wappen { top: 7px; left: 7px; z-index: 2; transform-origin: 0 0; }
+#hud .offer .cost { top: 5px; right: 5px; z-index: 2; width: auto; min-width: 0; height: 26px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 5px; border-radius: 13px; background: #0c0704d9; box-shadow: 0 0 0 1px #c9994f80; filter: none; font-size: 18px; color: var(--gold); text-shadow: none; }
+#hud .offer .cost::before { content: ""; width: 17px; height: 17px; background: url(assets/ui/muenze.webp) center / 118% no-repeat; filter: brightness(1.7) saturate(1.2); }
+#hud .offer[aria-disabled=true] .cost { color: var(--blood); box-shadow: 0 0 0 1px #b8452e; background-image: none; } #hud .offer[aria-disabled=true] { border-color: #5c4a35; }
+#hud .offer.fits { border-color: #43d3a0; box-shadow: 0 0 0 1px #000, 0 0 14px #2fc48e59; } #hud .offer.fits .who { background: linear-gradient(#06231900, #062d20d9 46%, #062d20f5); }
+#hud .offer .tag { top: auto; bottom: 0; left: 0; right: 0; transform: none; z-index: 2; } #hud .offer.fits .tag { display: none; }
+#hud .offer .pips { z-index: 2; margin: 0 0 -30px; }
+#hud .offer.gone { border-color: #5c4a3566; background: #0c08058c; box-shadow: inset 0 2px 8px #000a; color: #9c8c74; font-weight: 500; text-align: center; }
+/* Fusionszeichen: ein Edelstein, die Namen stehen im Tipp */
+#hud .offer .paar { position: absolute; top: 37px; right: 9px; bottom: auto; left: auto; z-index: 2; width: 17px; height: 17px; min-width: 0; padding: 0; margin: 0; display: grid; place-items: center; transform: none; translate: none; border: 0; border-image: none; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #b8ffe4, #2fa57c 42%, #0b4634); box-shadow: 0 0 0 1.5px #06140f, 0 0 0 2.5px #a87a35; }
+#hud .offer .paar > :not(b) { display: none; } #hud .offer .paar b { margin: 0; font: 800 14px/1 var(--body); color: #04261b; text-shadow: 0 1px 0 #c9ffe980; } #hud .offer .paar.reif { background: radial-gradient(circle at 38% 32%, #fff2b8, #e8a62c 42%, #7a4308); box-shadow: 0 0 0 1.5px #1a0d02, 0 0 0 2.5px #ffd166; } #hud .offer .paar.reif b { color: #3a1d00; }
+#hud .shop .offer:has(.paar) .who { min-height: 0; display: block; padding-bottom: 9px; }
+
+/* Würfeln und Einfrieren */
+#hud .wurf { gap: 8px; } #hud .wurf .roll { font-size: 17px; } #hud .btn.eis { min-height: 36px; color: #c9dcea; } #hud .btn.eis svg { color: #8fd0f2; } #hud .btn.eis[aria-pressed=true] { background: linear-gradient(#8fd0f24d, #2f6f9a80); border-color: #8fd0f2; }
+
+/* Reserve: leere Plätze sind nur angedeutet */
+#hud .slot { border: 1px solid #8d683566; border-image: none; border-radius: 4px; background: #0a07059e; box-shadow: inset 0 2px 8px #000c, 0 1px 0 #ffe0a81a; } #hud .slot:not(.full):hover { border-color: #c9994f80; }
+#hud .slot.full { border-color: #a37a3f; box-shadow: 0 0 0 1px #000, 0 3px 7px #000a; } #hud .slot.sel { border-color: #ffd890; box-shadow: 0 0 0 2px #ffd890, 0 0 14px #ffb33880; }
+#hud .cap { font-weight: 500; font-size: 15px; color: #b9a98c; } #hud .cap b { font-size: 20px; }
+
+/* Tafeln: links eine Goldkante, sonst nur Dunkel */
+#hud #omen { width: 320px; padding: 12px 24px 14px 16px; background: linear-gradient(90deg, #0c0805eb, #0c0805c9 66%, #0c080500); box-shadow: inset 2px 0 0 #c9994f; } #hud #omen h2 { font-size: 27px; font-weight: 500; }
+#hud #omen .foes { padding: 6px 0 2px; gap: 7px 16px; } #hud .foe img { width: 40px; height: 40px; box-shadow: 0 0 0 1px #000, 0 0 0 2px #a37a3f; } #hud .foe b { font-size: 17px; }
+#hud #omen .was { min-height: 28px; padding: 2px 10px 2px 7px; border-radius: 14px; background: #0c0805a6; border-color: #8d683573; font-weight: 500; } #hud #omen .was.rot { border-color: #b8452e99; } #hud #omen .was.gruen { border-color: #4d938599; } #hud #omen .was[aria-expanded=true] { background: #3a2817; border-color: #d9a441; }
+
+#hud #zugeteilt { border: 1px solid #000; border-image: none; padding: 10px 42px 10px 12px; background: linear-gradient(90deg, color-mix(in srgb, var(--q, #c9994f) 16%, #0000), #0000 45%), #0f0a06f2; box-shadow: inset 0 0 0 1px #c9994f59, 0 8px 22px #000a; } #hud #zugeteilt .zeile > img { width: 60px; height: 60px; border-width: 1px; } #hud #zugeteilt .zeile { grid-template-columns: 60px minmax(0, 1fr) auto; }
+
+/* Truppkarte und Auswertung */
+#hud #card { border: 1px solid #000; border-image: none; background: linear-gradient(#ffe0a80f, #0000 90px), #120c08f2; color: var(--bone); box-shadow: inset 0 0 0 1px #c9994f66, 0 10px 26px #000b; }
+#hud #card .head > img { border: 1px solid #a37a3f; border-image: none; border-radius: 4px; box-shadow: 0 0 0 1px #000; } #hud #card .head .wappen { top: 5px; left: 5px; }
+#hud #card .more { --dim: #cbbb9c; --ink2: #cbbb9c; --ink: #f6ecd6; --gold: #ffd166; --ghost: #9fe0cf; --blood: #ff9b86; --head: #ffdf9a; --bone: #f6ecd6; --line: #c9994f33; color: var(--bone); border: 0; border-top: 1px solid #c9994f3d; border-image: none; background: none; filter: none; padding: 12px 2px 2px; }
+/* Hauptknopf auf Tafeln: roter Lack mit feiner Goldkante, der geschnitzte Rahmen bleibt unten rechts */
+#hud .btn.main:not(.go) { border: 1px solid #e0ad5a; border-image: none; border-radius: 3px; min-height: 44px; }
+
+@media (max-width: 759px) {
+  #hud #top { padding: 4px var(--pad) 2px; min-height: 0; } #hud #top .stat { height: 32px; padding: 0 9px; font-size: 18px; gap: 5px; } #hud #top .stat.wave { font-size: 23px; padding-left: 2px; } #hud #top .stat svg { width: 17px; height: 17px; } #hud #top .stat .plus { font-size: 15px; } #hud #top .stat.men { margin-left: auto; border-left: 0; }
+  #hud .tools > .btn { min-height: 40px; } #hud .tools .seg { margin: 0; flex: 0 1 200px; } #hud .tools .seg .btn { flex: 1; }
+  #hud #dock { padding-top: 21px; } #hud .run-dock { gap: 7px; } #hud .shop { gap: 6px; } #hud .offer .who { font-size: 14px; padding: 24px 2px 6px; } #hud .shop .offer:has(.paar) .who { padding-bottom: 6px; } #hud #zugeteilt { padding: 7px 8px; } #hud .offer .cost { top: 3px; right: 3px; height: 21px; font-size: 15px; padding: 0 6px 0 3px; } #hud .offer .cost::before { width: 14px; height: 14px; } #hud .offer .wappen { top: 4px; left: 4px; } #hud .offer .paar { top: 28px; right: 6px; width: 15px; height: 15px; } #hud .offer .paar b { font-size: 12px; }
+  #hud #omen { width: auto; padding: 8px 12px 9px; background: #0c0805d1; } #hud #omen h2 { font-size: 22px; } #hud .foe img { width: 28px; height: 28px; } #hud #omen .foe b { font-size: 15px; } #hud #omen .was { min-height: 34px; border-radius: 17px; }
+}
+@media (max-width: 759px) and (max-width: 420px) { #hud #top .stat { padding: 0 7px; } }

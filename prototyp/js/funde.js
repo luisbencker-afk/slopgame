@@ -89,7 +89,7 @@ G.FUNDE_NEU = X => {
       if (e.burn && has('u_glut')) { fx('blast', { x: e.x, z: e.z, r: 2.2, color: 0xe2642a }); const d = 20 + e.maxHp * .12; later(.12, () => foes(e, 2.2).forEach(x => hit(x, d, null, { dot: 1 }))); }
       if (saerge < 3 && !e.big && !e.fly && has('u_sarg')) { saerge++; summon('shadow', e.x, e.z, e.maxHp * .6, e.dmg, null, { ttl: 12, von: e.key }); }
       for (const a of S.enemies) if (a.alive && a !== e && z(a, 'rache')) { a.dmg *= 1.05; a.wut = (a.wut || 0) + 1; }
-      if (z(e, 'teilt')) for (const s of [-1, 1]) { const o = out(e, .4), n = S.spawn('koloss', Math.max(.3, Math.min(C.W - .3, o.x + s * .5)), Math.max(.3, Math.min(C.H - .3, o.z + s * .5)), e.side); if (G.blocked(n.x | 0, n.z | 0)) { n.x = e.x; n.z = e.z; } n.maxHp = n.hp *= .25; n.dmg *= .6; n.scale = 1.5; }
+      if (z(e, 'teilt')) for (const s of [-1, 1]) { const o = out(e, .4), n = S.spawn('koloss', Math.max(.3, Math.min(C.W - .3, o.x + s * .5)), Math.max(.3, Math.min(C.H - .3, o.z + s * .5)), e.side, e); if (G.blocked(n.x | 0, n.z | 0)) { n.x = e.x; n.z = e.z; } n.maxHp = n.hp *= .25; n.dmg *= .6; n.scale = 1.5; }
       if (z(e, 'platzt')) { fx('blast', { x: e.x, z: e.z, r: 3.2, color: 0x7f9a3a, dirt: 1 }); for (const u of [...S.units]) if (u.alive && dist(u, e) < 3.2) hurt(u, u.maxHp * .25, null); }
     },
     // Der erste Koloss einer Seite im Kampf gegen Anführer ist der Anführer selbst
@@ -104,7 +104,7 @@ G.FUNDE_NEU = X => {
         e.zt += dt; const bei = r => S.enemies.filter(x => x !== e && x.alive && dist(x, e) < r);
         if (z(e, 'treibt')) for (const x of bei(5.5)) x.eil = .3;
         if (z(e, 'heilt') && Math.floor(e.zt / 4) > Math.floor((e.zt - dt) / 4)) { const l = bei(5).filter(x => x.hp < x.maxHp); if (l.length) { fx('ring', { x: e.x, z: e.z, r: 5, color: 0x7fbf6a }); for (const x of l) x.hp = Math.min(x.maxHp, x.hp + x.maxHp * .1); } }
-        if (z(e, 'brut') && e.brut < 2 && Math.floor(e.zt / 9) > Math.floor((e.zt - dt) / 9)) { e.brut++; const l = Object.keys(G.HEERE[S.heer].waves[Math.min(8, S.wave - 1)]).filter(k => !G.ENEMIES[k].big && !G.ENEMIES[k].boss && !G.ENEMIES[k].fly), p = out(e, 1.4), no = p.x < .3 || p.z < .3 || p.x > C.W - .3 || p.z > C.H - .3 || G.blocked(p.x | 0, p.z | 0); fx('ring', { x: e.x, z: e.z, r: 1.6, color: 0x7f9a5a }); S.spawn(l[0] || 'wolf', no ? e.x : p.x, no ? e.z : p.z, e.side); }
+        if (z(e, 'brut') && e.brut < 2 && Math.floor(e.zt / 9) > Math.floor((e.zt - dt) / 9)) { e.brut++; const l = Object.keys(G.HEERE[S.heer].waves[Math.min(8, S.wave - 1)]).filter(k => !G.ENEMIES[k].big && !G.ENEMIES[k].boss && !G.ENEMIES[k].fly), p = out(e, 1.4), no = p.x < .3 || p.z < .3 || p.x > C.W - .3 || p.z > C.H - .3 || G.blocked(p.x | 0, p.z | 0); fx('ring', { x: e.x, z: e.z, r: 1.6, color: 0x7f9a5a }); S.spawn(l[0] || 'wolf', no ? e.x : p.x, no ? e.z : p.z, e.side, e); }
       }
     },
     befehl(p) { if (has('u_horn')) for (const u of S.units) if (u.owner === p && u.alive && !(u.haste > 5)) { u.haste = 5; u.hasteF = 1.25; u.hasteVon = null; } },

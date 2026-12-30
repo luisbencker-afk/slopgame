@@ -65,4 +65,43 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, 
   // ROH: größte Abweichung von der gewünschten Länge, 1 = beide Wege fast derselbe
   return { ROUTES, ROUTE_SIDE, ROH: roh };
 };
+
+// ---------- Die Weglinie: EINE Mitte je Weg, für alles ----------
+// Auf ihr liegt der gemalte Weg (models-world.js), auf ihr laufen die Gegner (sim.js) und die Pfeile (wegpfeile.js). Niemand rechnet sich eine eigene.
+// G.weglinie(k) → { k, side, p: [[x, z], …] im Abstand SCHRITT, len, at(s) → { x, z, dx, dz } (Richtung zum Tor), naechste(x, z, von, bis) → { s, d, q } }: s Weglänge, d Abstand, q seitlicher Versatz mit Vorzeichen
+// Sie folgt G.ROUTES, geht um Felsen und Mauern herum, die ihr im Weg stehen, und mittig über Brücken. Beginnt im Wald, endet im Tor. Einmal gerechnet, fest je Karte
+const SCHRITT = .2, FREI = .62, LL = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); // FREI: so viel Platz bleibt zu gesperrten Feldern
+// Kurve durch die Wegpunkte; die Tangenten richten sich nach den Abständen, sonst schlingert sie in engen Biegungen
+const bogen = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c, l = LL(b, c) || 1e-6, l0 = p[i - 1] ? LL(a, b) : l, l1 = p[i + 2] ? LL(c, d) : l; for (let k = 0; k < 8; k++) { const t = k / 8, t2 = t * t, t3 = t2 * t, f = n => { const m0 = (c[n] - a[n]) / (l0 + l) * l, m1 = (d[n] - b[n]) / (l + l1) * l; return (2 * t3 - 3 * t2 + 1) * b[n] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[n] + (t3 - t2) * m1; }; o.push([f(0), f(1)]); } } o.push([...p[p.length - 1]]); return o; };
+const gleich = (L, st) => { const o = [L[0]]; let rest = st; for (let i = 1; i < L.length; i++) { const d = LL(L[i - 1], L[i]); let t = rest; for (; t <= d; t += st) o.push([L[i - 1][0] + (L[i][0] - L[i - 1][0]) * t / d, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * t / d]); rest = t - d; } const e = L[L.length - 1]; if (LL(o[o.length - 1], e) > st * .3) o.push(e); else o[o.length - 1] = e; return o; };
+const spielt = (x, z) => x > 0 && z > 0 && x < G.CFG.W && z < G.CFG.H && G.prog(x, z) > .3 && G.prog(x, z) < 22.6, zu = (x, z) => spielt(x, z) && G.blocked(Math.floor(x), Math.floor(z));
+// Schiebt einen Punkt von gesperrten Feldern weg, bis FREI erreicht ist
+const weg = (x, z) => { for (let n = 0; n < 2; n++) for (let c = Math.floor(x) - 1, c1 = c + 2; c <= c1; c++) for (let r = Math.floor(z) - 1, r1 = r + 2; r <= r1; r++) { if (!zu(c + .5, r + .5)) continue; const a = Math.max(c, Math.min(c + 1, x)), b = Math.max(r, Math.min(r + 1, z)), d = Math.hypot(x - a, z - b); if (d <= 1e-6) { const u = x - c - .5, v = z - r - .5; if (Math.abs(u) > Math.abs(v)) x = c + .5 + (u < 0 ? -1 : 1) * (.5 + FREI); else z = r + .5 + (v < 0 ? -1 : 1) * (.5 + FREI); } else if (d < FREI) { x = a + (x - a) / d * FREI; z = b + (z - b) / d * FREI; } } return [x, z]; };
+const eng = (x, z) => { const [a, b] = weg(x, z); return zu(x, z) || Math.hypot(a - x, b - z) > .02; };
+// Umgehung: kürzester Lauf über freie Felder von A nach B, der nah am alten Weg bleibt
+function umgeh(A, B, alt) {
+  const W = G.CFG.W, H = G.CFG.H, id = p => Math.floor(p[1]) * W + Math.floor(p[0]), start = id(A), ziel = id(B), D = new Map([[start, 0]]), vor = new Map(), offen = [start], fest = new Set();
+  const preis = n => { const x = n % W + .5, z = Math.floor(n / W) + .5; let d = 9, e = 0; for (const p of alt) d = Math.min(d, Math.hypot(p[0] - x, p[1] - z)); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (zu(x + a, z + b)) e = .5; return 1 + .5 * d + e + (G.inWater(x, z) ? 5 : 0); };
+  while (offen.length) { let bi = 0; for (let i = 1; i < offen.length; i++) if (D.get(offen[i]) < D.get(offen[bi])) bi = i; const n = offen.splice(bi, 1)[0]; if (n === ziel) break; if (fest.has(n)) continue; fest.add(n); const c = n % W, r = Math.floor(n / W);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { if (!a && !b) continue; const c2 = c + a, r2 = r + b, m = r2 * W + c2; if (c2 < 0 || r2 < 0 || c2 >= W || r2 >= H || fest.has(m) || G.blocked(c2, r2) || a && b && (G.blocked(c2, r) || G.blocked(c, r2))) continue; const d = D.get(n) + preis(m) * (a && b ? 1.4142 : 1); if (d < (D.has(m) ? D.get(m) : 1e9)) { D.set(m, d); vor.set(m, n); offen.push(m); } } }
+  if (!D.has(ziel)) return null; const o = []; for (let n = ziel; n !== start; n = vor.get(n)) o.push([n % W + .5, Math.floor(n / W) + .5]); return o.reverse().slice(0, -1);
+}
+const weich = t => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t));
+// Über Brücken mittig auf den Bohlen, mit weichem Übergang davor und dahinter
+const mittig = ([x, z]) => { let g = null; for (const b of G.BRIDGES || []) { const dx = x - b.x, dz = z - b.z, c = Math.cos(b.a), s = Math.sin(b.a), u = dx * c + dz * s, v = dx * s - dz * c, w = weich((b.len / 2 + 2 - Math.abs(u)) / 1.7) * weich((2 - Math.abs(v)) / .8); if (w > 0 && (!g || w > g.w)) g = { v, w, c, s }; } return g ? [x - g.v * g.s * g.w, z + g.v * g.c * g.w] : [x, z]; };
+function linie(k) {
+  let L = gleich(bogen(G.ROUTES[k]), SCHRITT);
+  for (let n = 0; n < 8; n++) { // jede gesperrte Stelle samt Anlauf durch eine Umgehung ersetzen
+    const i = L.findIndex(p => zu(...p)); if (i < 0) break; let j = i; for (let q = i; q < L.length && q < j + 8; q++) if (zu(...L[q])) j = q;
+    let a = i, b = j; for (let v = 8; a > 0 && (v-- > 0 || eng(...L[a])) && spielt(...L[a - 1]);) a--; for (let v = 8; b < L.length - 1 && (v-- > 0 || eng(...L[b])) && spielt(...L[b + 1]);) b++;
+    const u = umgeh(L[a], L[b], L.slice(Math.max(0, a - 5), b + 5)); if (!u) break; L = gleich([...L.slice(0, a), ...u, ...L.slice(b + 1)], SCHRITT);
+  }
+  if (L.some(p => eng(...p))) for (let n = 0; n < 200; n++) L = L.map((p, i) => { if (i < 3 || i > L.length - 4 || !spielt(...p)) return p; let nah = false; for (let q = -16; q <= 16 && !nah; q += 4) { const e = L[i + q]; nah = !!e && eng(...e) || !!e && Math.hypot(e[0] - (L[i + q + 2] || e)[0] / 2 - (L[i + q - 2] || e)[0] / 2, e[1] - (L[i + q + 2] || e)[1] / 2 - (L[i + q - 2] || e)[1] / 2) > .03; } if (!nah) return p; const m = weg((L[i - 1][0] + p[0] + L[i + 1][0]) / 3, (L[i - 1][1] + p[1] + L[i + 1][1]) / 3); return zu(...m) ? p : m; });
+  const p = gleich(L.map(mittig), SCHRITT), len = (p.length - 1) * SCHRITT;
+  const at = s => { const f = Math.max(0, Math.min(p.length - 1.001, s / SCHRITT)), i = Math.floor(f), t = f - i, a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)], l = LL(a, d) || 1; return { x: b[0] + (c[0] - b[0]) * t, z: b[1] + (c[1] - b[1]) * t, dx: (d[0] - a[0]) / l, dz: (d[1] - a[1]) / l }; };
+  const naechste = (x, z, von = 0, bis = len) => { let b = 1e9, j = 0; for (let i = Math.max(0, Math.floor(von / SCHRITT)), e = Math.min(p.length - 1, Math.ceil(bis / SCHRITT)); i <= e; i++) { const u = p[i][0] - x, v = p[i][1] - z, d = u * u + v * v; if (d < b) { b = d; j = i; } } const o = at(j * SCHRITT), q = (x - o.x) * -o.dz + (z - o.z) * o.dx; return { s: j * SCHRITT, d: Math.sqrt(b), q }; };
+  return { k, side: G.ROUTE_SIDE ? G.ROUTE_SIDE[k] : 0, p, len, at, naechste };
+}
+let alle = [], quelle = null;
+G.weglinie = k => { if (quelle !== G.ROUTES) { quelle = G.ROUTES; alle = []; } return alle[k] || (alle[k] = linie(k)); };
 }

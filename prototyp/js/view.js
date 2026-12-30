@@ -414,7 +414,7 @@ G.createView = function (canvas, floatLayer) {
   }
 
   // Reichweite: aus der Logik samt Gelände und Segen; Linie bleibt auch hinter Hügeln schwach sichtbar
-  const rangeOf = (key, lvl, c, r, u) => { if (S.rangeAt) return S.rangeAt(key, lvl, c, r) || 0; return u ? (u.s || S.stats(u)).range : G.def(key).range; };
+  const rangeOf = (key, lvl, c, r, u) => { if (S.rangeAt) return S.rangeAt(key, lvl, c, r, u) || 0; return u ? (u.s || S.stats(u)).range : G.def(key).range; };
   function rangeRing(x, z, R, col) {
     if (!(R > 0)) return; const lw = .1 * clamp(30 / ppu, 1, 1.6);
     Qg.circle(x, z, R, R, col, .08, 72, .05); Qg.circle(x, z, R + lw * .5, lw * 2, COL.back, .35, 72, .055); Qg.circle(x, z, R, lw, col, .95, 72, .065); Qo.circle(x, z, R, lw * .6, col, .22, 72, .065);
@@ -486,7 +486,8 @@ G.createView = function (canvas, floatLayer) {
     if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) Qg.circle(v.x, v.z, .95, .045, ownCol(u.owner), .55, 24, .05); }
     const an = drag || gridOn && sel ? 'stark' : gridOn; umkreis(dt, an); const show = an || fleck[2] > 0 && gridWas; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
     if (pfeile) pfeile.update(dt, T, S, sel && sel.c >= 0 && S.units.includes(sel) ? sel.owner || 0 : -1);
-    if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
+    if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); if (sel.ding && G.DINGE[G.DING.id(sel.ding)].banner && v) Qg.circle(v.x, v.z, G.DING.NAH, .06, 0xffb84a, .8, 72, .07); // so weit wirkt das Banner
+      rangeRing(sel.c + HALF, sel.r + HALF, rangeOf(sel.key, sel.lvl, sel.c, sel.r, sel), COL.sel); if (v && v.sq) frameAt(v.x, v.z, COL.sel, .9, .05); else if (v) Qg.circle(v.x, v.z, .52 * (calm ? 1 : 1 + Math.sin(T * 4) * .05), .07, COL.sel, .95, 28, .08); }
     if (drag) { terrainTint(); edgePan(dt); }
     const c = drag && drag.cell;
     if (c) {

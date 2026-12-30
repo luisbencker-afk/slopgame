@@ -25,3 +25,6 @@ Anführer mit `spiel.py … 11500 1024` und Hauptmann-Fassung, die übrigen mit 
 ## Der Kommandant auf dem Torhaus
 `klassen/kommandant.py`, eigene Figur nur für die Koop-Karte (`unit:kommandant` in `liste.json`, eine einzige Fassung, höchstens sechs stehen im Bild). Etwa siebeneinhalb Köpfe hoch, Maße in der Datei bei `BR`, `TI` (Rumpf) und `BEINE`. Bauen: `FIGUR=kommandant python3 form.py 1`, `spiel.py <Ordner>/kommandant 22000 2048`, `schluss.py <Ordner>/kommandant 2048 1024`, `klein.py kommandant.glb <Ziel> 2048 1024`.
 Mantel, Helmbusch und Bahn haben den hellen Werkstoff `wappen`; `view.js` (`faerben`) tönt ihn in der Farbe des Spielers. Clips: `Stehen` (ruhig, das Schwert bleibt auf dem Stein), `Angriff` (hebt das Schwert beim Befehl). Der Sturz mit der Mauer kommt aus `view.js` (`GLIEDER`), er braucht die Knochen `kopf`, `armL/R`, `beinL/R`.
+
+## Ausrüstung (Waffen und Banner)
+`klassen/ding.py` formt die 18 Stücke, `dinge.py` rendert sie, `dinge-fertig.py` schneidet sie zu und legt sie als `prototyp/assets/dinge/<id>.webp` ab. Es sind reine Bilder für die Oberfläche, keine Modelle im Spiel.

@@ -1,6 +1,6 @@
 // Gemeinsames für alle Logiktests
 const fs = require('fs'), path = require('path');
-for (const f of ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
+for (const f of ['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop', 'acts-neu', 'heere-neu', 'namenlos', 'kampf-neu', 'reise', 'funde', 'ausruestung', 'sim']) { const p = path.join(__dirname, '../js', f + '.js'); if (fs.existsSync(p)) require(p); }
 const C = G.CFG; let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.log('FEHLER', m); } };
 const run = (S, max = 200) => { let t = 0; while (S.phase === 'fight' && t < max) { S.step(1 / 30); S.fx.length = 0; t += 1 / 30; for (const e of S.enemies) if (!Number.isFinite(e.x + e.z + e.hp)) throw Error('NaN ' + e.key); } return t; };
 const COMP = { pluen: 4, wolf: 2, schuetz: 2, koloss: 1 };
@@ -32,6 +32,8 @@ function bot(seed, log, far, opts = {}) {
     }
     const pool = [...S.units, ...S.bench].filter(Boolean).sort((a, b) => S.value(b) - S.value(a));
     for (const u of pool.slice(0, S.cap())) if (u.c < 0) { const d = G.def(u.key), l = d.kind === 'melee' ? [...vorn, ...hinten] : [...hinten, ...vorn]; const p = l.find(([c, r]) => !S.unitAt(c, r)); if (S.units.length >= S.cap()) { const weak = [...S.units].sort((a, b) => S.value(a) - S.value(b))[0]; S.sell(weak); } if (p) S.move(u, { c: p[0], r: p[1] }); }
+    // Ausrüstung: das Beste zuerst an die wertvollsten Trupps auf dem Feld
+    if (!opts.nackt) for (const u of [...S.units].sort((a, b) => S.value(b) - S.value(a))) if (!u.ding) { const d = S.players[0].ruest.find(x => G.DING.passt(x, u.key)); if (d) S.ruesten(u, d); }
     const w = S.wave; S.startWave(); const t = run(S); S.times.push(t); if (log) console.log('Welle', w, 'Burg', S.castle, 'Zeit', Math.round(t), 'Einheiten', S.units.map(u => G.def(u.key).name + u.lvl).join(', '));
   }
   return S;

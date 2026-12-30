@@ -471,3 +471,11 @@ Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` a
 - Weiterziehen: `REISE.zieh` lässt die Gruppe auf der Karte wandern, danach folgt sofort das nächste Fenster. `S.umzug()` ist erst wahr, wenn im neuen Akt ein Kampf ansteht. Schrein, Lager, Truhe, Ereignis und Händler laden keine Landschaft.
 - `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach Lehrbriefen und vorhandenen Trupps, `marke(klasse)` zeigt im Laden freie Partner.
 - `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.
+
+## Ausrüstung (`js/ausruestung.js`)
+- 18 Stücke in `G.DINGE`: zehn Waffen, acht Banner. Ein Trupp trägt höchstens eines (`u.ding`), der Rest liegt in der Kammer des Spielers (`S.players[i].ruest`). Jeder Spieler hat jedes Stück höchstens einmal. `fuer`: `nah`, `fern` oder `alle`.
+- Ein Stück ist eine Zeichenkette, das Veteranenbanner mit Zähler: `a_veteran:3`. `G.DING.id`, `.zahl`, `.passt(stück, klasse)` lesen sie aus.
+- Beute: Anführer, Endlos-Bosse und die Truhe geben jedem Spieler ein Stück, zuerst eines, das einer seiner Trupps tragen kann. Beim Händler liegt immer eines aus; wer kauft, bekommt es. `neuDing` ist nur die Meldung über der Beute.
+- Kombinieren: Das Stück am Zielort bleibt, das andere rückt nach oder geht in die Kammer. Verkaufte und geopferte Trupps geben ihres zurück.
+- Aktion `['ruesten', [trupp, stück oder null]]`. Gespeichert wird das Stück als letzter Eintrag eines Trupps, alte Stände laden weiter.
+- Oberfläche: `js/ui-ausruestung.js` (Truppkarte, Reserve, Beute). Auf dem Feld steht bewusst kein Zeichen, das Bild wäre sonst überladen. Bilder: `assets/dinge/<id>.webp`, geformt mit `werkzeug/figuren/klassen/ding.py`, dann `dinge.py` und `dinge-fertig.py`.

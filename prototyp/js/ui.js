@@ -228,7 +228,7 @@ function renderDock() {
   const shop = warenKarten();
 
   ui.slots = S.bench.map((u, i) => {
-    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, style: u && grund(u.key), onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), wappen(u.key), pips(u.lvl)]);
+    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl, 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, style: u && grund(u.key), onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), wappen(u.key), pips(u.lvl), RUEST.marke(u)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
@@ -300,7 +300,7 @@ function renderCard() {
 }
 // Gelände: Werte kommen nur aus G.terrain und S.rangeAt. Fehlen sie, entfällt die Anzeige.
 const ground = (c, r) => { try { return (c >= 0 && (G.terrainAt ? G.terrainAt(c, r) : G.terrain && G.terrain(c, r))) || null; } catch { return null; } };
-const rangeAt = (key, lvl, c, r) => { try { return (c >= 0 && S.rangeAt && S.rangeAt(key, lvl, c, r)) || 0; } catch { return 0; } };
+const rangeAt = (key, lvl, c, r, u) => { try { return (c >= 0 && S.rangeAt && S.rangeAt(key, lvl, c, r, u)) || 0; } catch { return 0; } };
 const boni = g => (g.lines && g.lines.length ? g.lines.join(', ') : 'kein Bonus');
 // Truppstärke ist reine Darstellung und folgt dem Lebenswert
 const men = u => {
@@ -331,10 +331,11 @@ function unitCard(u) {
   }) : [], now = all.filter(x => !x[0]).map(x => x[1]), list = all.filter(x => x[0]).map(x => x[1]);
   ui.dmg = h('b', {}, num(u.done || 0));
   ui.squad = h('p', { class: 'dim' }, men(u));
-  const g = ground(u.c, u.r), st = { ...S.stats(u) }; st.range = rangeAt(u.key, u.lvl, u.c, u.r) || st.range;
+  const g = ground(u.c, u.r), st = { ...S.stats(u) }; st.range = rangeAt(u.key, u.lvl, u.c, u.r, u) || st.range;
   return [
     h('div', { class: 'head', style: grund(u.key) }, face(u.key, 160), h('div', {}, h('h2', {}, soft(u.key)), levels(u.lvl), ui.squad), wappen(u.key), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
     (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
+    !inSand() && RUEST.karte(u),
     h('div', { class: 'more' }, statList(st), attackText(u.key, st), h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'parts' }, partsText(u.key)),
       h('p', {}, S.phase === 'fight' ? 'Schaden in dieser Welle: ' : 'Schaden letzte Welle: ', ui.dmg)),
     G.KOOP && u.c >= 0 && h('p', { class: 'ground own', style: `--own:${pCol(u.owner)}` }, KO && h('b', {}, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
@@ -664,6 +665,7 @@ function openChronik() {
   dialog('dChronik', [dhead('Chronik', 'dChronik'), NAME.tafel(), h('h3', {}, `Taten, ${n} von ${Object.keys(G.TATEN).length}`), h('ul', { class: 'taten' }, Object.keys(G.TATEN).map(tat)), h('h3', {}, 'Eure letzten Runs'),
     R.length ? h('ul', { class: 'runs' }, R.map(r => h('li', { class: r.won ? 'won' : '' }, r.top && G.def(r.top) ? face(r.top, 96) : '', h('span', {}, h('b', {}, `${r.wellen ? 'Wellenspiel: ' : ''}${r.won ? 'Sieg' : 'Gefallen'}, ${r.nacht === 2 ? 'elfte Nacht' : 'Welle ' + r.wave}${r.n > 1 ? `, ${r.n} Spieler` : ''}`), h('span', {}, r.text))))) : h('p', {}, 'Noch steht hier nichts. Euer erster Run schreibt die erste Seite.'), h('div', { class: 'stack' }, btn('Schließen', shut, 'main'))], { label: 'Chronik' });
 }
+const RUEST = G.UI_AUSRUESTUNG({ h, btn, S: () => S, act: (...a) => act(...a), changed: () => changed(), zeichne: () => { cardOpen = true; render(); }, say: (...a) => say(...a), nameOf, eigene: () => owned(), nur: () => net ? net.you : S.players.length > 1 ? -1 : 0, name: i => pName(i) });
 const FENSTER = { lager: ['Am Lagerfeuer', 'Was tut ihr heute Nacht?', 'Lager'], truhe: ['Eine alte Truhe', 'Wählt ein Fundstück. Es wirkt den ganzen Run.', 'Fundstück'], anfuehrer: ['Der Anführer ist gefallen', 'Nehmt ein Fundstück oder führt einen seiner Haufen als Gefangene mit.', 'Beute'], ereignis: ['', 'Was tut ihr?', 'Ereignis'] };
 function openBless() {
   if ($('#dBless')) return; const kn = unterwegs() && S.regeln.knoten(); document.body.classList.toggle('aufkarte', !!kn && !S.regeln.zumKampf()); // an einer Station ohne Kampf bleibt die Wegekarte der Hintergrund
@@ -676,7 +678,7 @@ function openBless() {
     d.classList.add('leaving'); if (el) el.classList.add('taken'); setTimeout(() => S === g && d.isConnected && blessed(id), id ? 900 : 450);
   };
   const g = S;
-  const d = dialog('dBless', [h('h2', {}, ereignis ? ereignis.name : F ? F[0] : weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, F ? F[1] : weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'), ereignis && h('p', { class: 'lagebericht' }, ereignis.text),
+  const d = dialog('dBless', [h('h2', {}, ereignis ? ereignis.name : F ? F[0] : weg ? 'Welcher Weg führt weiter?' : ghosts ? 'Die Ahnen sprechen' : deal ? 'Der Wald bietet einen Handel' : 'Beute der Schlacht'), h('p', { class: 'sub' }, F ? F[1] : weg ? 'Eure Wahl gilt für die nächste Welle.' : ghosts ? 'Wählt, wessen Segen ihr annehmt.' : deal ? 'Jede Gabe hat ihren Preis, und beides bleibt bis zum Ende.' : 'Nehmt eines davon mit.'), ereignis && h('p', { class: 'lagebericht' }, ereignis.text), RUEST.beute(),
     h('div', { class: 'spirits' }, offers.map(([id, b], i) => weg ? wegCard(id, b, () => done(id), i) : boonCard(id, b, e => done(id, e.currentTarget), i))),
     !weg && !muss && btn(ghosts ? 'Ohne Segen weiter' : deal ? 'Handel ablehnen' : 'Nichts nehmen', () => done(null), 'skip')], { lock: true, onclose: () => document.body.classList.remove('haunted'), label: F ? F[2] + ' wählen' : weg ? 'Weg wählen' : ghosts ? 'Segen wählen' : deal ? 'Handel wählen' : 'Beute wählen' });
   if (deal) d.prepend(embers(26)); if (ghosts) { d.classList.add('visit'); document.body.classList.add('haunted'); document.body.style.setProperty('--moon', G.isNight(S.stunde() + 1) ? 1.5 : 1); d.prepend(h('div', { class: 'mist', 'aria-hidden': 'true' }, h('i'), h('i')), embers(26)); } if (net) showVotes();

@@ -213,7 +213,7 @@ function renderOmen() {
   const markt = marketLine(), geist = ghostLine(); if (markt) l.push(was('markt', 'Neue Ware', 'coin', 'gold', markt)); if (geist) l.push(was('geist', 'Geister', 'spirit', '', geist));
   const auf = l.find(x => x.k === omenAuf); // höchstens eine Erklärung ist offen
   ui.omen.replaceChildren(h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || S.wellen && S.wave === S.ziel || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))),
-    h('div', { class: 'lage' }, l.map(x => h('button', { type: 'button', class: 'was ' + x.farbe, title: x.text, 'aria-expanded': String(x === auf), 'data-k': x.k, onclick: () => { omenAuf = x === auf ? '' : x.k; renderOmen(); layout(); const b = ui.omen.querySelector(`[data-k="${x.k}"]`); if (b) b.focus(); } }, icon(x.bild), x.wort))), auf && h('p', { class: 'erklaert', role: 'status' }, auf.text));
+    h('div', { class: 'lage' }, l.map(x => h('button', { type: 'button', class: 'was ' + x.farbe, title: x.text, 'aria-expanded': String(x === auf), 'data-k': x.k, onclick: () => { omenAuf = x === auf ? '' : x.k; renderOmen(); layout(); const b = ui.omen.querySelector(`[data-k="${x.k}"]`); if (b) b.focus(); } }, icon(x.bild), x.wort))), auf ? h('p', { class: 'erklaert', role: 'status' }, auf.text) : '');
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden

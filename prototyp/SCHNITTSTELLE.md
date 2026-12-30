@@ -128,6 +128,8 @@ Schnittstelle: weiterhin `S.offers` (ids), `S.chooseBlessing(id)`, `S.blessings`
 - Gelände natürlich statt Kuppeln: zusammenhängender, unregelmäßiger Höhenzug mit Sattel, sanften Auf- und steilen Abhängen, eine Terrasse, ein Hohlweg, eine flache Aue am Bach mit Furt und Holzbrücke, langer Anstieg zur Burg. Höhen etwa −0.5 bis 2.6.
 - Neue Geländeart `furt`/`ufer` am Bach (Gegner im Wasser langsamer), sonst wie bisher.
 - Raster: nur im Umkreis des Zeigers (beim Ziehen um das Zielfeld), sonst unsichtbar; am Rand weich ausgeblendet (`world.gridAt([x,z,stärke])`, Werte `grid`, `gridStrong`, `gridNear`, `gridFar` in `LOOK`). Auf Schnee bei Tag dunkle Linien.
+- **Weglinie, eine Mitte für alles:** `G.weglinie(k)` (`js/wegsuche.js`) → `{ k, side, p, len, at(s), naechste(x, z, von, bis) }`. Der gemalte Weg, die Pfeile und die Gegner benutzen alle diese Linie, niemand rechnet eine eigene. Sie geht um Felsen und Mauern herum und mittig über Brücken. Prüfung: `test/weglinie.test.js`.
+- **Gegner auf der Linie:** `e.linie` = Nummer der Weglinie (−1 = keine, etwa Flieger), `e.s` = Weglänge auf ihr. crowd.js stellt damit die Marschkolonne auf: Der Mann in Reihe n steht bei `at(e.s − n · Abstand)`.
 - Wege der Gegner: Ist ein Trupp auf dem Feld gewählt, laufen Pfeile auf den Wegen seiner Seite zum Tor (`js/wegpfeile.js`). `S.pfade(seite)` liefert dafür die Felder, die die Gegner wirklich gehen (nur lesen; `S.wege` ist etwas anderes: die Wegwahl nach einer Welle). Prüfung: `test/wegpfeile.test.js`.
 
 ## Leben auf der Karte (js/life.js, geladen nach models-world.js)

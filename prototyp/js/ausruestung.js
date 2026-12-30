@@ -32,7 +32,7 @@ G.SELTEN = ['Gewöhnlich', 'Selten', 'Episch', 'Legendär'];
 G.FALL = { IM_TOPF: k => !!G.DINGE[k].el, CHANCE: { kampf: .01, truhe: .1, elite: .5, boss: .4, markt: .08 }, WURF: { kampf: [0, 0, 88, 12], truhe: [0, 0, 88, 12], elite: [0, 0, 96, 4], boss: [0, 0, 80, 20], markt: [0, 0, 92, 8] }, PREIS: [9, 14, 26, 48] };
 const NAH = 3.2, KEIN = { dot: 1, shared: 1 }, ID = d => d.split(/[~:]/)[0], rang = d => +(d.split('~')[1] || '0')[0], zahl = d => +d.split(':')[1] || 0, wert = d => G.DINGE[ID(d)].w[rang(d)];
 const passt = (d, key) => { const f = G.DINGE[ID(d)].fuer, k = G.def(key).kind; return f === 'alle' || (f === 'fern' ? k === 'ranged' : k === 'melee' || k === 'leap'); };
-G.DING = { id: ID, bild: d => ID(d) + (rang(d) > 1 ? '~' + rang(d) : ''), zahl, rang, wert, NAH, passt, kennt: d => typeof d === 'string' && /^a_[a-z]+(~[1-3])?(:[1-8])?$/.test(d) && !!G.DINGE[ID(d)], name: d => G.DINGE[ID(d)][rang(d) > 2 ? 'held' : 'name'], desc: d => G.DINGE[ID(d)].desc(wert(d), rang(d)), selten: d => G.SELTEN[rang(d)], element: d => rang(d) > 1 && G.DINGE[ID(d)].el || null };
+G.DING = { id: ID, bild: d => ID(d) + (rang(d) > 1 ? '-' + rang(d) : ''), zahl, rang, wert, NAH, passt, kennt: d => typeof d === 'string' && /^a_[a-z]+(~[1-3])?(:[1-8])?$/.test(d) && !!G.DINGE[ID(d)], name: d => G.DINGE[ID(d)][rang(d) > 2 ? 'held' : 'name'], desc: d => G.DINGE[ID(d)].desc(wert(d), rang(d)), selten: d => G.SELTEN[rang(d)], element: d => rang(d) > 1 && G.DINGE[ID(d)].el || null };
 const kraft = d => G.DINGE[ID(d)].k[rang(d) - 2] / 100;
 
 G.AUSRUESTUNG = X => {

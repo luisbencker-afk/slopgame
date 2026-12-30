@@ -29,4 +29,4 @@ Mantel, Helmbusch und Bahn haben den hellen Werkstoff `wappen`; `view.js` (`faer
 ## Ausrüstung (Waffen und Banner)
 `klassen/ding.py` formt die 18 Stücke, `dinge.py` rendert sie, `dinge-fertig.py` schneidet sie zu und legt sie als `prototyp/assets/dinge/<id>.webp` ab. Es sind reine Bilder für die Oberfläche, keine Modelle im Spiel.
 
-Episch und Legendär (`<id>~2`, `<id>~3`) sind eigene Entwürfe in `klassen/prunk.py`: `FIGUR=prunk DING=a_beil~3 python3 form.py 1`, danach im selben Ordner `DING=a_beil~3 python3 prunk-bild.py bild.png 768 56`. Zum Entwerfen reichen `form.py 1.9` und `360 14`. Das fertige Bild verkleinert auf 320 Pixel als `prototyp/assets/dinge/a_beil~3.webp` ablegen.
+Episch und Legendär (`<id>~2`, `<id>~3`) sind eigene Entwürfe in `klassen/prunk.py`: `FIGUR=prunk DING=a_beil~3 python3 form.py 1`, danach im selben Ordner `DING=a_beil~3 python3 prunk-bild.py bild.png 768 56`. Zum Entwerfen reichen `form.py 1.9` und `360 14`. Das fertige Bild verkleinert auf 320 Pixel als `prototyp/assets/dinge/a_beil-3.webp` ablegen.

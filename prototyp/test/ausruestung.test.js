@@ -2,7 +2,8 @@
 const { put, ok, done } = require('./common.js'), fs = require('fs'), path = require('path'); const { rules } = require('../../server/raum.js');
 const neu = (o = {}) => G.createGame({ seed: 3, heer: 'legion', reise: true, ...o }), gib = (S, u, d) => { S.players[u.owner].ruest.push(d); const r = S.ruesten(u, d); ok(r.ok, 'rüstet ' + d + ' ' + r.err); return u; };
 const lauf = (S, s, f = () => {}) => { const alle = []; for (let i = 0; i < s * 60 && S.phase === 'fight'; i++) { S.fx.length = 0; S.step(1 / 60); alle.push(...S.fx); f(); } return alle; }, nah = (a, b, e = .02) => Math.abs(a / b - 1) < e;
-{ ok(Object.keys(G.DINGE).length === 18, 'Umfang'); for (const k in G.DINGE) ok(fs.existsSync(path.join(__dirname, '../assets/dinge', k + '.webp')) && neu().blessing(k).name === G.DINGE[k].name, 'Bild ' + k); }
+{ ok(Object.keys(G.DINGE).length === 18, 'Umfang'); for (const k in G.DINGE) ok(fs.existsSync(path.join(__dirname, '../assets/dinge', k + '.webp')) && neu().blessing(k).name === G.DINGE[k].name, 'Bild ' + k);
+  for (const k in G.DINGE) for (const r of [0, 1, 2, 3]) { const d = k + (r ? '~' + r : ''); ok(G.DING.bild(d + ':3') === (r > 1 ? d : k) && fs.existsSync(path.join(__dirname, '../assets/dinge', G.DING.bild(d) + '.webp')), 'Bild ' + d); } }
 { // wer was tragen kann
   ok(G.DING.passt('a_beil', 'wache') && !G.DING.passt('a_beil', 'bogen') && G.DING.passt('a_bogen', 'bogen') && !G.DING.passt('a_bogen', 'glocke') && G.DING.passt('a_zorn', 'glocke') && G.DING.passt('a_beil', 'assa'), 'passt');
   const S = neu(), u = put(S, 'bogen', 1, 18, 8); S.players[0].ruest = ['a_beil']; ok(S.ruesten(u, 'a_beil').err && S.ruesten(u, 'a_zorn').err && S.ruesten(u, 'quatsch').err && S.ruesten(u, null).err && !u.ding && S.players[0].ruest.length === 1, 'abgelehnt');

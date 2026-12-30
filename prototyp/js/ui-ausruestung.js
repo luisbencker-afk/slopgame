@@ -1,7 +1,7 @@
 // Oberfläche der Ausrüstung: Abschnitt auf der Truppkarte, Meldung über der Beute. Regeln: js/ausruestung.js, Aktion 'ruesten' in netz-regeln.js
 // G.UI_AUSRUESTUNG({ h, btn, S, act, changed, say, nameOf, refOf, eigene, name }) → { karte(u), beute(), marke(u), bild(id) }
 G.UI_AUSRUESTUNG = U => {
-  const { h, btn } = U, D = d => G.DINGE[G.DING.id(d)], bild = (d, cls) => h('img', { class: cls || '', src: `assets/dinge/${G.DING.id(d)}.webp`, alt: '' });
+  const { h, btn } = U, D = d => G.DINGE[G.DING.id(d)], bild = (d, cls) => h('img', { class: cls || '', src: `assets/dinge/${G.DING.bild(d)}.webp`, alt: '' });
   const FUER = { nah: 'Nur Nahkämpfer können', fern: 'Nur Schützen können', alle: 'Jeder Trupp kann' }; const R = d => 'r' + G.DING.rang(d), N = G.DING.name, nachRang = (a, b) => G.DING.rang(b) - G.DING.rang(a); let gehoert = ''; let offen = null; // Nummer des Trupps, dessen Kammer aufgeklappt ist
   const text = d => (G.DING.desc(d) + (G.DING.zahl(d) ? ` Bisher ${G.DING.zahl(d) * G.DING.wert(d)} %.` : '')).replace(/ %/g, '\u00a0%');
   function karte(u) {

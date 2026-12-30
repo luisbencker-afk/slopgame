@@ -29,7 +29,7 @@ G.SELTEN = ['Gewöhnlich', 'Selten', 'Episch', 'Legendär'];
 G.FALL = { CHANCE: { kampf: .2, truhe: 1, elite: 1, boss: 1 }, WURF: { kampf: [74, 21, 4.5, .5], truhe: [58, 31, 9.5, 1.5], elite: [50, 35, 12, 3], boss: [30, 42, 22, 6], markt: [58, 32, 9, 1] }, PREIS: [9, 14, 26, 48] };
 const NAH = 3.2, KEIN = { dot: 1, shared: 1 }, ID = d => d.split(/[~:]/)[0], rang = d => +(d.split('~')[1] || '0')[0], zahl = d => +d.split(':')[1] || 0, wert = d => G.DINGE[ID(d)].w[rang(d)];
 const passt = (d, key) => { const f = G.DINGE[ID(d)].fuer, k = G.def(key).kind; return f === 'alle' || (f === 'fern' ? k === 'ranged' : k === 'melee' || k === 'leap'); };
-G.DING = { id: ID, zahl, rang, wert, NAH, passt, kennt: d => typeof d === 'string' && /^a_[a-z]+(~[1-3])?(:[1-8])?$/.test(d) && !!G.DINGE[ID(d)], name: d => G.DINGE[ID(d)][rang(d) > 2 ? 'held' : 'name'], desc: d => G.DINGE[ID(d)].desc(wert(d), rang(d)), selten: d => G.SELTEN[rang(d)] };
+G.DING = { id: ID, bild: d => ID(d) + (rang(d) > 1 ? '~' + rang(d) : ''), zahl, rang, wert, NAH, passt, kennt: d => typeof d === 'string' && /^a_[a-z]+(~[1-3])?(:[1-8])?$/.test(d) && !!G.DINGE[ID(d)], name: d => G.DINGE[ID(d)][rang(d) > 2 ? 'held' : 'name'], desc: d => G.DINGE[ID(d)].desc(wert(d), rang(d)), selten: d => G.SELTEN[rang(d)] };
 
 G.AUSRUESTUNG = X => {
   const { S, fx, hit, burn, slow, stun, near, foes, dist, rng } = X; let boss = 0, sek = 0;

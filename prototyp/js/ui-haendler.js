@@ -8,7 +8,7 @@ G.UI_HAENDLER = U => {
   // Eine Zeile: Bild, Name, ein Satz, Preis. Ein Druck kauft. voll: ganzer Text beim Zeigen oder langen Drücken
   const zeile = (a, bild, name, text, { fluch, voll, art, extra } = {}) => { const arm = U.S().gold < a.preis; return U.halten(h('button', { type: 'button', class: 'gut ' + a.art + (a.art === 'ding' ? ' r' + G.DING.rang(a.id) : ''), 'data-k': a.k, 'aria-disabled': arm ? 'true' : null, title: voll, onclick: () => U.kauf(a, name) },
     h('img', { class: 'gb', src: bild.startsWith('a_') ? `assets/dinge/${G.DING.bild(bild)}.webp` : `assets/karten/${bild}.jpg`, alt: '' }),
-    h('span', { class: 'gt' }, h('b', {}, name), h('span', { class: 'satz' }, art && h('span', { class: 'art' }, art + '. '), text), voll && h('span', { class: 'voll' }, voll), extra, fluch && h('span', { class: 'curse' }, 'Fluch: ' + fluch)),
+    h('span', { class: 'gt' }, h('b', {}, name), h('span', { class: 'satz' }, art && h('span', { class: 'art' }, art + '. '), text.replace(/ %/g, '\u00a0%')), voll && h('span', { class: 'voll' }, voll), extra, fluch && h('span', { class: 'curse' }, 'Fluch: ' + fluch)),
     h('span', { class: 'preis' + (arm ? ' arm' : '') }, a.preis ? [String(a.preis), h('span', { class: 'nurton' }, ' Gold' + (arm ? ', zu teuer' : ''))] : 'Umsonst'))); };
   function gut(a) {
     const S = U.S(); if (a.art === 'stein') return zeile(a, 's_burg', 'Mauer flicken', `Die Burg bekommt ${Z.MARKT.STEIN} Leben zurück.`);

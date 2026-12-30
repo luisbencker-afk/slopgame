@@ -26,8 +26,8 @@ dialog::backdrop { background: #050302b8; }
 
 /* ---------- Wegekarte: über den ganzen Bildschirm ---------- */
 #dBless.reise, #dKarte { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: #0a0706; box-shadow: none; overflow: hidden; }
-dialog.reise[open] { display: flex; flex-direction: column; justify-content: flex-start; } .reise > * { position: relative; }
-.reise > .wland { order: -3; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .wland:not([src]) { visibility: hidden; }
+dialog.reise[open] { display: flex; flex-direction: column; justify-content: flex-start; } .reise > * { position: relative; z-index: 1; }
+.reise > .wland { z-index: 0; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .wland:not([src]) { visibility: hidden; }
 .reise > .wwerte { position: absolute; left: 24px; top: 16px; display: flex; align-items: baseline; gap: 28px; font-size: 18px; color: var(--dim); text-shadow: var(--imbild); pointer-events: none; } .wwerte b { font-size: 20px; } .wwerte .etappe { margin-right: 14px; font-size: 24px; }
 .reise > .wkopf { position: absolute; left: 58px; top: 76px; text-shadow: var(--imbild); pointer-events: none; } #dBless .wkopf h2, .wkopf h2 { margin: 0; text-align: left; font-size: 42px; color: var(--head); text-shadow: var(--imbild); } #dBless .wkopf .sub, .wkopf .sub { max-width: 420px; margin: 4px 0 0; font-size: 20px; color: var(--dim); }
 .reise > .wzu { position: absolute; right: 16px; top: 10px; }

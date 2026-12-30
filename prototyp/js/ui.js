@@ -419,7 +419,7 @@ function hideInfo() { clearTimeout(infoT); infoEl = null; const p = $('#info'); 
 function showInfo(el) {
   const [key, lvl, mehr] = el.dataset.tip.split(':'), feind = key === 'feind' && G.ENEMIES[lvl], p = $('#info'); if (!el.isConnected || !S || key !== 'lohn' && !feind && !G.def(key) || !p.showPopover || (drag && drag.on)) return;
   p.className = key === 'lohn' ? 'schmal' : ''; p.replaceChildren(...(key === 'lohn' ? lohnKarte() : feind ? feindCard(lvl, mehr) : infoCard(key, +lvl || 1, mehr))); if (p.matches(':popover-open')) p.hidePopover(); p.showPopover(); infoEl = el;
-  const r = el.getBoundingClientRect(), w = p.offsetWidth, hh = p.offsetHeight, gap = 10, M = 8, neben = feind && innerWidth > 759 && el.closest('#omen'); // Gegner: rechts neben die Liste, damit sie lesbar bleibt
+  const r = (el.querySelector('.karte') || el).getBoundingClientRect(), w = p.offsetWidth, hh = p.offsetHeight, gap = 10, M = 8, neben = feind && innerWidth > 759 && el.closest('#omen'); // Gegner: rechts neben die Liste, damit sie lesbar bleibt
   let x = r.left + r.width / 2 - w / 2, y = r.top - hh - gap;
   if (neben) { x = Math.max(...[...neben.querySelectorAll('.gegner, .was')].map(b => b.getBoundingClientRect().right)) + gap; y = Math.max(M, Math.min(r.top - 14, innerHeight - hh - M)); } else if (y < M) { y = Math.max(M, Math.min(r.top, innerHeight - hh - M)); x = r.right + gap + w <= innerWidth - M ? r.right + gap : r.left - gap - w; if (x < M) { x = r.left + r.width / 2 - w / 2; y = r.bottom + gap + hh <= innerHeight - M ? r.bottom + gap : M; } }
   p.style.left = Math.max(M, Math.min(x, innerWidth - w - M)) + 'px'; p.style.top = y + 'px';

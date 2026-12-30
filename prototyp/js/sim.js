@@ -213,17 +213,24 @@ G.createGame = function (opts = {}) {
   S.reroll = () => { if (S.freeRolls > 0) S.freeRolls--; else if (S.gold < C.REROLL) return false; else S.gold -= C.REROLL; S.eis = false; S.rollShop(); return true; };
   // Laden einfrieren: kostet nichts und hält bis zur nächsten Welle, danach taut er auf. Neu würfeln taut ihn sofort auf
   S.frieren = an => { if (an && !S.shop.some(Boolean)) return { err: 'Der Laden ist leer.' }; S.eis = an; return { ok: true }; };
-  S.buy = i => {
-    const slot = S.bench.indexOf(null);
+  // to: gleich an einen Platz, {c, r} oder {bench}. Steht dort ein passender Trupp, werden beide sofort vereint. Bei err bleibt alles, wie es war
+  S.buy = (i, to) => {
+    let slot = S.bench.indexOf(null), ziel = null;
     if (!S.shop[i]) return { err: 'Schon angeheuert.' };
     const { key, lvl, cost } = S.offer(S.shop[i]);
     if (S.gold < cost) return { err: 'Nicht genug Gold.' };
-    if (slot < 0) return { err: 'Die Reserve ist voll.' };
-    S.gold -= cost; S.shop[i] = null; S.bench[slot] = S.makeUnit(key, lvl); if (!S.shop.some(Boolean)) S.eis = false;
+    if (to) {
+      const probe = { key, lvl, owner: S.cur, c: -1, r: -1 }, feld = to.bench === undefined;
+      ziel = feld ? S.units.find(w => covers(w, to.c, to.r)) || null : S.bench[to.bench]; if (ziel && !S.canCombine(probe, ziel)) { if (feld) return { err: 'Hier steht schon ein Trupp.' }; ziel = to = null; }
+      else if (!ziel && !feld) slot = to.bench;
+      else if (!ziel) { if (!(to = S.snap(probe, to.c, to.r))) return { err: 'Hier ist kein Platz für einen Trupp.' }; if (S.fielded() >= S.cap()) return { err: `Höchstens ${S.cap()} Trupps auf dem Feld.` }; }
+    }
+    const direkt = to && (ziel || to.bench === undefined); if (slot < 0 && !direkt) return { err: 'Die Reserve ist voll.' };
+    const neu = S.makeUnit(key, lvl); let res = null; S.gold -= cost; S.shop[i] = null; if (!direkt) S.bench[slot] = neu; else if (ziel) res = S.combine(neu, ziel); else { neu.c = to.c; neu.r = to.r; S.units.push(neu); reset(neu); } if (!S.shop.some(Boolean)) S.eis = false;
     S.picks[key] = (S.picks[key] || 0) + 1;
     let copy = false;
     if (lvl === 1 && G.CLASSES[key] && has('zwilling_a') && rng() < 0.2) { const j = S.bench.indexOf(null); if (j >= 0) { S.bench[j] = S.makeUnit(key, lvl); copy = true; } }
-    DING.verteile(S.cur); return { ok: 1, copy };
+    DING.verteile(S.cur); return { ok: 1, copy, res, slot: direkt ? -1 : slot };
   };
 
   // ---------- Schaden ----------

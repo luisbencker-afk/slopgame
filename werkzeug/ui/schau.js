@@ -64,6 +64,7 @@ const SZ = {
   laden: ['?karte=alt', null, p => p.evaluate(() => { const l = document.createElement('div'); l.id = 'load'; l.innerHTML = '<img class="da" src="assets/ui/lade-burg.jpg" alt=""><strong>Ahnenwacht</strong><article><h2>Die Nacht der Feuer</h2><q>Dreimal brannte die Burg, und dreimal stand am Morgen noch einer auf der Mauer.</q><p>Der Wald wächst</p></article><div class="load-bar"><i style="transform:scaleX(.6)"></i></div>'; document.body.append(l); })],
   sand: ['?karte=alt', null, klick('button', 'Übungsplatz')],
   koop: ['?koop=4&karte=7&los=1', null, async p => { for (let i = 0; i < 4; i++) { await klick('#dBless .skip')(p); await p.waitForTimeout(250); } for (const i of [1, 1]) await klick('.hand button.offer')(p); await klick('.slot.full')(p); }],
+  handres: ['?karte=alt', reise + heer + zu('kampf') + hin + `['wache','bogen','speer','alch'].forEach((k,i)=>{g.shop[i]=k});for(const i of [0,1,2,3])g.buy(i);g.bench[1].lvl=2;g.gold=57;`, async p => { await p.waitForTimeout(300); await klick('.tausch')(p); await p.waitForTimeout(700); }],
   hand: ['?karte=alt', reise + heer + zu('kampf') + hin + `['wache','bogen','speer'].forEach((k,i)=>{g.shop[i]=k});g.buy(0);g.gold=6;g.shop=['speer','alch+imker:1','wache:2','assa+floete:1','glocke','wache'];`, null],
 };
 (async () => {

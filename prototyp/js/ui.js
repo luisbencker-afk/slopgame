@@ -229,34 +229,60 @@ const KURZ = { wache: 'Zieht bis zu 2 Haufen auf sich und lässt niemanden durch
 const kurzSatz = k => KURZ[k] || G.def(k).desc.split(/(?<=[.!]) /)[0];
 // Trupp als Karte im Bronzerahmen: Preis oben links, Schaden unten links, Leben unten rechts. Aussehen: style-k-vorbereitung.css
 function truppKarte(k, lvl, cost, ...zeichen) {
-  const s = statsAt(k, lvl), z = (n, cls, wort) => h('span', { class: 'kz ' + cls + (n > 999 ? ' lang' : ''), title: wort }, String(n)), name = soft(k), lang = name.split('\u00ad').join('').length;
+  const s = statsAt(k, lvl), z = (n, cls, wort) => n !== null && h('span', { class: 'kz ' + cls + (n > 999 ? ' lang' : n > 99 ? ' drei' : ''), title: wort }, String(n)), name = soft(k), lang = name.split('\u00ad').join('').length;
   return h('span', { class: 'karte' }, h('span', { class: 'kbild' }, face(k, 256)), h('span', { class: 'krahmen' }), zeichen, h('span', { class: 'ktext' }, h('span', { class: 'kname' + (lang > 15 ? ' lang' : lang > 12 ? ' mittel' : '') }, name), h('span', { class: 'ksatz' }, kurzSatz(k))),
     z(cost, 'kpreis', 'Preis in Gold'), z(Math.round(s.dmg), 'kdmg', 'Schaden'), z(Math.round(s.hp), 'khp', 'Leben'));
 }
-function warenKarten() {
-  const mine = owned(), n = S.shop.length; return h('div', { class: 'shop' + (S.eis ? ' eis' : ''), role: 'group', 'aria-label': S.eis ? 'Laden, eingefroren' : 'Laden' }, S.shop.map((ware, i) => {
-    const platz = `--d:${i - (n - 1) / 2}`; if (!ware) return h('div', { class: 'offer gone', style: platz, role: 'img', 'aria-label': 'Angeheuert' });
+// hand: Karten rücken zusammen, wo eine fehlt. Beim Händler bleibt der Platz leer
+function warenKarten(hand) {
+  const mine = owned(), n = hand ? S.shop.filter(Boolean).length : S.shop.length; let nr = 0; return h('div', { class: 'shop' + (S.eis ? ' eis' : '') + (S.shop.length > 5 ? ' viele' : ''), role: 'group', 'aria-label': S.eis ? 'Laden, eingefroren' : 'Laden' }, S.shop.map((ware, i) => {
+    if (hand && !ware) return null; const platz = `--d:${(hand ? nr++ : i) - (n - 1) / 2}`; if (!ware) return h('div', { class: 'offer gone', style: platz, role: 'img', 'aria-label': 'Angeheuert' });
     const { key: k, lvl, cost } = S.offer(ware), f = !G.CLASSES[k], poor = S.gold < cost, fits = lvl < 3 && mine.some(u => u.key === k && u.lvl === lvl); // passt: ergibt mit einem eurer Trupps die nächste Stufe
-    return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (fits ? ' fits' : ''), style: platz, 'data-tip': k + ':' + lvl, 'aria-disabled': poor ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold${poor ? ', zu teuer' : ''}${fits ? ', passt zu einem eurer Trupps' : ''}`, onclick: () => buy(i) },
+    return h('button', { type: 'button', class: 'offer' + (f ? ' fusion' : lvl > 1 ? ' better' : '') + (fits ? ' fits' : ''), style: platz, 'data-hand': hand && 'l' + i + JSON.stringify(ware), 'data-tip': k + ':' + lvl, 'aria-disabled': poor ? 'true' : null, 'aria-label': `${nameOf(k)}, Stufe ${lvl}, anheuern, ${cost} Gold${poor ? ', zu teuer' : ''}${fits ? ', passt zu einem eurer Trupps' : ''}`, onpointerdown: e => { verzogen = false; const u = { key: k, lvl, owner: S.cur, c: -1, r: -1 }; grab(e, { ware: i, was: ware, cost, u, key: k, lvl }); }, onclick: e => { if (e.detail && verzogen) { verzogen = false; return; } buy(i); } },
       truppKarte(k, lvl, cost, FUSION.marke(k), (f || lvl > 1) && pips(lvl)));
   }));
 }
 const wurfKnopf = () => { const free = S.freeRolls || 0; return btn([h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }); };
 const losKnopf = () => btn(h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen'), startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {});
+const zeichnung = d => () => { const e = h('span', { class: 'symbol', 'aria-hidden': 'true' }); e.innerHTML = `<svg viewBox="0 0 48 48">${d}</svg>`; return e; };
+const FLOCKE = zeichnung([0, 60, 120, 180, 240, 300].map(w => `<path transform="rotate(${w} 24 24)" d="M24 24V4.5M24 16l-6-5.2M24 16l6-5.2M24 10l-3.6-3.4M24 10l3.6-3.4"/>`).join('') + '<path class="voll" d="M24 19.4l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/>');
+const PFEILE = zeichnung('<path class="voll" d="M29 5.5 43 16 29 26.5V20H8.5q2.5-4 0-8H29zM19 21.5 5 32l14 10.5V36h20.5q-2.5-4 0-8H19z"/>');
+// Die Reserve als Karten in der Hand, umschaltbar mit dem Knopf neben der Hand oder T
+let handSicht = 'laden'; const zeigeHand = w => { if (!inRun()) return; handSicht = w; render(); };
+function reserveKarten() {
+  const l = S.bench.map((u, i) => u && [u, i]).filter(Boolean), mine = owned(), n = l.length;
+  return h('div', { class: 'shop res' + (S.bench.length > 5 && n > 5 ? ' viele' : ''), role: 'group', 'aria-label': 'Reserve als Karten' }, n ? l.map(([u, i], k) => {
+    const b = h('button', { type: 'button', class: 'offer' + (mine.some(o => S.canCombine(u, o)) ? ' fits' : '') + (u === sel ? ' gewaehlt' : ''), style: `--d:${k - (n - 1) / 2}`, 'data-hand': 'r' + u.id, 'data-platz': i, 'data-tip': u.key + ':' + u.lvl + (u.ding ? ':' + u.ding : ''), 'aria-label': `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}`, onclick: e => { if (!e.detail) tapSlot(i); } }, truppKarte(u.key, u.lvl, null, h('span', { class: 'kz kstufe', title: `Stufe ${u.lvl}` }, ['I', 'II', 'III'][u.lvl - 1]), RUEST.marke(u)));
+    b.addEventListener('pointerdown', e => grab(e, { u, key: u.key, lvl: u.lvl }, () => tapSlot(i))); return b;
+  }) : h('p', { class: 'leer' }, 'Eure Reserve ist leer.'));
+}
+// Karten gleiten von ihrem alten Platz auf den neuen, neue steigen von unten auf
+function handGleiten(alt) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; let neu = 0;
+  for (const b of ui.dock.querySelectorAll('.offer[data-hand]')) {
+    const a = alt.get(b.dataset.hand), r = b.getBoundingClientRect(), dx = a && a.left - r.left, dy = a && a.top - r.top;
+    if (!a) b.animate([{ transform: 'translateY(55%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, delay: 45 * neu++, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' });
+    else if (Math.abs(dx) + Math.abs(dy) > 1) b.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+}
 function renderDock() {
   if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
   if (inSand()) return renderSandDock();
-  const shop = warenKarten();
+  const alt = new Map([...ui.dock.querySelectorAll('.offer[data-hand]')].map(b => [b.dataset.hand, b.getBoundingClientRect()])), res = handSicht === 'reserve', voll = S.bench.filter(Boolean).length, shop = res ? reserveKarten() : warenKarten(true);
 
   ui.slots = S.bench.map((u, i) => {
     const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl + (u.ding ? ':' + u.ding : ''), 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), pips(u.lvl), RUEST.marke(u)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
-  ui.los = h('div', { class: 'los' }, losKnopf(), wurfKnopf(),
-    btn(S.eis ? 'Auftauen' : 'Einfrieren', frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf' }));
+  // Runde Knöpfe: Bild im Bronzering, Preis oder Anzahl als Münze am Rand
+  const gratis = S.freeRolls || 0, rund = (bild, name, marke, f, cls, p) => btn([h('span', { class: 'bild' }, typeof bild === 'string' ? h('img', { src: bild, alt: '', draggable: 'false' }) : bild(), marke !== '' && h('b', { class: 'marke' }, marke)), h('span', { class: 'wort' }, name)], f, 'rund ' + cls, p);
+  ui.los = h('div', { class: 'los' }, losKnopf(), h('div', { class: 'runde' },
+    rund('assets/ui/wuerfel.webp', 'Würfeln', gratis ? 'gratis' : String(G.CFG.REROLL), reroll, 'roll', { disabled: !gratis && S.gold < G.CFG.REROLL, title: 'Neue Angebote (R)', 'aria-label': gratis ? `Neu würfeln, ${gratis}× gratis` : `Neu würfeln, ${G.CFG.REROLL} Gold` }),
+    rund(FLOCKE, S.eis ? 'Auftauen' : 'Einfrieren', '', frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen (G)' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf (G)' }),
+    rund(PFEILE, res ? 'Laden' : 'Reserve', String(res ? S.shop.filter(Boolean).length : voll), () => zeigeHand(res ? 'laden' : 'reserve'), 'tausch', { disabled: !res && !voll, 'aria-label': res ? 'Laden in der Hand zeigen' : 'Reserve in der Hand zeigen', title: res ? 'Zurück zu den Angeboten (T)' : 'Eure Reserve als Karten in der Hand (T)' })));
   ui.dock.className = 'hand'; ui.dock.replaceChildren(h('div', { class: 'run-dock' },
-    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los));
+    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
@@ -267,17 +293,19 @@ function act(name, args, then) {
   const p = S.cur, now = net.live && !net.sync && p === net.you, r = now && G.TAT(S, p, name, args); if (now && r.err) return then(r);
   net.asked.set(++net.k, now || then); G.NETZ.send({ t: 'tat', k: net.k, p, n: name, a: args }); if (now) then(r);
 }
-function buy(i) {
+// to: Ziel beim Ziehen aus der Hand, ohne to kommt der Trupp in die Reserve
+function buy(i, to) {
   if (!inRun() || S.phase !== 'prep') return;
-  if (!S.shop[i]) return; const k = S.offer(S.shop[i]).key;
-  act('buy', [i], r => {
-    if (r.err) return say(r.err, 'bad');
+  if (!S.shop[i]) return; const k = S.offer(S.shop[i]).key, other = to && (to.bench !== undefined ? S.bench[to.bench] : S.unitAt(to.c, to.r)), b = other && other.key;
+  act('buy', to ? [i, to] : [i], r => {
+    if (r.err) { say(r.err, 'bad'); return to && render(); }
+    if (r.res) joined(r.res, k, b);
     if (r.copy) say(`Till und Tilda schenken euch eine Kopie: ${nameOf(k)}.`, 'boo');
-    hint(1); changed();
+    hint(to && to.bench === undefined ? hintStep < 2 ? 2 : 3 : 1); changed();
   });
 }
 function frieren() { if (!inRun() || S.phase !== 'prep') return; act('eis', [!S.eis], r => r.err ? say(r.err, 'bad') : changed()); }
-function reroll() { if (!inRun() || S.phase !== 'prep') return; act('reroll', [], r => r.err ? say(r.err, 'bad') : changed()); }
+function reroll() { if (!inRun() || S.phase !== 'prep') return; handSicht = 'laden'; act('reroll', [], r => r.err ? say(r.err, 'bad') : changed()); }
 function sell(u) { if (S.phase !== 'prep' || !alive(u)) return; if (!mine(u)) return say(`Dieser Trupp gehört Seite ${pName(u.owner)}.`, 'bad'); act('sell', [G.refOf(S, u)], r => { if (r.err) return say(r.err, 'bad'); sel = null; cardOpen = false; say(inSand() ? `${nameOf(u.key)} entfernt.` : `${nameOf(u.key)} verkauft: +${r.gold} Gold.`); changed(); }); }
 // Koop: Seiten ganz ohne Trupp auf dem Feld, vor dem Beginn der Welle. Online zählt nur die eigene
 const bare = () => !KO || inSand() ? [] : S.players.map((_, i) => i).filter(i => (!net || i === net.you) && !S.units.some(u => u.owner === i));
@@ -302,7 +330,7 @@ function weiterziehen() { endDrag(); HAENDLER.weg(); report = null; sel = null; 
 function marched() { treff = null; if (inRun()) G.CHRONIK.vor(S); paused = false; prevPhase = 'fight'; if (inRun()) hint(4); render(); }
 
 // ---------- Kontexthinweise der ersten Welle ----------
-const HINTS = ['Heuert unten im Laden Krieger an.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
+const HINTS = ['Zieht unten eine Karte direkt aufs Feld. Ein Klick legt sie in die Reserve.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
 function hint(step) {
   if (mem.hints || !inRun() || step <= hintStep && step !== 0) return;
   hintStep = step; ui.hint.replaceChildren(h('span', {}, HINTS[step]), btn(icon('close'), hideHint, 'x', { 'aria-label': 'Hinweis schließen' })); ui.hint.hidden = false;
@@ -440,10 +468,11 @@ function bindInfo() {
 }
 
 // ---------- Ziehen und Antippen ----------
+let verzogen = false; // Karte wurde gezogen: Das Loslassen ist dann kein Klick zum Kaufen
 const overField = (x, y) => document.elementFromPoint(x, y) === V.canvasEl;
 function grab(e, item, tap) {
   if (e.button || drag || !S) return;
-  drag = { ...item, tap, x0: e.clientX, y0: e.clientY, pid: e.pointerId, on: false, lift: e.pointerType === 'touch' ? 36 : 0 };
+  drag = { ...item, tap, x0: e.clientX, y0: e.clientY, pid: e.pointerId, on: false, el: e.currentTarget, lift: e.pointerType === 'touch' ? 36 : 0 };
 }
 function dragMove(e) {
   if (!drag || e.pointerId !== drag.pid) return;
@@ -452,8 +481,10 @@ function dragMove(e) {
     if (Math.hypot(x - drag.x0, y - drag.y0) < 7) return;
     if (!drag.key) { drag = null; return; }
     if (S.phase !== 'prep') { drag = null; if (S.phase === 'fight') say('Während der Welle kann nicht umgestellt werden.', 'bad'); return; }
+    if (drag.ware !== undefined) { verzogen = true; if (S.gold < drag.cost) { drag = null; return say('Nicht genug Gold.', 'bad'); } }
     drag.on = true; drag.pulse = 0; sel = null; report = null; pal = null; ui.card.hidden = true; V.setSelected(null); V.showGrid(true);
-    $('#ghost').replaceChildren(face(drag.key, 128)); $('#ghost').hidden = false;
+    $('#ghost').replaceChildren(face(drag.key, 128)); $('#ghost').hidden = false; if (drag.el && drag.el.classList) drag.el.classList.add('gezogen');
+    for (const b of ui.dock.querySelectorAll('.shop.res .offer')) b.classList.toggle('fits', !!S.canCombine(drag.u, S.bench[+b.dataset.platz]));
     (ui.slots || []).forEach((s, i) => s.classList.toggle('partner', !!(drag.u && inRun() && S.canCombine(drag.u, S.bench[i]))));
   }
   drag.x = x; drag.y = y; aim();
@@ -468,21 +499,23 @@ function anchor(cell, unit) { // → {c, r, ok}, bei Bedarf auf den nächsten g�
 }
 function aim() {
   const { x, y, u } = drag; let cell = null, slot = -1, other = null, valid = false, tip = null, cls = '';
-  if (inRun()) slot = ui.slots.findIndex(s => inBox(s, x, y));
+  if (inRun()) { slot = ui.slots.findIndex(s => inBox(s, x, y)); if (slot < 0) { const b = [...ui.dock.querySelectorAll('.shop.res .offer')].find(b => b !== drag.el && inBox(b, x, y)); if (b) slot = +b.dataset.platz; } }
   if (slot < 0 && overField(x, y)) cell = V.pickCell(x, y - drag.lift); // bei Touch liegt das Ziel über dem Finger
-  if (slot >= 0) { other = S.bench[slot]; valid = true; }
+  const ware = drag.ware !== undefined;
+  if (slot >= 0) { other = S.bench[slot]; valid = true; if (ware && other && !S.canCombine(u, other)) { other = null; valid = S.bench.includes(null); tip = [valid ? 'Kommt in die Reserve.' : 'Die Reserve ist voll.']; cls = valid ? '' : 'no'; } }
   else if (cell) {
     other = S.unitAt(cell.c, cell.r); if (other === u) other = null;
     if (other) { cell = { c: other.c, r: other.r }; valid = true; } else { const a = anchor(cell, u || { key: drag.key, lvl: drag.lvl, c: -1, r: -1 }); cell = { c: a.c, r: a.r }; valid = a.ok; }
     if (!valid) { tip = [canStand(cell.c, cell.r) ? 'Hier ist kein Platz für einen ganzen Trupp.' : 'Hier kann niemand stehen.']; cls = 'no'; }
     else if (!other && !(u && u.c >= 0) && S.fielded() >= S.cap()) { valid = false; tip = [`Höchstens ${S.cap()} Trupps auf dem Feld.`]; cls = 'no'; }
-    else if (!u && other) { valid = false; tip = ['Dieses Feld ist besetzt.']; cls = 'no'; }
+    else if (other && (!u || ware && !S.canCombine(u, other))) { valid = false; tip = ['Dieses Feld ist besetzt.']; cls = 'no'; }
   }
+  else if (ware) tip = ['Loslassen legt die Karte zurück.'];
   if (other === u) other = null;
   const res = u && other ? S.canCombine(u, other) : null;
   if (res && res.type === 'fuse') { tip = [`${nameOf(u.key)} + ${nameOf(other.key)} = ${nameOf(res.key)}`, G.def(res.key).desc]; cls = 'join'; }
   else if (res) { tip = [`${nameOf(res.key)} wird Stufe ${res.lvl}`, `Leben und Schaden × ${dec(G.CFG.LVL_MULT)}`]; cls = 'join'; }
-  else if (u && other) {
+  else if (u && other && !ware) {
     const both = G.CLASSES[u.key] && G.CLASSES[other.key], ks = S.fehlt(u, other);
     if (ks) tip = ['Plätze tauschen', `${nameOf(G.fuseKey(u.key, other.key))} ist noch gesperrt: Lehrbrief für ${ks.map(nameOf).join(' und ')} fehlt. Tippt einen der beiden Trupps an.`]; else
     tip = ['Plätze tauschen', both && u.key !== other.key ? `Auf Stufe 2 ergäben beide: ${nameOf(G.fuseKey(u.key, other.key))}` : ''];
@@ -515,6 +548,10 @@ function dragUp(e) {
   if (!drag || e.pointerId !== drag.pid) return;
   const d = drag; endDrag();
   if (!d.on) { d.tap && d.tap(e); return; }
+  if (d.ware !== undefined) { // ohne gültiges Ziel geht die Karte zurück in die Hand und kostet nichts
+    if (S.shop[d.ware] !== d.was) { say('Dieses Angebot ist nicht mehr da.', 'bad'); return render(); }
+    if (d.valid && d.slot >= 0) return buy(d.ware, { bench: d.slot }); if (d.valid && d.cell) return buy(d.ware, { c: d.cell.c, r: d.cell.r }); return render();
+  }
   if (!d.u) { if (d.cell && d.valid) placeNew(d.key, d.lvl, d.cell); render(); return; }
   if (d.slot >= 0) moveTo(d.u, { bench: d.slot });
   else if (d.cell) moveTo(d.u, d.cell);
@@ -557,6 +594,8 @@ function bindInput(canvas) {
     const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
     grab(e, u && mine(u) ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
   });
+  // Rechtsklick beim Ziehen bricht ab, wie Escape
+  let brach = false; addEventListener('mousedown', e => { brach = false; if (e.button === 2 && drag && drag.on) { brach = true; e.preventDefault(); e.stopPropagation(); endDrag(); render(); } }, true); addEventListener('contextmenu', e => { if (brach) { brach = false; e.preventDefault(); } }, true);
   addEventListener('pointermove', e => {
     if (touches.has(e.pointerId)) {
       const p = touches.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
@@ -584,9 +623,10 @@ function key(e) {
   if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const onBtn = e.target.tagName === 'BUTTON';
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
-  else if (/^[1-5]$/.test(e.key)) KB.taste(e.key) || buy(+e.key - 1);
+  else if (/^[1-5]$/.test(e.key)) KB.taste(e.key) || buy(S.shop.map((w, i) => w ? i : -1).filter(i => i >= 0)[+e.key - 1]);
   else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
   else if (e.key.toLowerCase() === 'g' && !e.repeat) frieren();
+  else if (e.key.toLowerCase() === 't' && !e.repeat && S.phase === 'prep') zeigeHand(handSicht === 'reserve' ? 'laden' : 'reserve');
   else if (KO && /^[qe]$/i.test(e.key)) look(/q/i.test(e.key) ? -1 : 1);
   else if (KO && e.key === 'Tab' && inRun()) { e.preventDefault(); play((S.cur + (e.shiftKey ? KO - 1 : 1)) % KO); }
   else if (e.key === 'Delete' && sel) sell(sel);
@@ -622,7 +662,7 @@ function openMenu() {
     SOLOKARTE && h('p', { class: 'dim' }, G.kartenName(G.MAPSEED)), musicRow(), soundRow(), densityRow(), keyList()]);
 }
 function keyList() {
-  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['G', 'Laden einfrieren, auftauen'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera verschieben'], ['Mausrad drücken', 'Kamera drehen und kippen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
+  return h('dl', { class: 'keys' }, [['Leertaste', 'Welle beginnen, anhalten'], ['1 bis 5', 'Anheuern'], ['1 und 2', 'In der Welle: Pfeilhagel, Schildwall'], ['R', 'Neu würfeln'], ['G', 'Laden einfrieren, auftauen'], ['T', 'Hand: Laden oder Reserve zeigen'], ['Rechtsklick', 'Beim Ziehen: abbrechen'], ['Entf', 'Gewählten Trupp verkaufen'], ['Rechte Maustaste', 'Kamera verschieben'], ['Mausrad drücken', 'Kamera drehen und kippen'], ['Mausrad', 'Näher, weiter']].flatMap(([a, b]) => [h('dt', {}, a), h('dd', {}, b)]));
 }
 const GHOST_NOW = 1; // Wert von S.nextGhost(), wenn sie gleich nach der laufenden Welle kommen
 const RANKS = [['fund', 'Fundstücke'], ['gold', 'Gold'], ['silber', 'Silber'], ['bronze', 'Bronze'], ['fluch', 'Fluch']];
@@ -891,7 +931,7 @@ const bestOf = g => { const l = [...g.units].sort((a, b) => b.total - a.total).s
 let gespielt = false;
 function enter(to, game) {
   if (to === 'run') gespielt = true;
-  screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
+  handSicht = 'laden'; screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
   document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
 }
 // Solo merkt sich der Spielstand die Karte, in der Adresse stünde sie nur dem nächsten Run im Weg

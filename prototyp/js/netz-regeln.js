@@ -6,7 +6,10 @@ G.refOf = (S, u) => { const i = S.bench.indexOf(u); return i >= 0 ? ['b', i] : [
 const find = (S, q) => !Array.isArray(q) ? null : q[0] === 'b' && int(q[1], 0, S.bench.length - 1) ? S.bench[q[1]] : q[0] === 'f' && int(q[1], 0, 999) && int(q[2], 0, 999) ? S.units.find(u => u.c === q[1] && u.r === q[2]) || null : null;
 const WEG = { err: 'Das hat sich gerade geändert. Versucht es noch einmal.' };
 const DO = {
-  buy: (S, [i]) => int(i, 0, S.shop.length - 1) && S.shop[i] ? S.buy(i) : WEG,
+  buy: (S, [i, to]) => { // to wahlweise: {c, r} oder {bench}
+    if (!int(i, 0, S.shop.length - 1) || !S.shop[i]) return WEG; if (to === undefined || to === null) return S.buy(i); if (typeof to !== 'object') return WEG;
+    if (to.bench !== undefined) return int(to.bench, 0, S.bench.length - 1) ? S.buy(i, { bench: to.bench }) : WEG; return int(to.c, 0, G.CFG.W - 1) && int(to.r, 0, G.CFG.H - 1) ? S.buy(i, { c: to.c, r: to.r }) : WEG;
+  },
   schwur: (S, [id]) => S.swear(id),
   erbe: (S, [id]) => S.erben(id),
   baum: (S, [ids, lehr, finster]) => S.baum(ids, lehr, finster),

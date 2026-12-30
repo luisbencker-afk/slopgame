@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Wegrand</title><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><pre id="aus">rechnet …</pre>
+<script type="module">
+// Prüfung von js/wegrand.js, braucht three.js und läuft darum im Browser: Steine und Hölzer liegen neben der Fahrbahn jedes Wegs, nicht in Brücken, Wasser und Tor, bleiben flach, und die Weg-Koordinaten passen zur Weglinie.
+// Ergebnis steht auf der Seite und in window.ERGEBNIS
+const zeilen = [], zeige = m => { zeilen.push(m); document.getElementById('aus').textContent = window.ERGEBNIS = zeilen.join('\n'); }, hol = f => fetch('../js/' + f + '.js').then(r => r.text());
+const DATEIEN = await Promise.all(['math', 'data', 'terrain', 'orte', 'berge', 'wegsuche', 'terrain-koop'].map(hol)), code = await hol('wegrand');
+const welt = async (koop, karte) => { const G = { KOOP: koop, MAPSEED: karte }; for (const c of DATEIEN) new Function('G', c)(G); return G; }; // jede Karte mit eigenem G
+let bad = 0; const ok = (c, m) => { if (!c) { bad++; if (bad < 25) zeige('FEHLER ' + m); } }, mass = { hoch: 0, dreiecke: 0, netze: 0, ms: 0 };
+for (const [koop, karte] of [[1, 202], [1, 4711], [1, 1000102], [1, 2299893], [1, 3099821], [1, 3299803], [2, 3000022], [3, 2000006]]) {
+  const G = await welt(koop, karte), wo = `${koop} Seiten, Karte ${karte} (${G.ORT || 'wald'})`; G.SURF = { mat: () => new THREE.MeshStandardMaterial() }; new Function('G', code)(G); await new Promise(r => setTimeout(r));
+  const L = G.ROUTES.map((_, k) => G.weglinie(k).p), ab = (x, z) => { let d = 9; for (const p of L) for (let i = 1; i < p.length; i++) { const [a, b] = p[i - 1], u = p[i][0] - a, v = p[i][1] - b, t = Math.max(0, Math.min(1, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * t - x, b + v * t - z)); } return d; };
+  const t0 = performance.now(), g = G.amStueck(G.wegrandSchritte({ ground: G.land, pathDist: ab, stream: G.waterDist, noise: G.noise, SURF: G.SURF, KO: G.CENTER, boulder: (r, d) => new THREE.IcosahedronGeometry(1, d) })).group; mass.ms = Math.max(mass.ms, performance.now() - t0);
+  let tri = 0; const M = new THREE.Matrix4(), P = new THREE.Vector3(), Q = new THREE.Vector3(); ok(g.children.length > 0 && g.children.length <= 3 * koop, wo + ': Netze ' + g.children.length);
+  for (const m of g.children) { const pos = m.geometry.attributes.position; tri += m.count * (m.geometry.index ? m.geometry.index.count : pos.count) / 3;
+    for (let i = 0; i < m.count; i++) { m.getMatrixAt(i, M); P.setFromMatrixPosition(M); let h = 0; for (let j = 0; j < pos.count; j++) { Q.fromBufferAttribute(pos, j).applyMatrix4(M); h = Math.max(h, Q.y - G.land(Q.x, Q.z)); } const holz = m.name === 'wegrand-holz', d = ab(P.x, P.z); if (!holz) mass.hoch = Math.max(mass.hoch, h); ok(h < (holz ? .4 : .17), `${wo}: ${m.name} ragt ${h.toFixed(2)} auf bei ${P.x.toFixed(1)},${P.z.toFixed(1)}`);
+      ok(G.waterDist(P.x, P.z) > .9 && G.prog(P.x, P.z) < 23, `${wo}: ${m.name} in Wasser oder Tor`); if (!holz && !(G.ORT === 'ruinen' && m.name === 'wegrand-quader')) ok(d > .7, `${wo}: ${m.name} auf der Fahrbahn, Abstand ${d.toFixed(2)}`); } }
+  if (koop === 1) { mass.dreiecke = Math.max(mass.dreiecke, tri); mass.netze = Math.max(mass.netze, g.children.length); }
+  const xs = Array.from({ length: 200 }, (_, i) => 5 + i * .3), F = G.amStueck(G.wegfeld(xs, xs)); let n = 0; for (let j = 0; j < 200; j += 3) for (let i = 0; i < 200; i++) { const m = (j * 200 + i) * 4, d = Math.min(1.6, ab(xs[i], xs[j])); if (d > .9) continue; n++; ok(Math.abs(F[m + 2] - d) < .56 && F[m + 3] >= 0 && F[m + 3] <= 1 && Math.abs(Math.abs(F[m + 1]) - F[m + 2]) < .1, `${wo}: Wegfeld ${[...F.slice(m, m + 4)].map(v => v.toFixed(2))} statt ${d.toFixed(2)}`); } ok(n > 50, wo + ': Wegfeld leer');
+}
+zeige(`Wegrand: ${bad ? bad + ' Fehler' : 'bestanden'}, höchster Stein ${mass.hoch.toFixed(2)}, solo höchstens ${mass.dreiecke} Dreiecke in ${mass.netze} Netzen, ${mass.ms.toFixed(0)} ms`);
+</script>

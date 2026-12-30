@@ -161,6 +161,63 @@ const ROLE = { ranged: 'loose', leap: 'scatter', support: 'bund', melee: 'line' 
 const roleOf = (key, n) => { if (key === 'glocke') return 'karren'; const p = G.parts(key).filter(k => PLATZ[k]); return p.find(k => kindOf(k) === kindOf(key)) || p[0] || altRolle(key, n); };
 const altRolle = (key, n) => n > 12 || kindOf(key) === 'leap' ? ROLE[kindOf(key)] || 'line' : 'bund';
 
+// ---------- Marschweise der Gegner: Kolonne auf der Weglinie (e.linie, e.s aus sim.js) ----------
+// lang: Länge der Kolonne in Feldern, zugleich der Abstand, bei dem zwei Haufen nahtlos aneinander schließen. Sie reicht von VOR vor dem Gegner bis lang − VOR dahinter
+// je: Männer je Reihe, 0 = loser Strom ohne Reihen · breit: halbe Breite, höchstens .72, die Fahrbahn misst 1.5 bis 1.8 · js, jq: Streuung längs und quer · takt: Gleichschritt 0 bis 1
+// nach: so weit fallen die letzten Nachzügler zurück · irr: Schlingern quer · stufe: der zweite Mann jeder Reihe geht um diesen Teil des Reihenabstands versetzt · schritt: Weg je Doppelschritt
+const VOR = .6, MARSCH = {
+  schild:   { lang: 2.8, je: 4, breit: .57, js: .02, jq: .02, takt: 1 },                          // Söldner und Schildträger: geschlossene Viererreihen
+  steinw:   { lang: 2.8, je: 2, breit: .36, js: .02, jq: .02, takt: 1, schritt: .62 },            // Steinerne Garde: schwere Zweierreihen
+  nachhall: { lang: 2.8, je: 2, breit: .34, js: .03, jq: .03, takt: 1 },                          // eure Gefallenen halten noch immer Reih und Glied
+  frostg:   { lang: 2.8, je: 3, breit: .52, js: .05, jq: .05, takt: .5 },
+  priester: { lang: 2.6, je: 2, breit: .3, js: .04, jq: .04, takt: .6 },                          // Prozession
+  schuetz:  { lang: 2.9, je: 2, breit: .4, js: .05, jq: .13, takt: 0, irr: .05, stufe: .5 },      // lockere Zweierreihen, versetzt
+  pluen:    { lang: 2.6, je: 0, breit: .62, js: .26, jq: .16, takt: 0, irr: .1 },
+  brocken:  { lang: 2.5, je: 0, breit: .6, js: .26, jq: .16, takt: 0, irr: .06 },
+  wieder:   { lang: 3, je: 0, breit: .64, js: .3, jq: .2, takt: 0, irr: .14, nach: .5, schritt: .44 },
+  leiche:   { lang: 3, je: 0, breit: .64, js: .3, jq: .2, takt: 0, irr: .14, nach: .5, schritt: .44 },
+  wolf:     { lang: 3, je: 0, breit: .6, js: .34, jq: .16, takt: 0, irr: .1, schritt: 1.05 },       // Rudel mit wechselnden Abständen
+  luchs:    { lang: 3, je: 0, breit: .55, js: .34, jq: .16, takt: 0, irr: .12, schritt: 1.05 },
+  unke:     { lang: 2.8, je: 0, breit: .6, js: .26, jq: .16, takt: 0, irr: .08, schritt: .8 },
+};
+const TIEF = 1.4; // so tief im Wald beginnt die Spitze eines neuen Haufens, damit niemand am Kartenrand aufploppt
+G.MARSCH = MARSCH;
+const zuege = {};
+// Plan für n Mann: Platz längs (0 = beim Gegner) und quer je Nummer, folgt = wer aufrückt, wenn dieser Platz frei wird
+function zugplan(key, n) {
+  const id = key + n; if (zuege[id]) return zuege[id]; const m = MARSCH[key] || MARSCH.pluen, off = [], q = [], folgt = [];
+  if (!m.je) for (let i = 0; i < n; i++) { off.push(VOR - (i + .5) / n * m.lang); q.push(0); }
+  else { const r = [Math.min(n, m.je % 2 ? m.je : m.je - 1)]; for (let u = n - r[0]; u > 0; u -= m.je) r.push(Math.min(m.je, u)); // vorn ungerade, der Hauptmann geht in der Mitte
+    r.forEach((k, i) => { for (const v of Array.from({ length: k }, (_, j) => m.je > 1 ? (j - (k - 1) / 2) * 2 * m.breit / (m.je - 1) : 0).sort((a, b) => Math.abs(a) - Math.abs(b))) { off.push(VOR - (i + .5 + (m.stufe && v > 0 ? m.stufe : 0)) * m.lang / r.length); q.push(v); } });
+    for (let i = 0, a = 0; i < r.length; i++) { const b = a + r[i]; for (let k = a; k < b; k++) { let f = 999; for (let j = b; j < b + (r[i + 1] || 0); j++) if (f === 999 || Math.abs(q[j] - q[k]) < Math.abs(q[f] - q[k])) f = j; folgt.push(f); } a = b; } }
+  return zuege[id] = { m, off, q, folgt };
+}
+// Punkt der Weglinie ohne neues Objekt je Aufruf: Ergebnis in WO. Mitte und Richtung sind über gut einen Schritt geglättet, sonst schwenken die Äußeren einer Reihe in engen Biegungen zu schnell herum. Vor dem Anfang geht es geradeaus weiter in den Wald
+const WO = { x: 0, z: 0, dx: 0, dz: 1 };
+function glatt(L) {
+  const p = L.p, n = p.length, m = n - 1, F = new Float32Array(n * 4), P = (i, k) => i < 0 ? p[0][k] * 2 - p[Math.min(m, -i)][k] : i > m ? p[m][k] * 2 - p[Math.max(0, 2 * m - i)][k] : p[i][k];
+  for (let i = 0; i < n; i++) { let x = 0, z = 0, c = 0, dx = 0, dz = 0; for (let j = -2; j <= 2; j++) { const w = 3 - Math.abs(j); x += P(i + j, 0) * w; z += P(i + j, 1) * w; c += w; } for (let j = 1; j <= 6; j++) { dx += P(i + j, 0) - P(i - j, 0); dz += P(i + j, 1) - P(i - j, 1); } const l = Math.hypot(dx, dz) || 1; F[i * 4] = x / c; F[i * 4 + 1] = z / c; F[i * 4 + 2] = dx / l; F[i * 4 + 3] = dz / l; }
+  linien.set(L, F); return F;
+}
+const linien = new WeakMap();
+function wo(L, s) {
+  const F = linien.get(L) || glatt(L), n = L.p.length - 1, f = s / L.len * n, i = f < 0 ? 0 : f >= n ? n - 1 : f | 0, t = Math.min(f - i, 1), a = i * 4;
+  WO.x = F[a] + (F[a + 4] - F[a]) * t; WO.z = F[a + 1] + (F[a + 5] - F[a + 1]) * t; WO.dx = F[a + 2] + (F[a + 6] - F[a + 2]) * t; WO.dz = F[a + 3] + (F[a + 7] - F[a + 3]) * t;
+}
+// Je Linie einmal: kante = Weglänge am Rand des Spielfelds, li und re = freie Breite links und rechts (Felsen, Mauern, Brücken), 1 = volle Fahrbahn
+const engen = new WeakMap(), BAHN = .97, SAUM = .82; // SAUM: weiter außen geht keiner
+function engeOf(L) {
+  let g = engen.get(L); if (g) return g; const n = L.p.length, li = new Float32Array(n).fill(1), re = new Float32Array(n).fill(1); let k = 0; while (k < n - 1 && G.prog(L.p[k][0], L.p[k][1]) < .3) k++;
+  for (let i = k; i < n; i++) { wo(L, i / (n - 1) * L.len); const { x, z, dx, dz } = WO; if (G.prog(x, z) > 22) break;
+    for (const [v, l] of [[-1, li], [1, re]]) for (let w = .4; w < BAHN + .15; w += .1) if (G.blocked(Math.floor(x - dz * v * w), Math.floor(z + dx * v * w))) { l[i] = Math.max(.35, w - .2) / BAHN; break; }
+    for (const b of G.BRIDGES || []) { const u = x - b.x, w = z - b.z; if (Math.abs(u * Math.cos(b.a) + w * Math.sin(b.a)) < b.len / 2 + .3 && Math.abs(u * Math.sin(b.a) - w * Math.cos(b.a)) < 1) li[i] = re[i] = Math.min(li[i], re[i], Math.max(.35, (b.wide || 1.6) / 2 - .16) / BAHN); } }
+  for (const l of [li, re]) { const a = l.map((_, i) => { let m = 1; for (let j = Math.max(0, i - 5); j <= Math.min(n - 1, i + 5); j++) m = Math.min(m, l[j]); return m; }); for (let i = 0; i < n; i++) { let m = 0, c = 0; for (let j = Math.max(0, i - 4); j <= Math.min(n - 1, i + 4); j++) { m += a[j]; c++; } l[i] = m / c; } }
+  g = { li, re, kante: k / (n - 1) * L.len, lag: 0 }; engen.set(L, g); return g;
+}
+// Die Regeln setzen einen Haufen erst am Kartenrand ins Spiel, seine Männer kommen aber aus der Tiefe des Waldes. Darum hängt das Bild dort um lag zurück und holt es bis AUFHOLEN
+// Felder hinter dem Rand auf. Das hängt nur am Ort, nicht an der Zeit: Alle Haufen dehnen sich dort gleich, und der Zug reißt nicht ab. wahr ist die Umkehrung von sicht
+const AUFHOLEN = 8, sicht = (g, s) => s - g.lag * clamp((g.kante + AUFHOLEN - s) / AUFHOLEN, 0, 1), wahr = (g, s) => s <= g.kante - g.lag ? s + g.lag : s < g.kante + AUFHOLEN ? g.kante + (s - g.kante + g.lag) * AUFHOLEN / (AUFHOLEN + g.lag) : s;
+
 // Glockenkarren der Glöckner: zweirädrig, Fahrtrichtung +z; die Glocke hängt drehbar bei BELL_Y
 const BELL_Y = .92; let cartGeo = null;
 const bellCart = () => cartGeo || (cartGeo = (() => {
@@ -207,7 +264,7 @@ G.createCrowd = function ({ scene }) {
   // ----- Männer -----
   const tintC = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
   const tintOf = v => v === undefined || v === null || v === false ? WHITE : v.isColor ? v : Array.isArray(v) ? tintC.setRGB(v[0], v[1], v[2]) : tintC.set(v);
-  const newMan = (i, x, z, face) => { const l = rnd(.84, 1.08); return { i, x, z, y: 0, yaw: face, hx: 1e9, hz: 0, hy: 0, bx: 1e9, bz: 0, rx: 0, rz: 0, v: 0, ph: Math.random(), idle: Math.random() * 6, atk: 0, wait: -1, lie: 0, back: Math.random() < .5 ? 1 : -1, roll: rnd(-.5, .5), size: rnd(.94, 1.06), dy: rnd(-.16, .16), jf: rnd(-1, 1), js: rnd(-1, 1), pace: rnd(.85, 1.2), r: l * rnd(.97, 1.04), g: l, b: l * rnd(.94, 1.03), pop: 0, clip: 0, last: 0, fade: 0, flash: 0, sink: 0, flag: false, t: null, tr: 1, tg: 1, tb: 1 }; };
+  const newMan = (i, x, z, face) => { const l = rnd(.84, 1.08); return { i, x, z, y: 0, yaw: face, hx: 1e9, hz: 0, hy: 0, bx: 1e9, bz: 0, rx: 0, rz: 0, v: 0, ph: Math.random(), idle: Math.random() * 6, atk: 0, wait: -1, lie: 0, back: Math.random() < .5 ? 1 : -1, roll: rnd(-.5, .5), size: rnd(.94, 1.06), dy: rnd(-.16, .16), jf: rnd(-1, 1), js: rnd(-1, 1), wurf: Math.random(), pace: rnd(.85, 1.2), r: l * rnd(.97, 1.04), g: l, b: l * rnd(.94, 1.03), pop: 0, w: 0, off: 0, q: 0, ex: 0, ez: 0, clip: 0, last: 0, fade: 0, flash: 0, sink: 0, flag: false, t: null, tr: 1, tg: 1, tb: 1 }; };
   // Eigenes Gesicht je Mann: eine der drei Kopfformen mit Streuung, Hautton, Haarfarbe, Bartlänge (0 glatt rasiert)
   const antlitz = (S, i) => {
     if (i === 0 || S.type === 'ally') return null; const w = Math.random(), k = Math.random() * 3 | 0, a = rnd(-.25, .35), b = rnd(-.25, .35), foe = S.type === 'enemy';
@@ -217,9 +274,9 @@ G.createCrowd = function ({ scene }) {
   function drawMan(m, t, scale, tint, ghost, e) {
     let a, b, f; const lying = m.lie > .3;
     if (lying) { a = b = LIE; f = 0; } else if (m.atk > 0) { const q = (1 - m.atk) * (NH - 1), i = Math.min(NH - 2, q | 0); a = HIT + i; b = a + 1; f = q - i; }
-    else if (m.v > .3) { const q = m.ph * NW, i = (q | 0) % NW; a = WALK + i; b = WALK + (i + 1) % NW; f = q - (q | 0); }
+    else if (m.v > (e && e.key && G.ENEMIES[e.key] ? .15 : .3)) { const q = m.ph * NW, i = (q | 0) % NW; a = WALK + i; b = WALK + (i + 1) % NW; f = q - (q | 0); }
     else { const q = calm ? 0 : Math.abs(m.idle % 6 - 3), i = Math.min(NI - 2, q | 0); a = IDLE + i; b = a + 1; f = clamp(q - i, 0, 1); }
-    const clip = lying ? 3 : m.atk > 0 ? 2 : m.v > .3 ? 1 : 0; if (clip !== m.clip) { m.clip = clip; m.from = m.last; m.fade = 1; } m.last = f > .5 ? b : a; if (m.fade > 0) m.fade = Math.max(0, m.fade - dt * 7);
+    const clip = lying ? 3 : m.atk > 0 ? 2 : a >= WALK && a < HIT ? 1 : 0; if (clip !== m.clip) { m.clip = clip; m.from = m.last; m.fade = 1; } m.last = f > .5 ? b : a; if (m.fade > 0) m.fade = Math.max(0, m.fade - dt * 7);
     const s = scale * m.size * (.55 + .45 * m.pop), l = m.lie * m.lie, fl = m.flash > 0 ? 1.7 : 1, dim = 1 - l * .22;
     if (e && !m.lie && !(e.hp <= 0)) { m.tr = tint.r; m.tg = tint.g; m.tb = tint.b; }
     d.position.set(m.x, m.y + l * .07 * s / MAN - m.sink, m.z); d.scale.setScalar(s); if (t.beast) d.rotation.set(0, m.yaw, l * m.back * 1.45); else d.rotation.set(-l * m.back * PI / 2 * .97, m.yaw + l * m.roll, 0);
@@ -269,6 +326,46 @@ G.createCrowd = function ({ scene }) {
   }
 
   const countOf = e => { const n = G.squadSize(e); return n < 9 ? n : Math.max(6, Math.round(n * density)); }; // Dichte: weniger Männer, Verluste bleiben anteilig
+  // ----- Kolonne -----
+  const abzug = []; // Haufen, deren Mitte schon im Tor ist: der Rest läuft hinterher
+  // Führt S.zug: L Weglinie, s geglättete Weglänge, v Tempo, q seitlicher Versatz, marsch = in Kolonne. null: kein Weg bekannt, dann gilt die Kampfform wie früher
+  function zugOf(S, e, x, z, n) {
+    const L = S.type === 'enemy' && !(e.fly || e.big) && e.linie >= 0 && e.s >= 0 && G.weglinie ? G.weglinie(e.linie) : null; let Z = S.zug; if (!L) return S.zug = null;
+    if (!Z || Z.L !== L) { const g = engeOf(L), neu = !Z && S.first && e.s < g.kante + 1.5; Z = S.zug = { L, g, s: e.s, v: 0, q: 0, steh: 0, ruh: 9, marsch: neu, neu, saat: Math.random(), plan: null }; if (neu) g.lag = Math.max(g.lag, Math.min(4, e.s + VOR - g.kante + TIEF)); for (const m of S.men) m.w = 0; } else if (S.first) Z.neu = Z.marsch; // Dichte umgestellt: gleich wieder in die Kolonne
+    Z.plan = zugplan(e.key, n); const fest = e.stun > 0 || e.sleep > 0 || e.frost > 0 || e.root > 0 || e.down > 0; Z.fest = fest;
+    const ziel = e.s, sprung = ziel - Z.s; if (Math.abs(sprung) > 1.5) { for (const m of S.men) m.off -= sprung; Z.s = ziel; } // versetzt: die Männer bleiben, wo sie sind, und laufen nach
+    else { const d = sprung * (1 - Math.exp(-dt * (sprung < 0 ? 6 : 15))); Z.s += d; if (dt > 1e-4) Z.v += (Math.max(0, d / dt) - Z.v) * Math.min(1, dt * 10); }
+    wo(L, Z.s); const ax = x - WO.x, az = z - WO.z, q = ax * -WO.dz + az * WO.dx; Z.q += (clamp(q, -.25, .25) - Z.q) * Math.min(1, dt * 3);
+    if (!fest) { Z.steh = Z.v < .12 ? Z.steh + dt : 0; Z.ruh = e.tgt || e.conf > 0 || e.lure > 0 || ax * ax + az * az > 1.2 ? 0 : Z.ruh + dt; Z.marsch = Z.ruh > .3 && Z.steh < .7; }
+    return Z;
+  }
+  // Ein Mann in der Kolonne. true: er steht auf der Linie, false: er gehört in die Kampfform
+  function marschiere(S, Z, m, k, spd) {
+    const p = Z.plan, a = p.m;
+    if (Z.marsch) {
+      const lose = !a.je, irr = a.irr || 0; let off = (p.off[k] ?? -a.lang + VOR) + m.jf * a.js, q = lose ? m.i ? ((m.i * .618 + Z.saat) % 1 * 2 - 1) * a.breit : 0 : p.q[k] || 0;
+      if (a.nach && m.wurf < .3) off -= (.3 - m.wurf) / .3 * a.nach; if (irr) { q += Math.sin(m.idle * .9 + m.i * 2.4) * irr; off += Math.sin(m.idle * .6 + m.i * 1.7) * irr; }
+      q = clamp(q + m.js * a.jq + Z.q * (a.takt ? .4 : 1), -SAUM, SAUM);
+      if (!m.w) { m.w = 1; if (Z.neu && S.first) { m.off = off; m.q = q; m.ex = m.ez = 0; } else { wo(Z.L, Z.s); const ax = m.x - WO.x, az = m.z - WO.z; m.off = wahr(Z.g, Z.s + ax * WO.dx + az * WO.dz) - Z.s; m.q = clamp(ax * -WO.dz + az * WO.dx, -1, 1); anlegen(Z, m); m.ex = m.x - WO.x; m.ez = m.z - WO.z; } }
+      if (!Z.fest && dt > 1e-4) { const g = (1 - Math.exp(-dt * 2.2)) / dt; m.off += clamp((off - m.off) * g, -Z.v * .8, spd * .45 + .35) * dt; m.q += clamp((q - m.q) * g, -.5, .5) * dt; }
+    } else if (m.w) { if (!Z.fest) m.off += Math.max(.3, spd * 1.25 + .5 - Z.v) * dt; if (m.off > -.75) { m.w = 0; return false; } } // aufschließen auf dem Weg, dann auffächern
+    if (!m.w) return false;
+    const f = Math.exp(-dt * 3.5); m.ex *= f; m.ez *= f; anlegen(Z, m); return true;
+  }
+  function anlegen(Z, m) { const s = sicht(Z.g, Z.s + m.off), l = m.q < 0 ? Z.g.li : Z.g.re, f = clamp(s / Z.L.len, 0, .9999) * (l.length - 1), i = f | 0; wo(Z.L, s); const q = m.q * (l[i] + (l[i + 1] - l[i]) * (f - i)); WO.x -= WO.dz * q; WO.z += WO.dx * q; }
+  function schritt(m, Z, a, v) { // Beine passend zum Weg; Gleichschritt zieht die Phase aller auf die Weglänge
+    const l = a.schritt || .52; m.v += (v - m.v) * Math.min(1, dt * 9); m.ph = (m.ph + dt * Math.min(3.4, m.v / l)) % 1; if (a.takt && m.w && Math.abs(v - Z.v) < .35 && Z.v > .2) { let d = ((Z.s / l + m.jf * .5 * (1 - a.takt)) % 1 + 1) % 1 - m.ph; d -= Math.round(d); m.ph = (m.ph + d * Math.min(1, dt * 5) + 1) % 1; }
+  }
+  function abziehen() {
+    for (let i = abzug.length - 1; i >= 0; i--) { const S = abzug[i], Z = S.zug, v = Math.max(.7, S.e.spd || 1); Z.s += v * dt; Z.alt += dt;
+      for (let k = S.men.length - 1; k >= 0; k--) { const m = S.men[k]; if (Z.s + m.off >= Z.L.len - .15 || !m.t) { S.men.splice(k, 1); continue; } const x = m.x, z = m.z, f = Math.exp(-dt * 3.5); m.ex *= f; m.ez *= f; anlegen(Z, m); m.x = WO.x + m.ex; m.z = WO.z + m.ez; m.yaw += turn(Math.atan2(WO.dx, WO.dz) - m.yaw) * Math.min(1, dt * 9); m.y = m.hy = G.height(m.x, m.z); m.atk = 0; schritt(m, Z, Z.plan.m, dt > 1e-4 ? Math.hypot(m.x - x, m.z - z) / dt : 0); drawMan(m, m.t, scaleOf(S, m), WHITE, 0, S.e); }
+      if (!S.men.length || Z.alt > 6) abzug.splice(i, 1); }
+  }
+  // Mann k fällt aus: In der Kolonne rückt der Hintermann nach, sonst nimmt der Letzte den Platz ein
+  function luecke(S, M, k) {
+    const m = M[k], p = S.zug && S.zug.plan; if (p && m.w && k) { if (!p.m.je) { M.splice(k, 1); return m; } for (let j; (j = p.folgt[k]) < M.length; k = j) M[k] = M[j]; }
+    const last = M.pop(); if (k < M.length) M[k] = last; return m;
+  }
   function squad(e, o) {
     const n = countOf(e), x = o.x, z = o.z, lvl = clamp(o.lvl || e.lvl || 1, 1, 3); let S = squads.get(e);
     if (S && S.key !== e.key) { squads.delete(e); S = null; }
@@ -277,9 +374,10 @@ G.createCrowd = function ({ scene }) {
     S.seen = frame; const form0 = form(S.role, n), M = S.men, down = e.down > 0, tint = tintOf(o.tint);
     // Eigene Trupps halten ihre Front und schwenken höchstens etwas ein; nur die Männer drehen sich ganz zum Gegner
     const front = G.faceOut(x, z), axis = S.type === 'unit' ? front + clamp(turn(o.face - front), -.4, .4) : o.face; S.face += turn(axis - S.face) * (S.first ? 1 : Math.min(1, dt * 2.4)); const fx = Math.sin(S.face), fz = Math.cos(S.face), hop = Math.max(0, (o.y ?? 0) - G.height(x, z)), jump = Math.hypot(x - S.x, z - S.z); S.x = x; S.z = z;
+    const Z = o.ghost ? null : zugOf(S, e, x, z, n), mspd = e.spd || 1, tempo = Z ? Math.max(1.7, mspd * 1.5) * dt : 0;
     // Stärke nach Lebenspunkten: Verluste fallen, Geheilte rücken von hinten nach
     const full = !(e.maxHp > 0) || e.hp === undefined, want = o.ghost || full ? n : o.dead && !down ? 0 : down ? M.length : clamp(Math.ceil(e.hp / e.maxHp * n - 1e-6), 0, n);
-    while (M.length > want) { let k = M.length - 1; if (want > 0 && M.length > 1) { k = 1 + Math.random() * (M.length - 1) | 0; if (M[k].flag && M.length > 2) k = k > 1 ? k - 1 : k + 1; } const m = M[k], last = M.pop(); if (last !== m) M[k] = last; if (!m.t) m.t = tplOf(S, m, lvl); drop(m, scaleOf(S, m)); }
+    while (M.length > want) { let k = M.length - 1; if (want > 0 && M.length > 1) { k = 1 + Math.random() * (M.length - 1) | 0; if (M[k].flag && M.length > 2) k = k > 1 ? k - 1 : k + 1; } const m = luecke(S, M, k); if (!m.t) m.t = tplOf(S, m, lvl); drop(m, scaleOf(S, m)); }
     while (M.length < want) {
       const used = M.map(m => m.i); let i = 0; while (used.includes(i)) i++; const s = form0[M.length] || [0, 0], b = S.first ? 0 : .55, m = newMan(i, x + fx * (s[0] - b) - fz * -s[1], z + fz * (s[0] - b) - fx * s[1], S.face);
       m.kopf = antlitz(S, i); m.flag = S.type === 'unit' && i === 1 && !M.some(q => q.flag); if (S.first && (S.type === 'enemy' || o.ghost)) m.pop = 1; if (i === 0) M.unshift(m); else M.push(m);
@@ -293,12 +391,15 @@ G.createCrowd = function ({ scene }) {
     const hurry = jump > .5 ? 1 : 0; if (hurry) S.rush = .5; S.rush = Math.max(0, (S.rush || 0) - dt);
     for (let k = 0; k < M.length; k++) {
       const m = M[k], s = form0[k] || form0[0], f = Math.min(s[0] + m.jf * jit + S.fa * (.72 + .28 * clamp(s[0] / .5, -1, 1)), lim - (m.jf + 1) * .05), q = s[1] + m.js * jit, tx = x + fx * f + fz * q, tz = z + fz * f - fx * q;
-      if (o.ghost || S.first) { m.x = tx; m.z = tz; m.yaw = o.face + m.dy; }
+      if (Z && !down && marschiere(S, Z, m, k, mspd)) {
+        const ox = m.x, oz = m.z, yaw = Math.atan2(WO.dx, WO.dz) + m.dy * (Z.plan.m.takt ? .15 : .6); m.x = WO.x + m.ex; m.z = WO.z + m.ez; if (S.first) { m.yaw = yaw; m.v = mspd; } else { schritt(m, Z, Z.plan.m, dt > 1e-4 ? Math.hypot(m.x - ox, m.z - oz) / dt : m.v); m.yaw += turn(yaw - m.yaw) * Math.min(1, dt * 7); }
+      } else if (o.ghost || S.first) { m.x = tx; m.z = tz; m.yaw = o.face + m.dy; }
       else if (!down) {
-        const ax = tx - m.x, az = tz - m.z, a = Math.hypot(ax, az), step = Math.min(a, a * (1 - Math.exp(-dt * (S.rush > 0 ? 13 : 6.5) * m.pace))); if (a > 1e-4) { m.x += ax / a * step; m.z += az / a * step; }
-        const v = dt > 1e-4 ? step / dt : 0; m.v += (v - m.v) * Math.min(1, dt * 9); const look = v > .45 && !close ? S.type === 'enemy' || a > .5 ? Math.atan2(ax, az) : o.face : o.face; m.yaw += turn(look + m.dy * (m.v > .3 ? .4 : 1) - m.yaw) * Math.min(1, dt * 9);
+        let ax = tx - m.x, az = tz - m.z; if (Z && Z.s > Z.g.kante + 1 && G.blocked(Math.floor(tx), Math.floor(tz))) { ax = (tx + x) / 2 - m.x; az = (tz + z) / 2 - m.z; if (G.blocked(Math.floor(m.x + ax), Math.floor(m.z + az))) { ax = x - m.x; az = z - m.z; } } // kein Platz im Fels
+        const a = Math.hypot(ax, az); let step = Math.min(a, a * (1 - Math.exp(-dt * (S.rush > 0 ? 13 : 6.5) * m.pace))); if (Z && step > tempo && !(S.rush > 0)) step = tempo; if (a > 1e-4) { m.x += ax / a * step; m.z += az / a * step; }
+        const v = dt > 1e-4 ? step / dt : 0; if (Z) schritt(m, Z, Z.plan.m, v); else m.v += (v - m.v) * Math.min(1, dt * 9); const look = v > .45 && !close ? S.type === 'enemy' || a > .5 ? Math.atan2(ax, az) : o.face : o.face; m.yaw += turn(look + m.dy * (m.v > .3 ? .4 : 1) - m.yaw) * Math.min(1, dt * 9);
       }
-      if (Math.abs(m.x - m.hx) + Math.abs(m.z - m.hz) > .012) { m.hx = m.x; m.hz = m.z; m.hy = G.height(m.x, m.z); } m.y = m.hy + hop; m.pop = Math.min(1, m.pop + dt * 4); m.idle += dt * m.pace; m.ph = (m.ph + dt * (.55 + Math.min(1.5, m.v) * .75) * m.pace) % 1; m.flash = Math.max(0, m.flash - dt);
+      if (Math.abs(m.x - m.hx) + Math.abs(m.z - m.hz) > .012) { m.hx = m.x; m.hz = m.z; m.hy = G.height(m.x, m.z); } m.y = m.hy + hop; m.pop = Math.min(1, m.pop + dt * 4); m.idle += dt * m.pace; if (!Z) m.ph = (m.ph + dt * (.55 + Math.min(1.5, m.v) * .75) * m.pace) % 1; m.flash = Math.max(0, m.flash - dt);
       if (m.wait >= 0 && (m.wait -= dt) < 0) { m.wait = -1; m.atk = 1; } else if (m.atk > 0) m.atk = Math.max(0, m.atk - dt * 2.7);
       m.lie = clamp(m.lie + (down ? dt * 3.6 : -dt * 2.6), 0, 1); m.t = tplOf(S, m, lvl); drawMan(m, m.t, scaleOf(S, m), tint, o.art || o.ghost || (S.type === 'unit' && lvl > 1 ? lvl + 3 : 0), e); // art: 3 Eis, 4 Schatten, 5 und 6 Lichtkante der Stufen 2 und 3
     }
@@ -318,7 +419,8 @@ G.createCrowd = function ({ scene }) {
   function end() { if (aura) aura.end();
     if (frisch) { put(frisch, NIX, 1, 1, 1, 0, 0, 0, 0, 0, 0); frisch = null; } // unsichtbar klein: Netz und Shader sind auf der Karte, bevor man sie braucht
     // Trupps, die nicht mehr gezeichnet werden: Getötete fallen, alles andere (verkauft, Burg erreicht) verschwindet
-    for (const [e, S] of squads) if (S.seen !== frame) { squads.delete(e); if (e.hp <= 0 && !e.gone) for (const m of S.men) if (m.t) drop(m, scaleOf(S, m)); }
+    for (const [e, S] of squads) if (S.seen !== frame) { squads.delete(e); if (e.gone && e.hp > 0 && S.zug && S.men.some(m => m.w)) { S.men = S.men.filter(m => m.w); S.zug.alt = 0; abzug.push(S); } else if (e.hp <= 0 && !e.gone) for (const m of S.men) if (m.t) drop(m, scaleOf(S, m)); }
+    if (abzug.length) abziehen();
     for (let i = fallen.length - 1; i >= 0; i--) { const m = fallen[i]; m.fly = Math.min(1, m.fly + dt * 3); m.lie = m.fly; m.v = 0; m.y = m.hy; if (m.gone) { m.sink += dt * .16 * m.pace; if (m.sink > .5) { fallen.splice(i, 1); continue; } } drawMan(m, m.t, m.scale, WHITE, false, null); }
     for (const b of batches.values()) { const m = b.m, s = b.s; m.count = s.count = b.n; const gut = fine || klar && !!b.t.uv; m.visible = b.n > 0 && gut; s.visible = b.n > 0 && (shadows || !gut); s.castShadow = shadows; s.material = gut ? NONE : b.t.lo.mat; if (!b.n) continue; for (const a of [m.instanceMatrix, m.instanceColor, b.pose, b.mix, b.kopf]) { a.updateRange.count = b.n * a.itemSize; a.needsUpdate = true; } }
     for (const m of stills) { m.visible = m.count > 0; if (!m.count) continue; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
@@ -330,12 +432,12 @@ G.createCrowd = function ({ scene }) {
     height: e => CV.man * CV.captain * CAPTAIN * (e.key === 'wolf' || e.beast ? .9 : 1.25) * (G.ENEMIES[e.key] ? Math.min(1.15, e.scale || 1) : 1),
     get density() { return density; }, set density(v) { v = clamp(+v || 1, .25, 1); if (v === density) return; density = v; for (const S of squads.values()) { S.men.length = 0; S.first = true; } }, // Trupps stellen sich sofort neu auf, ohne Gefallene
     clearFallen() { for (const m of fallen) m.gone = true; },
-    clear() { squads.clear(); fallen.length = 0; begin(0); end(); },
+    clear() { squads.clear(); fallen.length = abzug.length = 0; begin(0); end(); },
     get klar() { return klar; }, set klar(v) { klar = !!v; }, // fertige Modelle sind so sparsam, dass sie auch in der Stufe mittel gut gezeichnet werden
     get fine() { return fine; }, set fine(v) { fine = !!v; }, // false: überall die sparsame Fassung
     get shadows() { return shadows; }, set shadows(v) { shadows = !!v; },
     get stats() { let tris = 0, n = 0; for (const b of batches.values()) if (b.n) { n++; tris += (fine ? b.t.tris : 0) * b.n + (shadows || !fine ? b.t.lo.tris * b.n : 0); } return { squads: squads.size, men, fallen: fallen.length, batches: n, tris }; },
-    temps,
+    temps, get truppen() { return squads; }, // nur zum Prüfen
   };
 };
 }

@@ -9,3 +9,4 @@ werkzeug/figuren/*.blend*
 werkzeug/figuren/*.png
 werkzeug/figuren/*.glb
 __pycache__/
+artefakt/

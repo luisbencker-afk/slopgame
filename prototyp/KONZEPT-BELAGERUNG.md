@@ -14,20 +14,20 @@ Die Trupps laufen und kämpfen selbst. Blind einen Weg zu wählen wäre Raten, u
    - Bergpfad: Felsen schützen vor Pfeilen. Nordtor, 30 Leben.
    - Straße: offen, dafür das wichtigste Tor. Haupttor, 60 Leben.
    - Moor: Nebel, der Verteidiger sieht erst spät, wer kommt. Wassertor, 30 Leben.
-3. **Im Kampf setzt der Verteidiger seine Reserve einmal ein**, wo es brennt. Der Angreifer darf seinen letzten Trupp zurückhalten und später auf einen Weg schicken.
+3. **Im Kampf setzt der Verteidiger seine Reserve einmal ein**, wo es brennt. Der Angreifer lenkt an den Querwegen Trupps auf den Nachbarweg um, dreimal je Angriff. Wer schon kämpft, kann nicht mehr weg.
 
 Jeder Weg hat ein eigenes Tor. Endeten alle vor einem Tor, stellte sich der Verteidiger einfach dorthin. Skizze: werkzeug/ui/hand/vorbild/belagerung.jpg
 
 Verteidigen läuft sonst wie im Hauptspiel, mit Pfeilhagel und Schildwall.
 
 ## Was es dafür braucht
-- **Karten:** Solo-Karten haben heute zwei Wege, die erst kurz vor der Burg zusammenlaufen (geprüft an 12 Karten). Nötig sind drei gleich lange Wege zu drei Toren.
+- **Karten:** Solo-Karten haben heute zwei Wege, die erst kurz vor der Burg zusammenlaufen (geprüft an 12 Karten). Nötig sind drei gleich lange Wege zu drei Toren, verbunden durch zwei Querwege.
 - **Trupps müssen laufen:** Heute stehen sie fest. Jede Klasse braucht ein Verhalten im Angriff, etwa: Schildwache geht voran und zieht Angriffe auf sich, Glöckner heilt den Zug, Fallensteller entschärft Fallen, Assassine springt hinter die Linie.
 - **Online:** Der Server muss die Wege bis zum Kampfbeginn und die Reserve bis zum Einsatz geheim halten. Bisher sieht jeder alles.
 - **Balance:** Angriff und Verteidigung mit Bots messen, bevor Menschen gegeneinander spielen.
 
 ## Reihenfolge
-1. Prototyp solo: eine Karte mit drei Wegen und drei Toren, sechs Klassen, keine Fusionen, eine Computer-Burg. Frage: Macht die Wegwahl Spaß?
+1. Prototyp solo: eine Karte mit drei Wegen, zwei Querwegen und drei Toren, sechs Klassen, keine Fusionen, eine Computer-Burg. Frage: Macht die Wegwahl Spaß?
 2. Voller Solo-Modus: alle Klassen, Fusionen, Gold, Gegner mit eigenem Stil.
 3. Online-Duell über den Raumcode.
 4. Später: Burgen von Freunden per Code angreifen, auch wenn sie offline sind.

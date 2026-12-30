@@ -473,3 +473,10 @@ Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` a
 - Weiterziehen: `REISE.zieh` lässt die Gruppe auf der Karte wandern, danach folgt sofort das nächste Fenster. `S.umzug()` ist erst wahr, wenn im neuen Akt ein Kampf ansteht. Schrein, Lager, Truhe, Ereignis und Händler laden keine Landschaft.
 - `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach Lehrbriefen und vorhandenen Trupps, `marke(klasse)` zeigt im Laden freie Partner.
 - `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.
+
+## Wege im Bild (js/wegrand.js, js/models-world.js, js/orte-bild.js)
+- **Grundlage ist nur `G.weglinie(k)`.** `TRACKS`/`pathDist` (models-world.js), `wegAb` (orte-bild.js) und die Laternen (world-buildings.js) nehmen sie statt `G.ROUTES`. Rauschen franst nur den Rand aus, die Mitte bleibt. Halbe Fahrbahnbreite `G.WEGBREITE` (.84), Bewuchs und Laternen halten Abstand.
+- **Weg-Koordinaten im Boden-Shader:** `G.wegfeld(xs, zs)` liefert je Netzpunkt `aS`/`vS` = Weglänge s (je Weg versetzt), Versatz q mit Vorzeichen, Abstand d, `naht` (0 genau zwischen zwei Wegen: dort springen s und q, also damit ausblenden). Läuft ein Weg auf einem früheren mit, gehört die Stelle dem früheren.
+- **Fahrbahn je Ort:** `weg` in `ORTE` (GLSL nach `boden`), dafür stehen `wF` Fahrbahn, `wS` Karrenspur, `wR` Saum, `wL` Struktur, `wegX`/`wegQ` Richtung längs und quer bereit. Ohne `weg` gilt der Feldweg des Waldlands. Das Pflaster der Ruinen besteht aus unregelmäßigen Zellen in (s, q), nichts wiederholt sich.
+- **Wegrand:** `G.wegrandSchritte(ctx)` setzt Feldsteine (Wald, Winter, Sumpf), Bordsteinquader und lose Platten (Ruinen), Knüppeldamm (Sumpf), Wegstangen (Winter). Reine Optik, Steine höchstens etwa .15 hoch, je Seite höchstens drei Netze. `material.userData.ohneMantel` nimmt ein Material vom Mantel des Orts aus.
+- Prüfung im Browser: `test/wegrand.html` (Ergebnis auf der Seite und in `window.ERGEBNIS`).

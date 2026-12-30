@@ -70,13 +70,17 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, 
 // Auf ihr liegt der gemalte Weg (models-world.js), auf ihr laufen die Gegner (sim.js) und die Pfeile (wegpfeile.js). Niemand rechnet sich eine eigene.
 // G.weglinie(k) → { k, side, p: [[x, z], …] im Abstand SCHRITT, len, at(s) → { x, z, dx, dz } (Richtung zum Tor), naechste(x, z, von, bis) → { s, d, q } }: s Weglänge, d Abstand, q seitlicher Versatz mit Vorzeichen
 // Sie folgt G.ROUTES, geht um Felsen und Mauern herum, die ihr im Weg stehen, und mittig über Brücken. Beginnt im Wald, endet im Tor. Einmal gerechnet, fest je Karte
+G.jeKarte(G => { // jede Karte hat eigene Linien, auch die im Voraus gebaute (js/vorbau.js)
 const SCHRITT = .2, FREI = .62, LL = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]); // FREI: so viel Platz bleibt zu gesperrten Feldern
 // Kurve durch die Wegpunkte; die Tangenten richten sich nach den Abständen, sonst schlingert sie in engen Biegungen
 const bogen = p => { const o = []; for (let i = 0; i < p.length - 1; i++) { const a = p[i - 1] || p[i], b = p[i], c = p[i + 1], d = p[i + 2] || c, l = LL(b, c) || 1e-6, l0 = p[i - 1] ? LL(a, b) : l, l1 = p[i + 2] ? LL(c, d) : l; for (let k = 0; k < 8; k++) { const t = k / 8, t2 = t * t, t3 = t2 * t, f = n => { const m0 = (c[n] - a[n]) / (l0 + l) * l, m1 = (d[n] - b[n]) / (l + l1) * l; return (2 * t3 - 3 * t2 + 1) * b[n] + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c[n] + (t3 - t2) * m1; }; o.push([f(0), f(1)]); } } o.push([...p[p.length - 1]]); return o; };
 const gleich = (L, st) => { const o = [L[0]]; let rest = st; for (let i = 1; i < L.length; i++) { const d = LL(L[i - 1], L[i]); let t = rest; for (; t <= d; t += st) o.push([L[i - 1][0] + (L[i][0] - L[i - 1][0]) * t / d, L[i - 1][1] + (L[i][1] - L[i - 1][1]) * t / d]); rest = t - d; } const e = L[L.length - 1]; if (LL(o[o.length - 1], e) > st * .3) o.push(e); else o[o.length - 1] = e; return o; };
 const spielt = (x, z) => x > 0 && z > 0 && x < G.CFG.W && z < G.CFG.H && G.prog(x, z) > .3 && G.prog(x, z) < 22.6, zu = (x, z) => spielt(x, z) && G.blocked(Math.floor(x), Math.floor(z));
+let alle = [], quelle = null, NAH = new Map();
+// Gesperrte Felder rund um ein Feld, je Karte einmal gesucht: Diese Frage kommt je Linie viele tausend Mal
+const rundum = (c, r) => { const k = c * 1000 + r; let l = NAH.get(k); if (!l) { l = []; for (let a = c - 1; a <= c + 1; a++) for (let b = r - 1; b <= r + 1; b++) if (zu(a + .5, b + .5)) l.push([a, b]); NAH.set(k, l); } return l; };
 // Schiebt einen Punkt von gesperrten Feldern weg, bis FREI erreicht ist
-const weg = (x, z) => { for (let n = 0; n < 2; n++) for (let c = Math.floor(x) - 1, c1 = c + 2; c <= c1; c++) for (let r = Math.floor(z) - 1, r1 = r + 2; r <= r1; r++) { if (!zu(c + .5, r + .5)) continue; const a = Math.max(c, Math.min(c + 1, x)), b = Math.max(r, Math.min(r + 1, z)), d = Math.hypot(x - a, z - b); if (d <= 1e-6) { const u = x - c - .5, v = z - r - .5; if (Math.abs(u) > Math.abs(v)) x = c + .5 + (u < 0 ? -1 : 1) * (.5 + FREI); else z = r + .5 + (v < 0 ? -1 : 1) * (.5 + FREI); } else if (d < FREI) { x = a + (x - a) / d * FREI; z = b + (z - b) / d * FREI; } } return [x, z]; };
+const weg = (x, z) => { for (let n = 0; n < 2; n++) for (const [c, r] of rundum(Math.floor(x), Math.floor(z))) { const a = Math.max(c, Math.min(c + 1, x)), b = Math.max(r, Math.min(r + 1, z)), d = Math.hypot(x - a, z - b); if (d <= 1e-6) { const u = x - c - .5, v = z - r - .5; if (Math.abs(u) > Math.abs(v)) x = c + .5 + (u < 0 ? -1 : 1) * (.5 + FREI); else z = r + .5 + (v < 0 ? -1 : 1) * (.5 + FREI); } else if (d < FREI) { x = a + (x - a) / d * FREI; z = b + (z - b) / d * FREI; } } return [x, z]; };
 const eng = (x, z) => { const [a, b] = weg(x, z); return zu(x, z) || Math.hypot(a - x, b - z) > .02; };
 // Umgehung: kürzester Lauf über freie Felder von A nach B, der nah am alten Weg bleibt
 function umgeh(A, B, alt) {
@@ -102,6 +106,6 @@ function linie(k) {
   const naechste = (x, z, von = 0, bis = len) => { let b = 1e9, j = 0; for (let i = Math.max(0, Math.floor(von / SCHRITT)), e = Math.min(p.length - 1, Math.ceil(bis / SCHRITT)); i <= e; i++) { const u = p[i][0] - x, v = p[i][1] - z, d = u * u + v * v; if (d < b) { b = d; j = i; } } const o = at(j * SCHRITT), q = (x - o.x) * -o.dz + (z - o.z) * o.dx; return { s: j * SCHRITT, d: Math.sqrt(b), q }; };
   return { k, side: G.ROUTE_SIDE ? G.ROUTE_SIDE[k] : 0, p, len, at, naechste };
 }
-let alle = [], quelle = null;
-G.weglinie = k => { if (quelle !== G.ROUTES) { quelle = G.ROUTES; alle = []; } return alle[k] || (alle[k] = linie(k)); };
+G.weglinie = k => { if (quelle !== G.ROUTES) { quelle = G.ROUTES; alle = []; NAH = new Map(); } return alle[k] || (alle[k] = linie(k)); };
+});
 }

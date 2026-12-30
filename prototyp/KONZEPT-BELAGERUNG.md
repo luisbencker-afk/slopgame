@@ -16,10 +16,12 @@ Die Trupps laufen und kämpfen selbst. Knöpfe wie „Sturm" oder „Sammeln" gi
 2. **Späher:** Vor dem Angriff sieht man die Verteidigung der letzten Runde, nicht die neue. Umbauen lohnt sich also, und Täuschen geht.
 3. **Im Kampf:** An Gabelungen lässt sich ein Trupp auf den Nachbarweg umlenken, dreimal je Angriff. Wer schon kämpft, kann nicht mehr umlenken.
 
+**Jeder Weg führt zu einem eigenen Tor** (Nordtor 30, Haupttor 60, Wassertor 30 Leben). Enden alle Wege vor einem Tor, stellt sich der Verteidiger einfach dorthin, und die Wegwahl ist egal. Die Tore liegen so weit auseinander, dass kein Schütze zwei zugleich deckt. Skizze: werkzeug/ui/hand/vorbild/belagerung.jpg
+
 Verteidigen läuft wie im Hauptspiel, mit Pfeilhagel und Schildwall. Der Verteidiger muss drei Wege abdecken und weiß nicht, wo der Schwerpunkt kommt.
 
 ## Was es dafür braucht
-- **Karten:** Solo-Karten haben heute zwei Wege, die erst kurz vor der Burg zusammenlaufen (geprüft an 12 Karten). Nötig sind drei Wege mit ein bis zwei Querverbindungen.
+- **Karten:** Solo-Karten haben heute zwei Wege, die erst kurz vor der Burg zusammenlaufen (geprüft an 12 Karten). Nötig sind drei Wege mit zwei Querverbindungen und drei Toren.
 - **Trupps müssen laufen:** Heute stehen sie fest. Jede Klasse braucht ein Verhalten im Angriff, etwa: Schildwache geht voran und zieht Angriffe auf sich, Glöckner heilt den Zug, Fallensteller entschärft Fallen, Assassine springt hinter die Linie.
 - **Online:** Der Server muss Aufstellung und Wege bis zum Kampfbeginn geheim halten. Bisher sieht jeder alles.
 - **Balance:** Angriff und Verteidigung mit Bots messen, bevor Menschen gegeneinander spielen.

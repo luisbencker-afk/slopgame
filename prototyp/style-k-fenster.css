@@ -137,3 +137,4 @@ dialog.reise[open] { display: flex; flex-direction: column; justify-content: fle
 /* Roter Knopf in Fenstern: schmalere Fassung, damit er auch bei kleiner Höhe rechteckig bleibt */
 :is(dialog, #title) .btn.main::before { border-width: 21px 24px; border-image-width: 21px 24px; }
 @media (min-width: 1001px) { #dBless .wkopf, #dKarte .wkopf { display: flex; align-items: baseline; gap: 22px; max-width: none; } #dBless .wkopf .sub, #dKarte .wkopf .sub { margin: 0; white-space: nowrap; } }
+#dLobby .btn.main:disabled { border: 0; border-image: none; background: none; box-shadow: none; }

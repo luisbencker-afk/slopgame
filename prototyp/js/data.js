@@ -38,8 +38,8 @@ G.CFG = {
   KOOP: { CASTLE: 50, PRESS: 1.35, CALM: .8, FROM: 3 }, // Burgleben je weiterem Spieler; ab Welle FROM trifft es eine Seite härter (PRESS), die übrigen leichter (CALM)
   RAGE_AT: 36,               // Sekunden, danach drehen Gegner durch (verhindert Patt)
   // Aufmarsch der Gegner (sim.js): LAENGE = Platz einer Marschkolonne auf dem Weg, ABSTAND = so nah rückt sie der vorderen auf, BLOCK = so viele gleicher Art gehen höchstens hintereinander, VERSATZ = höchster fester Abstand zur Wegmitte
-  // MARSCH = Tempo auf der Weglinie gegenüber spd. Früher liefen sie Feld für Feld im Zickzack, die Linie ist kürzer; der Wert gleicht das aus und ist der Regler für die Schwierigkeit
-  STROM: { LAENGE: 2.8, ABSTAND: 2.1, BLOCK: 4, VERSATZ: .25, MARSCH: .95 },
+  // MARSCH = Tempo auf der Weglinie gegenüber spd. Früher liefen sie Feld für Feld im Zickzack, die Linie ist kürzer; der Wert gleicht das aus. KRAFT = Leben der Gegner: Im geschlossenen Zug halten sie mehr aus als in Schüben, das hebt der Wert wieder auf. Er ist der Regler für die Schwierigkeit
+  STROM: { LAENGE: 2.8, ABSTAND: 2.1, BLOCK: 4, VERSATZ: .25, MARSCH: .95, KRAFT: .95 },
   cap: w => w > 10 ? Math.min(16, 11 + Math.floor((w - 8) / 3)) : Math.min(12, 5 + Math.floor(w / 2) + 1),
   income: w => 7 + Math.floor(w / 2),
 };

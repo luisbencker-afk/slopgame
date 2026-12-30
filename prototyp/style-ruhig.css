@@ -99,3 +99,15 @@
   #hud :is(#card, #zugeteilt) { border-width: 7px; border-image-width: 15px; }
 }
 #hud #card { z-index: 5; } /* vor dem Geweih */
+/* Hinweis und Meldungen */
+#hud #hint { --ink: #f6ecd6; --ink2: #cbbb9c; --gold: #ffd166; --head: #ffdf9a; color: #f6ecd6; border: 1px solid #000; border-image: none; padding: 5px 6px 5px 16px; background: linear-gradient(90deg, #c9994f26, #0000 40%), #120c08f0; box-shadow: inset 0 0 0 1px #c9994f66, 0 6px 16px #000a; filter: none; }
+.toast { border: 1px solid #000; border-image: none; border-radius: 3px; background-color: #1a110b; box-shadow: inset 0 0 0 1px #c9994f73, 0 5px 14px #000a; padding: 8px 16px; }
+/* Schmaler als 980: Hauptknopf liegt quer, der Schädel links daneben */
+@media (min-width: 760px) and (max-width: 979px) { #hud .btn.go { margin: 4px; padding: 0 6px; font-size: 23px; } #hud .btn.go::before { left: 26px; bottom: 6px; width: 62px; translate: -50% 0; } #hud .btn.go.horn > span:last-child { padding: 0 0 0 40px; max-width: none; white-space: nowrap; } }
+/* Handy quer: kein Platz für den Schädel */
+@media (max-height: 520px) and (min-width: 760px) {
+  #hud #top { flex-wrap: nowrap; min-height: 0; padding-top: 2px; } #hud #top .stat { padding: 0 9px; font-size: 18px; } #hud #top .stat.wave { font-size: 23px; } #hud .tools > .btn { min-width: 40px; padding: 0 7px; } #hud .tools .seg { margin: 0 4px; } #hud .tools .seg .btn { min-width: 34px; padding: 0 4px; }
+  #hud #dock { padding-top: 32px; } #hud .run-dock { gap: 12px; } #hud .btn.go::before { display: none; } #hud .btn.go.horn > span:last-child { padding: 0; max-width: 5.2em; white-space: normal; } #hud .btn.go { font-size: 21px; }
+  #hud .shop { gap: 11px; } #hud .shop .offer::after { inset: -5px; border-width: 11px; border-image-width: 11px; } #hud .shop .offer .who, #hud .shop .offer:has(.paar) .who { font-size: 13px; padding: 18px 0 8px; } #hud .shop .offer .cost { width: 30px; height: 30px; font-size: 16px; top: -10px; right: -9px; } #hud .slot { min-height: 0; }
+}
+@media (max-width: 759px) { #hud .shop .offer .who { font-size: 13px; letter-spacing: -.01em; } }

@@ -1,14 +1,14 @@
 // Fusionsübersicht im Run: Was geht sofort, was fehlt noch, was sperrt der Ahnenbaum (Lehrbriefe, js/reise.js).
 // G.UI_FUSIONEN({ h, btn, icon, face, wappen, grund, dialog, dhead, nameOf, S: () => Spiel, eigene: () => Trupps, fort: () => Klassen, die im Run fehlen, waehle(trupp), buch(fusion) }) → { offen(), marke(klasse), frei(fusion) }
 G.UI_FUSIONEN = U => {
-  const { h, btn, face, wappen, grund, dialog, dhead, nameOf } = U, L = () => G.CFG.FUSION_LVL, und = l => l.map(nameOf).join(' und ');
+  const { h, btn, icon, face, wappen, grund, dialog, dhead, nameOf } = U, L = () => G.CFG.FUSION_LVL, und = l => l.map(nameOf).join(' und ');
   const lehr = () => { const S = U.S(), p = S && S.players && S.players[S.cur]; return p && p.lehr; }, fehlt = f => { const l = lehr(); return l ? G.parts(f).filter(k => !l.includes(k)) : []; }, frei = f => !fehlt(f).length;
   const bester = k => U.eigene().filter(u => u.key === k).sort((a, b) => b.lvl - a.lvl)[0];
   // Laden: Mit welchen eurer Trupps ergibt diese Klasse eine freie Fusion? Gold, wenn der Partner schon Stufe 2 hat
   function marke(k) {
     if (!G.CLASSES[k]) return ''; const l = [...new Set(U.eigene().map(u => u.key))].filter(p => G.CLASSES[p] && p !== k && frei(G.fuseKey(k, p))); if (!l.length) return '';
     l.sort((a, b) => bester(b).lvl - bester(a).lvl); const t = 'Freie Fusion mit euren Trupps: ' + l.map(p => `${nameOf(G.fuseKey(k, p))} (mit ${nameOf(p)})`).join(', ');
-    return h('span', { class: 'paar' + (bester(l[0]).lvl >= L() ? ' reif' : ''), title: t, role: 'img', 'aria-label': t }, h('b', {}, '+'), l.slice(0, 2).map(p => wappen(p)), l.length > 2 && h('small', {}, `+${l.length - 2}`));
+    return h('span', { class: 'paar' + (bester(l[0]).lvl >= L() ? ' reif' : ''), title: t, role: 'img', 'aria-label': t }, icon('join'));
   }
   function offen() {
     const da = new Map(G.CLASS_KEYS.map(k => [k, bester(k)])), fort = U.fort(), alle = Object.keys(G.FUSIONS).map(f => { const p = G.parts(f), hab = p.map(k => da.get(k)); return { f, p, hab, n: hab.filter(Boolean).length, zu: fehlt(f), reif: hab.every(u => u && u.lvl >= L()), weg: p.some(k => fort.includes(k) && !da.get(k)) }; });

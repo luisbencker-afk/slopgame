@@ -78,6 +78,8 @@ const wappen = key => !G.CLASSES[key] && !G.FUSIONS[key] ? '' : h('span', { clas
   const w = G.WAPPEN[k], N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = (d, art) => { const e = document.createElementNS(N, 'path'); e.setAttribute('d', d); e.setAttribute('class', art); s.append(e); };
   s.setAttribute('viewBox', '0 0 24 24'); s.style.color = w.zeichen; if (w.linie) p(w.linie, 'linie'); p(w.pfad, 'voll'); return h('i', { style: `--w1:${w.farbe};--w2:${w.zweit}` }, s);
 }));
+// Wahlkarte (Aussehen in style-k-wahl.css): Bild im Fenster, darunter Name, eine Zeile in Farbe, ein Satz. mehr: Einzelheiten beim Zeigen oder langen Drücken
+const wahlkarte = ({ cls = '', bild, name, unter, mehr = [], i = 0, pick }, ...text) => { mehr = mehr.filter(Boolean); return h('button', { type: 'button', class: 'wk ' + cls, style: `--i:${i}`, onclick: pick }, h('span', { class: 'wbild' }, h('img', { src: bild, alt: '', draggable: 'false' }), mehr.length > 0 && h('span', { class: 'wirkt' }, mehr)), h('span', { class: 'wtext' }, h('h3', {}, name), unter && h('span', { class: 'who' }, unter), text)); };
 const grund = key => { const p = G.CLASSES[key] || G.FUSIONS[key] ? G.parts(key).map(k => G.WAPPEN[k]) : []; const matt = c => `color-mix(in oklab, ${c} 28%, #33281f)`; return p.length ? `--w1:${matt(p[0].farbe)};--w2:${matt(p[1] ? p[1].farbe : p[0].zweit)}` : null; }; // Bildgrund: Farben der Fahne, mit dunklem Holz gedämpft
 
 // ---------- Fenster und Meldungen ----------
@@ -99,5 +101,5 @@ function toast(text, cls = '', oben = '14px') {
   const box = document.getElementById('toasts'), t = h('div', { class: 'toast ' + cls }, text); box.append(t); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => t.remove(), 2800 + Math.max(0, text.length - 40) * 40);
   box.style.top = oben; if (box.showPopover) { if (box.matches(':popover-open')) box.hidePopover(); box.showPopover(); } // liegt so auch über offenen Dialogen
 }
-Object.assign(UI, { h, icon, btn, sureBtn, segment, regler, schalter, num, dec, wert, face, wappen, grund, modal, shut, inBox, dialog, dhead, toast });
+Object.assign(UI, { h, icon, btn, sureBtn, segment, regler, schalter, num, dec, wert, face, wappen, wahlkarte, grund, modal, shut, inBox, dialog, dhead, toast });
 }

@@ -1,1 +1,145 @@
-/* Karten-Look: vorbereitung. Grundlage und Regeln in style-karten.css */
+/* Karten-Look: Vorbereitung. Kopfzeile, Infotafel, Kartenhand, Reserve, Truppkarte, Erklärung, Übungsplatz. Grundlage und Regeln in style-karten.css */
+
+/* ---------- Kopfzeile: nur Schrift ---------- */
+#top { flex-wrap: nowrap; align-items: baseline; gap: 0 28px; padding: 10px var(--pad) 0; background: linear-gradient(#050303d9, #05030300); }
+#top::after { content: ""; position: absolute; z-index: -1; inset: 0 0 -26px; background: linear-gradient(#050303b8, #05030300); pointer-events: none; }
+#top .stat { height: 36px; gap: 7px; padding: 0; align-items: baseline; font-size: 23px; line-height: 36px; } #top .stat.wave { margin-right: 18px; font-size: 26px; line-height: 36px; }
+#top .stat .word { display: inline; font-size: 18px; font-weight: 700; color: var(--dim); } #top .stat.purse b { color: var(--head); } #top .stat .plus { font-size: 18px; color: var(--gut); } button.stat:hover .word { color: var(--gold); }
+#top .life { position: absolute; left: 0; right: 0; bottom: 0; width: auto; height: 2px; background: #0009; box-shadow: none; } #top .low b { color: var(--blood); }
+#top .tools { gap: 0 4px; align-items: center; } #top .btn { min-height: 36px; min-width: 0; padding: 0 11px; font-size: 18px; color: var(--dim); } #top .btn b { color: var(--head); } #top .btn:is(:hover, [aria-pressed=true]) { color: var(--gold); } #top .btn .label { display: inline; } #top .btn svg { display: none; } #top .btn.menue { padding-right: 0; } #top .btn.warn { color: var(--blood); } #top .btn:active { transform: none; }
+#top .seg { margin: 0 10px; } #top .seg .btn { padding: 0 9px; } #top .back { margin-left: 0; color: var(--head); padding-right: 0; }
+/* Rest der Welle: eigene Zeile unter der Etappe */
+#top .stat.rest { position: absolute; left: var(--pad); top: 50px; font-size: 20px; } #top .stat.rest .word { color: var(--bone); }
+
+/* ---------- Koop: Seiten der Burg ---------- */
+#sides { gap: 0 6px; align-items: center; } #sides .btn, #sides .side { min-height: 34px; padding: 0 10px; gap: 7px; font-size: 17px; color: var(--dim); background: none; border: 0; box-shadow: none; }
+#sides .side i { width: 10px; height: 10px; box-shadow: 0 0 0 1.5px #000; } #sides .side small { font-size: 15px; font-weight: 500; color: var(--dim); } #sides .side svg { width: 17px; height: 17px; }
+#sides .side.seen { color: var(--head); } #sides .side[aria-pressed=true] { color: var(--head); background: none; box-shadow: inset 0 -2px 0 var(--own); } #sides .side[aria-pressed=true] small { color: var(--gold); } #sides .dreh { font-size: 24px; min-width: 34px; } #sides .btn:hover { color: var(--gold); } #sides .ok { color: var(--gut); }
+
+/* ---------- Nächste Welle: Schrift am linken Rand ---------- */
+#omen { left: var(--pad); width: 270px; padding: 0; border: 0; background: none; box-shadow: none; text-shadow: var(--imbild); }
+#omen h2 { margin: 0 0 2px; font-size: 21px; color: var(--gold); text-shadow: var(--imbild); } #omen .foes { display: block; padding: 0; }
+.gegner { display: block; } #omen .gegner { pointer-events: auto; padding: 1px 14px 1px 0; min-height: 26px; border: 0; background: none; color: var(--head); font-weight: 700; font-size: 19px; line-height: 24px; text-align: left; text-shadow: var(--imbild); cursor: pointer; }
+#omen .gegner:is(:hover, :focus-visible) { color: var(--gold); text-decoration: underline 1.5px #94703c; text-underline-offset: 5px; }
+#omen .lage { display: flex; flex-wrap: wrap; gap: 0 6px; margin: 5px 0 0; padding: 0; overflow: visible; }
+#omen .was { min-height: 24px; padding: 0; border: 0; background: none; font: 700 16px/22px var(--body); color: var(--dim); text-shadow: var(--imbild); } #omen .was:not(:last-child)::after { content: ","; margin-left: -6px; } #omen .was.rot { color: var(--blood); } #omen .was.gold { color: var(--gold); } #omen .was.gruen { color: var(--gut); }
+#omen .was:is(:hover, [aria-expanded=true]) { background: none; color: var(--head); text-decoration: underline 1.5px #94703c; text-underline-offset: 4px; } #omen .erklaert { margin: 4px 0 0; font-size: 17px; line-height: 1.25; color: var(--bone); }
+
+/* ---------- Trupp als Karte. Alle Maße hängen an der Breite (cqw), dieselbe Karte liegt beim Händler ---------- */
+.offer:has(.karte), .offer.gone { display: block; position: relative; padding: 0; min-width: 0; aspect-ratio: 640 / 900; height: auto; container-type: inline-size; color: var(--head); text-align: center; cursor: pointer; } .offer.gone { cursor: default; opacity: 1; }
+.karte { position: absolute; inset: 0; display: block; filter: drop-shadow(0 6px 7px #000b); transform-origin: 50% 100%; transition: transform .16s ease-out, filter .16s; }
+.karte > span, .ktext > span { position: absolute; display: block; }
+.kbild { inset: 5.5% 7.4% 5.4%; overflow: hidden; border-radius: 3cqw; background: #0a0706; } .kbild img { position: absolute; inset: 0 0 auto; width: 100%; height: 76%; object-fit: cover; object-position: 50% 12%; } .kbild::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#0000 46%, #0a0706 72%); }
+.krahmen { inset: 0; background: var(--rahmen) center / 100% 100% no-repeat; }
+.ktext { inset: 0; } .ktext > .kname { left: 9%; right: 9%; top: 70.5%; height: 16%; display: grid; place-items: center; font: 700 max(13px, 11.4cqw)/1 var(--title); color: var(--head); text-shadow: 0 1px 2px #000; hyphens: manual; } .ktext > .kname.mittel { font-size: max(13px, 10.4cqw); } .ktext > .kname.lang { left: 14%; right: 14%; font-size: max(12.5px, 9.6cqw); } .ktext > .ksatz { display: none; }
+.kz { width: 17cqw; height: 17cqw; translate: -50% -50%; display: grid !important; place-items: center; font: 700 max(11.5px, 8.2cqw)/1 var(--body); font-variant-numeric: lining-nums; color: var(--head); text-shadow: 0 1px 2px #000; } .kz.lang { font-size: max(10px, 6.4cqw); }
+.kpreis { left: 10.6%; top: 8.1%; font-size: max(12.5px, 9.6cqw); color: var(--gold); } .kdmg { left: 11.6%; top: 91.8%; } .khp { left: 88.4%; top: 91.8%; }
+.karte > .pips { left: 0; right: 0; top: 67.6%; bottom: auto; display: flex; justify-content: center; gap: 2.6cqw; } .karte .pips i { width: 4.6cqw; height: 4.6cqw; }
+.karte > .paar { left: auto; right: 9.5%; top: 7.5%; bottom: auto; translate: none; display: grid; place-items: center; width: 15cqw; height: 15cqw; padding: 0; border: 0; border-radius: 50%; background: #0a0706b3; box-shadow: none; color: #a89c86cc; pointer-events: auto; } .karte > .paar.reif { background: #0a0706; color: var(--gold); box-shadow: 0 0 0 1px #d8ac66; } .paar svg { width: 68%; height: 68%; stroke-width: 2.2; }
+.offer.fits .krahmen::after { content: ""; position: absolute; inset: 3.7% 5.2% 3.5%; border: 1.5px solid #86b66f; border-radius: 3.4cqw; }
+.offer[aria-disabled=true] .kbild { filter: none; } .offer[aria-disabled=true] .kbild img { filter: grayscale(.45) brightness(.62); } .offer[aria-disabled=true] .kname { color: #a99d8b; } .offer[aria-disabled=true] .kpreis { color: var(--blood); }
+.shop.eis .offer:not(.gone) { box-shadow: none; } .shop.eis .offer:not(.gone)::after { content: none; } .shop.eis .kbild img { filter: saturate(.45) brightness(.92) hue-rotate(-8deg); } .shop.eis .kbild::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(#7fb2d433, #5f93b826 60%, #0000); } .shop.eis .krahmen { filter: saturate(.3) brightness(1.08) hue-rotate(150deg); }
+
+/* ---------- Fußleiste ohne Leiste: Reserve links, Hand in der Mitte, Hauptknopf rechts ---------- */
+#hud > #dock.hand { padding: 0 var(--pad) env(safe-area-inset-bottom); background: none; filter: none; -webkit-mask: none; mask: none; pointer-events: none; }
+#dock.hand::before { content: ""; position: absolute; inset: -30px 0 0; background: linear-gradient(#0a070600, #0a0706a8 58%, #0a0706eb); pointer-events: none; }
+.hand .run-dock { position: relative; display: grid; grid-template: auto / 1fr auto 1fr; gap: 0 16px; align-items: end; max-width: none; margin: 0; }
+.hand .shop { --g: 1.6; --k: min(11.7vw, 21vh, 212px); grid-area: 1 / 2; display: flex; gap: 0; justify-content: center; padding: 0 0 22px; transition: translate .2s; } .hand .shop:has(> :nth-child(6)) { --g: 1.8; --k: min(10.2vw, 19.5vh, 190px); padding-bottom: calc(var(--k) * .2); }
+@media (min-width: 1700px) { .hand .shop { --g: 1.35; } .hand .shop:has(> :nth-child(6)) { --g: 1.45; } }
+.hand .offer { --q: calc(var(--d) * var(--d)); flex: none; width: var(--k); margin: 0 calc(var(--k) * -.022); pointer-events: auto; translate: 0 calc(var(--q) * var(--k) * .022); }
+.hand .offer.gone { pointer-events: none; } .hand .karte { transform: translateX(calc(var(--x, 0) * 1px)) rotate(calc(var(--d) * 3deg)); }
+.hand .offer:focus-visible { outline: none; }
+.hand .offer:focus-visible { z-index: 3; } .hand .offer:focus-visible .karte { transform: translateY(calc(var(--q) * var(--k) * -.022)) scale(var(--g)); filter: drop-shadow(0 0 5px #ce9648cc) drop-shadow(0 0 15px #ce964880); }
+@media (hover: hover) { .hand .offer:hover { z-index: 4; } .hand .offer:hover .karte { transform: translateY(calc(var(--q) * var(--k) * -.022)) scale(var(--g)); filter: drop-shadow(0 0 5px #ce9648cc) drop-shadow(0 0 15px #ce964880); }
+  .hand .offer:has(~ .offer:hover) { --x: -42; } .hand .offer:hover ~ .offer { --x: 42; } .hand .shop:has(> :nth-child(6)) .offer:has(~ .offer:hover) { --x: -34; } .hand .shop:has(> :nth-child(6)) .offer:hover ~ .offer { --x: 26; } }
+/* Angehoben: Name rückt hoch, darunter der Regelsatz */
+.offer:is(:hover, :focus-visible) .karte { z-index: 1; }
+.hand .offer:focus-visible .kname { left: 6%; right: 6%; top: 71%; height: 8%; white-space: nowrap; } .hand .offer:focus-visible .kname.lang { font-size: 8.2cqw; } .hand .offer:focus-visible .ksatz { display: grid; } @media (hover: hover) { .hand .offer:hover .kname { left: 6%; right: 6%; top: 71%; height: 8%; white-space: nowrap; } .hand .offer:hover .kname.lang { font-size: 8.2cqw; } .hand .offer:hover .ksatz { display: grid; } }
+.ktext > .ksatz { left: 14%; right: 14%; top: 79.5%; height: 13%; place-items: start center; font: 500 5.9cqw/1.06 var(--body); color: var(--bone); text-wrap: balance; }
+/* Beim Ziehen sinkt die Hand weg, damit jeder Platz darunter erreichbar bleibt */
+body:has(#ghost:not([hidden])) .hand .shop { translate: 0 66%; }
+
+.hand .reserve { grid-area: 1 / 1; justify-self: start; display: grid; grid-template: auto repeat(2, var(--s)) / repeat(4, var(--s)); --s: clamp(46px, 4.1vw, 66px); gap: 6px; padding-bottom: 18px; pointer-events: auto; }
+.hand .cap { grid-column: 1 / -1; display: block; margin: 0 0 2px; font-size: 18px; font-weight: 700; line-height: 1.2; color: var(--dim); text-shadow: var(--imbild); }
+.slot, .slot.full, .slot:is(:hover, .sel, .over) { border: 0; border-image: none; border-radius: 0; background: #0a070666; box-shadow: inset 0 0 0 1px #94703c2e; filter: none; } .slot.full { background: #0a0706; box-shadow: 0 0 0 1.5px #94703ca6, 0 3px 7px #000a; } .slot.full:hover { box-shadow: 0 0 0 1.5px #d8ac66, 0 3px 7px #000a; } .slot.sel { box-shadow: 0 0 0 2px var(--gold), 0 3px 7px #000a; } .slot.over { box-shadow: 0 0 0 2px var(--gold); background: #94703c33; }
+.slot img { left: 0; top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; filter: none; } .slot .pips { bottom: 5px; } .slot .pips i { width: 7px; height: 7px; } .slot .dmarke { right: 1px; top: 1px; width: 38%; background: #0a0706; box-shadow: 0 0 0 1px var(--q); } .slot .dmarke img { filter: none; object-fit: cover; }
+.partner { box-shadow: 0 0 0 2px var(--gut) !important; animation: none; }
+
+.hand .los { grid-area: 1 / 3; justify-self: end; display: grid; justify-items: start; gap: 0; width: 212px; padding-bottom: 14px; pointer-events: auto; }
+.hand .los .btn { grid-area: auto; display: inline-flex; flex-wrap: nowrap; } .hand .los .btn span { font-size: inherit; flex: none; } .hand .los .btn.go { width: 100%; min-height: 82px; margin-bottom: 12px; padding: 0 12px; font: 700 26px/1 var(--title); white-space: nowrap; } .hand .los .btn.go.ready { font-size: 19px; white-space: normal; }
+.hand .los .btn:not(.main) { flex-direction: row; justify-content: flex-start; gap: 14px; min-height: 32px; padding: 0 4px; font-size: 19px; line-height: 1.1; white-space: nowrap; } .hand .los .price, .mwurf .price { color: var(--gold); font-size: 18px; } .hand .los .free, .mwurf .free { color: var(--gut); font-size: 18px; } .roll:disabled .price { color: var(--blood); } .btn.eis[aria-pressed=true] { background: none; color: #a9cfe6; }
+
+/* ---------- Truppkarte rechts ---------- */
+#card { width: 336px; z-index: 6; scrollbar-gutter: auto; } #card:not(.report) { padding: 16px 20px 14px; } :is(#card:not(.report), .mkarte) > * + * { margin-top: 12px; }
+:is(#card, #info, .mkarte) .head { position: relative; display: flex; gap: 16px; align-items: center; padding: 0 0 13px; } :is(#card, #info, .mkarte) .head::after, #card .ruest::before, #card .ready-list::before, .mkarte .ruest::before, .mkarte .ready-list::before { content: ""; position: absolute; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, #94703c, #94703c22); } .head::after { bottom: 0; }
+:is(#card, #info, .mkarte) .head > img { width: 92px; height: 92px; border: 0; border-radius: 0; background: #000; object-fit: cover; object-position: 50% 12%; box-shadow: 0 0 0 1.5px var(--bronze), 0 3px 8px #000a; filter: none; } :is(#card, #info) .head h2, .mkarte .head h2 { font-size: 24px; line-height: 1.05; } .head p { margin-top: 3px; line-height: 1.2; }
+.head .x { position: absolute; right: -10px; top: -8px; margin: 0; min-width: 32px; min-height: 32px; color: var(--dim); } .head .x svg { width: 17px; height: 17px; } .head > div { padding-right: 12px; }
+.werte3 { display: flex; gap: 26px; } .werte3 div { display: flex; flex-direction: column; } .werte3 dd { font-weight: 700; font-size: 25px; line-height: 1.05; color: var(--head); font-variant-numeric: lining-nums tabular-nums; } .werte3 dt { font-size: 16px; line-height: 1.15; color: var(--dim); }
+.satz, .imkampf { line-height: 1.25; } .imkampf b { font-size: 20px; }
+#card .ruest, #card .ready-list, .mkarte .ruest, .mkarte .ready-list { position: relative; gap: 8px; padding-top: 13px; } .ruest::before, .ready-list::before { top: 0; }
+#card .acts { gap: 4px 8px; padding-top: 0; } #card .acts .btn.still, .mkarte .acts .btn.still { flex: none; min-height: 36px; padding: 0 2px; gap: 7px; font-size: 18px; box-shadow: none; background: none; } #card .acts .btn.still:hover, .mkarte .acts .btn.still:hover { box-shadow: none; background: none; color: var(--gold); } .acts { display: flex; flex-wrap: wrap; justify-content: space-between; } .acts .price { color: var(--gold); } #card .acts .mehr { color: var(--dim); }
+#card .more, .mkarte .more { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid #94703c44; line-height: 1.25; } .more h3 { font-size: 20px; margin-bottom: 4px; } .how b { color: var(--head); }
+.reihe { display: grid; gap: 2px; } .reihe div { display: flex; justify-content: space-between; gap: 14px; } .reihe dt { color: var(--dim); flex: none; } .reihe dd { font-weight: 700; color: var(--head); text-align: right; }
+#card .fus, .mkarte .fus { min-height: 56px; padding: 5px 0; gap: 14px; border-top: 0; font-size: 18px; color: var(--head); text-shadow: none; } #card .fus.ready, .mkarte .fus.ready { border: 0; background: none; } #card .fus:hover { background: none; color: var(--gold); filter: none; } #card .fus small, #card .more .fus small { font-size: 16px; color: var(--dim); } #card .fus img, .mkarte .fus img { object-fit: cover; object-position: 50% 12%; } #card .fus.ready img { box-shadow: 0 0 0 1.5px #d8ac66; }
+
+/* Ausrüstung auf der Truppkarte (js/ui-ausruestung.js) */
+#card .traegt, #card .traegt:is(.r2, .r3), .mkarte .traegt, .mkarte .traegt:is(.r2, .r3) { display: grid; grid-template: none / 58px minmax(0, 1fr); gap: 0 14px; align-items: center; padding: 0; border: 0; background: none; box-shadow: none; } #card .traegt:is(.r2, .r3) > div, .mkarte .traegt:is(.r2, .r3) > div { display: block; } .traegt[role] { cursor: pointer; }
+#card .traegt > :is(img, .platz), .mkarte .traegt > :is(img, .platz) { grid-row: auto; box-sizing: border-box; width: 58px; height: 58px; align-self: start; border: 1.5px solid var(--q, #94703c66); outline: 0; box-shadow: none; filter: none; object-fit: cover; background: #050407; color: var(--dim); font-size: 26px; }
+:is(#card, .mkarte) .traegt b { font: 700 19px/1.15 var(--body); color: var(--head); } :is(#card, .mkarte) .traegt small { font-size: 16px; font-weight: 500; color: var(--q, var(--dim)); } #card .r0, .mkarte .r0 { --q: #94703c; } #card .r0 small { color: var(--dim); } :is(#card, .mkarte) .traegt p { margin-top: 3px; font-size: 16px; line-height: 1.25; color: var(--bone); } :is(#card, .mkarte) .traegt p b { font-size: inherit; color: var(--gold); } #card .umwelt { padding: 0; border: 0; } #card .umwelt b { color: var(--el); }
+#card .rwahl .btn { flex: none; min-height: 34px; padding: 0 14px; font: 700 17px/1 var(--body); } #card .rwahl .btn.main { min-height: 34px; padding: 0 14px; box-shadow: inset 0 0 0 1.5px #d8ac66; } #card .rwahl .btn.main::before { display: none; }
+#card .stueck { grid-template-columns: 50px minmax(0, 1fr); gap: 12px; padding: 8px 0; border: 0; border-top: 1px solid #94703c33; background: none; color: var(--bone); font-size: 16px; } #card .stueck:is(:hover, :focus-visible) { background: #94703c1f; } #card .stueck img { width: 50px; height: 50px; border: 1.5px solid var(--q); outline: 0; box-shadow: none; filter: none; object-fit: cover; align-self: start; } #card .stueck b { font: 700 18px/1.15 var(--body); } #card .stueck small { color: var(--dim); } #card .stueck .art { color: var(--q); }
+
+/* ---------- Erklärung beim Schweben ---------- */
+#info { width: min(336px, calc(100vw - 16px)); padding: 16px 20px; font-size: 18px; line-height: 1.27; overflow: hidden auto; } #info.schmal { width: min(270px, calc(100vw - 16px)); }
+#info .head { margin-bottom: 12px; } #info .head > img { width: 84px; height: 84px; } #info h3 { font-size: 24px; } #info .head p { margin-top: 2px; } #info p { margin-top: 9px; text-wrap: pretty; } #info p + p { margin-top: 4px; } #info b.rot { color: var(--blood); } #info .good { color: var(--gut); } #info .bad { color: var(--blood); } #info .fuss { margin-top: 9px; font-size: 15px; color: var(--dim); } #info .werte3 { gap: 22px; } #info .lohn dd { font-weight: 700; } #info .lohn .sum { border-color: #94703c66; }
+#info::backdrop { background: none; }
+
+/* ---------- Übungsplatz ---------- */
+#dock.sand, #demo { background: linear-gradient(#0a070600, #0a0706d9 26px, #0a0706f5); filter: none; -webkit-mask: none; mask: none; padding-top: 26px; }
+.sand-bar { gap: 2px 22px; } .sand-bar .btn { min-height: 38px; font-size: 18px; } .sand-bar .btn.main { min-height: 60px; padding: 0 28px; font-size: 22px; margin-right: 6px; } .sand-bar .end { gap: 16px; align-items: center; }
+.scroll { gap: 12px; height: auto; min-height: 128px; padding: 3px 3px 8px; }
+.kachel { position: relative; width: 96px; padding: 0; border: 0; background: none; color: var(--bone); font: 700 16px/1.08 var(--body); text-align: center; text-shadow: var(--cut); hyphens: manual; cursor: pointer; touch-action: pan-x; user-select: none; -webkit-touch-callout: none; } .kachel img { display: block; width: 88px; height: 84px; margin: 2px auto 6px; object-fit: cover; object-position: 50% 12%; background: #000; box-shadow: 0 0 0 1.5px #94703ca6; pointer-events: none; }
+.kachel:hover { color: var(--head); } .kachel:hover img { box-shadow: 0 0 0 1.5px #d8ac66; } .kachel.sel { color: var(--gold); } .kachel.sel img { box-shadow: 0 0 0 2px var(--gold); }
+.sand .foe { column-gap: 14px; } .sand .foes { gap: 6px 26px; } .foe img { width: 52px; height: 52px; object-fit: cover; object-position: 50% 14%; } .mix > span { gap: 10px; } .mix { min-width: 138px; } .waves .btn[aria-pressed=true] { box-shadow: inset 0 -2px 0 #d8ac66; }
+#demo > img { border: 0; border-radius: 0; background: #000; object-fit: cover; object-position: 50% 12%; box-shadow: 0 0 0 1.5px var(--bronze); } #demo h2 { font-size: 28px; }
+
+/* Treffer an der Burg, Hinweis */
+#bresche { padding: 8px 16px 8px 10px; border: 0; border-radius: 6px; background: #0a0706eb; box-shadow: 0 0 0 1.5px var(--bronze), 0 6px 14px #000a; } #bresche img { border-radius: 0; background: #000; object-fit: cover; } #bresche strong { color: var(--blood); }
+#hint { padding: 5px 8px 5px 18px; font-size: 18px; } #hint .btn.x { color: var(--dim); text-shadow: none; }
+
+/* ---------- Schmaler ---------- */
+@media (max-width: 1179px) { #top { gap: 0 20px; } #top .stat.wave { margin-right: 4px; } #top .btn { padding: 0 8px; } #top .seg { margin: 0 2px; } #top .seg .btn { padding: 0 6px; } .hand .los { width: 178px; } .hand .los .btn.go { font-size: 22px; min-height: 72px; } .hand .run-dock { gap: 0 10px; } .hand .shop { --g: 2; --k: min(11.4vw, 21vh); } .hand .shop:has(> :nth-child(6)) { --g: 2.15; } #card { width: 316px; } }
+@media (max-width: 999px) { #top .btn .label { display: none; } #top .halt svg { display: block; width: 17px; height: 17px; } #top .stat .word, #top .btn { font-size: 16px; } #top .stat { font-size: 20px; } #top .stat.wave { font-size: 22px; } }
+/* Handy: Karten ohne Fassungen, Werte unten in der Karte, dafür große Schrift */
+@media (max-width: 759px), (max-height: 520px) {
+  .hand .krahmen { background-image: var(--rahmen-glatt); } .hand .offer:has(.karte), .hand .offer.gone { aspect-ratio: 64 / 104; } .hand .kbild { inset: 4% 6.5%; } .hand .kbild img { height: 66%; } .hand .kbild::after { background: linear-gradient(#0000 38%, #0a0706 63%); }
+  .hand .ktext > .kname, .hand .ktext > .kname:is(.mittel, .lang) { left: 7%; right: 7%; top: 58%; height: 23%; font-size: 13.5px; line-height: .95; } .hand .kz { width: auto; height: auto; font-size: 13px; } .hand .kpreis { left: 9%; top: 5%; translate: none; min-width: 20px; height: 20px; font-size: 16px; background: #0a0706d9; border-radius: 50%; box-shadow: 0 0 0 1px #94703c; } .hand .kdmg { left: 14%; top: 88%; translate: 0 -50%; } .hand .khp { left: auto; right: 14%; top: 88%; translate: 0 -50%; } .hand .karte > .pips { top: 55%; } .hand .karte > .paar { top: 5%; right: 9%; width: 20px; height: 20px; }
+  .hand .btn.go::before, .sand-bar .btn.main::before { inset: -4px; border-width: 20px 24px; border-image: var(--knopf) 58 62 fill / 20px 24px; }
+  .hand .shop, .hand .shop:has(> :nth-child(6)) { --g: 1.25; } .hand .ktext > .ksatz { display: none !important; } .hand .offer .ktext > .kname { white-space: normal !important; }
+  .hand .shop { padding-bottom: 8px; } .hand .karte { transform: rotate(calc(var(--d) * 1.4deg)); } .hand .offer { margin: 0; translate: 0 calc(var(--q) * 1.5px); }
+}
+@media (max-width: 759px) {
+  #top { flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 6px var(--pad) 0; } #top .stat { height: 30px; line-height: 30px; padding: 0; gap: 5px; font-size: 19px; } #top .stat.wave { margin: 0; font-size: 21px; line-height: 30px; } #top .stat .word { font-size: 15px; } #top .life { display: block; } .fighting #top .stat.men { display: none; }
+  #top .stat.rest { position: static; font-size: 19px; } #top .stat.rest .word { display: none; } #top .stat.rest::before { content: "Noch"; font-size: 15px; color: var(--dim); }
+  #top .tools { order: 5; width: 100%; margin: 0; align-items: center; justify-content: space-between; gap: 0; } #top .btn { min-height: 40px; padding: 0 5px; font-size: 16px; } #top .tools > .btn:first-child { padding-left: 0; } #top .seg { margin: 0; } #top .seg .btn { min-width: 30px; padding: 0 5px; }
+  #sides { gap: 0; } #sides .btn, #sides .side { padding: 0 7px; font-size: 16px; } #sides:has(> :nth-child(7)) { gap: 0; } #sides:has(> :nth-child(7)) .btn { min-width: 36px; }
+  #omen { right: auto; width: 230px; padding: 0; background: none; } #omen h2 { font-size: 19px; } #omen .foes { display: block; } #omen .gegner { min-height: 30px; font-size: 18px; line-height: 28px; } #omen .lage { flex-wrap: wrap; margin: 2px 0 0; overflow: visible; } #omen .was { min-height: 30px; font-size: 16px; line-height: 28px; } #omen .erklaert { font-size: 16px; }
+  #hud > #dock.hand { padding: 0 8px calc(8px + env(safe-area-inset-bottom)); } .hand .run-dock { grid-template: auto auto auto / minmax(0, 1fr); gap: 6px; } .hand .shop, .hand .shop:has(> :nth-child(6)) { --k: min(calc((100vw - 16px) / 5), 92px); grid-area: 1 / 1; padding: 0 0 6px; } .hand .shop:has(> :nth-child(6)) { --k: calc((100vw - 16px) / 6); } .hand .shop:has(> :nth-child(6)) :is(.kdmg, .khp) { display: none !important; } .hand .shop:has(> :nth-child(6)) .ktext > .kname { left: 4%; right: 4%; height: 37%; font-size: 12.5px; }
+  .hand .reserve { grid-area: 2 / 1; justify-self: stretch; grid-template: 46px / repeat(7, minmax(0, 1fr)); gap: 6px; padding: 0; } .hand .cap { display: none; }
+  .hand .los { grid-area: 3 / 1; justify-self: stretch; width: auto; grid-template-columns: auto auto minmax(150px, 1fr); align-items: center; gap: 0 14px; padding: 4px 6px 4px 0; } .hand .los .btn.go { order: 3; min-height: 50px; margin: 0; font-size: 21px; } .hand .los .btn:not(.main) { min-height: 48px; padding: 0 2px; font-size: 16px; } .hand .los .btn.roll { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; } .hand .los .btn .price, .hand .los .btn .free { font-size: 15px; }
+  #card { left: 8px; right: 8px; width: auto; max-height: 56vh; } #card:not(.report) { padding: 10px 14px; } :is(#card:not(.report), .mkarte) > * + * { margin-top: 9px; } :is(#card, .mkarte) .head { padding-bottom: 9px; gap: 12px; } :is(#card, .mkarte) .head > img { width: 62px; height: 62px; } #card.small .more { display: grid; } #card .ruest, #card .ready-list { padding-top: 9px; } #card .ready-list { gap: 0; }
+  #info { font-size: 17px; } .sand-bar { gap: 2px 6px; } .sand-bar .btn { font-size: 16px; } .sand-bar .end { width: 100%; } .kachel { width: 84px; font-size: 15px; } .kachel img { width: 76px; height: 72px; } .scroll { min-height: 114px; } #demo { gap: 8px 14px; }
+}
+@media (max-height: 520px) and (min-width: 760px) {
+  #top { padding-top: 4px; } #top .stat, #top .btn { min-height: 30px; height: 30px; line-height: 30px; } #omen { width: 220px; padding: 0; } #omen h2 { font-size: 18px; } #omen .gegner { font-size: 17px; line-height: 20px; min-height: 24px; }
+  .hand .shop, .hand .shop:has(> :nth-child(6)) { --k: min(9.6vw, 82px); padding-bottom: 6px; } .hand .shop:has(> :nth-child(6)) { --k: 70px; } .hand .reserve { --s: 36px; gap: 4px; padding-bottom: 8px; } .hand .cap { font-size: 15px; margin: 0; } .hand .los { width: 158px; padding-bottom: 4px; } .hand .los .btn.go { min-height: 48px; margin-bottom: 8px; font-size: 20px; } .hand .los .btn:not(.main) { min-height: 28px; font-size: 16px; }
+  .sand .scroll { min-height: 92px; } .sand .kachel { width: 72px; font-size: 14px; } .sand .kachel img { width: 60px; height: 56px; margin-bottom: 4px; } #dock.sand { padding-top: 14px; } .sand-bar { flex-wrap: nowrap; gap: 0 10px; } .sand-bar .btn { min-height: 34px; padding: 0 5px; font-size: 16px; } .sand-bar .btn.main { min-height: 44px; padding: 0 14px; font-size: 18px; } .sand-bar .end { width: auto; gap: 8px; }
+  #card { width: 300px; } #card:not(.report) { padding: 8px 14px; } #card .head > img { width: 56px; height: 56px; } #card:not(.report) > * + * { margin-top: 8px; } #info { width: min(400px, 60vw); padding: 8px 14px; font-size: 16px; } #info .head { margin-bottom: 7px; padding-bottom: 7px; } #info .head > img { width: 50px; height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .karte, .hand .shop { transition: none; } }
+/* Große Schirme: Schrift wächst mit */
+@media (min-width: 1700px) and (min-height: 900px) {
+  #top .stat { font-size: 27px; } #top .stat.wave { font-size: 31px; } #top .stat .word, #top .stat .plus, #top .btn { font-size: 21px; } #top { gap: 0 36px; padding-top: 16px; } #top .stat.rest { top: 60px; font-size: 24px; }
+  #omen { width: 330px; } #omen h2 { font-size: 25px; } #omen .gegner { font-size: 23px; line-height: 30px; } #omen .was, #omen .erklaert { font-size: 19px; line-height: 27px; }
+  .hand .los { width: 260px; } .hand .los .btn.go { min-height: 98px; font-size: 32px; } .hand .los .btn:not(.main) { min-height: 38px; font-size: 22px; } .hand .los .price, .hand .los .free { font-size: 21px; } .hand .cap { font-size: 21px; } #card { width: 380px; }
+}

@@ -2,7 +2,7 @@
 // Statt der 3D-Ansicht liegt ein Standbild (feld.jpg) hinter der Oberfläche; ein Lauf dauert Sekunden. Meldet Fehler der Seite, seitliches Überlaufen und Knöpfe außerhalb des Bilds.
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '../../prototyp/'), [ziel, was, groessen = '1366x768,390x844', schweb] = process.argv.slice(2), T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', woff2: 'font/woff2' };
-const DREID = /js\/(kit|surfaces|orte-bild|figures[a-z-]*|geraet|world-[a-z]+|wegrand|models-world|life|life-koop|magic|effects[a-z-]*|heere-bild|namenlos-bild|elemente-bild|el-[a-z]+|aura|crowd|wege|view|musik|klang|load)\.js/;
+const DREID = /js\/(kit|surfaces|orte-bild|figures[a-z-]*|geraet|world-[a-z]+|wegrand|models-world|life|life-koop|magic|effects[a-z-]*|heere-bild|namenlos-bild|elemente-bild|el-[a-z]+|aura|crowd|wege|view|musik|klang)\.js/;
 const VIEW = `window.LOADVIEW=null;G.SURF={ready:Promise.resolve(),progress:1};G.createView=()=>{const o={side:0,ready:true,progress:1,density:'voll',stats:{px:[1,1]},pickCell:()=>null,pickUnit:()=>null,portraitLater:(k,p,f)=>f(''),setSide(i){o.side=i}};return new Proxy(o,{get:(t,k)=>k in t?t[k]:k==='then'?undefined:()=>undefined,set:(t,k,v)=>(t[k]=v,true)})};document.querySelector('#load')?.remove();document.querySelector('#field').style.cssText='background:url(/__feld) 78% 0/auto 112% #0a0706';`;
 // Szenen: [Suchteil der Adresse, Vorbereitung im Spiel (g = Spielstand, G), danach in der Oberfläche]
 const reise = `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],G.CLASS_KEYS,2);g.swear('ohne');g.gold=57;`;
@@ -11,6 +11,7 @@ const zu = art => `const {liste,kant}=G.reiseKarte(g.trail),k=Object.values(list
 const hin = `g.chooseBlessing(k.id);`, wahl = art => `g.phase='bless';g.offerKind='${art}';`;
 const klick = (sel, re = '.') => p => p.evaluate(([sel, re]) => { const b = [...document.querySelectorAll(sel)].find(b => new RegExp(re).test(b.getAttribute('aria-label') + ' ' + b.textContent)); if (!b) throw Error('fehlt: ' + sel + ' ' + re); b.click(); }, [sel, re]);
 const truppauf = p => p.evaluate(() => { const S = G.ui.S; S.units[1].ding = 'a_speer~2'; });
+const ende = phase => async p => { await klick('.btn.go')(p); await p.evaluate(ph => { const S = G.ui.S; for (let i = 0; i < 700 && S.phase === 'fight'; i++) S.step(1 / 60); S.units.forEach((u, i) => { u.total = 5200 / (i + 1); }); S.kills = 318; S.castle = ph === 'won' ? 64 : 0; S.phase = ph; }, phase); await p.waitForTimeout(phase === 'lost' ? 4200 : 2200); };
 const SZ = {
   titel: ['?karte=alt', null, null],
   vor: ['?karte=alt', reise + heer + zu('kampf') + hin + `g.bench[0]=null;['assa','speer'].forEach((k,i)=>{g.shop[i]=k});for(const i of [0,1])g.buy(i);g.gold=57;`, null],
@@ -19,17 +20,51 @@ const SZ = {
   kampf: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn.go')(p); await p.waitForTimeout(6000); }],
   boss: ['?karte=alt', reise + heer + zu('elite') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; for (let i = 0; i < 900 && !S.enemies.some(e => e.boss || e.chef); i++) S.step(1 / 60); for (let i = 0; i < 60; i++) S.step(1 / 60); }); await p.waitForTimeout(1500); }],
   bericht: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; S.units.forEach(u => { u.dmg *= 40; }); for (let i = 0; i < 12000 && S.phase === 'fight'; i++) S.step(1 / 60); }); await p.waitForTimeout(2500); }],
+  viele: ['?karte=alt', reise + heer.replace("'alch']", "'alch','toten','wache','speer','bogen','alch']").replace('i*3+2', 'i*2+2') + zu('kampf') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; for (let i = 0; i < 300; i++) S.step(1 / 60); S.units.forEach((u, i) => { u.hp = u.maxHp * (1 - i * .09); }); const q = S.units[4]; q.hp = 0; q.alive = false; S.wirken(0, 'schild', q.x, q.z); }); await p.waitForTimeout(1200); await p.evaluate(() => document.querySelector('.befehl').click()); }],
+  waehlt: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn.go')(p); await p.waitForTimeout(1500); await klick('.trupp')(p); }],
+  bosse: ['?karte=alt', reise + heer + zu('elite') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; for (let i = 0; i < 900 && !S.enemies.some(e => e.boss || e.anf); i++) S.step(1 / 60); const e = S.enemies.find(e => e.boss || e.anf); for (const k of ['hauptmann', 'leitwolf']) { const n = S.spawn(k, e.x, e.z, e.side, e); n.hp *= .6; } S.enemies.find(e => e.key === 'hauptmann').spruch = 'Schilde hoch!'; }); await p.waitForTimeout(1200); }],
+  auswertung: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; for (let i = 0; i < 400; i++) S.step(1 / 60); S.units.forEach(u => { u.dmg *= 40; }); for (let i = 0; i < 12000 && S.phase === 'fight'; i++) S.step(1 / 60); S.lastReport[1].fell = true; S.leaked = 6; S.umzug = () => 0; }); await p.waitForTimeout(2200); await klick('#dBless button', 'Nichts')(p); await p.waitForTimeout(1500); await p.evaluate(() => { const S = G.ui.S; document.querySelectorAll('dialog').forEach(d => d.close()); S.phase = 'prep'; G.ui.render(); }); }],
+  meldung: ['?karte=alt', reise + heer + zu('elite') + hin, async p => { await klick('.btn.go')(p); await p.evaluate(() => { const S = G.ui.S; for (let i = 0; i < 900 && !S.enemies.some(e => e.boss || e.anf); i++) S.step(1 / 60); }); await p.waitForTimeout(300); await p.evaluate(() => { G.ui.S.fx.push({ t: 'castle', n: 12, side: 0, key: 'steinw' }); document.querySelectorAll('.befehl')[1].click(); }); await p.waitForTimeout(100); await p.evaluate(() => { const S = G.ui.S, u = S.units[1]; S.fx.length = 0; S.wirken(0, 'schild', u.x, u.z); const b = document.querySelectorAll('.befehl')[1]; b.click(); b.click(); G.UI.toast('Von Ahn Mechthild gesegnet.', 'boo', document.querySelector('#toasts').style.top); G.UI.toast('Zwei Trupps verschmolzen.', '', document.querySelector('#toasts').style.top); }); }],
+  sieg: ['?karte=alt', reise + heer + zu('kampf') + hin, ende('won')],
+  niederlage: ['?karte=alt', reise + heer + zu('kampf') + hin, ende('lost')],
+  ahne: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await ende('lost')(p); await klick('#dEnd .main')(p); await p.waitForTimeout(2400); }],
   beute: ['?karte=alt', reise + heer + zu('elite') + hin + wahl('element') + `g.offers=g.dinge.elemente();`, null],
+  beutepaar: ['?karte=alt', reise + heer + zu('elite') + hin + `g.dinge.gib(0,'a_speer~2');` + wahl('element') + `g.offers=g.dinge.elemente();`, null],
+  anfuehrer: ['?karte=alt', reise + heer + zu('elite') + hin + wahl('anfuehrer') + `g.offers=['u_helm','u_trommel','g_koloss'];g.dinge.gib(0,'a_speer~2');g.dinge.gib(0,'a_glut~2');`, null],
+  geister: ['?karte=alt', reise + heer + zu('schrein') + hin, null],
+  segen: ['?karte=alt', reise + heer + zu('kampf') + hin + wahl('beute') + `g.offers=['b_ruestung','s_drill','s_schaden:wache'];`, null],
+  handel: ['?karte=alt', reise + heer + zu('kampf') + hin + wahl('fluch') + `g.offers=['f_eile','f_klauen','f_schar'];`, null],
+  wege: ['?karte=alt', reise + heer + zu('kampf') + hin + wahl('weg') + `g.offers=['w_ruhe','w_blut','w_nebel'];`, null],
+  ereignis: ['?karte=alt', reise + heer + zu('frage') + hin, null],
+  lager: ['?karte=alt', reise + heer + zu('lager') + hin, null],
+  zugeteilt: ['?karte=alt', reise + heer + zu('kampf') + hin + `g.dinge.gib(0,'a_speer~2');`, async p => { await p.evaluate(() => G.ui.S.zuteilung.push({ p: 0, d: 'a_speer~2' })); await klick('.btn', 'Neu würfeln')(p); }],
+  bonusliste: ['?karte=alt', reise + heer + zu('kampf') + hin + `for(const b of ['s_gold','b_ruestung','b_ruestung','f_blut','u_helm'])g.blessings.push(b);`, klick('.btn', 'Aktive Boni')],
+  markttrupp: ['?karte=alt', reise + heer + `g.dinge.gib(0,'a_glut~2');g.dinge.gib(0,'a_speer~2');` + zu('markt') + hin, klick('.eigen')],
   markt: ['?karte=alt', reise + heer + zu('markt') + `g.dinge.gib(0,'a_glut~2');` + hin, null],
   weg: ['?karte=alt', reise + heer + zu('elite'), null],
   heer: ['?karte=alt', `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],G.CLASS_KEYS,2);`, null],
-  menue: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Menü')],
-  buch: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Fusionsbuch')],
+  menue: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await p.evaluate(() => { for (const k of ['MUSIK', 'KLANG']) G[k] = { laut: .5, an: true, stelle(o) { Object.assign(this, o); } }; }); await klick('.btn', 'Menü')(p); }],
+  buch: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn', 'Eure Fusionen')(p); await klick('.btn', 'Fusionsbuch öffnen')(p); }],
   fusionen: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Eure Fusionen')],
   baum: ['?karte=alt', null, klick('button', 'Ahnenbaum')],
   chronik: ['?karte=alt', null, klick('button', 'Chronik')],
+  briefe: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Lehrbriefe')(p); }],
+  schwuere: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Schwüre')(p); }],
+  finster: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Finsternis')(p); }],
+  astwahl: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('.frucht2', 'Langes Feuer')(p); }],
+  karten: ['?karte=alt', null, klick('.btn', 'Karte wählen')],
+  koopwahl: ['?karte=alt', null, klick('.btn', 'Koop')],
+  online: ['?karte=alt', null, async p => { await p.evaluate(() => { G.NETZ.can = true; }); await klick('.btn', 'Online')(p); }],
+  lobby: ['?karte=alt', null, async p => { await p.evaluate(() => { const N = G.NETZ; N.can = true; N.name = 'Adelheid'; N.link = c => c; N.stop = N.send = () => {}; let H; N.start = q => { H = q; }; window.__raum = () => H.raum({ phase: 'lobby', code: 'KRONE', host: 0, you: 0, players: ['Adelheid', 'Konrad', 'Irmgard'].map(name => ({ name, on: true })) }); }); await klick('.btn', 'Online')(p); await klick('#dOnline .btn', 'Neuen Raum')(p); await p.evaluate(() => window.__raum()); }],
+  boni: ['?karte=alt', null, async p => { await klick('button', 'Übungsplatz')(p); await klick('#top .btn', 'Boni|Segen')(p); }],
+  wegfrei: ['?karte=alt', reise + heer + `g.wave=2;g.phase='bless';g.offerKind='karte';const {kant}=G.reiseKarte(g.trail);g.offers=kant.filter(e=>e[0]===g.reise.pos).map(e=>e[1]);if(g.offers.length<3)throw Error('zu wenig Wege');`, null],
+  wegmehr: ['?karte=alt', reise + heer + zu('elite'), klick('.wtafel .btn', 'Einzelheiten')],
+  wegboss: ['?karte=alt', reise + heer + zu('elite'), klick('.st.boss')],
+  wegschau: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Wegekarte')],
+  laden: ['?karte=alt', null, p => p.evaluate(() => { const l = document.createElement('div'); l.id = 'load'; l.innerHTML = '<img class="da" src="assets/ui/lade-burg.jpg" alt=""><strong>Ahnenwacht</strong><article><h2>Die Nacht der Feuer</h2><q>Dreimal brannte die Burg, und dreimal stand am Morgen noch einer auf der Mauer.</q><p>Der Wald wächst</p></article><div class="load-bar"><i style="transform:scaleX(.6)"></i></div>'; document.body.append(l); })],
   sand: ['?karte=alt', null, klick('button', 'Übungsplatz')],
-  koop: ['?koop=4&karte=7&los=1', null, null],
+  koop: ['?koop=4&karte=7&los=1', null, async p => { for (let i = 0; i < 4; i++) { await klick('#dBless .skip')(p); await p.waitForTimeout(250); } for (const i of [1, 1]) await klick('.hand button.offer')(p); await klick('.slot.full')(p); }],
+  hand: ['?karte=alt', reise + heer + zu('kampf') + hin + `['wache','bogen','speer'].forEach((k,i)=>{g.shop[i]=k});g.buy(0);g.gold=6;g.shop=['speer','alch+imker:1','wache:2','assa+floete:1','glocke','wache'];`, null],
 };
 (async () => {
   const srv = http.createServer((q, s) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u === '/__feld' ? path.join(__dirname, 'feld.jpg') : path.join(ROOT, u === '/' ? 'index.html' : u); fs.readFile(f, (e, d) => { if (e) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': T[f.split('.').pop()] || 'application/octet-stream' }); s.end(d); }); }).listen(0);
@@ -47,7 +82,7 @@ const SZ = {
       await p.waitForTimeout(vor ? 1600 : 700); if (nach) { await nach(p); await p.waitForTimeout(900); }
       if (schweb) { await p.hover(schweb); await p.waitForTimeout(700); }
       await p.evaluate(() => document.fonts.ready); await p.waitForLoadState('networkidle').catch(() => {});
-      const m = await p.evaluate(() => { const l = []; if (document.documentElement.scrollWidth > innerWidth) l.push('Seite zu breit'); const d = [...document.querySelectorAll('dialog[open]')].pop(), wo = d || document; for (const e of wo.querySelectorAll('button, h2, h3')) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.visibility === 'hidden') continue; if ((r.left < -2 || r.right > innerWidth + 2) && !e.closest('.scroll, .kfeld, .feld, .lage')) l.push('seitlich draußen: ' + (e.getAttribute('aria-label') || e.textContent).slice(0, 30)); if (e.scrollWidth > e.clientWidth + 3 && s.overflow !== 'visible') l.push('Text abgeschnitten: ' + e.textContent.slice(0, 30)); } return [...new Set(l)].slice(0, 8); });
+      const m = await p.evaluate(() => { const l = []; if (document.documentElement.scrollWidth > innerWidth) l.push('Seite zu breit'); const d = [...document.querySelectorAll('dialog[open]')].pop(), wo = d || document; for (const e of wo.querySelectorAll('button, h2, h3')) { const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.visibility === 'hidden') continue; if ((r.left < -2 || r.right > innerWidth + 2) && !e.closest('.scroll, .kfeld, .feld, .wfeld, .klasse, .lage')) l.push('seitlich draußen: ' + (e.getAttribute('aria-label') || e.textContent).slice(0, 30)); if (e.scrollWidth > e.clientWidth + 3 && s.overflow !== 'visible') l.push('Text abgeschnitten: ' + e.textContent.slice(0, 30)); } return [...new Set(l)].slice(0, 8); });
       const f = path.join(ziel, `${n}-${w}.png`); await p.screenshot({ path: f }); console.log(f, m.length ? m.join(' | ') : 'ok', fehlt.size ? 'fehlende Dateien: ' + [...fehlt].slice(0, 6).join(', ') : '');
     } catch (e) { console.log(n, gr, 'FAIL', e.message.slice(0, 300), await p.evaluate(() => (document.querySelector('.fail') || {}).textContent)); await p.screenshot({ path: path.join(ziel, `${n}-${w}.png`) }).catch(() => {}); }
     await c.close();

@@ -16,7 +16,7 @@
 html, body { font: 500 18px/1.32 var(--body); }
 h1, h2, h3 { color: var(--head); text-shadow: var(--cut); letter-spacing: 0; } h2 { font-size: 32px; line-height: 1.1; } h3 { font-size: 23px; line-height: 1.1; }
 b, strong { font-weight: 700; color: var(--head); }
-.krieger { object-fit: cover; object-position: 50% 18%; }
+img.krieger { object-fit: cover; object-position: 50% 18%; min-height: 0; padding: 0; overflow: clip; scrollbar-gutter: auto; } /* .krieger heißt auch die Liste beim Händler */
 
 /* Tafel: dunkles Leder, innen eine feine Bronzelinie */
 dialog, #card, #info, #zugeteilt { border: 9px solid #0000; border-image: none; border-radius: 11px; background: var(--tafel); box-shadow: var(--linie), 0 14px 34px #000c; color: var(--bone); padding: 20px 22px; }

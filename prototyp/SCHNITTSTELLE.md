@@ -483,6 +483,13 @@ Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` a
 - `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach Lehrbriefen und vorhandenen Trupps, `marke(klasse)` zeigt im Laden freie Partner.
 - `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.
 
+## Wege im Bild (js/wegrand.js, js/models-world.js, js/orte-bild.js)
+- **Grundlage ist nur `G.weglinie(k)`.** `TRACKS`/`pathDist` (models-world.js), `wegAb` (orte-bild.js) und die Laternen (world-buildings.js) nehmen sie statt `G.ROUTES`. Rauschen franst nur den Rand aus, die Mitte bleibt. Halbe Fahrbahnbreite `G.WEGBREITE` (.84), Bewuchs und Laternen halten Abstand.
+- **Weg-Koordinaten im Boden-Shader:** `G.wegfeld(xs, zs)` liefert je Netzpunkt `aS`/`vS` = Weglänge s (je Weg versetzt), Versatz q mit Vorzeichen, Abstand d, `naht` (0 genau zwischen zwei Wegen: dort springen s und q, also damit ausblenden). Läuft ein Weg auf einem früheren mit, gehört die Stelle dem früheren.
+- **Fahrbahn je Ort:** `weg` in `ORTE` (GLSL nach `boden`), dafür stehen `wF` Fahrbahn, `wS` Karrenspur, `wR` Saum, `wL` Struktur, `wegX`/`wegQ` Richtung längs und quer bereit. Ohne `weg` gilt der Feldweg des Waldlands. Das Pflaster der Ruinen besteht aus unregelmäßigen Zellen in (s, q), nichts wiederholt sich.
+- **Wegrand:** `G.wegrandSchritte(ctx)` setzt Feldsteine (Wald, Winter, Sumpf), Bordsteinquader und lose Platten (Ruinen), Knüppeldamm (Sumpf), Wegstangen (Winter). Reine Optik, Steine höchstens etwa .15 hoch, je Seite höchstens drei Netze. `material.userData.ohneMantel` nimmt ein Material vom Mantel des Orts aus.
+- Prüfung im Browser: `test/wegrand.html` (Ergebnis auf der Seite und in `window.ERGEBNIS`).
+
 ## Ausrüstung (`js/ausruestung.js`)
 - 18 Stücke in `G.DINGE`: zehn Waffen, acht Banner, jedes in vier Seltenheiten (`G.SELTEN`): gewöhnlich, selten, episch, legendär. Legendäre tragen einen eigenen Namen (`held`) und haben meist eine Sonderwirkung. Ein Trupp trägt höchstens eines (`u.ding`), der Rest liegt in der Kammer des Spielers (`S.players[i].ruest`). Jeder Spieler hat jedes Stück höchstens einmal. `fuer`: `nah`, `fern` oder `alle`.
 - Ein Stück ist eine Zeichenkette: `a_beil` gewöhnlich, `a_beil~1` selten, `~2` episch, `~3` legendär, das Veteranenbanner mit Zähler dahinter: `a_veteran~2:3`. `G.DING.id`, `.rang`, `.zahl`, `.wert`, `.name`, `.desc`, `.passt(stück, klasse)` lesen sie aus.

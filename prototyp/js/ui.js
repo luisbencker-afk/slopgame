@@ -193,21 +193,33 @@ function render() {
 function ghostLine() {
   let n = NaN; try { n = S.nextGhost ? S.nextGhost() : NaN; } catch { /* noch nicht da */ }
   if (typeof n !== 'number' || !isFinite(n) || n < GHOST_NOW) return null;
-  return h('p', { class: 'visit' }, icon('spirit'), n === GHOST_NOW ? 'Nach dieser Welle kommen die Geister.' : `Die Geister kommen nach Welle ${S.wave + n - GHOST_NOW}.`);
+  return n === GHOST_NOW ? 'Nach dieser Welle kommen die Geister.' : `Die Geister kommen nach Welle ${S.wave + n - GHOST_NOW}.`;
 }
 // Gegner mit Figur, Name und Menge
 const foe = (key, name, much) => h('li', { class: 'foe' }, face(key, 128), h('b', {}, name), h('span', {}, much));
 const unterwegs = () => !!S.reise && S.regeln.an(), amMarkt = () => !!S.reise && !!S.reise.markt; // Reise über die Wegekarte, js/reise.js
+let omenAuf = ''; // aufgeklappte Besonderheit der nächsten Welle
 function renderOmen() {
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return; const kn = unterwegs() ? S.regeln.knoten() : null;
   if (amMarkt()) { ui.omen.hidden = true; return; } // eigener Laden, js/ui-haendler.js
-  ui.omen.replaceChildren(...[h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || S.wellen && S.wave === S.ziel || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))), KO && S.pressed(S.wave) >= 0 && h('p', { class: 'visit danger' }, icon('skull'), `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`), kn && kn.art === 'elite' && h('div', { class: 'visit danger chef' }, icon('skull'), h('div', {}, h('b', {}, S.regeln.anfuehrer(kn)), S.regeln.zeichen(kn).map(z => h('p', {}, h('b', {}, G.ZEICHEN[z].name + ': '), G.ZEICHEN[z].desc)))), S.weg && h('p', { class: 'visit' }, icon(S.weg), h('span', {}, h('b', {}, G.WEGE[S.weg].name), ': ' + G.WEGE[S.weg].kurz)), S.heer && !S.endless && !S.nacht && !(S.wellen && S.wave === S.ziel) && h('p', { class: 'visit danger' }, icon('skull'), kn ? `${G.HEERE[S.heer].name}. Am Ende der Karte wartet: ${G.ENEMIES[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `${G.HEERE[S.heer].name}. In Welle ${S.ziel} kommt: ${G.ENEMIES[G.HEERE[S.heer].boss].name}.`), kn && kn.kg && h('p', { class: 'visit' }, icon('coin'), h('span', {}, h('b', {}, 'Kopfgeld'), `: ${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`)), kn && REISE.nacht(kn) && h('p', { class: 'visit' }, icon('w_ruhe'), `Nacht: Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.`), schwurOf() && h('p', { class: 'visit' }, icon('spirit'), `${schwurOf().name}, ${G.GHOSTS[S.schwur].name}`), h('p', { class: 'air' }, [G.DAYTIME[S.stunde()]].concat(S.signs()).join('. ') + '.'), marketLine(), ghostLine()].filter(Boolean));
+  const E = G.ENEMIES, was = (k, wort, bild, farbe, text) => ({ k, wort, bild, farbe, text }), l = [];
+  if (KO && S.pressed(S.wave) >= 0) l.push(was('seite', `Seite ${pName(S.pressed(S.wave))}`, 'skull', 'rot', `Am härtesten trifft es Seite ${pName(S.pressed(S.wave))}. Helft dort aus!`));
+  if (kn && kn.art === 'elite') for (const z of S.regeln.zeichen(kn)) l.push(was('z' + z, G.ZEICHEN[z].name, 'skull', 'rot', `${S.regeln.anfuehrer(kn)}: ${G.ZEICHEN[z].desc}`));
+  if (S.weg) l.push(was('weg', G.WEGE[S.weg].name, S.weg, 'gruen', G.WEGE[S.weg].kurz));
+  if (kn && kn.kg) l.push(was('kopf', 'Kopfgeld', 'coin', 'gold', `${REISE.kopf(kn)} Bringt ${G.REISE.RUHM.kopf} Ruhm.`));
+  { const n = kn && REISE.nacht(kn), z = S.signs(); l.push(was('zeit', n ? 'Nacht' : G.DAYTIME[S.stunde()], 'w_ruhe', n ? 'gruen' : '', [n ? `Gegner sind etwas schneller, dafür ${G.REISE.NACHT.GOLD} Gold extra.` : '', z.length ? z.join('. ') + '.' : ''].filter(Boolean).join(' ') || 'Der Wald ist still.')); }
+  if (S.heer && !S.endless && !S.nacht && !(S.wellen && S.wave === S.ziel)) l.push(was('heer', G.HEERE[S.heer].name, 'skull', '', kn ? `Am Ende der Karte wartet: ${E[G.HEERE[S.reise.akte[2].heer].boss].name}.` : `In Welle ${S.ziel} kommt: ${E[G.HEERE[S.heer].boss].name}.`));
+  if (schwurOf()) l.push(was('schwur', G.GHOSTS[S.schwur].name, 'spirit', '', schwurOf().name + '.'));
+  const markt = marketLine(), geist = ghostLine(); if (markt) l.push(was('markt', 'Neue Ware', 'coin', 'gold', markt)); if (geist) l.push(was('geist', 'Geister', 'spirit', '', geist));
+  const auf = l.find(x => x.k === omenAuf); // höchstens eine Erklärung ist offen
+  ui.omen.replaceChildren(h('h2', {}, S.nacht === 1 ? 'Er kommt selbst' : S.bossWave && S.bossWave(S.wave) || S.wellen && S.wave === S.ziel || kn && kn.art === 'elite' ? 'Ein Anführer naht' : 'Nächste Welle'), h('ul', { class: 'foes' }, S.preview().map(p => foe(p.key, p.name, p.much))),
+    h('div', { class: 'lage' }, l.map(x => h('button', { type: 'button', class: 'was ' + x.farbe, title: x.text, 'aria-expanded': String(x === auf), 'data-k': x.k, onclick: () => { omenAuf = x === auf ? '' : x.k; renderOmen(); layout(); const b = ui.omen.querySelector(`[data-k="${x.k}"]`); if (b) b.focus(); } }, icon(x.bild), x.wort))), auf && h('p', { class: 'erklaert', role: 'status' }, auf.text));
 }
 
 // In der Welle, in der es losgeht: neue Ware im Laden
 function marketLine() {
   const M = G.CFG.MARKET, t = S.wave === M.lvl2.FROM ? 'Trupps auf Stufe 2' : S.wave === M.fuse.FROM ? 'fertige Fusionen' : S.wave === M.fuse2.FROM ? 'Fusionen auf Stufe 2' : '';
-  return t && h('p', { class: 'visit market' }, icon('coin'), `Ab jetzt im Laden: ${t}.`);
+  return t && `Ab jetzt im Laden: ${t}.`;
 }
 
 // ---------- Fußleiste ----------

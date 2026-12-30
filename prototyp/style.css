@@ -404,3 +404,13 @@
 /* Bildgrund in den Farben der Fahne (js/wappen.js) */
 .head[style] > img, .info-head[style] > img { background: radial-gradient(circle at 50% 40%, var(--w1), var(--w2)) padding-box; filter: saturate(1.08); }
 .head[style], .info-head[style] { position: relative; }
+
+/* Infotafel zur nächsten Welle: Gegner, darunter Schilder mit einem Wort; antippen erklärt eines davon */
+#omen { width: 330px; } #omen .lage { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } #omen .foe { grid-template-columns: auto 1fr; }
+#omen .was { pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 11px 3px 8px; font: 600 15px/1.1 var(--body); color: #e3d6bd; background: #1a110bd9; border: 1px solid #a87a3580; border-radius: 2px; cursor: pointer; text-shadow: 0 1px 2px #000; }
+#omen .was svg { flex: none; width: 16px; height: 16px; color: #c9a25e; } #omen .was.rot { color: #ffb09c; border-color: #b8452e; } #omen .was.rot svg { color: #ff7a5c; } #omen .was.gruen { color: #a8eedd; border-color: #4d9385; } #omen .was.gruen svg { color: #7fdcc6; } #omen .was.gold { color: #ffdf9a; border-color: #d9a441; }
+#omen .was:hover, #omen .was[aria-expanded=true] { background: #3a2415; border-color: #ffc24a; } #omen .erklaert { margin: 8px 0 0; font-size: 16px; line-height: 1.32; color: #f0e4cc; }
+@media (max-width: 759px) { #omen { width: auto; } #omen .was { min-height: 38px; } }
+/* Kombo zweier Elemente: Schriftzug auf dem Feld, Zeile auf den Waffenkarten */
+.kombo { position: absolute; left: 0; top: 0; z-index: 4; visibility: hidden; will-change: transform; pointer-events: none; white-space: nowrap; padding: 0 .15em; font: 700 clamp(30px, 4.6vmin, 50px)/1.1 var(--title); color: #0000; background: linear-gradient(90deg, color-mix(in srgb, var(--a) 72%, #fff), #fff 50%, color-mix(in srgb, var(--b) 72%, #fff)); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 2px #000) drop-shadow(0 2px 3px #000) drop-shadow(0 0 14px var(--b)); }
+.kombi { font-size: 16px; line-height: 1.3; color: #e8dcc6; } .kombi b, .traegt .kombi b { display: inline; font: inherit; font-weight: 700; color: #ffd27a; } .traegt p.kombi { margin-top: 8px; }

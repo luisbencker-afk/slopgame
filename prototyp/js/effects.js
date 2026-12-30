@@ -169,6 +169,10 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     const rise = calm ? 0 : out(age) * 20, pop = calm ? 1 : o.sum ? 1.35 - .15 * Math.min(1, age * 8) : 1.18 - .18 * Math.min(1, age * 9);
     o.sx = p.x; o.sy = p.y - o.up - rise; st.visibility = 'visible'; st.opacity = Math.min(1, o.t * 3.2).toFixed(2); st.transform = `translate(${o.sx.toFixed(1)}px,${o.sy.toFixed(1)}px) translate(-50%,-100%) scale(${pop.toFixed(3)})`;
   }
+  // Kombo zweier Elemente: großer Schriftzug über dem Einschlag, von der Farbe des einen in die des anderen
+  const kombos = Array.from({ length: 3 }, () => { const el = document.createElement('div'); el.className = 'kombo'; floatLayer.appendChild(el); return { el, t: 0, x: 0, y: 0, z: 0 }; });
+  const zeigeKombo = f => { const o = kombos.reduce((a, b) => b.t < a.t ? b : a), c = k => '#' + G.ELEMENTE[k].farbe.toString(16).padStart(6, '0'); o.t = 2; o.x = f.x; o.z = f.z; o.y = gy(f.x, f.z) + 2.4; o.el.textContent = f.name; o.el.style.setProperty('--a', c(f.a)); o.el.style.setProperty('--b', c(f.b)); setzeKombo(o, 0); };
+  function setzeKombo(o, dt) { if (o.t <= 0) return; o.t -= dt; const st = o.el.style, p = project(o.x, o.y, o.z), al = 2 - o.t; if (o.t <= 0 || !p || p.visible === false) { st.visibility = 'hidden'; return; } const gr = calm ? 1 : al < .14 ? 1.9 - al / .14 * .9 : 1 + Math.sin(Math.min(1, (al - .14) / .2) * Math.PI) * .06; st.visibility = 'visible'; st.opacity = Math.min(1, o.t * 2.4).toFixed(2); st.transform = `translate(${p.x.toFixed(1)}px,${(p.y - (calm ? 0 : al * 12)).toFixed(1)}px) translate(-50%,-100%) scale(${gr.toFixed(3)})`; }
   const hide = o => { o.on = false; o.t = 0; o.sum = 0; o.el.style.visibility = 'hidden'; };
 
   // ---------- laufende Effekte ----------
@@ -180,6 +184,7 @@ G.createEffects = function ({ scene, floatLayer, project }) {
     const { x, z } = f, c = f.color === undefined ? null : f.color, y = x === undefined ? 0 : gy(x, z);
     switch (f.t) {
       case 'proc': return text(x, z, f.text);
+      case 'kombo': return zeigeKombo(f);
       case 'midnight': nightT = 1.3; return;
       case 'castle': { kick = .9;
         const cx = f.x ?? (G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1), cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
@@ -336,17 +341,17 @@ G.createEffects = function ({ scene, floatLayer, project }) {
   return {
     group: root,
     // Text, Burgtreffer und Mitternacht gehen nie verloren, vom Rest höchstens START je Frame
-    play(list) { let n = 0; calm = mq.matches; for (let i = 0; i < list.length; i++) { const f = list[i], must = f.t === 'proc' || f.t === 'castle' || f.t === 'midnight'; if (must || n++ < START) start(f); } list.length = 0; },
+    play(list) { let n = 0; calm = mq.matches; for (let i = 0; i < list.length; i++) { const f = list[i], must = f.t === 'proc' || f.t === 'kombo' || f.t === 'castle' || f.t === 'midnight'; if (must || n++ < START) start(f); } list.length = 0; },
     update(dt, S) {
       dt = clamp(dt || 0, 0, .25); calm = mq.matches; T += dt; frame++; each(E, reset);
       ring0.n = 0; for (const o of live) if (o.t === 'ring') ring0.n++;
       for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; if (o.k >= 1) { if (o.t === 'shot') DRAW.shot(o, 1); live[i] = live[live.length - 1]; live.pop(); drop(o); continue; } (DRAW[o.t] || N.DRAW[o.t])(o, o.k); o.k += dt / o.dur; }
       if (KF && S) KF.draw(S, dt); particles(dt); each(E, flush);
       if (stale) each(Z, reset); each(Z, flush); stale = true;
-      const td = Math.min(dt, .04); textT += td; for (const o of texts) { if (!o.on) continue; o.t -= td; if (o.t <= 0) hide(o); else place(o); } // Texte laufen auch bei 4× lesbar langsam
+      const td = Math.min(dt, .04); textT += td; for (const o of texts) { if (!o.on) continue; o.t -= td; if (o.t <= 0) hide(o); else place(o); } for (const o of kombos) setzeKombo(o, td); // Texte laufen auch bei 4× lesbar langsam
       if (nightT > 0) { nightT = Math.max(0, nightT - td); const q = 1 - nightT / 1.3, a = calm ? Math.sin(q * PI) * .4 : Math.min(1, q * 7) * Math.min(1, (1 - q) * 1.7) * .72; night.style.visibility = nightT ? 'visible' : 'hidden'; night.style.opacity = a.toFixed(3); }
     },
-    clear() { if (KF) KF.clear(); while (live.length) drop(live.pop()); np = 0; each(E, reset); each(E, flush); each(Z, reset); each(Z, flush); stale = true; texts.forEach(hide); nightT = 0; night.style.opacity = '0'; night.style.visibility = 'hidden'; },
+    clear() { if (KF) KF.clear(); while (live.length) drop(live.pop()); np = 0; each(E, reset); each(E, flush); each(Z, reset); each(Z, flush); stale = true; texts.forEach(hide); for (const o of kombos) { o.t = 0; o.el.style.visibility = 'hidden'; } nightT = 0; night.style.opacity = '0'; night.style.visibility = 'hidden'; },
     status, links, get kick() { const k = kick; kick = 0; return k; }, set fight(v) { X.fight = v; },
     get stats() { return { live: live.length, particles: np, quads: E.rib.n, statusQuads: Z.rib.n }; },
   };

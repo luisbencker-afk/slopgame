@@ -38,7 +38,7 @@ function miss(G, { lauf = true } = {}) {
     const alle = S.pfade(i), idx = G.ROUTES.map((_, k) => k).filter(k => G.ROUTE_SIDE[k] === i), eigen = alle.slice(0, 2);
     const wege = alle.map((w, k) => {
       const e = w[w.length - 1], gerade = teile([w[0], e], .5), quer = TIEFEN.map(t => { const l = w.filter(p => Math.abs(G.prog(...p) - t) < .9).map(p => G.toLocal(i, ...p)[1] - 6.5); return l.length ? mittel(l) : null; });
-      let steigt = 0, zeit = 0, tief = -99, zurueck = 0; w.forEach((p, j) => { const up = j ? Math.max(0, G.height(...p) - G.height(...w[j - 1])) : 0; steigt += up; zeit += (G.inWater(...p) ? nass : 1) * (1 + up * 1.1); const t = G.prog(...p); tief = Math.max(tief, t); zurueck = Math.max(zurueck, tief - t); });
+      let steigt = 0, zeit = 0, tief = -99, zurueck = 0; w.forEach((p, j) => { const up = j ? Math.max(0, G.height(...p) - G.height(...w[j - 1])) : 0, lang = j ? Math.hypot(p[0] - w[j - 1][0], p[1] - w[j - 1][1]) : 0; steigt += up; zeit += (G.inWater(...p) ? nass : 1) * (lang + up * 1.1); const t = G.prog(...p); tief = Math.max(tief, t); zurueck = Math.max(zurueck, tief - t); });
       return { ...lage(w), gerade: lage(gerade), quer, felder: w.length, zeit, steigt, zurueck, ziel: Math.hypot(e[0] - G.GATES[i].x, e[1] - G.GATES[i].z), frei: w.every(p => !G.blocked(p[0] | 0, p[1] | 0)), form: form(G, G.ROUTES[idx[k]], i) };
     });
     const nah = (p, w) => Math.min(...w.map(q => Math.hypot(p[0] - q[0], p[1] - q[1]))), mitte = w => w.filter(p => { const t = G.prog(...p); return t >= 2 && t <= 20; });

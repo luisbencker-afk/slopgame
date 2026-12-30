@@ -51,7 +51,7 @@ G.NAMENLOS_NEU = X => {
   const starr = (u, t) => { if (u.unit) u.cd = Math.max(u.cd, 0) + t; }; // aus dem Tritt gebracht
   // Schatten stehen dort auf, wo eure Trupps fielen, sonst bei ihm
   const graeber = (e, n) => { const l = S.units.filter(u => !u.alive && !tote.includes(u) && dist(u, e) < 14).sort((a, b) => dist(a, e) - dist(b, e) || a.c - b.c || a.r - b.r).slice(0, n); tote.push(...l); const g = l.map(u => ({ x: u.x, z: u.z, r: 1 })).filter(frei); while (g.length < n) g.push({ ...beim(e, g.length, n), r: 1 }); return g; };
-  const wecken = e => { for (const g of e.marken) { S.spawn('nachhall', g.x, g.z, e.side); fx('nachhall', { x: g.x, z: g.z }); } };
+  const wecken = e => { for (const g of e.marken) { S.spawn('nachhall', g.x, g.z, e.side, e); fx('nachhall', { x: g.x, z: g.z }); } };
   const kreis = (e, B) => { for (const m of e.marken) for (const u of alle()) if (im(u, m)) { hurt(u, e.dmg * B.DMG, null); if (B.STARR) starr(u, B.STARR); } };
   // ruf legt fest, wen oder was es trifft (e.marken, sichtbar), tu führt es RUF Sekunden später aus
   const EID = {
@@ -60,7 +60,7 @@ G.NAMENLOS_NEU = X => {
     isolde: { ruf: e => ziele(e, W.SICHT).slice(0, W.FROST.ZAHL).map(u => ({ ...marke(u, 1.3), u })), tu: e => { for (const { u } of e.marken) { if (!u.alive) continue; if (schutz(u) < 1) { fx('eisbruch', { x: u.x, z: u.z }); fx('proc', { x: u.x, z: u.z, text: 'Der Wall hält!' }); continue; } u.frost = W.FROST.DAUER; fx('eisbann', { x: u.x, z: u.z }); } } },
     kunibert: { ruf: e => ziele(e, W.SICHT).sort((a, b) => b.hp - a.hp).slice(0, 1).map(u => ({ ...marke(u, 1.7), u })), tu: e => { for (const m of e.marken) { if (m.u.alive) hurt(m.u, e.dmg * W.RIESE.DMG, null); fx('blast', { x: m.x, z: m.z, r: 2, color: 0x8a7a5a, dirt: 1, big: 1 }); } e.anim = .3; } },
     mechthild: { ruf: e => ziele(e, W.SICHT).slice(0, W.FEUER.ZAHL).map(u => marke(u, W.FEUER.R)), tu: e => { for (const m of e.marken) { S.brand.push({ ...m, t: W.FEUER.T, takt: 0, dmg: e.dmg * W.FEUER.DMG }); fx('blast', { x: m.x, z: m.z, r: m.r, color: 0xe2642a }); } } },
-    walburga: { ruf: e => [marke(e, W.WACHE.R)], tu: e => { if (!S.enemies.some(o => o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R)) for (let i = 0; i < 2; i++) { const p = beim(e, i, 2); S.spawn('nachhall', p.x, p.z, e.side); fx('nachhall', p); } /* allein ruft er sich zwei */ for (const o of S.enemies) if (o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R) { o.revive = 1; o.wach = W.WACHE.T; fx('nachwache', { x: o.x, z: o.z }); } } },
+    walburga: { ruf: e => [marke(e, W.WACHE.R)], tu: e => { if (!S.enemies.some(o => o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R)) for (let i = 0; i < 2; i++) { const p = beim(e, i, 2); S.spawn('nachhall', p.x, p.z, e.side, e); fx('nachhall', p); } /* allein ruft er sich zwei */ for (const o of S.enemies) if (o.alive && !o.big && !o.fly && dist(o, e) <= W.WACHE.R) { o.revive = 1; o.wach = W.WACHE.T; fx('nachwache', { x: o.x, z: o.z }); } } },
     knut: { ruf: e => ziele(e, W.SICHT).slice(0, W.GEIZ.ZAHL).map(u => ({ ...marke(u, 1.2), u })), tu: e => { for (const { u } of e.marken) { if (!u.alive) continue; const vor = u.hp; hurt(u, e.dmg * W.GEIZ.DMG, null); e.hp = Math.min(e.maxHp, e.hp + Math.max(0, vor - u.hp) * W.GEIZ.HEILT); fx('sog', { x: u.x, z: u.z, x2: e.x, z2: e.z }); fx('soul', { x: u.x, z: u.z, x2: e.x, z2: e.z }); } } },
     zwilling: { ruf: e => { const o = []; let cur = e, w = W.SICHT; while (o.length < W.BLITZ.ZAHL) { const n = ziele(cur, w).find(u => !o.some(q => q.u === u)); if (!n) break; o.push({ ...marke(n, .9), u: n }); cur = n; w = W.BLITZ.WEIT; } return o; }, tu: e => { let cur = e, d = e.dmg * W.BLITZ.DMG; for (const { u } of e.marken) { fx('zap', { x: cur.x, z: cur.z, x2: u.x, z2: u.z }); if (u.alive) hurt(u, d, null); d *= W.BLITZ.WENIGER; cur = u; } } },
     // zweite Gestalt
@@ -81,7 +81,7 @@ G.NAMENLOS_NEU = X => {
   const fiel = e => {
     if (e.key === 'eberhart') return fx('nameStill', { x: e.x, z: e.z }); if (e.key !== 'schemen') return;
     if (++gefallen < G.SIDES) return fx('schattenFlieht', { x: e.x, z: e.z }); // an jeder Seite steht einer, erst der letzte findet seinen Leib
-    const n = S.spawn('eberhart', e.x, e.z, e.side); n.flow = e.flow; n.face = e.face; n.letzter = 1; n.entsteht = W.WERDEN; n.spruch = 'Schatten und Geweih werden eins.'; fx('einswerden', { x: e.x, z: e.z, dur: W.WERDEN });
+    const n = S.spawn('eberhart', e.x, e.z, e.side, e); n.face = e.face; n.letzter = 1; n.entsteht = W.WERDEN; n.spruch = 'Schatten und Geweih werden eins.'; fx('einswerden', { x: e.x, z: e.z, dur: W.WERDEN });
   };
   // Der letzte Schlag tötet ihn nicht. Erst wird sein Name gerufen, dann legt er sich hin
   const letzter = e => {

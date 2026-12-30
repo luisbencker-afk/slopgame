@@ -20,7 +20,7 @@ G.ACTS_NEU = X => {
 
   // ---------- Fallen ----------
   // Stützpunkte auf den Wegen, damit Fallen dort liegen, wo Gegner laufen
-  const road = []; for (const R of G.ROUTES) for (let i = 1; i < R.length; i++) { const [ax, az] = R[i - 1], [bx, bz] = R[i], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / .6)); for (let k = 0; k < n; k++) road.push({ x: ax + (bx - ax) * k / n, z: az + (bz - az) * k / n }); }
+  const road = G.ROUTES.flatMap((_, k) => G.weglinie(k).p.filter((_, i) => i % 3 === 0).map(([x, z]) => ({ x, z })));
   const own = (u, kind) => S.traps.filter(t => t.alive && t.owner === u && t.kind === kind && !(t.sprung && t.uses <= 0));
   const RAD = { eisen: .9, draht: 1.3, pfahl: 1.2, fass: 1, nest: 1, grab: 1.4, grube: 1.8 };
   const put = (u, kind, x, z, o = {}) => { const t = { id: X.id(), kind, x, z, r: RAD[kind], owner: u, uses: 1, wait: .3, sprung: 0, ttl: 999, alive: true, seen: {}, ...o }; S.traps.push(t); fx('dig', { x, z }); return t; };

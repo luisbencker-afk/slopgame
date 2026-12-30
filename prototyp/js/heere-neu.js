@@ -57,7 +57,7 @@ G.HEERE_NEU = X => {
   };
   const fiel = e => {
     if (e.gift) { S.lachen.push({ x: e.x, z: e.z, r: W.LACHE.R, t: W.LACHE.T, takt: W.LACHE.TAKT, dmg: W.LACHE.DMG * G.waveDmg(S.wave, S.ziel) }); if (S.lachen.length > 24) S.lachen.shift(); fx('lache', { x: e.x, z: e.z, r: W.LACHE.R }); }
-    if (e.zerfall) { fx('zerfall', { x: e.x, z: e.z }); for (const s of [-.55, .55]) { const [a, b] = G.outward(e.x, e.z), p = { x: e.x - b * s, z: e.z + a * s }, q = frei(p) ? p : e; S.spawn(e.zerfall, q.x, q.z, e.side).flow = e.flow; } }
+    if (e.zerfall) { fx('zerfall', { x: e.x, z: e.z }); for (const s of [-.55, .55]) { const [a, b] = G.outward(e.x, e.z), p = { x: e.x - b * s, z: e.z + a * s }, q = frei(p) ? p : e; S.spawn(e.zerfall, q.x, q.z, e.side, e); } }
   };
   // Aus stepEnemy, nur für Gegner mit eigen: true, wenn er in diesem Schritt nichts weiter tut
   const eigen = (e, dt) => {
@@ -84,7 +84,7 @@ G.HEERE_NEU = X => {
     },
     hydra: {
       ruf: (e, B) => { e.graeber = []; for (let i = 0; i < B.ZAHL; i++) e.graeber.push(beim(e, i, B.ZAHL)); },
-      tu: (e, B) => { for (const g of e.graeber) { const n = S.spawn('unke', g.x, g.z, e.side); n.hp *= B.LEBEN; fx('brut', { x: g.x, z: g.z }); } e.graeber = null; },
+      tu: (e, B) => { for (const g of e.graeber) { const n = S.spawn('unke', g.x, g.z, e.side, e); n.hp *= B.LEBEN; fx('brut', { x: g.x, z: g.z }); } e.graeber = null; },
     },
     mauerlos: { tu: e => { e.wurf = .4; } },
   };

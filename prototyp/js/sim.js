@@ -19,11 +19,11 @@ G.terrainAt = (c, r) => grounds[c + ',' + r] || (grounds[c + ',' + r] = (() => {
   return { key: 'wiese', name: 'Wiese', dmg: 1, armor: 0, heal: 0, ...t, range, lines };
 })());
 
-// Wegfelder zum Burgtor. Jedes bevorzugt eine der beiden Straßen und weicht etwas anders von ihr ab
-const toRoute = (x, z, P) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], dx = P[i][0] - ax, dz = P[i][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return b; };
-function flowField(rng, route) {
-  const W = C.W, H = C.H, cost = [], d = new Array(W * H).fill(1e9), end = route[route.length - 1];
-  for (let i = 0; i < W * H; i++) { const x = i % W + .5, z = (i / W | 0) + .5, a = toRoute(x, z, route); cost[i] = 1 + rng() * .8 + (G.wegKosten ? G.wegKosten(x, z, a) : Math.min(3, a) * .6); } // wegKosten: Zufallskarten, siehe terrain-koop.js
+// Rückweg für alle, die neben ihrer Weglinie stehen: je Weg ein Feld, das um Hindernisse herum zu ihr und dann an ihr entlang zum Tor führt. Ohne Zufall, damit es nie vom Weg wegführt
+const zurLinie = (x, z, p) => { let b = 1e9; for (let i = 0; i < p.length; i += 3) { const u = p[i][0] - x, v = p[i][1] - z, d = u * u + v * v; if (d < b) b = d; } return Math.sqrt(b); };
+function flowField(k) {
+  const W = C.W, H = C.H, route = G.ROUTES[k], p = G.weglinie(k).p, cost = [], d = new Array(W * H).fill(1e9), end = route[route.length - 1];
+  for (let i = 0; i < W * H; i++) { const x = i % W + .5, z = (i / W | 0) + .5, a = zurLinie(x, z, p); cost[i] = 1.4 + (G.wegKosten ? G.wegKosten(x, z, a) : Math.min(3, a) * .6); } // wegKosten: Zufallskarten, siehe terrain-koop.js
   const goal = G.KOOP ? (end[1] | 0) * W + (end[0] | 0) : (G.GATE.z | 0) * W + W - 1, open = [goal]; d[goal] = 0;
   while (open.length) {
     let bi = 0; for (let i = 1; i < open.length; i++) if (d[open[i]] < d[open[bi]]) bi = i;
@@ -38,7 +38,12 @@ function flowField(rng, route) {
   }
   return d;
 }
-
+// Alle Wege der Karte: { L Weglinie, d Rückweg, s0 Weglänge am Waldrand }. Einmal je Karte, beim Anlegen des ersten Spiels
+let wegNetz = null, netzVon = null;
+const wegeDerKarte = () => {
+  if (netzVon === G.ROUTES) return wegNetz; netzVon = G.ROUTES;
+  return wegNetz = G.ROUTES.map((_, k) => { const L = G.weglinie(k), d = flowField(k); let s0 = 0; for (; s0 < L.len; s0 += .1) { const p = L.at(s0); if (p.x >= .2 && p.z >= .2 && p.x < C.W && p.z < C.H - .2 && G.prog(p.x, p.z) >= .3 && d[(p.z | 0) * C.W + (p.x | 0)] < 1e8) break; } return { L, d, s0 }; });
+};
 
 G.createGame = function (opts = {}) {
   const seed = opts.seed ?? (Math.random() * 1e9) | 0, dice = G.mulberry(seed); let own = null;
@@ -74,9 +79,8 @@ G.createGame = function (opts = {}) {
     return l;
   })();
   S.traps = [];
-  let nid = 1, born = 0, timers = [], queue = [], flows = [], lanes = []; // lanes: Wegfelder je Seite
-  if (G.KOOP) G.ROUTES.forEach((R, i) => { (lanes[G.ROUTE_SIDE[i]] = lanes[G.ROUTE_SIDE[i]] || []).push(flows.length); flows.push(flowField(rng, R)); });
-  else flows = [0, 1, 2, 3].map(i => flowField(rng, G.ROUTES[i % G.ROUTES.length]));
+  let nid = 1, born = 0, timers = [], queue = []; const netz = wegeDerKarte(), lanes = []; // lanes: Nummern der Wege je Seite
+  if (G.KOOP) G.ROUTES.forEach((_, i) => (lanes[G.ROUTE_SIDE[i]] = lanes[G.ROUTE_SIDE[i]] || []).push(i)); else lanes[0] = [0, 1];
   const oath = (p, id) => S.players[p].schwur === id;
   const has = id => S.blessings.includes(id);
   // Stapel einer Belohnung; bei Klassenlinien ('s_leben:bogen') nur die, die für u gelten
@@ -505,29 +509,36 @@ G.createGame = function (opts = {}) {
   };
   S.preview = () => Object.entries(S.composition(S.wave)).map(([k, n]) => ({ key: k, name: G.ENEMIES[k].name, much: G.ENEMIES[k].boss ? G.ENEMIES[k].selbst || 'er selbst' : G.ENEMIES[k].big ? (n === 1 ? 'einer' : 'mehrere') : n === 1 ? 'ein Haufen' : n <= 2 ? 'wenige Haufen' : n <= 4 ? 'mehrere Haufen' : 'viele Haufen' }));
   S.signs = () => { const c = S.composition(S.wave), n = Object.values(c).reduce((a, b) => a + b, 0), o = []; if (c.koenig) o.push('Der Wald verstummt'); if (c.leitwolf) o.push('Ein einzelnes Heulen, tiefer als alle anderen'); if (c.hauptmann) o.push('Kriegstrommeln schlagen im Gleichschritt'); if (c.koloss) o.push('Baumkronen wanken'); if (c.kraehe) o.push('Krähen kreisen'); if (c.wolf) o.push('Geheul im Unterholz'); if (c.wieder) o.push('Modergeruch zieht herüber'); for (const k in c) if (G.ENEMIES[k].zeichen) o.push(G.ENEMIES[k].zeichen); if (n >= 10) o.push('Vögel fliehen in Scharen'); if (!o.length) o.push('Äste knacken'); return o; };
-  S.spawn = (key, x, z, side) => {
+  // von: wer ihn ruft (oder { linie }); er übernimmt dessen Weg, solange er in der Nähe steht. Ohne Ort tritt er am Waldrand auf den Weg
+  S.spawn = (key, x, z, side, von) => {
     if (G.KOOP) { if (side === undefined) side = x === undefined ? (rng() * N) | 0 : G.sideOf(x, z); } else side = 0;
-    const lane = G.KOOP ? lanes[side][(rng() * lanes[side].length) | 0] : -1;
-    if (lane >= 0 && x === undefined) { const p = entry(lane); x = p.x; z = p.z; }
-    const d = G.ENEMIES[key], sc = G.waveScale(S.wave, S.ziel) * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave, S.ziel) * (has('namenlos_u') ? .88 : 1);
-    const id = nid++, e = { id, sway: N > 1 ? ++born : id, key, ...d, x: x ?? .2 + rng() * .6, z: z ?? .7 + rng() * (C.H - 1.4), maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, flow: lane < 0 ? (rng() * flows.length) | 0 : lane, met: null, sum: 6, shots: 0 };
+    const fly = G.ENEMIES[key].fly, rand = x === undefined; let k = von && von.linie >= 0 ? von.linie : -1, s = 0;
+    if (rand) { if (k < 0) k = lanes[side][(rng() * lanes[side].length) | 0]; s = netz[k].s0; const p = netz[k].L.at(s); x = p.x; z = p.z; if (fly) { const [a, b] = G.outward(x, z), w = (rng() - .5) * 5; for (const f of [w, w * .4]) { const q = { x: x - b * f, z: z + a * f }; if (q.x > .3 && q.z > .3 && q.x < C.W - .3 && q.z < C.H - .3) { x = q.x; z = q.z; break; } } } }
+    else if (!fly) { let n = k < 0 ? null : netz[k].L.naechste(x, z); if (!n || n.d > 3) for (const j of lanes[side]) { const m = netz[j].L.naechste(x, z); if (!n || m.d < n.d) { n = m; k = j; } } s = n.s; }
+    const d = G.ENEMIES[key], sc = G.waveScale(S.wave, S.ziel) * C.STROM.KRAFT * (has('namenlos_u') ? .88 : 1), ds = G.waveDmg(S.wave, S.ziel) * (has('namenlos_u') ? .88 : 1);
+    const id = nid++, sway = ++born, o = fly ? null : netz[k].L.at(s), tor = homeOf(side), e = { id, sway, key, ...d, x, z, maxHp: d.hp * sc, hp: d.hp * sc, dmg: d.dmg * ds, armor: d.armor || 0, alive: true, cd: rng() * .5, tgt: null, stun: 0, slow: 0, slowF: 1, mark: 0, conf: 0, side, linie: fly ? -1 : k, s: fly ? 0 : s, ab: 0, quer: d.big ? 0 : ((sway * .618) % 1 - .5) * 2 * C.STROM.VERSATZ, brems: 1, marsch: false, face: fly ? Math.atan2(tor.x - x, tor.z - z) : Math.atan2(o.dx, o.dz), met: null, sum: 6, shots: 0 };
     e.maxHp = e.hp *= (1 + .15 * fluch('f_blut')) * (d.boss ? 1 + .25 * fluch('f_ahnen') : 1); e.dmg *= 1 + .15 * fluch('f_klauen'); e.spd *= 1 + .12 * fluch('f_eile'); e.armor += 3 * fluch('f_rinde');
     if (S.weg === 'w_blut') { e.maxHp = e.hp *= G.WEG.BLUT.HP; e.dmg *= G.WEG.BLUT.DMG; } else if (S.weg === 'w_nebel') { e.spd *= G.WEG.NEBEL.SPD; if (e.range) e.range *= G.WEG.NEBEL.SICHT; }
     if (REISE.an()) REISE.gegner(e); if (has('u_pfeife')) e.spd *= .93; FUND.spawn(e); DING.spawn(e);
+    if (!fly) { e.ab = dist(e, o); e.vx = x; e.vz = z; e.hs = s; e.ht = 0; }
     S.enemies.push(e); return e;
   };
-  // Wege, die die Gegner einer Seite nehmen: Felder vom Waldrand bis zum Tor, nur zum Anzeigen (js/wegpfeile.js)
-  S.pfade = side => (G.KOOP ? lanes[side] || [] : [0, 1]).map(lane => {
-    const R = G.ROUTES[lane], d = flows[lane], W = C.W; let c = -1;
-    for (let i = 1; i < R.length && c < 0; i++) for (let k = 0; k <= 10 && c < 0; k++) { const x = R[i - 1][0] + (R[i][0] - R[i - 1][0]) * k / 10, z = R[i - 1][1] + (R[i][1] - R[i - 1][1]) * k / 10, n = (z | 0) * W + (x | 0); if (x >= 0 && z >= 0 && x < W && z < C.H && (!G.KOOP || G.prog(x, z) >= .3) && d[n] < 1e8) c = n; }
-    const o = []; while (c >= 0 && o.length < 400) { const x = c % W, z = (c / W) | 0; o.push([x + .5, z + .5]); let b = -1, m = d[c]; for (const [e, f] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const x2 = x + e, z2 = z + f, n = z2 * W + x2; if (x2 >= 0 && z2 >= 0 && x2 < W && z2 < C.H && d[n] < m) { m = d[n]; b = n; } } c = b; }
-    return o;
-  }).filter(o => o.length > 2);
-  // Eintrittspunkt am Waldrand: wo der Weg das Spielfeld betritt, seitlich gestreut
-  const entry = lane => {
-    const R = G.ROUTES[lane]; for (let i = 1; i < R.length; i++) for (let k = 0; k <= 10; k++) { const x = R[i - 1][0] + (R[i][0] - R[i - 1][0]) * k / 10, z = R[i - 1][1] + (R[i][1] - R[i - 1][1]) * k / 10; if (G.prog(x, z) < .3) continue;
-      const [a, b] = G.outward(x, z), w = (rng() - .5) * 5; for (const f of [w, w * .4, 0]) { const p = { x: x - b * f, z: z + a * f }; if (!G.blocked(p.x | 0, p.z | 0) && flows[lane][(p.z | 0) * C.W + (p.x | 0)] < 1e8) return p; } }
-    return { x: R[1][0], z: R[1][1] };
+  // Rudel, das am Waldrand nachrückt: n Haufen hintereinander auf dem Weg des Rufers
+  S.ruf = (key, n, von) => { for (let i = 0; i < n; i++) queue.push({ k: key, side: von.side, von, t: S.time + i * C.STROM.LAENGE / (G.ENEMIES[key].spd * C.STROM.MARSCH), ruf: 1 }); queue.sort((a, b) => a.t - b.t); };
+  // Wege, die die Gegner einer Seite nehmen: die Weglinien vom Waldrand bis zum Tor als Punkte im Abstand .2, nur zum Anzeigen (js/wegpfeile.js)
+  S.pfade = side => (lanes[side] || []).map(k => { const { L, s0 } = netz[k]; return L.p.slice(Math.ceil(s0 / .2)).map(p => [p[0], p[1]]); });
+  // Marschordnung einer Seite: ein Strom statt einzelner Schübe. Gleiche Art geht in Blöcken hintereinander, Anführer mit Gefolge davor und dahinter.
+  // Es sind immer nur so viele Wege zugleich benutzt, dass die Kolonnen auf jedem fast aneinander anschließen; bei vielen Haufen wechselt der Strom unterwegs auf die übrigen Wege
+  const marschordnung = (c, side) => {
+    const B = C.STROM, bloecke = [], chefs = [], list = [];
+    for (const [k, n] of Object.entries(c)) { const d = G.ENEMIES[k]; if (d.boss) { for (let i = 0; i < n; i++) chefs.push(k); continue; } const m = d.big ? n : Math.ceil(n / B.BLOCK); for (let i = 0; i < m; i++) bloecke.push(new Array(Math.floor((i + 1) * n / m) - Math.floor(i * n / m)).fill(k)); }
+    for (let i = bloecke.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[bloecke[i], bloecke[j]] = [bloecke[j], bloecke[i]]; }
+    for (const b of bloecke) list.push(...b); chefs.forEach((k, n) => list.splice(3 + n * 3, 0, k));
+    const n = list.length, frei = k => B.LAENGE / (G.ENEMIES[k].spd * B.MARSCH) * (G.ENEMIES[k].fly ? .4 : 1), dauer = (n - 1) * Math.max(.8, 2 - n * .1) + (n > 2 ? 2 : 0); // dauer: so lange treten sie zusammen auf
+    let summe = 0; for (let i = 0; i < n - 1; i++) summe += frei(list[i]);
+    const alle = side === undefined ? [] : [...lanes[side]]; for (let i = alle.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[alle[i], alle[j]] = [alle[j], alle[i]]; }
+    const zuFuss = list.filter(k => !G.ENEMIES[k].fly).length, breit = clamp(Math.round(summe / dauer || 0), 1, alle.length || 1), zuege = clamp(Math.floor(zuFuss / (2 * breit)), 1, Math.ceil(alle.length / breit) || 1);
+    let t = .5, i = 0; return list.map(k => { const q = { k, side, t }; t += summe ? frei(k) / summe * dauer : 0; if (!G.ENEMIES[k].fly && alle.length) { q.von = { linie: alle[(Math.floor(i * zuege / zuFuss) * breit + i % breit) % alle.length] }; i++; } return q; });
   };
   S.startWave = comp => {
     if (S.phase !== 'prep') return false; if (S.reise && S.reise.markt) { REISE.weiter(); return true; } // vom Händler geht es ohne Kampf weiter
@@ -535,14 +546,8 @@ G.createGame = function (opts = {}) {
     S.players.forEach((_, i) => DING.verteile(i)); snap = S.save(); S.phase = 'fight'; S.time = 0; S.enemies = []; S.allies = []; S.traps = []; timers = []; S.wakeUsed = false; S.gateT = 0; S.gateUsed = false; S.leaked = 0; S.riegel = has('u_riegel'); S.atem = {}; KAMPF.start(); ELEM.leeren();
     S.units.forEach(u => { u.done = u.fing = u.half = 0; u.hasteVon = null; reset(u); });
     S.units.forEach(u => { const a = ACT[u.key]; if (a.start) a.start(u); }); REISE.start(); FUND.start(); DING.start(); S.players.forEach(p => { p.neuDing = []; });
-    queue = []; S.total = 0; born = 0; // Schlängeln der Gegner: im Koop je Welle gezählt, Kennnummern sind auf jedem Rechner anders
-    (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => {
-    const list = []; for (const [k, n] of Object.entries(c)) for (let i = 0; i < n; i++) list.push(k);
-    for (let i = list.length - 1; i > 0; i--) { const j = (rng() * (i + 1)) | 0;[list[i], list[j]] = [list[j], list[i]]; }
-    list.map((k, i) => G.ENEMIES[k].boss ? i : -1).filter(i => i >= 0).forEach((bi, n) => list.splice(3 + n * 3, 0, list.splice(bi, 1)[0]));
-    const gap = Math.max(.8, 2 - list.length * .1);
-    queue.push(...list.map((k, i) => ({ k, side: comp ? undefined : side, t: .5 + i * gap + (i > list.length / 2 ? 2 : 0) }))); S.total += list.length;
-    }); queue.sort((a, b) => a.t - b.t);
+    queue = []; S.total = 0; born = 0; // Versatz und Schlängeln der Gegner: je Welle gezählt, Kennnummern sind auf jedem Rechner anders
+    (comp ? [comp] : S.sideComp(S.wave)).forEach((c, side) => { const l = marschordnung(c, comp && N > 1 ? undefined : side); queue.push(...l); S.total += l.length; }); queue.sort((a, b) => a.t - b.t);
     return true;
   };
   S.remaining = () => queue.length + S.enemies.filter(e => !e.gone).length;
@@ -597,7 +602,7 @@ G.createGame = function (opts = {}) {
   }
   function stepEnemy(e, dt) {
     if (e.down > 0) { e.down -= dt; if (e.down <= 0) { e.alive = true; e.hp = e.maxHp * .5; e.burn = e.poison = null; e.bees = null; e.down = 0; } return; }
-    if (!e.alive) return;
+    e.marsch = false; if (!e.alive) return;
     e.flash = Math.max(0, (e.flash || 0) - dt); e.anim = Math.max(0, (e.anim || 0) - dt); e.mark = Math.max(0, e.mark - dt); e.slow = Math.max(0, e.slow - dt); e.lit = Math.max(0, (e.lit || 0) - dt); if (e.kalt > 0) e.kalt -= dt; if (e.frost > 0) e.frost -= dt; if (e.hoist > 0) e.hoist -= dt;
     if (e.honey && (e.honeyT -= dt) <= 0) e.honey = null;
     dots(e, dt); if (!e.alive) return;
@@ -615,7 +620,7 @@ G.createGame = function (opts = {}) {
       e.conf -= dt; const t = near(S.enemies.filter(o => o !== e && o.alive && !o.fly && dist(o, e) < 4), e);
       if (t) { if (dist(t, e) > C.TOUCH + .15) walkTo(e, t, dt, sf); else if (e.cd <= 0) { e.cd = e.int; e.anim = .3; fx('slash', { x: e.x, z: e.z, x2: t.x, z2: t.z }); hit(t, Math.max(8, e.dmg) * .7 * (e.confSrc ? L(e.confSrc) : 1), e.confSrc); } return; }
     }
-    if (e.boss && (e.sum -= dt) <= 0) { e.sum = 8; fx('ring', { x: e.x, z: e.z, r: 2, color: 0x7f9a5a }); { const p = out(e, 1.8), x = Math.max(.3, p.x), no = G.blocked(x | 0, p.z | 0); S.spawn(S.heer && !S.endless && G.HEERE[S.heer].calls || e.calls || 'wolf', no ? e.x : x, no ? e.z : p.z, e.side); } }
+    if (e.boss && (e.sum -= dt) <= 0) { e.sum = 8; fx('ring', { x: e.x, z: e.z, r: 2, color: 0x7f9a5a }); { const p = out(e, 1.8), x = Math.max(.3, p.x), no = G.blocked(x | 0, p.z | 0); S.spawn(S.heer && !S.endless && G.HEERE[S.heer].calls || e.calls || 'wolf', no ? e.x : x, no ? e.z : p.z, e.side, e); } }
     if (!e.fly) {
       const blockers = [...S.units, ...S.allies];
       const range = e.range && Math.max(C.TOUCH + .1, e.range - e.shots * .3); // Schützen rücken mit jedem Schuss vor, sonst droht ein Patt
@@ -643,17 +648,14 @@ G.createGame = function (opts = {}) {
         }
         return;
       }
-      const W = C.W, c = clamp(e.x | 0, 0, W - 1), r = clamp(e.z | 0, 0, C.H - 1), d = flows[e.flow];
-      let bc = c + 1, br = r, bd = 1e9;
-      for (const [dc, dr] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || r2 >= C.H || c2 >= W || G.blocked(c2, r2)) continue; if (d[r2 * W + c2] < bd) { bd = d[r2 * W + c2]; bc = c2; br = r2; } }
-      walkTo(e, G.KOOP ? (dist(e, homeOf(e.side)) < 1.6 ? homeOf(e.side) : { x: bc + .5, z: br + .5 }) : c >= W - 1 ? { x: C.W + .5, z: G.GATE.z } : { x: bc + .5, z: br + .5 }, dt, sf * (1 + rage));
+      marschiere(e, dt, sf * (1 + rage), sf);
     } else if (G.KOOP) { // Flieger: gerade aufs eigene Tor zu, leicht schlängelnd
       const g = homeOf(e.side), m = dist(e, g) || 1, dx = (g.x - e.x) / m, dz = (g.z - e.z) / m, w = Math.sin(S.time * 2 + e.sway) * .4 * Math.min(1, m / 4); e.x += (dx * e.spd * sf - dz * w) * dt; e.z += (dz * e.spd * sf + dx * w) * dt; e.face = Math.atan2(dx, dz);
     } else { e.x += e.spd * sf * dt; e.z += (Math.sin(S.time * 2 + e.sway) * .4 + (G.GATE.z - e.z) * .06) * dt; e.z = clamp(e.z, .3, C.H - .3); e.face = Math.PI / 2; }
     if (G.KOOP ? dist(e, homeOf(e.side)) < .45 : e.x >= C.CASTLE_X) {
       e.alive = false; e.gone = true;
       if (has('balduin_u') && !S.gateUsed) { S.gateUsed = true; S.gateT = 2; { const g = homeOf(e.side), p = out(g, 1); fx('proc', { x: p.x, z: p.z, text: 'Das Tor hält!' }); } }
-      if (e.nacht && S.gateT > 0) { let p = null; for (let m = 7; m > 2 && !(p && !G.blocked(p.x | 0, p.z | 0)); m--) p = out(homeOf(e.side), m); e.alive = true; e.gone = false; e.x = p.x; e.z = p.z; return; } // das Tor hält und wirft ihn zurück, vorbei kommt er nicht
+      if (e.nacht && S.gateT > 0) { const { L } = netz[e.linie], p = L.at(L.len - 7); e.alive = true; e.gone = false; e.x = e.vx = p.x; e.z = e.vz = p.z; e.s = L.len - 7; e.ab = 0; return; } // das Tor hält und wirft ihn zurück, vorbei kommt er nicht
       if (S.riegel && !(S.gateT > 0) && !e.nacht) { S.riegel = false; const p = out(homeOf(e.side), 1); fx('proc', { x: p.x, z: p.z, text: 'Der Riegel hält!' }); return; }
       if (!(S.gateT > 0)) { const n = Math.max(1, e.siege - (REISE.hat('b7') ? 3 : 0)); S.castle = Math.max(0, S.castle - n); S.leaked += n; fx('castle', { x: G.KOOP ? e.x : undefined, z: e.z, n, side: e.side, key: e.key }); }
     }
@@ -678,11 +680,38 @@ G.createGame = function (opts = {}) {
     if (Math.abs(dx) > .2 && step(e, nx, e.z)) return;
     const c = (e.x | 0) + .5 - e.x, r = (e.z | 0) + .5 - e.z; step(e, e.x + Math.sign(c) * Math.min(s, Math.abs(c)), e.z + Math.sign(r) * Math.min(s, Math.abs(r)));
   }
-  // Haufen drängen einander auseinander; wer kämpft, weicht kaum
+  // ---------- Marsch auf der Weglinie (G.weglinie) ----------
+  const luft = (e, p) => { const m = dist(e, p), n = Math.ceil(m / .25); for (let i = 1; i <= n; i++) if (G.blocked((e.x + (p.x - e.x) * i / n) | 0, (e.z + (p.z - e.z) * i / n) | 0)) return false; return true; };
+  // Zwischen Felsen eingeschlossen, etwa nach einem Stoß: Er steigt geradewegs über sie zur Linie
+  const steige = (e, dt, f) => { if (e.root > 0) return; const o = netz[e.linie].L.at(e.s), m = dist(e, o) || 1, s = Math.min(m, e.spd * f * dt); e.face = Math.atan2(o.x - e.x, o.z - e.z); e.bump = null; e.x += (o.x - e.x) / m * s; e.z += (o.z - e.z) / m * s; };
+  // Ziel ist ein Punkt ein Stück voraus auf der Linie. Wer abgedrängt wurde, kehrt schräg nach vorn zurück; ist die Linie weit weg oder etwas dazwischen, führt das Rückwegfeld um die Hindernisse
+  function marschiere(e, dt, f, sf) {
+    const { L, d } = netz[e.linie], g = homeOf(e.side), W = C.W; let p;
+    e.marsch = !(e.root > 0); e.tempo = e.spd * sf; f *= C.STROM.MARSCH * e.brems; e.brems = 1;
+    if (e.marsch && (e.ht += dt) > 3) { if (e.s - e.hs < .15 && e.s < L.len - 2) e.um = 2; e.hs = e.s; e.ht = 0; } // kommt nicht voran: eine Weile über das Rückwegfeld
+    if (e.um > 0) e.um -= dt;
+    if (G.KOOP ? dist(e, g) < 1.6 : e.x >= W - 1) p = G.KOOP ? g : { x: W + .5, z: G.GATE.z };
+    else {
+      const o = L.at(e.s + .8 + Math.min(e.ab, 1.2)), q = e.quer * clamp((L.len - e.s - 1.5) / 2, 0, 1); p = { x: o.x - o.dz * q, z: o.z + o.dx * q };
+      if (e.um > 0 || e.ab > 1.4 || e.ab > .4 && !luft(e, p)) {
+        const c = clamp(e.x | 0, 0, W - 1), r = clamp(e.z | 0, 0, C.H - 1); if (!(d[r * W + c] < 1e8)) return steige(e, dt, f); let bc = -1, br = 0, bd = 1e9;
+        for (const [dc, dr] of [[1, 0], [0, 1], [0, -1], [-1, 0]]) { const c2 = c + dc, r2 = r + dr; if (c2 < 0 || r2 < 0 || r2 >= C.H || c2 >= W || G.blocked(c2, r2)) continue; if (d[r2 * W + c2] < bd) { bd = d[r2 * W + c2]; bc = c2; br = r2; } }
+        if (bc >= 0) p = { x: bc + .5, z: br + .5 };
+      }
+    }
+    walkTo(e, p, dt, f);
+  }
+  // Weglänge nachführen: gesucht wird nur nahe am letzten Wert, damit niemand an Kreuzungen oder in engen Bögen auf ein anderes Stück springt. Nur nach einem Satz oder Wurf darf sie springen
+  function folge(e, dt) {
+    const { L } = netz[e.linie], satz = Math.hypot(e.x - e.vx, e.z - e.vz) > 1.5; e.vx = e.x; e.vz = e.z; const w = satz ? 9 : e.ab > 2 ? 4 : 1.2, n = L.naechste(e.x, e.z, e.s - w, e.s + w), o = L.at(n.s), s = clamp(n.s + clamp((e.x - o.x) * o.dx + (e.z - o.z) * o.dz, -.12, .12), 0, L.len), m = 10 * dt;
+    e.s = satz ? s : clamp(s, e.s - m, e.s + m); e.ab = n.d;
+  }
+  // Wer marschiert, weicht nicht zur Seite, sondern hält Abstand nach vorn: Kolonnen gehen hintereinander. Deutlich Schnellere ziehen vorbei. Ist einer von beiden aufgehalten, drängen sie einander auseinander; wer kämpft, weicht kaum
   function spread(dt) {
     const l = S.enemies.filter(e => e.alive && !e.fly);
     for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) {
-      const a = l[i], b = l[j]; let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); const want = C.TOUCH + (a.big || b.big ? .3 : 0); if (d >= want) continue;
+      const a = l[i], b = l[j]; let dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz); const zug = a.marsch && b.marsch, want = (zug ? C.STROM.ABSTAND : C.TOUCH) + (a.big || b.big ? .3 : 0); if (d >= want) continue;
+      if (zug) { const [vorn, h] = netz[a.linie].L.len - a.s < netz[b.linie].L.len - b.s ? [a, b] : [b, a]; if (h.tempo < vorn.tempo * 1.4) h.brems = Math.min(h.brems, clamp((d - .6) / (want - .6), .3, 1)); continue; }
       if (d < .05) { dx = .01; dz = i % 2 ? .05 : -.05; d = .05; }
       const wa = a.tgt ? .15 : 1, wb = b.tgt ? .15 : 1, p = Math.min((want - d), 2.4 * dt) / (wa + wb), z = v => clamp(v, .2, C.H - .2), x = v => clamp(v, .05, C.W);
       const ka = a.bump, kb = b.bump; step(a, x(a.x + dx / d * p * wa), z(a.z + dz / d * p * wa)); step(b, x(b.x - dx / d * p * wb), z(b.z - dz / d * p * wb)); a.bump = ka; b.bump = kb;
@@ -692,7 +721,7 @@ G.createGame = function (opts = {}) {
   S.step = dt => {
     if (S.phase !== 'fight') return;
     S.time += dt; if (S.gateT > 0) S.gateT -= dt; KAMPF.step(dt); FUND.step(dt); DING.step(dt); ELEM.step(dt);
-    while (queue.length && queue[0].t <= S.time) { const q = queue.shift(); S.spawn(q.k, undefined, undefined, q.side).sold = 1; }
+    while (queue.length && queue[0].t <= S.time) { const q = queue.shift(); const e = S.spawn(q.k, undefined, undefined, q.side, q.von); if (!q.ruf) e.sold = 1; }
     const due = []; timers = timers.filter(t => (t.t -= dt) > 0 || (due.push(t), false)); due.forEach(t => t.fn());
     for (const b of S.units) b.eng = 0; for (const b of S.allies) b.eng = 0;
     for (const e of S.enemies) if (e.alive && e.tgt && !e.range && e.tgt.alive) e.tgt.eng++;
@@ -700,7 +729,7 @@ G.createGame = function (opts = {}) {
     for (const a of [...S.allies]) stepAlly(a, dt);
     NEU.step(dt);
     for (const e of [...S.enemies]) stepEnemy(e, dt);
-    spread(dt);
+    spread(dt); for (const e of S.enemies) if (e.alive && e.linie >= 0) folge(e, dt);
     S.enemies = S.enemies.filter(e => !e.gone); S.allies = S.allies.filter(a => a.alive);
     if (S.castle <= 0 && !S.sandbox && !REISE.haelt()) return end('lost');
     if (S.sandbox && S.castle <= 0) S.castle = S.castleMax;

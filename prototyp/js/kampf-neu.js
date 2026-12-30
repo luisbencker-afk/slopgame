@@ -40,14 +40,14 @@ G.KAMPF_NEU = X => {
   const beim = (e, i, n) => { const a = i / n * 2 * Math.PI, o = out(e, 1); for (const r of [2, 1.2]) { const p = { x: o.x + Math.cos(a) * r, z: o.z + Math.sin(a) * r }; if (frei(p)) return p; } return { x: e.x, z: e.z }; };
   const fiel = e => { if (N) N.fiel(e); if (M) M.fiel(e); if (S.bosse && !e.fly && !e.big && !e.boss) { tote.push({ key: e.key, x: e.x, z: e.z }); if (tote.length > 40) tote.shift(); } };
   const PHASE = {
-    leitwolf: { tu: (e, B) => { for (let i = 0; i < B.ZAHL; i++) S.spawn('wolf', undefined, undefined, e.side); fx('bossRudel', { x: e.x, z: e.z, n: B.ZAHL }); } },
+    leitwolf: { tu: (e, B) => { S.ruf('wolf', B.ZAHL, e); fx('bossRudel', { x: e.x, z: e.z, n: B.ZAHL }); } },
     // Gräber stehen schon mit dem Ruf fest, damit man sieht, wo sie aufstehen: die nächsten Gefallenen beim König, fehlen welche, neben ihm
     koenig: {
       ruf: (e, B) => { const l = [...tote].map(t => ({ ...t, d: dist(t, e) })).sort((a, b) => a.d - b.d), g = []; for (const t of l) if (g.length < B.ZAHL && !g.some(o => dist(o, t) < 1.5)) g.push({ key: t.key, x: t.x, z: t.z }); while (g.length < B.ZAHL) g.push({ key: 'wieder', ...beim(e, g.length, B.ZAHL) }); e.graeber = g; },
-      tu: (e, B) => { for (const g of e.graeber) { const n = S.spawn(g.key, g.x, g.z, e.side); n.revive = 0; n.hp *= B.LEBEN; n.erweckt = 1; fx('bossErweckt', { x: g.x, z: g.z }); } e.graeber = null; },
+      tu: (e, B) => { for (const g of e.graeber) { const n = S.spawn(g.key, g.x, g.z, e.side, e); n.revive = 0; n.hp *= B.LEBEN; n.erweckt = 1; fx('bossErweckt', { x: g.x, z: g.z }); } e.graeber = null; },
     },
     hauptmann: { tu: (e, B) => {
-      const nah = () => S.enemies.filter(o => o.alive && o !== e && !o.fly && dist(o, e) <= B.R); for (let i = nah().length; i < B.ZAHL; i++) { const p = beim(e, i, B.ZAHL); S.spawn('schild', p.x, p.z, e.side); }
+      const nah = () => S.enemies.filter(o => o.alive && o !== e && !o.fly && dist(o, e) <= B.R); for (let i = nah().length; i < B.ZAHL; i++) { const p = beim(e, i, B.ZAHL); S.spawn('schild', p.x, p.z, e.side, e); }
       for (const o of [e, ...nah()]) o.wall = B.DAUER; fx('bossWall', { x: e.x, z: e.z, r: B.R, dur: B.DAUER });
     } },
   };

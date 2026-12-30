@@ -11,7 +11,7 @@ const ruf = l => l.find(f => f.t === 'bossRuf');
   }
 }
 { // Graue Mutter: das Rudel kommt vom Waldrand
-  const [S, e] = mitBoss('wolf'); e.sum = 99; e.hp = e.maxHp * .4; lauf(S, () => e.phase === 1); const n = S.enemies.length; lauf(S, () => e.phase === 2); const neu = S.enemies.slice(n); ok(neu.length === G.BOSS.leitwolf.ZAHL && neu.every(w => w.key === 'wolf' && w.x < 1.5 && !w.sold), 'vier Wölfe am Waldrand');
+  const [S, e] = mitBoss('wolf'); e.sum = 99; e.hp = e.maxHp * .4; lauf(S, () => e.phase === 1); const n = S.enemies.length; lauf(S, () => e.phase === 2); const neu = new Set(); let rand = 0; lauf(S, () => { for (const w of S.enemies.slice(n)) if (w !== e && !neu.has(w)) { neu.add(w); if (w.key === 'wolf' && w.x < 1.5 && !w.sold && w.linie === e.linie) rand++; } }, 300); ok(neu.size === G.BOSS.leitwolf.ZAHL && rand === neu.size, 'vier Wölfe hintereinander vom Waldrand, auf dem Weg der Mutter');
 }
 { // Hirschkönig: weckt Gefallene an ihrem Platz; stirbt er vorher, bleibt es aus
   for (const tot of [0, 1]) {
@@ -37,7 +37,7 @@ const ruf = l => l.find(f => f.t === 'bossRuf');
   const at = S.auftraege[0].at; ok(S.wirken(0, 'pfeile', 5, 5, at + 25 * 60 - 1).err && S.wirken(0, 'pfeile', 5, 5, at + 25 * 60).ok, 'nach der Abklingzeit wieder');
 }
 { // Schildwall: genau 40 % weniger, nur im Kreis, nur solange er steht
-  const verlust = wo => { const S = spiel(); const u = put(S, 'wache', 2, ...FRONT[0]); S.wave = 6; S.startWave({ pluen: 2 }); let n = 0; lauf(S, () => u.hp < u.maxHp); if (wo) S.wirken(0, 'schild', u.x + wo, u.z); const hp = u.hp; lauf(S, null, 240); return hp - u.hp; }; const ohne = verlust(0), mit = verlust(.5), fern = verlust(5); ok(mit < ohne * .8 && mit > 0, `im Wall ${mit | 0} statt ${ohne | 0}`); ok(fern === ohne, 'außerhalb wirkungslos');
+  const verlust = wo => { const S = spiel(); const u = put(S, 'wache', 2, ...FRONT[0]); S.wave = 6; S.startWave({ pluen: 6 }); let n = 0; lauf(S, () => u.hp < u.maxHp); if (wo) S.wirken(0, 'schild', u.x + wo, u.z); const hp = u.hp; lauf(S, null, 240); return hp - u.hp; }; const ohne = verlust(0), mit = verlust(.5), fern = verlust(5); ok(mit < ohne * .8 && mit > 0, `im Wall ${mit | 0} statt ${ohne | 0}`); ok(fern === ohne, 'außerhalb wirkungslos');
 }
 { // Ohne Befehle bleibt alles gleich; mit denselben Befehlen auch nach neuem Anlauf bitgleich
   const kampf = (l, heer) => { const S = spiel(heer); S.wave = 10; for (const p of FRONT) put(S, 'speer', 3, ...p); S.startWave(); for (const a of l || []) ok(S.wirken(a.p, a.k, a.x, a.z, a.at).ok, 'nachgereicht'); while (S.phase === 'fight') S.step(1 / 60); return [JSON.stringify([S.castle, S.kills, S.schritt, S.units.map(u => u.total)]), S.auftraege]; };

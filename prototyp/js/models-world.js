@@ -497,11 +497,21 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
 
     old.flames = flames; old.fire = fire; old.chimneys = chimneys; old.pale = [23.9 + OX, Y + 1.5, 2.9 + OZ];
   };
+  // Burgfehde: dieselbe Burg noch einmal, um die Kartenmitte gedreht (js/terrain-koop.js, G.ZWEI). Geometrie und Baustoff sind geteilt, nur die Fahnen bekommen die Farbe des zweiten Spielers
+  function zweiteBurg(n) {
+    const { x: X, z: Z } = G.ZWEI, dreh = p => ({ ...p, x: 2 * X - p.x, z: 2 * Z - p.z }), g2 = new THREE.Group(); g2.name = 'burg2'; g2.position.set(2 * X, 0, 2 * Z); g2.rotation.y = PI;
+    n.group.traverse(o => { if (!o.isMesh || !/^(bau-(ring|innen|hof|burg)-|regung-schaden)/.test(o.name) || o.name.startsWith('regung')) return; const m = o.clone(false); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow;
+      if (/cloth/.test(o.name)) { const [a, b] = [0, 1].map(i => K.lin(G.CFG.PLAYERS[i][1]).toArray()), geo = new THREE.BufferGeometry(), c = o.geometry.attributes.color.array.slice(), nah = Math.hypot(...a);
+        for (const k in o.geometry.attributes) geo.setAttribute(k, o.geometry.attributes[k]); geo.setIndex(o.geometry.index); for (let i = 0; i < c.length; i += 3) { const l = Math.hypot(c[i], c[i + 1], c[i + 2]) || 1; if ((c[i] * a[0] + c[i + 1] * a[1] + c[i + 2] * a[2]) / l / nah > .97) for (let j = 0; j < 3; j++) c[i + j] = b[j] * l / nah; }
+        geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.boundingSphere = o.geometry.boundingSphere; m.geometry = geo; }
+      g2.add(m); });
+    group.add(g2); if (n.flames) n.flames.push(...n.flames.map(dreh)); if (n.spots && n.spots.commanders) n.spots.commanders = [n.spots.commanders[0], dreh(n.spots.commanders[0])]; if (n.commanders) n.commanders = [n.commanders[0], dreh(n.commanders[0])];
+  }
   yield; const parts = [], take = function* (f) { const n = yield* f(ctx); if (n.group && !n.group.parent) group.add(n.group); parts.push(n); return n; };
   Object.assign(ctx, { quality: G.QUALITY || 'ultra', shade: { pars: SURF.GLSL, color: 'diffuseColor.rgb *= sCloud(vW.xz);' } });
   yield; if (G.buildNature) yield* take(G.naturSchritte); lap('natur');
   yield; if (G.wegrandSchritte) yield* take(G.wegrandSchritte); lap('wegrand');
-  yield; if (KO) { const n = yield* take(G.bautenSchritte), s = { ...n, ...n.spots }; old.flames = n.flames; old.chimneys = n.chimneys || []; G.WORLD_SPOTS = { lamps: s.lamps, commanders: s.commanders, yard: s.yard, flames: n.flames }; old.flames = null; const beacon = new THREE.PointLight(lin(P.lantern), 3.2, 13, 1.6); beacon.position.set(KO.x, s.yard.keep + 1.9, KO.z); group.add(beacon); } // Flammen zeichnet js/life-koop.js
+  yield; if (KO) { const n = yield* take(G.bautenSchritte), s = { ...n, ...n.spots }; if (G.ZWEI) zweiteBurg(n); old.flames = n.flames; old.chimneys = n.chimneys || []; G.WORLD_SPOTS = { lamps: s.lamps, commanders: s.commanders, yard: s.yard, flames: n.flames }; old.flames = null; const beacon = new THREE.PointLight(lin(P.lantern), 3.2, 13, 1.6); beacon.position.set(KO.x, s.yard.keep + 1.9, KO.z); group.add(beacon); } // Flammen zeichnet js/life-koop.js
   else if (G.buildBuildings) { const n = yield* take(G.bautenSchritte), s = { ...n, ...n.spots };
     const xz = ([x, z]) => ({ x, z }), f2 = LANES[1].findIndex(q => Math.hypot(q[0] - LANES[0][0][0], q[1] - LANES[0][0][1]) < .05);
     G.WORLD_SPOTS = { lane: [...LANES[1].slice(0, f2), ...LANES[0]].map(xz), village: [HOUSES[10], HOUSES[1], HOUSES[0], ...HOUSES.slice(2, 10)].map(xz), fields: [FIELDS[1], FIELDS[4], FIELDS[0], FIELDS[2], FIELDS[3]].map(xz) };
@@ -563,7 +573,7 @@ G.M.weltSchritte = function* ({ renderer } = {}) {
   };
   SURF.load({ mittel: 1024, niedrig: 512 }[ctx.quality] || 2048); out = { group, sun, hemi, env, schaden: (parts.find(p => p.schaden) || {}).schaden, ready: Promise.all([SURF.ready, late]) }; update(0); lap('rest');
     // Koop: Sonne und Schatten auf die betrachtete Seite richten, Krähen kreisen dort am Waldrand
-  yield; if (KO) out.lookAt = i => { const [x, z] = G.toWorld(i, 11, 6.5), [a, b] = G.toWorld(i, 0, 6.5); out.focus = { x: a, z: b - 5 }; sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true); };
+  yield; if (KO) out.lookAt = i => { const [x, z] = G.ZWEI ? [G.ZWEI.x, G.ZWEI.z] : G.toWorld(i, 11, 6.5), [a, b] = G.toWorld(i, G.ZWEI ? 10 : 0, G.ZWEI ? -4 : 6.5); out.focus = { x: a, z: b - 5 }; sun.target.position.set(x, 0, z); sun.position.copy(sun.target.position).addScaledVector(TOSUN, 40); sun.target.updateMatrixWorld(true); sun.updateMatrixWorld(true); };
   group.traverse(o => { if (o !== sun && o !== sun.target) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
   group.updateMatrixWorld(true);
   // Stufen: ultra | hoch | mittel | niedrig. Schattenkarte und Beiwerk, Bäume und Bauten entscheiden selbst

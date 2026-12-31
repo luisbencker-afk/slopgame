@@ -312,14 +312,12 @@ G.bautenSchritte = function* (ctx = {}) {
       const q = t => [a[0] + dx * t + ux * .2, a[1] + dz * t + uz * .2], A = q(ra / L), B = q(1 - rb / L); merlons(...A, ...B, TOP + .08, round((L - ra - rb) / .43)); if (o.hoard) within(mx + ux * .24, TOP + .02, mz + uz * .24, atan2(ux, uz), () => hoard(o.hoard));
     };
     const R = i => TOWERS[i][0] * .93;
-    const NT = G.DUELL ? [-4.2, 4.2] : []; // Belagerung: Seitentore, Abstand zum Haupttor
-    yield; if (NT.length) { zone = 'ring'; const z5 = gS + .37 + 4.2, z0 = gN - .37 - 4.2; curtain(WALL[5], [22.2, z5], R(0), 0); curtain([22.2, gN - .37 + 4.2], [22.2, gS + .37], 0, 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], [22.2, gS + .37 - 4.2], 0, 0, { vine: [[.72, 1.7, 1, 160]] }); curtain([22.2, z0], WALL[0], 0, R(0)); }
-    else if (KO) { zone = 'ring'; curtain(WALL[5], [22.2, gS + .37], R(0), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] }); }
+    yield; if (KO) { zone = 'ring'; curtain(WALL[5], [22.2, gS + .37], R(0), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] }); }
     else { curtain(WALL[0], WALL[1], R(0), R(1)); curtain(WALL[1], WALL[2], R(1), R(2)); curtain(WALL[2], WALL[3], R(2), R(3)); curtain(WALL[3], WALL[4], R(3), R(4), { vine: [[.55, 1.7, .9, 170]] }); curtain(WALL[4], WALL[5], R(4), R(5), { hoard: 1.25, vine: [[.16, 1.6, .8, 150], [.86, 1.3, .7, 120]] }); curtain(WALL[5], [22.2, gS + .37], R(5), 0, { vine: [[.2, 1.5, .9, 150]] }); curtain([22.2, gN - .37], WALL[0], 0, R(0), { vine: [[.72, 1.7, 1, 160]] }); }
     yield; if (KO) { // hölzerner Wehrgang außen, Farbtücher an der Mauer, Unterstände und Treppe innen
-      yield; if (!NT.length) within(21.96, TOP + .02, 8, -PI / 2, () => hoard(2.1)); for (const z of [2.45, 6.25]) { beam(bat('wood'), [21.78, TOP - .1, z - .06], [21.78, TOP - .1, z + .72], .035, .035, OAK); for (const q of [0, .66]) beam(bat('wood'), [21.78, TOP - .1, z + q], [22.05, TOP - .1, z + q], .03, .03, OAK); banner({ at: [21.76, TOP - .12, z], dir: [0, 0, 1], w: .66, h: 1.35 }); }
-      if (!NT.length) { yield; for (let i = 0; i < 12; i++) { const h = (i + 1) * .155; box(bat('stone'), 22.62, Y + h / 2 - .02, .15 + i * .15, .42, h, .155, stoneC(), { bev: .014, rough: .008 }); }
-      const w = bat('wood'); for (let i = 0; i < 4; i++) post([23.3, Y - .05, 6.6 + i * .75], [23.3, Y + .95, 6.6 + i * .75], .07, .07); beam(w, [23.3, Y + .97, 6.5], [23.3, Y + .97, 8.95], .07, .08, OAK); for (let i = 0; i < 15; i++) box(w, 22.88, Y + 1.12, 6.52 + i * .172, 1.05, .03, .165, vary(OLD, .2), { r: [0, 0, -.32], bev: .005 }); woodpile(22.75, Y, 7.1, PI / 2, .8, 5); for (const [x, z, s] of [[22.75, 7.95, 1.1], [22.98, 8.15, .95], [22.7, 8.35, 1]]) barrel(x, z, s, Y); crate(22.8, Y, 8.72, .3, .2); }
+      yield; within(21.96, TOP + .02, 8, -PI / 2, () => hoard(2.1)); for (const z of [2.45, 6.25]) { beam(bat('wood'), [21.78, TOP - .1, z - .06], [21.78, TOP - .1, z + .72], .035, .035, OAK); for (const q of [0, .66]) beam(bat('wood'), [21.78, TOP - .1, z + q], [22.05, TOP - .1, z + q], .03, .03, OAK); banner({ at: [21.76, TOP - .12, z], dir: [0, 0, 1], w: .66, h: 1.35 }); }
+      yield; for (let i = 0; i < 12; i++) { const h = (i + 1) * .155; box(bat('stone'), 22.62, Y + h / 2 - .02, .15 + i * .15, .42, h, .155, stoneC(), { bev: .014, rough: .008 }); }
+      const w = bat('wood'); for (let i = 0; i < 4; i++) post([23.3, Y - .05, 6.6 + i * .75], [23.3, Y + .95, 6.6 + i * .75], .07, .07); beam(w, [23.3, Y + .97, 6.5], [23.3, Y + .97, 8.95], .07, .08, OAK); for (let i = 0; i < 15; i++) box(w, 22.88, Y + 1.12, 6.52 + i * .172, 1.05, .03, .165, vary(OLD, .2), { r: [0, 0, -.32], bev: .005 }); woodpile(22.75, Y, 7.1, PI / 2, .8, 5); for (const [x, z, s] of [[22.75, 7.95, 1.1], [22.98, 8.15, .95], [22.7, 8.35, 1]]) barrel(x, z, s, Y); crate(22.8, Y, 8.72, .3, .2);
     }
     // ----- Rundtürme -----
     yield; for (const [i, [r, h, roof]] of TOWERS.entries()) { yield;
@@ -336,7 +334,7 @@ G.bautenSchritte = function* (ctx = {}) {
       yield; if (i === 5 || i === 3 || i === 0) VINES.push(() => { const a = [PI * 1.2, 0, 0, PI * 1.62, 0, PI * 1.6][i]; ivy(S, a, ground(x + OX + cos(a) * r, z + OZ - sin(a) * r) - Y, 2.1, 1.1, 200, i === 5 ? .4 : .15); });
     };
     // ----- Torhaus -----
-    const torhaus = function* () {
+    yield; {
       const x0 = gx - .55, x1 = gx + .55, z0 = gN - .37, z1 = gS + .37, w = (z1 - z0) / 2, top = GT - .05, gate = { u: 0, w: .88, v0: Y - 2, v1: Y + 1.02, arch: 'rund' }, slit = s => ({ u: s * .8, w: .045, v0: Y + 1.98, v1: Y + 2.32 }), eye = { u: 0, w: .15, v0: Y + 1.88, v1: Y + 2.14, arch: 'rund' }, bt = v => .07 * smooth(Y + .6, Y - .1, v);
       yield; const front = plane([x0, 0, 4.5], [-1, 0, 0], [0, 1, 0], bt), back = plane([x1, 0, 4.5], [1, 0, 0], [0, 1, 0], bt); const wide = q => v => [[-q - bt(v), q + bt(v), 1, 1]]; masonry(front, Y - 1.4, top, wide(w), { holes: [gate, slit(-1), slit(1), eye] }); masonry(back, Y - .3, top, wide(w), { holes: [gate] });
       yield; for (const s of [-1, 1]) { masonry(plane([gx, 0, 4.5 + s * w], [0, 0, s], [0, 1, 0], bt), Y - 1.4, top, wide(.55)); windowIn(front, slit(s), { frame: .06, depth: .1 }); } windowIn(front, eye, { glow: WARM, bars: 1, frame: .055 });
@@ -352,8 +350,7 @@ G.bautenSchritte = function* (ctx = {}) {
       const ir = bat('metal'), ic = mul(C.ironDark, .8); for (let i = 0; i < 6; i++) { const z = 4.5 + (i - 2.5) * .15, t = Y + 1.02 + sqrt(max(0, .19 - (z - 4.5) ** 2)); beam(ir, [gx - .3, Y + .74, z], [gx - .3, t, z], .028, .028, ic, { bev: .006, rough: 0 }); lathe(ir, gx - .3, Y + .66, z, [[.001, 0], [.02, .06], [.014, .09]], 5, mul(C.iron, .8)); } for (const y of [.8, .95, 1.1, 1.25]) beam(ir, [gx - .295, Y + y, 4.07], [gx - .295, Y + y, 4.93], .024, .026, ic, { bev: .005, rough: 0 });
       // Torflügel: Bohlen, Bänder, Nagelköpfe
       yield; for (const s of [-1, 1]) within(gx - .6, Y - .06, 4.5 + s * .46, s * .3, () => { const H = u => .98 + .42 * sqrt(max(0, 1 - ((.44 - u) / .46) ** 2)); for (let i = 0; i < 5; i++) { const u = (i + .5) * .088, h = H(u); box(bat('wood'), -u, h / 2, 0, .084, h, .05, vary(PLANK, .14), { bev: .008 }); } for (const y of [.14, .56, .98]) { box(ir, -.2, y, 0, .4, .045, .066, ic, { bev: .006 }); for (let i = 0; i < 5; i++) box(bat('metal', 1), -.045 - i * .088, y, 0, .022, .022, .084, C.iron, { bev: .008 }); } for (const y of [.35, .77]) for (let i = 0; i < 5; i++) box(bat('metal', 1), -.045 - i * .088, y, 0, .02, .02, .066, C.iron, { bev: .006 }); });
-    };
-    yield* torhaus(); for (const z of NT) yield* within(0, 0, z, 0, torhaus);
+    }
     // ----- Bergfried -----
     const kx = 26.6, kz = 2.3, kh = kh0, kw = KO ? 3.3 : 2.3, hw = kw / 2, poles = () => {
       for (const z of [gN, gS]) { beam(bat('wood'), [gx - .68, Y + 1.9, z - .2], [gx - .68, Y + 1.9, z + .2], .028, .028, OAK, { bev: .008 }); for (const s of [-.17, .17]) beam(bat('metal'), [gx - .52, Y + 1.93, z + s], [gx - .69, Y + 1.9, z + s], .02, .02, C.ironDark, { rough: 0 }); banner({ at: [gx - .7, Y + 1.89, z - .15], dir: [0, 0, 1], w: .3, h: .8 }); }

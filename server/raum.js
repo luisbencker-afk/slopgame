@@ -80,7 +80,7 @@ class Raum {
   // ---------- Spiel ----------
   begin(karte, ws, ort, duell) { // karte: Nummer oder 0 für eine zufällige; ort: Schlüssel aus G.ORTE (js/orte.js) oder leer für einen zufälligen
     const seats = this.online; if (seats.length < 2) return this.send(ws, { t: 'fehler', text: 'Zum Beginnen braucht es mindestens zwei Spieler.' });
-    if (duell && seats.length !== 2) return this.send(ws, { t: 'fehler', text: 'Eine Belagerung spielt man genau zu zweit.' });
+    if (duell && seats.length !== 2) return this.send(ws, { t: 'fehler', text: 'Eine Burgfehde spielt man genau zu zweit.' });
     this.seats = seats; this.koop = duell ? 1 : seats.length; this.art = duell ? 'duell' : ''; this.karte = ORTE.neueKarte(String(ort), karte, () => crypto.randomInt(0, 2 ** 40) / 2 ** 40); this.seed = crypto.randomInt(1, 1e9);
     if (duell) { this.G = rules(1, this.karte, 1); this.phase = 'spiel'; for (const s of seats) s.loaded = false; this.duell = new Duell(this, this.G, this.seed); return this.fresh(); }
     this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true, reise: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();

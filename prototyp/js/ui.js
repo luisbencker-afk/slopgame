@@ -88,6 +88,16 @@ function ortWahl(id, ort = '', wert = '', merke = () => {}) {
   nr.addEventListener('input', () => { const k = zahl(); if (k >= 1e6) wahl(G.ortVon(k)); else if (k && !ort) wahl('wald'); }); wahl(ort);
   return { nr, zahl, get ort() { return ort; }, karte: () => G.neueKarte(ort, zahl()), feld: h('div', { class: 'field' }, h('b', { id: id + 'Ort' }, 'Schauplatz'), h('div', { class: 'pick orte', role: 'group', 'aria-labelledby': id + 'Ort' }, knopf), satz) };
 }
+// Die zwei Spielarten: Namen und Bilder stehen nur hier. Karten in „Spielen“ und „Online spielen“
+const MODI = G.MODI = { wacht: ['Burgwacht', 'x_schloss'], fehde: ['Burgfehde', 's_drill'] };
+let lobbyArt = 'wacht';
+const modusKarte = (k, text, ...knoepfe) => h('section', { class: 'modus', 'aria-label': MODI[k][0] }, h('img', { src: `assets/karten/${MODI[k][1]}.jpg`, alt: '', draggable: 'false' }), h('div', {}, h('h3', {}, MODI[k][0]), h('p', {}, text), knoepfe.filter(Boolean)));
+function openSpielen(frisch) {
+  dialog('dSpielen', [dhead('Spielen', 'dSpielen'), h('div', { class: 'modi' },
+    modusKarte('wacht', 'Haltet eure Burg gegen den Wald und zieht über die Wegekarte bis zum letzten Boss.', ...(KO ? [btn('Allein spielen', () => goto({}), 'main')] : mem.run ? [btn('Weiterspielen', () => { shut(); resume(); }, 'main'), sureBtn('Neuer Run', 'Alten verwerfen?', () => { shut(); newRun(frisch); })] : [btn('Run beginnen', () => { shut(); newRun(frisch); }, 'main')])),
+    modusKarte('fehde', 'Burg gegen Burg: Abwechselnd verteidigt ihr eure Tore und stürmt die des Gegners.', btn('Gegen den Computer', () => { shut(); DU.menue(); }, 'main'))),
+    h('div', { class: 'mehr' }, btn(KO ? 'Karte oder Seitenzahl ändern' : 'Koop an einem Rechner', () => { shut(); coopMenu(); }), !KO && btn('Karte wählen', () => { shut(); mapMenu(); }), !KO && tagesKnopf())], { label: 'Spielen' });
+}
 function coopMenu() {
   const o = ortWahl('karte'), nr = o.nr, pick = o.karte, alt = gespeichert('.koop'); let art = '';
   const los = n => { const f = () => goto({ koop: n, karte: pick(), los: 1, ...(art ? { art } : {}) }), l = `${n} Seiten`; return alt ? sureBtn(l, 'Sicher?', f, n === (KO || 2) ? 'main' : '') : btn(l, f, n === (KO || 2) ? 'main' : ''); };
@@ -978,8 +988,8 @@ function showTitle() {
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `${G.kartenName(G.MAPSEED)}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
   else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : G.DUELL ? '' : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
   const frisch = G.DUELL || !gespielt && (KO ? !mem.run : runMap() !== (SOLOKARTE ? G.MAPSEED : 0)); // auf dieser Karte lief noch kein Run
-  const spielen = [mem.run && sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)), btn('Online spielen', () => openOnline()), btn('Belagerung', () => DU.menue()), ...(KO ? [btn('Karte oder Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop an einem Rechner', coopMenu), btn('Karte wählen', mapMenu), tagesKnopf(), !G.DUELL && btn('Übungsplatz', () => openSand())])], ton = [musicRow(), soundRow()].filter(Boolean);
-  $('#titleBtns').replaceChildren(mem.run ? btn('Weiterspielen', resume, 'main') : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), h('div', { class: 'tliste' }, spielen), h('div', { class: 'tliste' }, btn(['Ahnenbaum', h('small', {}, `${G.CHRONIK.baum.stand.ruhm} Ruhm`)], () => REISE.baum(showTitle)), btn('Chronik', openChronik)), ton.length ? h('div', { class: 'tton' }, ton) : '');
+  const weiter = !!(mem.run || KO), spielen = [weiter && btn('Spielen', () => openSpielen(frisch)), btn('Online spielen', () => openOnline()), !KO && !G.DUELL && btn('Übungsplatz', () => openSand())], ton = [musicRow(), soundRow()].filter(Boolean);
+  $('#titleBtns').replaceChildren(mem.run ? btn('Weiterspielen', resume, 'main') : KO ? btn(`Koop: ${KO} Seiten`, () => newRun(frisch), 'main') : btn('Spielen', () => openSpielen(frisch), 'main'), h('div', { class: 'tliste' }, spielen), h('div', { class: 'tliste' }, btn(['Ahnenbaum', h('small', {}, `${G.CHRONIK.baum.stand.ruhm} Ruhm`)], () => REISE.baum(showTitle)), btn('Chronik', openChronik)), ton.length ? h('div', { class: 'tton' }, ton) : '');
   layout();
 }
 
@@ -998,10 +1008,11 @@ function openOnline(code = '') {
   const name = h('input', { id: 'oName', maxlength: 16, autocomplete: 'nickname', value: G.NETZ.name, placeholder: 'So sehen euch die anderen' }), nr = h('input', { id: 'oCode', class: 'code', maxlength: 5, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', value: code, placeholder: 'ABCDE' });
   const go = c => { const n = name.value.trim(); if (!n) { say('Wie heißt ihr? Bitte einen Namen eintragen.', 'bad'); return name.focus(); } G.NETZ.name = n; $('#dOnline').close(); connect(c); };
   const join = () => { const c = nr.value.trim().toUpperCase(); if (c.length !== 5) { say('Der Raumcode hat fünf Buchstaben.', 'bad'); return nr.focus(); } go(c); };
-  dialog('dOnline', [dhead('Online spielen', 'dOnline'), h('p', {}, 'Bis zu sechs Spieler halten zusammen eine Burg, jeder an seinem Rechner und auf seiner Seite.'),
-    h('div', { class: 'field' }, h('label', { for: 'oName' }, 'Euer Name'), name),
+  dialog('dOnline', [dhead('Online spielen', 'dOnline'),     h('div', { class: 'field' }, h('label', { for: 'oName' }, 'Euer Name'), name),
     h('form', { class: 'field', onsubmit: e => { e.preventDefault(); join(); } }, h('label', { for: 'oCode' }, 'Raumcode der anderen'), h('div', { class: 'coderow' }, nr, h('button', { type: 'submit', class: 'btn' + (code ? ' main' : '') }, 'Beitreten'))),
-    !code && h('p', { class: 'or' }, 'oder'), !code && h('div', { class: 'stack' }, btn('Neuen Raum eröffnen', () => go(null), 'main'))], { label: 'Online spielen' });
+    !code && h('p', { class: 'or' }, 'oder'), !code && h('div', { class: 'modi' },
+      modusKarte('wacht', 'Zusammen eine Burg halten, zwei bis sechs Spieler.', btn('Raum eröffnen', () => { lobbyArt = 'wacht'; go(null); }, 'main')),
+      modusKarte('fehde', 'Gegeneinander, einer gegen einen.', btn('Raum eröffnen', () => { lobbyArt = 'fehde'; go(null); }, 'main')))], { label: 'Online spielen' });
   (G.NETZ.name && code ? nr : name).focus();
 }
 const resync = () => { if (net.sync) return; net.sync = true; G.NETZ.send({ t: 'stand' }); };
@@ -1067,9 +1078,10 @@ function openLobby() {
   const m = net.room, boss = m.you === m.host, n = m.players.length; let d = $('#dLobby'); const nrOld = $('#oKarte'), keep = nrOld && nrOld.value, had = nrOld && document.activeElement === nrOld;
   const o = boss && ortWahl('oKarte', lobbyOrt, keep || '', k => { lobbyOrt = k; }), nr = o && o.nr, link = G.NETZ.link(m.code);
   const copy = btn('Einladung kopieren', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Kopiert'; setTimeout(() => { copy.textContent = 'Einladung kopieren'; }, 1800); } catch { say(`Schickt den anderen den Code ${m.code}.`); } });
-  const body = [h('h2', {}, 'Wer hält die Burg?'), h('p', { class: 'sub' }, 'Raumcode ', h('b', { class: 'code' }, m.code), copy),
-    h('div', { class: 'wall' }, Array.from({ length: 6 }, (_, i) => { const p = m.players[i]; return h('div', { class: 'seat' + (p ? p.on ? '' : ' off' : ' free'), style: `--own:${pCol(i)}` }, h('span', { class: 'fig', 'aria-hidden': 'true' }, face(FIGS[i], 512)), h('b', {}, p ? p.name : 'frei'), h('small', {}, !p ? '' : !p.on ? 'verbindet …' : [i === m.you && 'ihr', i === m.host && 'eröffnet den Run'].filter(Boolean).join(', '))); })),
-    h('div', { class: 'gate' }, boss ? [o.feld, h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort }), 'main go', { disabled: n < 2 }), n === 2 && btn('Gegeneinander: Belagerung', () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort, art: 'duell' }), 'duellgo')] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
+  const fehde = lobbyArt === 'fehde', passt = fehde ? n === 2 : n > 1;
+  const body = [h('h2', {}, !boss ? 'Wer ist dabei?' : fehde ? 'Wer tritt an?' : 'Wer hält die Burg?'), h('p', { class: 'sub' }, 'Raumcode ', h('b', { class: 'code' }, m.code), copy),
+    h('div', { class: 'wall' }, Array.from({ length: 6 }, (_, i) => { const p = m.players[i]; return h('div', { class: 'seat' + (p ? p.on ? '' : ' off' : ' free'), style: `--own:${pCol(i)}` }, h('span', { class: 'fig', 'aria-hidden': 'true' }, face(FIGS[i], 512)), h('b', {}, p ? p.name : 'frei'), h('small', {}, !p ? '' : !p.on ? 'verbindet …' : [i === m.you && 'ihr', i === m.host && 'startet das Spiel'].filter(Boolean).join(', '))); })),
+    h('div', { class: 'gate' }, boss ? [h('div', { class: 'art' }, segment('Spielart', Object.entries(MODI).map(([k, v]) => [k, v[0]]), lobbyArt, k => { lobbyArt = k; openLobby(); })), o.feld, h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : !passt ? 'Nur für zwei Spieler' : fehde ? 'Fehde beginnen' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort, ...(fehde ? { art: 'duell' } : {}) }), 'main go', { disabled: !passt })] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} wählt die Spielart und startet.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
   if (d) d.replaceChildren(...body); else d = dialog('dLobby', body, { lock: true, label: 'Raum' }); if (had && nr) { nr.focus(); nr.setSelectionRange(9, 9); }
 }
 // Wer hat welchen Segen gewählt? Es gilt die Mehrheit, bei Gleichstand die frühere Stimme

@@ -58,7 +58,7 @@ function art(M) {
   M.darf = p => M.phase === 'aufbau' || M.phase === 'aufbruch' && p === M.angreifer();
   M.tat = (p, name, args) => {
     if (!M.darf(p)) return { err: M.phase === 'aufbruch' ? 'Eure Verteidigung steht fest.' : 'Das geht gerade nicht.' };
-    if (!TATEN.includes(name)) return { err: 'Das gibt es bei der Belagerung nicht.' };
+    if (!TATEN.includes(name)) return { err: 'Das gibt es bei der Burgfehde nicht.' };
     const S = M.spieler[p].S; if (name === 'reserve') return S.as(0, () => reserve(S, args)); return G.TAT(S, 0, name, args);
   };
   M.sperren = () => { if (M.phase !== 'aufbau') return false; M.phase = 'aufbruch'; return true; };

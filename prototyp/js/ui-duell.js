@@ -17,10 +17,10 @@ G.UI_DUELL = X => {
     const alt = lies(), nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 7, autocomplete: 'off', placeholder: 'zufällig' }), wahl = h('div', {}); let st = '1';
     const zeig = () => wahl.replaceChildren(segment('Stärke des Gegners', STUFEN, st, v => { st = v; zeig(); wahl.querySelector('[aria-pressed=true]').focus(); }), h('p', { class: 'note-line' }, ['Der Gegner bekommt etwas weniger Gold als ihr.', 'Ihr bekommt beide gleich viel Gold.', 'Der Gegner plant voraus und bekommt etwas mehr Gold als ihr.'][st])); zeig();
     const start = () => { schreib(null); los(parseInt(nr.value, 10) || G.neueKarte(), st); };
-    X.dialog('dKoop', [dhead('Belagerung', 'dKoop'), h('p', {}, `Zwei Burgen, sechs Runden. Abwechselnd verteidigt ihr eure Tore und stürmt die des Gegners. Beide sehen dieselben Angebote im Laden.`), h('p', { class: 'note-line' }, 'Es gewinnt, wer mehr Schaden an den Toren macht. Fallen alle drei, ist es sofort vorbei.'),
-      alt && h('div', { class: 'stack' }, btn('Angefangene Belagerung fortsetzen', () => X.goto({ koop: 1, duell: 1, karte: alt.karte, weiter: 1 }), 'main')),
+    X.dialog('dKoop', [dhead(G.MODI.fehde[0], 'dKoop'), h('p', {}, `Zwei Burgen, sechs Runden. Abwechselnd verteidigt ihr eure Tore und stürmt die des Gegners. Beide sehen dieselben Angebote im Laden.`), h('p', { class: 'note-line' }, 'Es gewinnt, wer mehr Schaden an den Toren macht. Fallen alle drei, ist es sofort vorbei.'),
+      alt && h('div', { class: 'stack' }, btn('Angefangene Fehde fortsetzen', () => X.goto({ koop: 1, duell: 1, karte: alt.karte, weiter: 1 }), 'main')),
       h('div', { class: 'field' }, h('b', {}, 'Gegen den Computer'), wahl), h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr),
-      h('div', { class: 'stack' }, alt ? sureBtn('Neue Belagerung', 'Die alte verwerfen?', start) : btn('Belagerung beginnen', start, 'main'), btn('Online gegen einen Freund', () => { shut(); X.online(); }))], { label: 'Belagerung' });
+      h('div', { class: 'stack' }, alt ? sureBtn('Neue Fehde', 'Die alte verwerfen?', start) : btn('Fehde beginnen', start, 'main'), btn('Online gegen einen Freund', () => { shut(); X.online(); }))], { label: G.MODI.fehde[0] });
   }
   const kiNeu = () => { ki = G.PARTIE_KI(M, er(), stufe, M.seed + M.runde * 13); };
   function neu(st) {
@@ -28,7 +28,7 @@ G.UI_DUELL = X => {
     M = G.PARTIE_NEU({ seed, erster: 0, namen: ['Ihr', 'Der Gegner'] }); kiNeu(); runde(); // die erste Runde verteidigt ihr, so lernt man die Karte kennen
   }
   function weiter() {
-    const d = lies(); M = d && G.PARTIE_AUF(d.m); if (!M || d.karte !== G.MAPSEED) { M = null; schreib(null); X.showTitle(); return say('Diese Belagerung lässt sich nicht mehr laden.', 'bad'); }
+    const d = lies(); M = d && G.PARTIE_AUF(d.m); if (!M || d.karte !== G.MAPSEED) { M = null; schreib(null); X.showTitle(); return say('Diese Fehde lässt sich nicht mehr laden.', 'bad'); }
     on = null; ich = d.ich; stufe = d.stufe; kiNeu(); if (M.phase === 'bilanz') return runde(); if (M.phase === 'aufbruch' && rolle() === 'v') { ki.aufbruch(); return kampf(M.los()); } zeige();
   }
   function runde() { M.weiter(); if (ki) { ki.aufbau(); if (rolle() === 'a') M.sperren(); } zeige(); sichern(); }
@@ -136,7 +136,7 @@ G.UI_DUELL = X => {
   function ende() {
     const sieg = M.sieger === ich, gleich = M.sieger < 0, v = M.verlauf[M.verlauf.length - 1], weg = () => { shut(); aus(); X.showTitle(); };
     X.dialog('dEnd', [h('h2', {}, gleich ? 'Unentschieden' : sieg ? 'Ihr habt gewonnen' : on ? `${name(er())} hat gewonnen` : 'Der Gegner hat gewonnen'), h('p', {}, M.grund === 'burg' ? sieg ? 'Alle drei Tore des Gegners sind gefallen.' : 'Alle drei eurer Tore sind gefallen.' : M.grund === 'aufgabe' ? sieg ? `${name(er())} hat aufgegeben.` : 'Ihr habt aufgegeben.' : `Schaden an den Toren: ihr ${Math.round(M.schaden(ich))}, ${on ? name(er()) : 'der Gegner'} ${Math.round(M.schaden(er()))}.`), zahlen(), v && h('p', { class: 'dim was' }, was(v)), v && h('ul', { class: 'bars' }, leute(v)),
-      h('div', { class: 'stack' }, on ? btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), 'main') : btn('Noch eine Belagerung', () => { shut(); los(G.neueKarte(), stufe); }, 'main'), btn(on ? 'Raum verlassen' : 'Zur Startansicht', () => on ? X.verlasse() : weg()))].filter(Boolean), { lock: true, label: gleich ? 'Runde' : sieg ? 'Sieg' : 'Niederlage' });
+      h('div', { class: 'stack' }, on ? btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), 'main') : btn('Noch eine Fehde', () => { shut(); los(G.neueKarte(), stufe); }, 'main'), btn(on ? 'Raum verlassen' : 'Zur Startansicht', () => on ? X.verlasse() : weg()))].filter(Boolean), { lock: true, label: gleich ? 'Runde' : sieg ? 'Sieg' : 'Niederlage' });
   }
   function pause() {
     X.dialog('dMenu', [dhead('Menü', 'dMenu'), on && h('p', {}, 'Raumcode ', h('b', { class: 'code' }, G.NETZ.code)), h('div', { class: 'stack' }, btn('Weiterspielen', shut, 'main'), !on && btn('Zur Startansicht', () => { shut(); sichern(); aus(); X.showTitle(); }), !on && F && h('p', { class: 'dim' }, 'Gespeichert ist der Stand vor diesem Kampf.'),

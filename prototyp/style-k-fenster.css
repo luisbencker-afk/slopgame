@@ -147,3 +147,5 @@ dialog.reise[open] { display: flex; flex-direction: column; justify-content: fle
 #dLobby .art { flex: 1 1 100%; display: grid; justify-content: center; }
 @media (max-width: 760px) { .modi { grid-template-columns: 1fr; } .modus > img { height: 110px; } }
 .modus:last-child > img { object-position: 50% 2%; }
+/* Zwei Knöpfe nebeneinander: Der gemalte Rahmen des Hauptknopfs hat rundum Luft, der schlichte Kasten daneben bekommt dieselbe sichtbare Höhe */
+.modus > div { align-items: center; } .modus .btn.main { margin-inline: -4px; } .modus .btn:not(.main) { min-height: 41px; height: 41px; padding-block: 0; border-radius: 7px; margin-left: 4px; }

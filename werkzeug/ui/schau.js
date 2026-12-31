@@ -66,6 +66,7 @@ const SZ = {
   wegschau: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Wegekarte')],
   laden: ['?karte=alt', null, p => p.evaluate(() => { const l = document.createElement('div'); l.id = 'load'; l.innerHTML = '<img class="da" src="assets/ui/lade-burg.jpg" alt=""><strong>Ahnenwacht</strong><article><h2>Die Nacht der Feuer</h2><q>Dreimal brannte die Burg, und dreimal stand am Morgen noch einer auf der Mauer.</q><p>Der Wald wächst</p></article><div class="load-bar"><i style="transform:scaleX(.6)"></i></div>'; document.body.append(l); })],
   spielen: ['?karte=alt', null, klick('.btn', 'Spielen')],
+  spielenlauf: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); }); await klick('#top button', 'Menü')(p); await klick('#dMenu button', 'Startansicht')(p); await p.waitForTimeout(500); await klick('#title button', '^Spielen| Spielen')(p); }],
   duellwahl: ['?karte=alt', null, async p => { await klick('.btn', 'Spielen')(p); await p.waitForTimeout(200); await klick('.btn', 'Gegen den Computer')(p); }],
   duellv: ['?koop=1&duell=1&karte=7&los=1&staerke=1', null, async p => { await p.evaluate(() => { const D = G.ui.DU, M = D.M, k = G.PARTIE_KI(M, 0, 1, 5); k.aufbau(); G.ui.render(); }); await klick('.slot')(p); }],
   duella: ['?koop=1&duell=1&karte=7&los=1&staerke=1', null, duell(1, false)],

@@ -259,6 +259,8 @@ G.createView = function (canvas, floatLayer) {
   Qg.mesh.layers.set(1); Qg.tone = K.show; Qo.mesh.layers.set(2); fxRoot.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) o.layers.set(1); }); scene.traverse(o => { if (o.isLight) for (const e of [1, 2, 3]) o.layers.enable(e); });
 
   let S = null, w = 1, h = 1, ins = { top: 0, right: 0, bottom: 0, left: 0 }, yaw = 0, pitch = 0, tief = 0, zoomF = 1, panX = 0, panZ = 0, camDirty = true, ppu = 40;
+  // Ränder, die die Oberfläche verdeckt: Die Kamera gleitet auf neue Werte. Nach einem neuen Spielstand (insNeu) gelten sie sofort. true: es hat sich etwas geändert
+  let insZiel = ins, insNeu = true; const raender = k => { let neu = false; for (const s of ['top', 'right', 'bottom', 'left']) { const d = insZiel[s] - ins[s]; if (!d) continue; ins[s] = Math.abs(d) < .6 ? insZiel[s] : ins[s] + d * k; neu = true; } return neu; };
   let T = 0, speed = 1, lastTime = 0, shake = 0, gridOn = false, gridWas = null, sel = null, drag = null, ghost = null, ghostId = '', omenKey = '', frameNo = 0, wasFight = false;
   let home = 0, flat = 0, reach = 0;
   const omen = { crows: 0, sway: 0 }, mood = { phase: 'prep', threat: 0 }, views = new Map(), pool = {}, corpses = [];
@@ -575,7 +577,7 @@ G.createView = function (canvas, floatLayer) {
       if (n < m.count) { m.count = n; if (C) m.instanceColor.needsUpdate = true; } }
   }
   function frame(dt) {
-    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } kampfkamera(dt); if (camDirty) fitCam();
+    const t0 = performance.now(), real = +dt || 0; dt = clamp(real, 0, .1); T += dt; frameNo++; if (KO && Math.abs(turnTo - turnAt) > 1e-4) { turnAt = calm || Math.abs(turnTo - turnAt) < .004 ? turnTo : turnAt + (turnTo - turnAt) * (1 - Math.exp(-dt * 7)); aimSide(); } kampfkamera(dt); if (raender(1 - Math.exp(-dt * 9))) camDirty = true; if (camDirty) fitCam();
     if (S && S.phase === 'fight') { if (dt > 0) speed += (clamp((S.time - lastTime) / dt, 0, 5) - speed) * .25; } else speed = 1; if (S) lastTime = S.time || 0;
     if (S && CW && wasFight && S.phase !== 'fight') CW.clearFallen ? CW.clearFallen() : CW.clear(); wasFight = !!S && S.phase === 'fight'; // Gefallene versinken nach der Welle
     const fdt = dt * (speed < .05 ? 0 : speed); // Bewegung und Effekte folgen dem Spieltempo (Pause, 2x, 4x)
@@ -733,7 +735,7 @@ G.createView = function (canvas, floatLayer) {
     clear(); S = null; if (chiefs) for (const c of chiefs) give(c.r); chiefs = null; const alt = [world, life, magic].filter(Boolean).map(o => o.group); scene.remove(...alt); if (wegbild) wegbild.weg();
     ({ world, life, magic } = n); sun = world.sun; for (const o of [world, life, magic]) if (o) scene.add(o.group); scene.environment = n.env; raeume(alt); naechster = null;
     sun1 = sun.intensity; hemi1 = world.hemi.intensity; tageslicht(); hour = lichtUhr = -1; wegbild = G.createWegBild ? G.createWegBild({ scene, world, post, seite: () => side }) : null; dunst = 0;
-    trod.fill(0); trodTex.needsUpdate = true; gridWas = landList = near = lightWas = null; unitsWas = ''; sorted = 0; sunAt = -1; post.held = post.haze = null; post.shot = false; post.stale = true; camDirty = true; fahrt = vorher = torVon = null; nah = false; if (world.lookAt) world.lookAt(side);
+    trod.fill(0); trodTex.needsUpdate = true; gridWas = landList = near = lightWas = null; unitsWas = ''; sorted = 0; sunAt = -1; post.held = post.haze = null; post.shot = false; post.stale = true; camDirty = insNeu = true; fahrt = vorher = torVon = null; nah = false; if (world.lookAt) world.lookAt(side);
   }
 
   if (KO) setSide(0, true);
@@ -747,7 +749,7 @@ G.createView = function (canvas, floatLayer) {
     schwenk(dx, dy) { selbst(); yaw = clamp(yaw - dx * .004, -.45, .45); pitch = clamp(pitch + dy * .003, -.15, .4); camDirty = true; },
     schieb(dx, dy) { selbst(); const s = Math.sin(yaw), c = Math.cos(yaw), a = dx / ppu, b = dy / ppu / Math.max(.4, -cam.getWorldDirection(_v).y); panX -= a * c + b * s; panZ -= b * c - a * s; camDirty = true; },
     orbit(dx, dy) { zoomF < .95 || reach ? this.schieb(dx, dy) : this.schwenk(dx, dy); },
-    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, 1.15); camDirty = true; }, setInsets(i) { ins = { top: 0, right: 0, bottom: 0, left: 0, ...i }; camDirty = true; },
+    zoom(f) { selbst(); zoomF = clamp(zoomF * f, .4, 1.15); camDirty = true; }, setInsets(i) { insZiel = { top: 0, right: 0, bottom: 0, left: 0, ...i }; if (insNeu || calm) { insNeu = false; if (raender(1)) camDirty = true; } },
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geo: renderer.info.memory.geometries, ratio, degraded, views: views.size }),
   };
 };

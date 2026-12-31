@@ -281,13 +281,26 @@ function handGleiten(alt) {
     else if (Math.abs(dx) + Math.abs(dy) > 1) b.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.2,.8,.3,1)' });
   }
 }
+// Neu zeichnen, ohne zu zucken: Was gleich geblieben ist, bleibt als Element stehen. Sonst verliert die Karte unter der Maus bei jedem Klick ihre Größe und Bilder flackern.
+// Gleich heißt: dieselbe Beschreibung beim Bauen (ohne Lage) im selben Spielstand; Behälter mit derselben Klasse werden innen verglichen
+const bauplan = new WeakMap(), BEHAELTER = /^(run-dock|reserve|shop|los|runde)\b/;
+function planen(e) { bauplan.set(e, [S, e.outerHTML.replace(/ style="[^"]*"/, '')]); for (const c of e.children) if (BEHAELTER.test(e.className)) planen(c); return e; }
+function bleibt(eltern, ...neu) {
+  neu.forEach(planen); const alt = [...eltern.children], da = new Set();
+  const l = neu.map(n => {
+    const [spiel, html] = bauplan.get(n), kasten = BEHAELTER.test(n.className), a = alt.find(x => { const p = !da.has(x) && bauplan.get(x); return p && p[0] === spiel && (kasten ? x.tagName === n.tagName && x.className.split(' ')[0] === n.className.split(' ')[0] : p[1] === html); });
+    if (!a) return n; da.add(a); if (a.className !== n.className) a.className = n.className; if (a.style.cssText !== n.style.cssText) a.style.cssText = n.style.cssText;
+    if (kasten) { for (const w of [...a.attributes]) if (!n.hasAttribute(w.name)) a.removeAttribute(w.name); for (const w of n.attributes) if (a.getAttribute(w.name) !== w.value) a.setAttribute(w.name, w.value); bleibt(a, ...n.children); } return a;
+  });
+  for (const x of alt) if (!l.includes(x)) x.remove(); l.forEach((x, k) => { if (eltern.children[k] !== x) eltern.insertBefore(x, eltern.children[k] || null); });
+}
 function renderDock() {
   if (demo) { ui.dock.hidden = true; return; } ui.dock.hidden = false;
   if (inSand()) return renderSandDock();
   const alt = new Map([...ui.dock.querySelectorAll('.offer[data-hand]')].map(b => [b.dataset.hand, b.getBoundingClientRect()])), res = handSicht === 'reserve', voll = S.bench.filter(Boolean).length, shop = res ? reserveKarten() : warenKarten(true);
 
   ui.slots = S.bench.map((u, i) => {
-    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl + (u.ding ? ':' + u.ding : ''), 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), pips(u.lvl), RUEST.marke(u)]);
+    const b = h('button', { type: 'button', class: 'slot' + (u ? ' full' : '') + (u && u === sel ? ' sel' : ''), 'data-tip': u && u.key + ':' + u.lvl + (u.ding ? ':' + u.ding : ''), 'data-i': i, 'aria-label': u ? `Reserve: ${nameOf(u.key)}, Stufe ${u.lvl}` : `Reserveplatz ${i + 1}, leer`, 'data-u': u && u.id, onclick: e => { if (!e.detail) tapSlot(i); } }, u && [face(u.key, 256), pips(u.lvl), RUEST.marke(u)]);
     b.addEventListener('pointerdown', e => grab(e, u ? { u, key: u.key, lvl: u.lvl } : { slot: i }, () => tapSlot(i)));
     return b;
   });
@@ -297,8 +310,8 @@ function renderDock() {
     rund('assets/ui/wuerfel.webp', 'Würfeln', gratis ? 'gratis' : String(G.CFG.REROLL), reroll, 'roll', { disabled: !gratis && S.gold < G.CFG.REROLL, title: 'Neue Angebote (R)', 'aria-label': gratis ? `Neu würfeln, ${gratis}× gratis` : `Neu würfeln, ${G.CFG.REROLL} Gold` }),
     rund(FLOCKE, S.eis ? 'Auftauen' : 'Einfrieren', '', frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen (G)' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf (G)' }),
     rund(PFEILE, res ? 'Laden' : 'Reserve', String(res ? S.shop.filter(Boolean).length : voll), () => zeigeHand(res ? 'laden' : 'reserve'), 'tausch', { disabled: !res && !voll, 'aria-label': res ? 'Laden in der Hand zeigen' : 'Reserve in der Hand zeigen', title: res ? 'Zurück zu den Angeboten (T)' : 'Eure Reserve als Karten in der Hand (T)' })));
-  ui.dock.className = 'hand'; ui.dock.replaceChildren(h('div', { class: 'run-dock' },
-    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
+  ui.dock.className = 'hand'; bleibt(ui.dock, h('div', { class: 'run-dock' },
+    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); ui.slots = [...ui.dock.querySelectorAll('.slot')]; ui.los = ui.dock.querySelector('.los'); handGleiten(alt);
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
@@ -357,12 +370,15 @@ function hideHint() { ui.hint.hidden = true; }
 
 // ---------- Karte rechts ----------
 function select(u) { sel = u; report = null; cardOpen = false; pal = null; render(); }
+let kartenbild = null; // Spielstand, Trupp und Inhalt der gezeigten Truppkarte
 function renderCard() {
   if (sel && !alive(sel)) sel = null;
   if (amMarkt()) { ui.card.hidden = true; return; } ui.dmg = null; ui.card.hidden = !(sel || report); if (ui.card.hidden) return;
   ui.card.className = report ? 'report' : cardOpen ? '' : 'small';
   const keep = ui.card.scrollTop;
-  ui.card.replaceChildren(...(report ? reportCard() : unitCard(sel))); ui.card.scrollTop = keep;
+  if (report) { kartenbild = null; ui.card.replaceChildren(...reportCard()); ui.card.scrollTop = keep; return; }
+  const war = [ui.dmg0, ui.squad0], neu = h('div', {}, unitCard(sel)), bild = neu.innerHTML + owned().map(o => o.id + ':' + o.lvl); if (kartenbild && kartenbild[0] === S && kartenbild[1] === sel && kartenbild[2] === bild && ui.card.firstChild) { [ui.dmg, ui.squad] = war; return; } // unverändert
+  kartenbild = [S, sel, bild]; ui.dmg0 = ui.dmg; ui.squad0 = ui.squad; ui.card.replaceChildren(...neu.childNodes); ui.card.scrollTop = keep;
 }
 // Gelände: Werte kommen nur aus G.terrain und S.rangeAt. Fehlen sie, entfällt die Anzeige.
 const ground = (c, r) => { try { return (c >= 0 && (G.terrainAt ? G.terrainAt(c, r) : G.terrain && G.terrain(c, r))) || null; } catch { return null; } };
@@ -953,7 +969,9 @@ function enter(to, game) {
   if (to === 'run') gespielt = true;
   handSicht = 'laden'; screen = to; S = game; sel = null; report = null; drag = null; finishing = 0; clearTimeout(wait); S.fx.length = 0; prevPhase = S.phase; prevCastle = S.castle;
   document.body.classList.remove('on-title'); $('#title').hidden = true; V.setDrag(null); V.setGame(S); buildHud(); render();
+  if (!kriegerDa) { kriegerDa = true; setTimeout(() => { for (const k of [...G.CLASS_KEYS, ...Object.keys(G.FUSIONS), ...Object.keys(G.ENEMIES)]) if (k !== 'nachhall') face(k); }, 1500); } // Bilder vorab holen, sonst sind Karten beim ersten Öffnen kurz leer
 }
+let kriegerDa = false;
 // Solo merkt sich der Spielstand die Karte, in der Adresse stünde sie nur dem nächsten Run im Weg
 const keepWish = q => { try { if (G.FRAMED) sessionStorage.setItem('ahnenwacht.wahl', q); else history.replaceState(null, '', q ? '?' + q : location.pathname); } catch { /* aus einer Datei geöffnet */ } };
 const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { return -1; } }; // -1: kein Run

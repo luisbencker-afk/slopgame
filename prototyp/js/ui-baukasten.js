@@ -72,7 +72,7 @@ const wert = (symbol, cls, props, ...kids) => h(props.onclick ? 'button' : 'span
 const UI = G.UI = { bild: null }; // bild(schlüssel, px, dann): Quelle der Porträts, setzt ui.js
 const EMPTY = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 // Bild eines Trupps oder Gegners: gemalte Tafel aus assets/krieger (werkzeug/ui/hand/kunst.py), 480 × 560. Fehlt sie, zeichnet die 3D-Ansicht ein Porträt
-const face = (key, px, cls) => h('img', { src: `assets/krieger/${key.replace('+', '_')}.webp`, alt: '', class: ['krieger', cls].filter(Boolean).join(' '), draggable: 'false', decoding: 'async', onerror: e => { const i = e.currentTarget; i.onerror = null; i.classList.remove('krieger'); i.src = EMPTY; i.dataset.bild = key + ' ' + px; UI.bild(key, px, src => i.src = src || EMPTY); } });
+const face = (key, px, cls) => h('img', { src: `assets/krieger/${key.replace('+', '_')}.webp`, alt: '', class: ['krieger', cls].filter(Boolean).join(' '), draggable: 'false', decoding: 'sync', onerror: e => { const i = e.currentTarget; i.onerror = null; i.classList.remove('krieger'); i.src = EMPTY; i.dataset.bild = key + ' ' + px; UI.bild(key, px, src => i.src = src || EMPTY); } });
 // Wappen des Trupptyps (js/wappen.js), dieselben Farben wie die Fahne auf dem Feld. Fusionen zeigen beide, Gegner und Helfer keines
 const wappen = key => !G.CLASSES[key] && !G.FUSIONS[key] ? '' : h('span', { class: 'wappen', 'aria-hidden': 'true' }, G.parts(key).map(k => {
   const w = G.WAPPEN[k], N = 'http://www.w3.org/2000/svg', s = document.createElementNS(N, 'svg'), p = (d, art) => { const e = document.createElementNS(N, 'path'); e.setAttribute('d', d); e.setAttribute('class', art); s.append(e); };

@@ -488,7 +488,26 @@ G.bautenSchritte = function* (ctx = {}) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); g.setIndex(idx); return g;
   })();
   const calm = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const wave = t => { const a = cloth.attributes.position.array; for (const f of flags) { const [dx, , dz] = f.dir, nx = -dz, nz = dx; let k = f.s * 3; for (let j = 0; j <= f.nv; j++) for (let i = 0; i <= f.nu; i++, k += 3) { const u = i / f.nu, v = j / f.nv; let along = u * f.w, y = -v * f.h, out; if (f.fly) { out = (sin(u * 7 - t * 4.2 + v * .8) * .07 + sin(u * 13 - t * 6.1 + v * 2) * .02) * u; y -= u * u * .08 + sin(u * 6 - t * 4) * .012 * u; along *= .95; } else { out = .02 + .016 * (1 + sin(u * PI * 5 + v * .9)) * (.3 + v) + .02 * v * (1 + sin(t * 1.3 + v * 3 + f.s)) + .02 * v * v * (1 + sin(t * .7 + f.s)); if (v > .84) y += (v - .84) * f.h * (1 - abs(u - .5) * 2) * 1.1; along += (.5 - u) * .1 * v * f.w; } a[k] = f.p[0] + dx * along + nx * out; a[k + 1] = f.p[1] + y; a[k + 2] = f.p[2] + dz * along + nz * out; } } cloth.attributes.position.needsUpdate = true; cloth.computeVertexNormals(); };
+  // Feste Winkel stehen je Punkt bereit, die Zeit kommt über sin(a - b) = sin a cos b - cos a sin b dazu; Normalen direkt aus dem Gitter, gleiche Gewichte wie computeVertexNormals
+  for (const f of flags) { const n = (f.nu + 1) * (f.nv + 1), F = f.fest = new Float64Array(n * (f.fly ? 6 : 1)); let k = 0; for (let j = 0; j <= f.nv; j++) for (let i = 0; i <= f.nu; i++) { const u = i / f.nu, v = j / f.nv; if (f.fly) for (const w of [u * 7 + v * .8, u * 13 + v * 2, u * 6]) { F[k++] = sin(w); F[k++] = cos(w); } else F[k++] = .02 + .016 * (1 + sin(u * PI * 5 + v * .9)) * (.3 + v); } }
+  const tuch = (f, t) => {
+    const P = cloth.attributes.position.array, N = cloth.attributes.normal.array, F = f.fest, nu = f.nu, nv = f.nv, w = f.w, h = f.h, [dx, , dz] = f.dir, nx = -dz, nz = dx, [px, py, pz] = f.p; let k = f.s * 3, m = 0;
+    const s1 = sin(t * 4.2), c1 = cos(t * 4.2), s2 = sin(t * 6.1), c2 = cos(t * 6.1), s3 = sin(t * 4), c3 = cos(t * 4), b3 = .02 * (1 + sin(t * .7 + f.s));
+    for (let j = 0; j <= nv; j++) { const v = j / nv, b = .02 * v * (1 + sin(t * 1.3 + v * 3 + f.s)) + b3 * v * v, zip = v > .84 ? (v - .84) * h * 1.1 : 0;
+      for (let i = 0; i <= nu; i++, k += 3) { const u = i / nu; let along = u * w, y = -v * h, out;
+        if (f.fly) { out = ((F[m] * c1 - F[m + 1] * s1) * .07 + (F[m + 2] * c2 - F[m + 3] * s2) * .02) * u; y -= u * u * .08 + (F[m + 4] * c3 - F[m + 5] * s3) * .012 * u; along *= .95; m += 6; }
+        else { out = F[m++] + b; if (zip) y += zip * (1 - abs(u - .5) * 2); along += (.5 - u) * .1 * v * w; }
+        P[k] = px + dx * along + nx * out; P[k + 1] = py + y; P[k + 2] = pz + dz * along + nz * out; } }
+    const W = (nu + 1) * 3, s = f.s * 3, e = s + W * (nv + 1); N.fill(0, s, e);
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = s + j * W + i * 3, b = a + 3, c = a + W, d = c + 3; // Dreiecke a c b und b c d
+      const x0 = P[c], y0 = P[c + 1], z0 = P[c + 2], x1 = P[b], y1 = P[b + 1], z1 = P[b + 2], ax = P[a] - x0, ay = P[a + 1] - y0, az = P[a + 2] - z0, bx = x1 - x0, by = y1 - y0, bz = z1 - z0; let gx = by * az - bz * ay, gy = bz * ax - bx * az, gz = bx * ay - by * ax; N[a] += gx; N[a + 1] += gy; N[a + 2] += gz;
+      const cx = P[d] - x0, cy = P[d + 1] - y0, cz = P[d + 2] - z0, hx = cy * bz - cz * by, hy = cz * bx - cx * bz, hz = cx * by - cy * bx; N[d] += hx; N[d + 1] += hy; N[d + 2] += hz; gx += hx; gy += hy; gz += hz; N[b] += gx; N[b + 1] += gy; N[b + 2] += gz; N[c] += gx; N[c + 1] += gy; N[c + 2] += gz; }
+    for (let q = s; q < e; q += 3) { const l = 1 / (Math.sqrt(N[q] * N[q] + N[q + 1] * N[q + 1] + N[q + 2] * N[q + 2]) || 1); N[q] *= l; N[q + 1] *= l; N[q + 2] *= l; }
+  };
+  cloth.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(cloth.attributes.position.array.length), 3)); for (const k of ['position', 'normal']) cloth.attributes[k].setUsage(THREE.DynamicDrawUsage);
+  // Fahnen außerhalb des Bildes ruhen (G.BLICK: Ebenen des Blickfelds aus view.js, mit Rand für den Schattenwurf)
+  const sieht = f => !G.BLICK || G.BLICK.every(p => p.normal.x * f.p[0] + p.normal.y * f.p[1] + p.normal.z * f.p[2] + p.constant > -6);
+  const wave = t => { let neu = false; for (const f of flags) if (sieht(f)) { tuch(f, t); neu = true; } if (!neu) return; cloth.attributes.position.needsUpdate = cloth.attributes.normal.needsUpdate = true; };
   let tick = 0; // Stoff nur jedes zweite Bild
   wave(0); cloth.computeBoundingSphere(); cloth.boundingSphere.radius += .5;
 

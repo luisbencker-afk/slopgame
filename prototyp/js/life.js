@@ -85,7 +85,7 @@ G.M.life = () => {
   // ---------- Instanzen: jeden Frame von vorn gefüllt, Reihenfolge und Farben fest ----------
   const pools = [];
   const pool = (geo, max, { mat = cloth, shadow = false, tinted = false } = {}) => {
-    const m = new THREE.InstancedMesh(geo, mat === cloth && tinted ? dyed : mat, max); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = mat === cloth; m.count = 0; m.matrixAutoUpdate = false;
+    const m = new THREE.InstancedMesh(geo, mat === cloth && tinted ? dyed : mat, max); m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = mat === cloth; m.count = 0; m.matrixAutoUpdate = false; m.userData.sieb = mat === cloth;
     if (tinted) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); group.add(m); pools.push(m); return m;
   };
   const put = (m, mx) => { const i = m.count++; mx.toArray(m.instanceMatrix.array, i * 16); return i; };
@@ -96,6 +96,7 @@ G.M.life = () => {
     hen: pool(F.hen, 9, { tinted: true }), sheep: pool(F.sheep, 8, { shadow: true, tinted: true }), sheepHead: pool(F.sheepHead, 8), dog: pool(F.dog, 1), deer: pool(F.deer, 2, { shadow: true }), paw: pool(F.paw, 48, { tinted: true }),
     raven: pool(F.raven, 3), wing: pool(F.wing, 6, { mat: thin }), cart: pool(F.cart, 1, { shadow: true }), wheel: pool(F.wheel, 2), bell: pool(F.bell, 1), leaf: pool(F.leaf, 36, { tinted: true }),
   };
+  I.leaf.userData.sieb = false; // Farben liegen fest auf ihren Plätzen
   const flag = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   flag.onBeforeCompile = s => { s.uniforms.uT = TIME; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     { float f = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z, k = position.x; transformed.z += k * (.13 * sin(k * 7. - uT * 5.2 + f) + .06 * sin(k * 12. - uT * 8.3 + f)); transformed.y += k * (.05 * sin(k * 4. - uT * 3.1 + f) - .14); }`); };

@@ -262,6 +262,20 @@ function reserveKarten() {
     b.addEventListener('pointerdown', e => grab(e, { u, key: u.key, lvl: u.lvl }, () => tapSlot(i))); return b;
   }) : h('p', { class: 'leer' }, 'Eure Reserve ist leer.'));
 }
+// Fusionieren mit einem Klick: steht über der Reserve, sobald sie in der Hand liegt oder ein Trupp darin gewählt ist. Mit gewähltem Trupp nur dessen Möglichkeiten
+function verbinde(u, o) { const a = u.key, b = o.key; act('combine', [G.refOf(S, u), G.refOf(S, o)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); }
+function fusionsKnoepfe() {
+  const wahl = sel && S.bench.includes(sel) ? sel : null; if (S.phase !== 'prep' || !wahl && handSicht !== 'reserve') return null;
+  const mine = owned(), da = new Set(), l = []; let brief = null;
+  for (const u of wahl ? [wahl] : S.bench.filter(Boolean)) for (const o of mine) {
+    const r = S.canCombine(u, o); if (!r) { if (!brief && S.fehlt(u, o)) brief = u; continue; }
+    const k = r.key + r.lvl; if (da.has(k)) continue; da.add(k); l.push([r.type === 'fuse' ? 0 : 1, u, o, r]);
+  }
+  l.sort((a, b) => a[0] - b[0]); const wort = (gross, klein) => h('span', {}, gross, h('small', {}, klein));
+  const kn = l.slice(0, 3).map(([, u, o, r]) => { const fuse = r.type === 'fuse'; return h('button', { type: 'button', class: 'verbinden', 'data-tip': r.key + ':' + r.lvl, onclick: () => verbinde(u, o) }, face(r.key, 128), wort(fuse ? `Fusionieren: ${nameOf(r.key)}` : 'Aufwerten', fuse ? `${wahl ? '' : nameOf(u.key) + ' + '}${wahl ? 'Mit ' : ''}${nameOf(o.key)}` : `${nameOf(r.key)}, Stufe ${r.lvl}`)); });
+  if (!kn.length) kn.push(brief ? h('button', { type: 'button', class: 'verbinden', onclick: () => { select(brief); cardOpen = true; renderCard(); } }, wort('Fusionieren', 'Euch fehlt noch der Lehrbrief')) : h('button', { type: 'button', class: 'verbinden', disabled: true }, wort('Fusionieren', wahl && wahl.lvl < G.CFG.FUSION_LVL ? 'Kein zweiter gleicher Trupp da' : 'Kein passender Partner da')));
+  return h('div', { class: 'verbinder', role: 'group', 'aria-label': 'Fusionieren' }, kn);
+}
 // Karten gleiten von ihrem alten Platz auf den neuen, neue steigen von unten auf
 function handGleiten(alt) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; let neu = 0;
@@ -288,7 +302,7 @@ function renderDock() {
     rund(FLOCKE, S.eis ? 'Auftauen' : 'Einfrieren', '', frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen (G)' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf (G)' }),
     rund(PFEILE, res ? 'Laden' : 'Reserve', String(res ? S.shop.filter(Boolean).length : voll), () => zeigeHand(res ? 'laden' : 'reserve'), 'tausch', { disabled: !res && !voll, 'aria-label': res ? 'Laden in der Hand zeigen' : 'Reserve in der Hand zeigen', title: res ? 'Zurück zu den Angeboten (T)' : 'Eure Reserve als Karten in der Hand (T)' })));
   ui.dock.className = 'hand'; ui.dock.replaceChildren(h('div', { class: 'run-dock' },
-    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
+    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, fusionsKnoepfe(), h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt

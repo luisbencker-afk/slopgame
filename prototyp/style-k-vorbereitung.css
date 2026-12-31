@@ -157,3 +157,10 @@ body:has(#ghost:not([hidden])) .hand .shop:not(.res) { translate: 0 66%; }
   #omen { width: 330px; } #omen h2 { font-size: 25px; } #omen .gegner { font-size: 23px; line-height: 30px; } #omen .was, #omen .erklaert { font-size: 19px; line-height: 27px; }
   .hand .los { width: 260px; } .hand .los .btn.go { min-height: 98px; font-size: 32px; } .hand .los .btn:not(.main) { min-height: 38px; font-size: 22px; } .hand .los .price, .hand .los .free { font-size: 21px; } .hand .cap { font-size: 21px; } #card { width: 380px; }
 }
+/* Fusionieren mit einem Klick, über der Reserve */
+/* eigene Zeile, sonst rutscht die zweite Reihe der Plätze weg */
+.hand .reserve:has(.verbinder) { grid-template-rows: auto auto repeat(2, var(--s)); }
+.hand .verbinder { width: max-content; max-width: 330px; grid-column: 1 / -1; display: grid; gap: 8px; margin-bottom: 10px; }
+.verbinden { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 16px 6px 7px; border: 1.5px solid #7fae52; border-radius: 6px; background: #0a0706e6; box-shadow: 0 0 0 1px #000, 0 6px 16px #000a; color: var(--head); font: 700 20px/1.1 var(--title); text-align: left; cursor: pointer; }
+.verbinden img { flex: none; width: 46px; height: 46px; object-fit: cover; border-radius: 4px; } .verbinden small { display: block; margin-top: 4px; font: 600 15px/1.15 var(--body); color: var(--bone); }
+.verbinden:hover:not(:disabled), .verbinden:focus-visible { border-color: #b2e07c; background: #161c0ee6; outline: 0; } .verbinden:disabled { min-height: 52px; padding-left: 14px; border-color: #4a3f33; color: var(--dim); cursor: default; } .verbinden:disabled small { color: var(--dim); }

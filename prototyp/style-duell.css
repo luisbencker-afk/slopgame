@@ -1,0 +1,16 @@
+/* Belagerung: Torbalken und Wegnamen auf dem Feld, Umlenken, verdeckte Reserve. Grundlage und Regeln in style-karten.css */
+#marken { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+#marken > div { position: absolute; left: 0; top: 0; text-align: center; color: var(--head); text-shadow: var(--imbild); white-space: nowrap; }
+.tor b { display: block; font: 700 18px/1.1 var(--title); } .tor .kraft { width: 86px; margin: 4px auto 0; } .tor .kraft i { background: #b9955a; } .tor small { display: block; margin-top: 3px; font: 700 15px/1 var(--body); color: var(--bone); }
+.tor.zu b { color: var(--dim); } .tor.zu small { color: var(--blood); } .tor.zu .kraft { opacity: .5; }
+#marken .weg { font: 700 20px/1 var(--title); color: var(--bone); }
+.duell #sides, .duell #omen .foes { display: none; } #omen .leise { color: var(--dim); }
+.duell #top .stat.zeit.low b { color: var(--blood); }
+.greiftan #befehle { display: none; }
+#lenkung, #rueckhalt { position: absolute; bottom: calc(22px + env(safe-area-inset-bottom)); }
+#lenkung[hidden], #rueckhalt[hidden] { display: none; }
+#lenkung { right: var(--pad); display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px 12px; max-width: min(560px, 48vw); } #lenkung p { margin: 0; font-size: 18px; line-height: 1.25; text-align: right; color: var(--bone); text-shadow: var(--imbild); } #lenkung b { color: var(--head); } #lenkung small { font-size: 16px; color: var(--gold); white-space: nowrap; }
+#rueckhalt { --b: 62px; right: calc(var(--pad) + 248px); } #rueckhalt p { margin: 0 0 9px; font-size: 16px; font-weight: 700; text-align: center; color: var(--bone); text-shadow: var(--imbild); } #rueckhalt div { display: flex; justify-content: center; gap: 12px; }
+.duell:not(.greiftan) #trupps { max-width: calc(100% - 3 * var(--pad) - 430px); } .greiftan #trupps { max-width: calc(50% - var(--pad)); }
+@media (max-width: 759px) { #lenkung { right: var(--pad); left: var(--pad); bottom: 104px; max-width: none; justify-content: center; } #lenkung p { text-align: center; } #rueckhalt { right: var(--pad); bottom: 150px; } .greiftan #trupps { max-width: calc(100% - 2 * var(--pad)); } }
+#lenkung .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--bronze); border-radius: 6px; background: #0a0706e6; box-shadow: 0 0 0 1px #000, 0 6px 16px #000a; color: var(--head); font-size: 19px; } #lenkung .btn:hover { border-color: #d8ac66; color: var(--gold); }

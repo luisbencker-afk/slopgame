@@ -4,7 +4,7 @@
   "private": true,
   "description": "Liefert das Spiel aus und verbindet Mitspieler im Online-Koop",
   "main": "index.js",
-  "scripts": { "start": "node index.js", "test": "node test.js" },
+  "scripts": { "start": "node index.js", "test": "node test.js && node test-duell.js" },
   "engines": { "node": ">=20" },
   "dependencies": { "ws": "^8.18.0" }
 }

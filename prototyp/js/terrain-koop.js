@@ -66,7 +66,7 @@ if (G.KOOP) {
   };
   // ---------- Tore und Kommandanten: auf jeder Karte gleich ----------
   const W2 = (i, p) => G.toWorld(i, ...p);
-  G.GATES = Array.from({ length: N }, (_, i) => { const [x, z] = W2(i, [C.CASTLE_X, 6.5]); return { x, z }; }); G.GATE = G.GATES[0]; const TORE = G.DUELL && N === 1 ? [-4.6, 0, 4.6] : null; if (TORE) { G.GATES = TORE.map(t => { const [x, z] = W2(0, [C.CASTLE_X, 6.5 - t]); return { x, z }; }); G.GATE = G.GATES[1]; }
+  G.GATES = Array.from({ length: N }, (_, i) => { const [x, z] = W2(i, [C.CASTLE_X, 6.5]); return { x, z }; }); G.GATE = G.GATES[0]; const TORE = G.DUELL && N === 1 ? [-4.2, 0, 4.2] : null; if (TORE) { G.GATES = TORE.map(t => { const [x, z] = W2(0, [C.CASTLE_X, 6.5 - t]); return { x, z }; }); G.GATE = G.GATES[1]; }
   G.COMMANDERS = Array.from({ length: N }, (_, i) => { const [x, z] = W2(i, [WALL + .5, 6.5]); return { x, z }; });
   G.command = (owner, x, z) => { const k = G.COMMANDERS[owner]; return k ? clamp((C.COMMAND.REACH - Math.hypot(x - k.x, z - k.z)) / (C.COMMAND.REACH - C.COMMAND.FULL), 0, 1) * (N === 1 ? C.COMMAND.SOLO : 1) : 0; };
   const BORDERS = Array.from({ length: N === 6 ? 6 : N - 1 }, (_, b) => b); // Grenze b liegt zwischen Seite b und b + 1

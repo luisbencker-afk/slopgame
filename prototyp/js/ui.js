@@ -1,7 +1,7 @@
 // Bedienung: Schleife, Eingaben, alle Tafeln und Dialoge. Spielregeln stehen in sim.js.
 {
 const $ = s => document.querySelector(s);
-const KO = G.KOOP > 1 ? G.KOOP : 0, SOLOKARTE = G.KOOP === 1, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
+const KO = G.KOOP > 1 ? G.KOOP : 0, SOLOKARTE = G.KOOP === 1 && !G.DUELL, STORE = 'ahnenwacht.v1' + (KO ? '.koop' : '');
 const ACCENT = 0x9fe0cf;
 const DEMO_MIX = { pluen: 5, wolf: 2, schuetz: 2, koloss: 1 };
 const FUSION_KEYS = Object.keys(G.FUSIONS);
@@ -30,14 +30,19 @@ const sand = { tab: 'units', group: 'k', lvl: 1, wave: 5, own: false, mix: { ...
 let titelZeit = 0, hintStep = -1, cardOpen = false, report = null, finishing = 0, wait = null;
 const ui = {};
 let net = null; // Online-Koop: { room, you, tick, aim, ... }, siehe unten bei „Online“
-const KB = G.UI_KAMPF({ say: (...a) => say(...a), S: () => S, V: () => V, layout: () => layout(), aktiv: () => inRun() || inSand() && !demo, wer: () => net ? net.you : S.cur, gewaehlt: () => sel, waehle: u => select(sel === u ? null : u), // Befehle und Anführer, ui-kampf.js
-  gib(k, x, z, then) { if (!net) return then(S.wirken(S.cur, k, x, z)); if (!G.NETZ.up || !net.live) return then({ err: 'Keine Verbindung. Einen Moment …' }); net.asked.set(++net.k, then); G.NETZ.send({ t: 'ruf', k: net.k, n: k, x, z }); } });
+const KB = G.UI_KAMPF({ say: (...a) => say(...a), S: () => S, V: () => V, layout: () => layout(), aktiv: () => inRun() || inSand() && !demo, wer: () => DU.an ? DU.ich : net ? net.you : S.cur, gewaehlt: () => sel, waehle: u => select(sel === u ? null : u), // Befehle und Anführer, ui-kampf.js
+  gib(k, x, z, then) { if (DU.an) return DU.gib(k, x, z, then); if (!net) return then(S.wirken(S.cur, k, x, z)); if (!G.NETZ.up || !net.live) return then({ err: 'Keine Verbindung. Einen Moment …' }); net.asked.set(++net.k, then); G.NETZ.send({ t: 'ruf', k: net.k, n: k, x, z }); } });
 
 const inRun = () => screen === 'run', inSand = () => screen === 'sand';
-const mine = u => u.owner === S.cur, owned = () => [...S.units.filter(mine), ...S.bench].filter(Boolean);
+// Belagerung (js/ui-duell.js) läuft in denselben Leisten wie der Run: Wo sie etwas anders macht, fragt der Code hier DU.an
+const DU = G.UI_DUELL({ S: () => S, V: () => V, ui, say: (...a) => say(...a), an: () => inRun() && document.body.classList.contains('duell'), enter: g => enter('run', g), render: () => render(), starte() { report = null; sel = null; pal = null; cardOpen = false; paused = false; prevPhase = 'fight'; render(); }, endDrag: () => { if (drag) endDrag(); }, dialog: (...a) => dialog(...a), modal: () => modal(),
+  goto: q => goto(q), showTitle: () => { S = null; showTitle(); }, online: () => openOnline(), verlasse: () => leaveNet(true), sel: () => sel, waehle: u => { sel = u; if (S) { V.setSelected(u); renderCard(); } }, speed: () => speed, paused: () => paused, put: (...a) => put(...a), nameOf: k => nameOf(k), soft: k => soft(k), act: (...a) => act(...a), kb: () => KB.takt(), kbAb: () => KB.ab(), regler: () => [musicRow(), soundRow(), densityRow(), keyList()],
+  fremd(u) { sel = null; V.setSelected(null); ui.card.hidden = false; ui.card.className = ''; ui.card.replaceChildren(h('div', { class: 'dhead' }, h('h2', {}, 'Trupp des Gegners'), btn(icon('close'), () => { ui.card.hidden = true; }, 'x', { 'aria-label': 'Schließen' })), ...infoCard(u.key, u.lvl)); } });
+const mine = u => u.owner === (DU.kampf ? DU.ich : S.cur), owned = () => [...S.units.filter(mine), ...S.bench].filter(Boolean);
 const alive = u => u && (S.units.includes(u) || S.bench.includes(u));
 
 function persist() {
+  if (DU.an) { DU.sichern(); store.set(); return; }
   if (net) return; // der Spielstand liegt auf dem Server
   const r = inRun() ? S : parked;
   if (r && (r.phase === 'prep' || r.phase === 'bless' || r.phase === 'won')) mem.run = r.save();
@@ -126,13 +131,13 @@ function buildHud() {
   ui.dock = h('section', { id: 'dock', 'aria-label': inSand() ? 'Übungsplatz' : 'Laden und Reserve' });
   ui.demo = h('section', { id: 'demo', hidden: true });
   ui.sides = KO ? h('nav', { id: 'sides', 'aria-label': 'Seiten der Burg' }) : null;
-  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo, ui.bresche); KB.bau(hud); hud.hidden = false;
+  hud.append(...[ui.top, ui.sides].filter(Boolean), ui.omen, ui.card, ui.hint, ui.dock, ui.demo, ui.bresche); KB.bau(hud); if (DU.an) DU.bau(hud); hud.hidden = false;
   [ui.top, ui.dock, ui.demo].forEach(e => sizes.observe(e));
   ui.last = {};
 }
 const put = (el, key, val) => { if (ui.last[key] !== val) { ui.last[key] = val; el.textContent = val; } };
 function tickHud() {
-  if (screen === 'title') return;
+  if (screen === 'title') return; if (DU.an) return DU.hud();
   const fight = S.phase === 'fight';
   put(ui.wave, 'w', inSand() ? 'Übungsplatz' : S.nacht && !S.endless ? 'Elfte Nacht' : S.endless ? `Endlos · Welle ${S.wave}` : unterwegs() ? `Etappe ${S.regeln.knoten().z + 1}/${G.REISE.ZEILEN}` : `Welle ${S.wave}/${S.ziel}`);
   put(ui.castle, 'c', String(Math.ceil(S.castle))); put(ui.gold, 'g', String(S.gold)); put(ui.men, 'm', inSand() ? String(S.units.length) : `${S.fielded()}/${S.cap()}`);
@@ -145,7 +150,7 @@ function tickHud() {
 // Treffer mit weniger als einer Sekunde Abstand zählen zusammen. treff: { n, side, von (Leben davor), arten: Gegnerart -> Anzahl, t }
 let treff = null, treffT = 0;
 function burgTreffer() {
-  if (!inRun()) return; let neu = false; const t = performance.now();
+  if (!inRun() || DU.an) return; let neu = false; const t = performance.now();
   for (const f of S.fx) if (f.t === 'castle') { if (!treff || t - treff.t > 1000) { treff = { n: 0, von: prevCastle, arten: new Map() }; neu = true; ui.castleBox.classList.remove('hurt'); void ui.castleBox.offsetWidth; ui.castleBox.classList.add('hurt'); } treff.n += f.n; treff.side = f.side; treff.t = t; treff.arten.set(f.key, (treff.arten.get(f.key) || 0) + 1); neu = true; }
   if (!neu) return;
   ui.glut.style.transition = 'none'; ui.glut.style.transform = `scaleX(${treff.von / S.castleMax})`;
@@ -182,7 +187,7 @@ function render() {
   if (screen === 'title') return;
   const fight = S.phase === 'fight';
   document.body.classList.toggle('fighting', fight);
-  const n = S.blessings.length; ui.bless.replaceChildren('Boni ', h('b', {}, String(n))); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? !n && !schwurOf() : fight;
+  const n = S.blessings.length; ui.bless.replaceChildren('Boni ', h('b', {}, String(n))); ui.bless.setAttribute('aria-label', `Aktive Boni: ${n}`); ui.bless.hidden = inRun() ? DU.an || !n && !schwurOf() : fight;
   if (ui.abort) ui.abort.hidden = !fight;
   if (amMarkt() || $('#dMarkt')) HAENDLER.zeige(); renderSides(); renderOmen(); renderDock(); renderDemo(); renderCard(); showSpeed(); tickHud(); if (inRun()) RUEST.hinweis(); layout();
   V.setSelected(alive(sel) && S.units.includes(sel) ? sel : null);
@@ -199,6 +204,7 @@ const foe = (key, name, much) => h('li', { class: 'foe', 'data-tip': `feind:${ke
 const unterwegs = () => !!S.reise && S.regeln.an(), amMarkt = () => !!S.reise && !!S.reise.markt; // Reise über die Wegekarte, js/reise.js
 let omenAuf = ''; // aufgeklappte Besonderheit der nächsten Welle
 function renderOmen() {
+  if (DU.an) return DU.omen();
   ui.omen.hidden = !(inRun() && S.phase === 'prep'); if (ui.omen.hidden) return; const kn = unterwegs() ? S.regeln.knoten() : null;
   if (amMarkt()) { ui.omen.hidden = true; return; } // eigener Laden, js/ui-haendler.js
   const E = G.ENEMIES, was = (k, wort, bild, farbe, text) => ({ k, wort, bild, farbe, text }), l = [];
@@ -243,7 +249,7 @@ function warenKarten(hand) {
   }));
 }
 const wurfKnopf = () => { const free = S.freeRolls || 0; return btn([h('span', { class: 'txt' }, 'Neu würfeln'), free ? h('span', { class: 'free' }, `${free}× gratis`) : h('span', { class: 'price' }, `${G.CFG.REROLL} Gold`)], reroll, 'roll', { disabled: !free && S.gold < G.CFG.REROLL }); };
-const losKnopf = () => btn(h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen'), startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {});
+const losKnopf = () => DU.an ? DU.knopf() : btn(h('span', {}, net ? me().ready ? waiting('ready') : 'Bereit' : amMarkt() ? 'Weiterziehen' : 'Welle beginnen'), startWave, 'main go horn' + (net && me().ready ? ' ready' : ''), net ? { 'aria-pressed': String(!!me().ready) } : {});
 const zeichnung = d => () => { const e = h('span', { class: 'symbol', 'aria-hidden': 'true' }); e.innerHTML = `<svg viewBox="0 0 48 48">${d}</svg>`; return e; };
 const FLOCKE = zeichnung([0, 60, 120, 180, 240, 300].map(w => `<path transform="rotate(${w} 24 24)" d="M24 24V4.5M24 16l-6-5.2M24 16l6-5.2M24 10l-3.6-3.4M24 10l3.6-3.4"/>`).join('') + '<path class="voll" d="M24 19.4l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/>');
 const PFEILE = zeichnung('<path class="voll" d="M29 5.5 43 16 29 26.5V20H8.5q2.5-4 0-8H29zM19 21.5 5 32l14 10.5V36h20.5q-2.5-4 0-8H19z"/>');
@@ -288,6 +294,7 @@ function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
 function act(name, args, then) {
   if (G.KLANG) { const danach = then; then = r => { G.KLANG.tat(name, args, r); danach(r); }; }
+  if (DU.an) return DU.tat(name, args, then);
   if (!net) return then(G.TAT(S, S.cur, name, args));
   if (!G.NETZ.up) return say('Keine Verbindung. Einen Moment …', 'bad');
   const p = S.cur, now = net.live && !net.sync && p === net.you, r = now && G.TAT(S, p, name, args); if (now && r.err) return then(r);
@@ -316,6 +323,7 @@ function warnBare(l) {
     h('div', { class: 'end' }, btn(net ? 'Trotzdem bereit' : 'Trotzdem beginnen', () => { shut(); startWave(true); }))]);
 }
 function startWave(sure) {
+  if (DU.an) return DU.bereit();
   if (S.phase !== 'prep') return; if (amMarkt()) { if (net) { endDrag(); return G.NETZ.send({ t: 'bereit', v: !me().ready }); } return weiterziehen(); }
   if (!S.units.length && !net) return say('Stellt zuerst mindestens einen Trupp aufs Feld.', 'bad');
   const empty = sure === true || net && me().ready ? [] : bare(); if (empty.length) return warnBare(empty);
@@ -332,7 +340,7 @@ function marched() { treff = null; if (inRun()) G.CHRONIK.vor(S); paused = false
 // ---------- Kontexthinweise der ersten Welle ----------
 const HINTS = ['Zieht unten eine Karte direkt aufs Feld. Ein Klick legt sie in die Reserve.', 'Zieht den Trupp aus der Reserve aufs Feld.', 'Das Gelände zählt: Schützen auf Anhöhen schießen weiter.', 'Zwei gleiche Trupps ergeben eine höhere Stufe. Zwei verschiedene auf Stufe 2 verschmelzen.', 'Wer rechts die Burg erreicht, kostet Burgleben. Die Leertaste hält die Zeit an.'];
 function hint(step) {
-  if (mem.hints || !inRun() || step <= hintStep && step !== 0) return;
+  if (DU.an || mem.hints || !inRun() || step <= hintStep && step !== 0) return;
   hintStep = step; ui.hint.replaceChildren(h('span', {}, HINTS[step]), btn(icon('close'), hideHint, 'x', { 'aria-label': 'Hinweis schließen' })); ui.hint.hidden = false;
 }
 function hideHint() { ui.hint.hidden = true; }
@@ -383,14 +391,14 @@ function unitCard(u) {
   return [
     h('div', { class: 'head' }, face(u.key, 160), h('div', {}, h('h2', {}, soft(u.key)), h('p', { class: 'dim' }, `Stufe ${u.lvl}, ${u.c >= 0 ? 'auf dem Feld' : 'in der Reserve'}`)), btn(icon('close'), () => select(null), 'x', { 'aria-label': 'Karte schließen' })),
     werte([num(st.hp), 'Leben'], [num(st.dmg), 'Schaden'], [num(st.armor), 'Rüstung']),
-    fight ? h('p', { class: 'imkampf' }, 'Schaden in dieser Welle: ', ui.dmg) : h('p', { class: 'satz' }, kurzSatz(u.key)), fight && ui.squad,
+    fight ? h('p', { class: 'imkampf' }, DU.an ? 'Schaden in diesem Kampf: ' : 'Schaden in dieser Welle: ', ui.dmg) : h('p', { class: 'satz' }, kurzSatz(u.key)), fight && ui.squad,
     !inSand() && RUEST.karte(u),
     (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
-    h('div', { class: 'acts' }, prep && inRun() && u.c >= 0 && mine(u) && S.bench.includes(null) && btn('In die Reserve', () => moveTo(u, { bench: S.bench.indexOf(null) }), 'still'), prep && mine(u) && btn(inSand() ? 'Entfernen' : ['Verkaufen', h('span', { class: 'price' }, `${S.value(u)} Gold`)], () => sell(u), 'still'),
+    h('div', { class: 'acts' }, prep && DU.an && mine(u) && DU.reserveKnopf(u), prep && inRun() && u.c >= 0 && mine(u) && S.bench.includes(null) && btn('In die Reserve', () => moveTo(u, { bench: S.bench.indexOf(null) }), 'still'), prep && mine(u) && btn(inSand() ? 'Entfernen' : ['Verkaufen', h('span', { class: 'price' }, `${S.value(u)} Gold`)], () => sell(u), 'still'),
       btn(cardOpen ? 'Weniger' : 'Mehr', () => { cardOpen = !cardOpen; render(); const k = document.querySelector('.acts .mehr'); if (k) k.focus({ preventScroll: true }); }, 'still mehr', { 'aria-expanded': String(cardOpen) })),
     cardOpen && h('div', { class: 'more' }, G.def(u.key).desc !== kurzSatz(u.key) && h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'dim' }, 'Aus ' + G.parts(u.key).map(nameOf).join(' und ')), attackText(u.key, st),
       h('dl', { class: 'reihe' }, [['Angriff alle', dec(st.int) + ' s'], ['Reichweite', dec(st.range)], ['Hält auf', st.block === 1 ? '1 Haufen' : num(st.block) + ' Haufen'], !fight && men(u) && ['Stärke', men(u)], !fight && ['Schaden letzte Welle', num(u.done || 0)], g && [g.name, boni(g)]].filter(Boolean).map(([a, b]) => h('div', {}, h('dt', {}, a), h('dd', {}, b)))),
-      G.KOOP && u.c >= 0 && h('p', { class: 'dim' }, KO && h('b', { style: `color:${pCol(u.owner)}` }, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
+      G.KOOP && !DU.an && u.c >= 0 && h('p', { class: 'dim' }, KO && h('b', { style: `color:${pCol(u.owner)}` }, `Seite ${pName(u.owner)}. `), commandText(S.commandAt(u.owner, u.c, u.r))),
       list.length > 0 && h('div', { class: 'fliste' }, h('h3', {}, 'Fusionen'), u.lvl < G.CFG.FUSION_LVL && h('p', { class: 'dim' }, 'Beide Partner brauchen Stufe 2.'), list)),
   ].filter(Boolean);
 }
@@ -491,7 +499,7 @@ function dragMove(e) {
 }
 // Stellfläche: Trupps decken FOOT × FOOT Felder, (c, r) ist deren linkes oberes Feld, der Zeiger zeigt auf die Mitte
 const foot = () => G.CFG.FOOT || 1;
-const canStand = (c, r) => G.canPlace ? G.canPlace(c, r) : G.canBuild(c, r);
+const canStand = (c, r) => S.darf && inRun() ? S.darf(c, r) : G.canPlace ? G.canPlace(c, r) : G.canBuild(c, r);
 function anchor(cell, unit) { // → {c, r, ok}, bei Bedarf auf den nächsten gültigen Platz eingerastet
   const n = foot(), at = (v, i) => n < 2 ? i : Math.round((v === undefined ? i + .5 : v) - n / 2), c = at(cell.x, cell.c), r = at(cell.z, cell.r);
   let p = null; if (S.snap) { p = S.snap(unit, c, r); return p ? { c: p.c, r: p.r, ok: true } : { c, r, ok: false }; }
@@ -525,7 +533,7 @@ function aim() {
     const rg = rangeAt(res ? res.key : drag.key, res ? res.lvl : drag.lvl, cell.c, cell.r), info = boni(g) + (rg ? `. Reichweite ${dec(rg)}` : '');
     if (tip) land = `${g.name}: ${info}`; else tip = [g.name, info[0].toUpperCase() + info.slice(1)];
   }
-  if (G.KOOP && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
+  if (G.KOOP && !DU.an && valid && cell && inRun()) land = [land, commandText(S.commandAt(S.cur, cell.c, cell.r))].filter(Boolean).join('. ');
   Object.assign(drag, { cell, slot, valid });
   V.setDrag({ key: drag.key, lvl: drag.lvl, cell, valid, combine: res });
   (ui.slots || []).forEach((s, i) => s.classList.toggle('over', i === slot));
@@ -579,6 +587,7 @@ function tapField(e) {
   if (pal && S.phase === 'prep') { if (cell && !S.unitAt(cell.c, cell.r)) { placeNew(pal, sand.lvl, anchor(cell, { key: pal, lvl: sand.lvl, c: -1, r: -1 })); return render(); } }
   const at = u || (cell && S.unitAt(cell.c, cell.r));
   if (at && S.units.includes(at)) return select(sel === at ? null : at);
+  if (DU.an && DU.tippe(cell)) return;
   if (sel && cell && S.phase === 'prep') return moveTo(sel, anchor(cell, sel));
   if (sel) select(null);
 }
@@ -590,7 +599,7 @@ function bindInput(canvas) {
     if (screen === 'title') return;
     if (e.pointerType === 'touch') { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (touches.size === 2) { KB.halt(); if (drag) { endDrag(); render(); } pinch = 0; return; } }
     if (e.button === 2 || e.button === 1) { orbit = { x: e.clientX, y: e.clientY, id: e.pointerId, dreht: e.button === 1 }; try { canvas.setPointerCapture(e.pointerId); } catch { /* egal */ } return; }
-    if (KB.an) return KB.down(e);
+    if (KB.an) return KB.down(e); if (DU.maus.down(e)) return;
     const cell = V.pickCell(e.clientX, e.clientY), hitU = V.pickUnit(e.clientX, e.clientY), u = (hitU && S.units.includes(hitU) && hitU) || (cell && S.unitAt(cell.c, cell.r));
     grab(e, u && mine(u) ? { u, key: u.key, lvl: u.lvl } : {}, tapField);
   });
@@ -602,10 +611,10 @@ function bindInput(canvas) {
       if (touches.size === 2) { V.orbit(dx / 2, dy / 2); const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch && d) V.zoom(pinch / d); pinch = d; return; }
     }
     if (orbit && orbit.id === e.pointerId) { V[orbit.dreht ? 'schwenk' : 'schieb'](e.clientX - orbit.x, e.clientY - orbit.y); orbit.x = e.clientX; orbit.y = e.clientY; return; }
-    KB.move(e); dragMove(e);
+    KB.move(e); DU.maus.move(e); dragMove(e);
   });
   const up = e => { touches.delete(e.pointerId); if (orbit && orbit.id === e.pointerId) orbit = null; };
-  addEventListener('pointerup', e => { up(e); KB.up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
+  addEventListener('pointerup', e => { up(e); KB.up(e); DU.maus.up(e); dragUp(e); if (!modal() && document.activeElement && document.activeElement.tagName === 'BUTTON') setTimeout(() => !modal() && document.activeElement.blur && document.activeElement.tagName === 'BUTTON' && document.activeElement.blur()); });
   addEventListener('pointercancel', e => { up(e); KB.halt(); if (drag && drag.pid === e.pointerId) { endDrag(); if (screen !== 'title') render(); } });
   canvas.addEventListener('wheel', e => { e.preventDefault(); V.zoom(Math.exp(e.deltaY * .001)); }, { passive: false });
   addEventListener('keydown', key);
@@ -623,14 +632,14 @@ function key(e) {
   if (screen === 'title' || modal() || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
   const onBtn = e.target.tagName === 'BUTTON';
   if (e.code === 'Space') { if (onBtn) return; e.preventDefault(); if (e.repeat) return; S.phase === 'prep' ? (demo ? runDemo(demo.key) : startWave()) : S.phase === 'fight' && setSpeed(0); }
-  else if (/^[1-5]$/.test(e.key)) KB.taste(e.key) || buy(S.shop.map((w, i) => w ? i : -1).filter(i => i >= 0)[+e.key - 1]);
+  else if (/^[1-5]$/.test(e.key)) DU.taste(e.key) || !DU.greiftAn && KB.taste(e.key) || buy(S.shop.map((w, i) => w ? i : -1).filter(i => i >= 0)[+e.key - 1]);
   else if (e.key.toLowerCase() === 'r' && !e.repeat) reroll();
   else if (e.key.toLowerCase() === 'g' && !e.repeat) frieren();
   else if (e.key.toLowerCase() === 't' && !e.repeat && S.phase === 'prep') zeigeHand(handSicht === 'reserve' ? 'laden' : 'reserve');
   else if (KO && /^[qe]$/i.test(e.key)) look(/q/i.test(e.key) ? -1 : 1);
   else if (KO && e.key === 'Tab' && inRun()) { e.preventDefault(); play((S.cur + (e.shiftKey ? KO - 1 : 1)) % KO); }
   else if (e.key === 'Delete' && sel) sell(sel);
-  else if (e.key === 'Escape') { if (KB.an) KB.ab(); else if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
+  else if (e.key === 'Escape') { if (KB.an) KB.ab(); else if (DU.ab()); else if (drag) { endDrag(); render(); } else if (sel || report || pal) { report = null; pal = null; select(null); } else if (inRun()) openMenu(); }
 }
 
 // ---------- Dialoge ----------
@@ -653,6 +662,7 @@ function musicRow(M = G.MUSIK, name = 'Musik', grund = 35) {
 }
 const soundRow = () => musicRow(G.KLANG, 'Effekte', 60);
 function openMenu() {
+  if (DU.an) return DU.pause();
   if (net) return netMenu();
   const canSave = S.phase !== 'fight';
   dialog('dMenu', [dhead('Menü', 'dMenu'), h('div', { class: 'stack' },
@@ -940,7 +950,7 @@ const runMap = () => { try { return JSON.parse(mem.run).karte || 0; } catch { re
 const heute = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
 function aufgeben() { const g = mem.run && G.CHRONIK.baum.aufgegeben(mem.run); mem.run = null; if (g && g.ruhm) say(`Aufgegeben. Trotzdem ${g.ruhm} Ruhm für euren Ahnenbaum.`, 'boo'); } // auch ein abgebrochener Run bringt seinen Ruhm
 function newRun(here) { aufgeben(); const W = G.WISH, nimm = k => { const v = W && W.get(k) || ''; if (W) W.delete(k); return v; }, wunsch = nimm('tag'), tag = !KO && /^\d{4}-\d\d-\d\d$/.test(wunsch) ? wunsch : 0, wellen = nimm('art') === 'wellen' || !!tag;
-  if (!wellen && (here !== true || !G.KOOP)) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte; auf der alten gibt es nur das Wellenspiel
+  if (!wellen && (G.DUELL || here !== true || !G.KOOP)) return goto({ koop: KO || 1, karte: newMap(), los: 1 }); // jeder Run bekommt eine neue Karte; auf der alten gibt es nur das Wellenspiel
   if (SOLOKARTE) keepWish(''); else if (W) keepWish(String(W));
   parked = null; demo = null; hintStep = -1; // Karte des Tages: überall gleich, darum ohne Ahnenbaum und Ahnen
   const g = G.createGame({ ancestor: tag ? null : mem.ancestor, heer: true, ...(wellen ? { wellen: true } : { reise: true }), ...(tag ? { tag, seed: +tag.replace(/-/g, '') } : {}) }); if (KO) V.setSide(0); G.CHRONIK.neu(g); enter('run', g); persist();
@@ -950,7 +960,7 @@ function newRun(here) { aufgeben(); const W = G.WISH, nimm = k => { const v = W 
 function schwoeren() { if (net || !KO) return openSchwur(); const i = S.players.findIndex(p => !p.schwur); if (i >= 0 && S.wave === 1 && S.phase === 'prep') { play(i); return openSchwur(); } return false; }
 function resume() {
   if (KO) try { const d = JSON.parse(mem.run); if (d.karte !== G.MAPSEED || d.koop !== KO) return goto({ koop: d.koop, karte: d.karte, weiter: 1 }); } catch { /* unten gemeldet */ }
-  else if (runMap() >= 0 && runMap() !== (SOLOKARTE ? G.MAPSEED : 0)) return goto(runMap() ? { koop: 1, karte: runMap(), weiter: 1 } : { karte: 'alt', weiter: 1 });
+  else if (runMap() >= 0 && (G.DUELL || runMap() !== (SOLOKARTE ? G.MAPSEED : 0))) return goto(runMap() ? { koop: 1, karte: runMap(), weiter: 1 } : { karte: 'alt', weiter: 1 });
   if (SOLOKARTE) keepWish('');
   const g = G.createGame({ ancestor: mem.ancestor });
   try { if (!g.load(mem.run)) throw 0; } catch { mem.run = null; store.set(); showTitle(); return say('Der gespeicherte Stand ließ sich nicht laden.', 'bad'); }
@@ -966,9 +976,9 @@ function showTitle() {
   V.setGame(S); V.setSelected(null); V.setDrag(null); V.showGrid(false);
   const a = mem.ancestor; $('#spuk').hidden = !a; if (a) $('#spuk').textContent = `Hier spukt ${a.name}, gefallen in Welle ${a.wave}.${mem.best > G.CFG.WAVES ? ` Euer Rekord: Welle ${mem.best}.` : ''}`;
   if (KO) { $('#spuk').hidden = false; $('#spuk').textContent = `${G.kartenName(G.MAPSEED)}. Mit derselben Nummer und Seitenzahl entsteht dieselbe Landschaft.`; }
-  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
-  const frisch = !gespielt && (KO ? !mem.run : runMap() !== (SOLOKARTE ? G.MAPSEED : 0)); // auf dieser Karte lief noch kein Run
-  const spielen = [mem.run && sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)), btn('Online spielen', () => openOnline()), ...(KO ? [btn('Karte oder Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop an einem Rechner', coopMenu), btn('Karte wählen', mapMenu), tagesKnopf(), btn('Übungsplatz', () => openSand())])], ton = [musicRow(), soundRow()].filter(Boolean);
+  else { const t = $('#spuk'); t.textContent = [t.hidden ? '' : t.textContent, SOLOKARTE ? `${G.kartenName(G.MAPSEED)}.` : G.DUELL ? '' : 'Alte Karte.'].filter(Boolean).join(' '); t.hidden = false; }
+  const frisch = G.DUELL || !gespielt && (KO ? !mem.run : runMap() !== (SOLOKARTE ? G.MAPSEED : 0)); // auf dieser Karte lief noch kein Run
+  const spielen = [mem.run && sureBtn('Neuen Run beginnen', 'Alten Run verwerfen?', () => newRun(frisch)), btn('Online spielen', () => openOnline()), btn('Belagerung', () => DU.menue()), ...(KO ? [btn('Karte oder Seitenzahl ändern', coopMenu), btn('Solo spielen', () => goto({}))] : [btn('Koop an einem Rechner', coopMenu), btn('Karte wählen', mapMenu), tagesKnopf(), !G.DUELL && btn('Übungsplatz', () => openSand())])], ton = [musicRow(), soundRow()].filter(Boolean);
   $('#titleBtns').replaceChildren(mem.run ? btn('Weiterspielen', resume, 'main') : btn(KO ? `Koop: ${KO} Seiten` : 'Run beginnen', () => newRun(frisch), 'main'), h('div', { class: 'tliste' }, spielen), h('div', { class: 'tliste' }, btn(['Ahnenbaum', h('small', {}, `${G.CHRONIK.baum.stand.ruhm} Ruhm`)], () => REISE.baum(showTitle)), btn('Chronik', openChronik)), ton.length ? h('div', { class: 'tton' }, ton) : '');
   layout();
 }
@@ -999,9 +1009,9 @@ function connect(code) {
   net = { room: null, you: 0, k: 0, asked: new Map(), tick: 0, aim: 0, live: false };
   G.NETZ.start({
     up() { document.body.classList.remove('offline'); wishRaum(G.NETZ.code); },
-    down() { document.body.classList.add('offline'); net.asked.clear(); net.live = net.sync = false; if (drag) { endDrag(); if (screen !== 'title') render(); } say('Verbindung verloren. Wir verbinden neu …', 'bad'); },
+    down() { document.body.classList.add('offline'); net.asked.clear(); net.live = net.sync = net.wait = false; if (drag) { endDrag(); if (screen !== 'title') render(); } say('Verbindung verloren. Wir verbinden neu …', 'bad'); },
     gone(text) { leaveNet(); say(text, 'bad'); },
-    fehler: m => say(m.text, 'bad'), raum: onRoom, stand: onState,
+    fehler: m => say(m.text, 'bad'), ...DU.post, raum: onRoom, stand: onState,
     nein(m) { const f = net.asked.get(m.k); net.asked.delete(m.k); if (f === true) { say(m.err, 'bad'); resync(); } else if (f) f({ err: m.err }); },
     tat(m) { if (!net.live) return; const f = m.by === net.you && net.asked.get(m.k); if (f === true) { net.asked.delete(m.k); return; } if (net.sync) return; const r = G.TAT(S, m.p, m.n, m.a); if (r.err) return resync(); if (f) { net.asked.delete(m.k); return f(r); } if (sel && !alive(sel)) sel = null; if (drag && drag.on) renderSides(); else render(); },
     welle(m) { if (!net.live || net.sync) return; if (m.fp !== G.fingerprint(S)) return resync(); shut(); endDrag(); report = null; sel = null; cardOpen = false; if (amMarkt()) return weiterziehen(); S.startWave(); net.tick = 0; net.aim = 0; marched(); },
@@ -1018,9 +1028,14 @@ function connect(code) {
     nacht(m) { if (!net.live) return; shut(); clearTimeout(wait); S.elfte(); prevPhase = 'won'; say(`${who(m.p)} kennt seinen Namen. Die elfte Nacht beginnt.`, 'boo'); },
   }, code);
 }
-function leaveNet(tell) { G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = mem.tempo || 1; showTitle(); }
+function leaveNet(tell) { DU.aus(); G.NETZ.stop(tell); net = null; wishRaum(null); document.body.classList.remove('offline'); shut(); S = null; paused = false; speed = mem.tempo || 1; showTitle(); }
 function onRoom(m) {
   const old = net.room; net.room = m; net.you = m.you;
+  if (DU.an && !(m.phase === 'spiel' && m.art === 'duell')) { DU.aus(); net.live = false; screen = 'title'; showTitle(); }
+  if (m.phase === 'spiel' && m.art === 'duell') {
+    if (!G.DUELL || m.karte !== G.MAPSEED) return goto({ koop: 1, duell: 1, karte: m.karte, raum: m.code }); if (!me().da && !net.wait) { net.wait = true; G.NETZ.send({ t: 'da' }); }
+    if (old && old.phase === 'spiel') m.players.forEach((p, i) => { const o = old.players[i]; if (i !== net.you && o && p.on !== o.on) say(p.on ? `${p.name} ist wieder da.` : `${o.name} ist weg. Nach zwei Minuten gilt das als Aufgabe.`, p.on ? 'boo' : 'bad'); }); return;
+  }
   if (m.phase === 'lobby') { if (net.live || screen !== 'title') { net.live = false; clearTimeout(wait); shut(); showTitle(); } return openLobby(); }
   if (net.zieht) return; if (m.koop === KO && m.karte !== G.MAPSEED && net.live && S.reise) { net.live = false; net.wait = false; net.zieht = true; const n = net; return tausche(m.karte, () => { merkeKarte(m.karte); n.zieht = false; if (net === n) onRoom(n.room); }, () => goto({ koop: m.koop, karte: m.karte, raum: m.code })); }
   if (m.koop !== KO || m.karte !== G.MAPSEED) return goto({ koop: m.koop, karte: m.karte, raum: m.code }); // andere Karte: Seite baut sich neu auf und kommt über den Raumcode zurück
@@ -1054,7 +1069,7 @@ function openLobby() {
   const copy = btn('Einladung kopieren', async () => { try { await navigator.clipboard.writeText(link); copy.textContent = 'Kopiert'; setTimeout(() => { copy.textContent = 'Einladung kopieren'; }, 1800); } catch { say(`Schickt den anderen den Code ${m.code}.`); } });
   const body = [h('h2', {}, 'Wer hält die Burg?'), h('p', { class: 'sub' }, 'Raumcode ', h('b', { class: 'code' }, m.code), copy),
     h('div', { class: 'wall' }, Array.from({ length: 6 }, (_, i) => { const p = m.players[i]; return h('div', { class: 'seat' + (p ? p.on ? '' : ' off' : ' free'), style: `--own:${pCol(i)}` }, h('span', { class: 'fig', 'aria-hidden': 'true' }, face(FIGS[i], 512)), h('b', {}, p ? p.name : 'frei'), h('small', {}, !p ? '' : !p.on ? 'verbindet …' : [i === m.you && 'ihr', i === m.host && 'eröffnet den Run'].filter(Boolean).join(', '))); })),
-    h('div', { class: 'gate' }, boss ? [o.feld, h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort }), 'main go', { disabled: n < 2 })] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
+    h('div', { class: 'gate' }, boss ? [o.feld, h('label', { for: 'oKarte' }, 'Kartennummer'), nr, btn(n < 2 ? 'Wartet auf Mitspieler' : `Zu ${['', '', 'zweit', 'dritt', 'viert', 'fünft', 'sechst'][n]} beginnen`, () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort }), 'main go', { disabled: n < 2 }), n === 2 && btn('Gegeneinander: Belagerung', () => G.NETZ.send({ t: 'los', karte: o.zahl(), ort: o.ort, art: 'duell' }), 'duellgo')] : h('p', {}, `${m.players[m.host] ? m.players[m.host].name : 'Der Erste im Raum'} eröffnet den Run.`), btn('Raum verlassen', () => leaveNet(true), 'skip'))];
   if (d) d.replaceChildren(...body); else d = dialog('dLobby', body, { lock: true, label: 'Raum' }); if (had && nr) { nr.focus(); nr.setSelectionRange(9, 9); }
 }
 // Wer hat welchen Segen gewählt? Es gilt die Mehrheit, bei Gleichstand die frühere Stimme
@@ -1090,13 +1105,14 @@ function phaseChange() {
 function loop(t) {
   requestAnimationFrame(loop);
   const dt = Math.min(.1, (t - last) / 1000 || 0); last = t;
-  const run = !net && S.phase === 'fight' && !paused && !modal() && screen !== 'title';
-  if (net) netStep(dt); else if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
+  if (DU.an && screen !== 'title') DU.schritt(dt);
+  const run = !net && !DU.an && S.phase === 'fight' && !paused && !modal() && screen !== 'title';
+  if (net && !DU.an) netStep(dt); else if (run) { acc += dt * speed; while (acc >= 1 / 60 && S.phase === 'fight') { S.step(1 / 60); acc -= 1 / 60; } }
   dragPulse(dt);
   if (screen !== 'title') titelZeit = 0; else if (V.ready !== false && ++titelZeit > 90 && titelZeit % 20) return; // hinter dem Gemälde der Startansicht: erst vorwärmen, dann fast nichts mehr zeichnen
   burgTreffer(); V.frame(dt); // Effekttempo leitet die Darstellung aus S.time ab
   if (screen === 'title') return;
-  phaseChange(); tickHud(); vorbauen(t);
+  if (DU.an) return tickHud(); phaseChange(); tickHud(); vorbauen(t);
   if ((slowT += dt) > .2) { slowT = 0; if (S.phase === 'fight') { demoNums(); if (ui.dmg && sel) { ui.dmg.textContent = num(sel.done || 0); ui.squad.textContent = men(sel); } } }
 }
 
@@ -1128,12 +1144,14 @@ function start(data) {
   V.resize(); showTitle();
   const q = G.WISH, auto = q && (q.has('los') ? 'los' : q.has('weiter') ? 'weiter' : ''); // nach dem Kartenwechsel gleich weiterspielen, beim Neuladen nicht noch einmal
   if (auto) { q.delete(auto); keepWish(String(q)); }
-  if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
+  if (G.DUELL && auto === 'los') { const st = q.get('staerke'); q.delete('staerke'); keepWish(String(q)); DU.neu(st); } else if (G.DUELL && auto === 'weiter') DU.weiter();
+  else if (G.DUELL) { /* Karte einer Belagerung: Startansicht zeigen */ }
+  else if (auto === 'los') newRun(true); else if (auto && mem.run) resume();
   else if (saved.screen === 'run' && mem.run) resume();
   else if (saved.screen === 'sand' && saved.sand) saved.sand.demo && G.def(saved.sand.demo) ? runDemo(saved.sand.demo) : openSand(saved.sand);
   const raum = (G.WISH && G.WISH.get('raum') || '').toUpperCase(); if (raum && G.NETZ.can) G.NETZ.knows(raum) ? connect(raum) : openOnline(raum);
   requestAnimationFrame(loop); loading();
-  G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, render }; // nur zum Prüfen in der Konsole
+  G.ui = { get S() { return S; }, get V() { return V; }, get mem() { return mem; }, get DU() { return DU; }, render }; // nur zum Prüfen in der Konsole
 }
 const hot = window.claude && window.claude.hot;
 try { hot && hot.snapshot && hot.snapshot(snapshot); } catch (e) { console.warn(e); }

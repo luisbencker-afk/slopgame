@@ -5,7 +5,8 @@ const ROOT = path.join(__dirname, '../prototyp'), PORT = +(process.env.PORT ?? 8
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png', '.gltf': 'model/gltf+json', '.glb': 'model/gltf-binary', '.json': 'application/json', '.mp3': 'audio/mpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 
 // ---------- Dateien ----------
-const packed = new Map();
+const packed = new Map(), ENG = 100e6; let voll = 0; // Modelle und Himmel gepackt im Speicher (alle zusammen etwa 80 MB), darüber gehen sie ungepackt hinaus
+const packe = (file, tag) => { const da = packed.get(file); if (da && da.tag === tag) return da.body; const body = fs.promises.readFile(file).then(d => new Promise((ok, no) => zlib.gzip(d, (e, b) => e ? no(e) : ok(b)))).then(b => { voll += b.length; return b; }); if (da) da.body.then(b => { voll -= b.length; }, () => {}); packed.set(file, { tag, body }); body.catch(() => packed.delete(file)); return body; };
 const server = http.createServer((req, res) => {
   const end = (code, head = {}, body) => { res.writeHead(code, { 'X-Content-Type-Options': 'nosniff', ...head }); res.end(req.method === 'HEAD' ? undefined : body); };
   if (req.method !== 'GET' && req.method !== 'HEAD') return end(405);
@@ -14,9 +15,9 @@ const server = http.createServer((req, res) => {
   if (p.endsWith('/')) p += 'index.html'; const file = path.normalize(path.join(ROOT, p)); if (!file.startsWith(ROOT + path.sep) || p.includes('\0')) return end(404);
   fs.stat(file, (e, st) => {
     if (e || !st.isFile()) return end(404, { 'Content-Type': 'text/plain' }, 'Nicht gefunden');
-    const ext = path.extname(file), text = /\.(html|js|css|gltf|json)$/.test(ext), tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': text ? 'no-cache' : 'public, max-age=3600', 'Accept-Ranges': 'bytes' };
+    const ext = path.extname(file), text = /\.(html|js|css|gltf|json)$/.test(ext), dicht = /\.(glb|hdr|bin)$/.test(ext), tag = `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, head = { 'Content-Type': TYPES[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': text ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=2592000', 'Accept-Ranges': 'bytes' };
     if (req.headers['if-none-match'] === tag) return end(304, head);
-    if (text && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { let b = packed.get(file); if (!b || b.tag !== tag) packed.set(file, b = { tag, body: zlib.gzipSync(fs.readFileSync(file)) }); return end(200, { ...head, 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' }, b.body); }
+    if ((text || dicht && !req.headers.range && (packed.has(file) || voll < ENG)) && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) return void packe(file, tag).then(b => end(200, { ...head, 'Content-Encoding': 'gzip', 'Content-Length': b.length, Vary: 'Accept-Encoding' }, b), () => end(500));
     const m = !text && /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || ''); // Safari spielt Musik nur mit Teilabrufen
     if (m) {
       const a = +m[1], b = Math.min(m[2] ? +m[2] : st.size - 1, st.size - 1); if (a > b) return end(416, { 'Content-Range': `bytes */${st.size}` });

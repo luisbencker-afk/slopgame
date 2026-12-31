@@ -122,7 +122,7 @@ G.createGame = function (opts = {}) {
   const reachAt = (range, c, r) => range * (G.terrainAt(c, r).range + (has('isolde_u') ? T.RANGE_PER_M : 0));
   S.rangeAt = (key, lvl, c, r, u) => G.canPlace(c, r) ? reachAt(S.stats(u && u.key === key && u.lvl === lvl ? u : { key, lvl }).range, c, r) : 0;
   // Kommandantenbonus am Platz, 0..1
-  S.commandAt = (owner, c, r) => G.command(owner, c + HALF, r + HALF);
+  S.commandAt = (owner, c, r) => opts.belag ? 0 : G.command(owner, c + HALF, r + HALF);
   const reset = u => {
     const s = S.stats(u), t = G.terrainAt(u.c, u.r), fits = !t.melee || s.kind === 'melee', near = S.commandAt(u.owner, u.c, u.r);
     if (near) { s.dmg *= 1 + C.COMMAND.DMG * near; s.hp = Math.round(s.hp * (1 + C.COMMAND.HP * near)); } u.command = near;
@@ -132,7 +132,8 @@ G.createGame = function (opts = {}) {
   };
   const covers = (u, c, r) => c >= u.c && c < u.c + FOOT && r >= u.r && r < u.r + FOOT;
   S.unitAt = (c, r) => S.units.find(u => covers(u, c, r)) || null;
-  const free = (u, c, r) => G.canPlace(c, r) && !S.units.some(w => w !== u && Math.abs(w.c - c) < FOOT && Math.abs(w.r - r) < FOOT);
+  S.darf = G.canPlace; // Belagerung: je nach Rolle die eigene Hälfte oder die Sammelplätze am Waldrand
+  const free = (u, c, r) => S.darf(c, r) && !S.units.some(w => w !== u && Math.abs(w.c - c) < FOOT && Math.abs(w.r - r) < FOOT);
   // Nächster freier Platz in höchstens einem Feld Abstand
   S.snap = (u, c, r) => {
     let best = null, bd = 9;
@@ -191,6 +192,7 @@ G.createGame = function (opts = {}) {
   S.sell = u => { if (S.phase !== 'prep' || !mineNow(u)) return; const vor = [...S.players[u.owner].ruest]; S.gold += S.value(u); removeUnit(u); DING.ablegen(u); DING.verteile(u.owner, vor); };
   S.ruesten = (u, d) => !u || S.phase !== 'prep' || !mineNow(u) ? { err: 'Das geht gerade nicht.' } : DING.ruesten(u, d);
   S.frisch = u => { if (u.c >= 0) reset(u); };
+  if (opts.belag === 'vor') Object.assign(S, { belag: 1, schwur: 'ohne', frei: free, stelleHin: (u, c, r) => { u.c = c; u.r = r; if (c >= 0) reset(u); }, wuerfel: v => { if (v !== undefined) dice.set(v); return dice.get(); } }); // Vorbereitung bei der Belagerung, js/belagerung.js
 
   // ---------- Laden ----------
   const inPool = k => S.pool.includes(k) && k !== S.banned, classPool = () => S.pool.filter(inPool);

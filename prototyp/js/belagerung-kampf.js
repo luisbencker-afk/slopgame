@@ -8,11 +8,11 @@ const Math = G.MATH;
 G.BELAG = {
   ZEIT: 75, TORE: [30, 60, 30], TORNAMEN: ['Nordtor', 'Haupttor', 'Wassertor'], WEGE: ['Bergpfad', 'Straße', 'Moor'], LENKEN: 3, RESERVE: 2,
   TEMPO: { melee: 1.3, leap: 1.6, ranged: 1.2, support: 1.2 }, SCHILD: 1.12, // Felder je Sekunde; SCHILD: Schildwachen gehen etwas langsamer
-  TOR: { melee: 1.1, leap: .8, ranged: .6, support: .4 }, TORSTUFE: 1.45, // Schaden am Tor je Sekunde und Trupp, Faktor je Stufe
+  TOR: { melee: .42, leap: .32, ranged: .25, support: .15 }, TORSTUFE: 1.45, // Schaden am Tor je Sekunde und Trupp, Faktor je Stufe
   AUSFALL: 3.4, SUCHE: 3, // so weit läuft ein Verteidiger von seinem Platz weg; so weit weicht ein Angreifer vom Weg ab
   FELS: { VON: 5, BIS: 18, SCHUTZ: .5 }, // Bergpfad: Anteil, den Schüsse dort verlieren
   NEBEL: { BIS: 15, SICHT: 4.5 }, // Moor: bis zu dieser Tiefe sieht der Verteidiger nur, wer ihm so nahe kommt
-  ANGRIFF: { HP: 1, DMG: 1 }, // Regler für die Balance zwischen Angriff und Verteidigung
+  ANGRIFF: { HP: 1.25, DMG: 1.1 }, // Regler für die Balance zwischen Angriff und Verteidigung
 };
 const LEER = { armor: 0, mark: 0, stun: 0, slow: 0, slowF: 1, root: 0, sleep: 0, lure: 0, conf: 0, lit: 0, litF: 0, tired: 0, burn: null, poison: null, bees: null, honey: null, motes: 0, hoist: 0, kalt: 0, frost: 0, sting: 0, dance: null, big: false, fly: false, range: 0 };
 G.BELAGERUNG_KAMPF = X => {

@@ -262,20 +262,6 @@ function reserveKarten() {
     b.addEventListener('pointerdown', e => grab(e, { u, key: u.key, lvl: u.lvl }, () => tapSlot(i))); return b;
   }) : h('p', { class: 'leer' }, 'Eure Reserve ist leer.'));
 }
-// Fusionieren mit einem Klick: steht über der Reserve, sobald sie in der Hand liegt oder ein Trupp darin gewählt ist. Mit gewähltem Trupp nur dessen Möglichkeiten
-function verbinde(u, o) { const a = u.key, b = o.key; act('combine', [G.refOf(S, u), G.refOf(S, o)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); }
-function fusionsKnoepfe() {
-  const wahl = sel && S.bench.includes(sel) ? sel : null; if (S.phase !== 'prep' || !wahl && handSicht !== 'reserve') return null;
-  const mine = owned(), da = new Set(), l = []; let brief = null;
-  for (const u of wahl ? [wahl] : S.bench.filter(Boolean)) for (const o of mine) {
-    const r = S.canCombine(u, o); if (!r) { if (!brief && S.fehlt(u, o)) brief = u; continue; }
-    const k = r.key + r.lvl; if (da.has(k)) continue; da.add(k); l.push([r.type === 'fuse' ? 0 : 1, u, o, r]);
-  }
-  l.sort((a, b) => a[0] - b[0]); const wort = (gross, klein) => h('span', {}, gross, h('small', {}, klein));
-  const kn = l.slice(0, 3).map(([, u, o, r]) => { const fuse = r.type === 'fuse'; return h('button', { type: 'button', class: 'verbinden', 'data-tip': r.key + ':' + r.lvl, onclick: () => verbinde(u, o) }, face(r.key, 128), wort(fuse ? `Fusionieren: ${nameOf(r.key)}` : 'Aufwerten', fuse ? `${wahl ? '' : nameOf(u.key) + ' + '}${wahl ? 'Mit ' : ''}${nameOf(o.key)}` : `${nameOf(r.key)}, Stufe ${r.lvl}`)); });
-  if (!kn.length) kn.push(brief ? h('button', { type: 'button', class: 'verbinden', onclick: () => { select(brief); cardOpen = true; renderCard(); } }, wort('Fusionieren', 'Euch fehlt noch der Lehrbrief')) : h('button', { type: 'button', class: 'verbinden', disabled: true }, wort('Fusionieren', wahl && wahl.lvl < G.CFG.FUSION_LVL ? 'Kein zweiter gleicher Trupp da' : 'Kein passender Partner da')));
-  return h('div', { class: 'verbinder', role: 'group', 'aria-label': 'Fusionieren' }, kn);
-}
 // Karten gleiten von ihrem alten Platz auf den neuen, neue steigen von unten auf
 function handGleiten(alt) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; let neu = 0;
@@ -302,7 +288,7 @@ function renderDock() {
     rund(FLOCKE, S.eis ? 'Auftauen' : 'Einfrieren', '', frieren, 'eis', { 'aria-pressed': String(!!S.eis), 'aria-label': S.eis ? 'Laden auftauen' : 'Laden einfrieren', disabled: !S.shop.some(Boolean), title: S.eis ? 'Die Angebote bleiben bis zur nächsten Welle liegen. Klick: auftauen (G)' : 'Kostenlos: Die Angebote bleiben bis zur nächsten Welle liegen. Neu würfeln taut sie auf (G)' }),
     rund(PFEILE, res ? 'Laden' : 'Reserve', String(res ? S.shop.filter(Boolean).length : voll), () => zeigeHand(res ? 'laden' : 'reserve'), 'tausch', { disabled: !res && !voll, 'aria-label': res ? 'Laden in der Hand zeigen' : 'Reserve in der Hand zeigen', title: res ? 'Zurück zu den Angeboten (T)' : 'Eure Reserve als Karten in der Hand (T)' })));
   ui.dock.className = 'hand'; ui.dock.replaceChildren(h('div', { class: 'run-dock' },
-    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, fusionsKnoepfe(), h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
+    h('div', { class: 'reserve', role: 'group', 'aria-label': 'Reserve' }, h('p', { class: 'cap', title: 'Zieht Trupps von hier aufs Feld' }, `Reserve ${S.bench.filter(Boolean).length}/${S.bench.length}`), ui.slots), shop, ui.los)); handGleiten(alt);
 }
 function changed() { persist(); render(); }
 // Jede Aktion läuft über G.TAT (netz-regeln.js). Online gilt sie für die eigene Seite sofort und der Server bestätigt; für fremde Seiten und während eines Abgleichs erst, wenn sie von dort zurückkommt
@@ -382,7 +368,7 @@ const men = u => {
 const werte = (...l) => h('dl', { class: 'werte3' }, l.map(([n, wort]) => h('div', {}, h('dd', {}, n), h('dt', {}, wort))));
 function unitCard(u) {
   const prep = S.phase === 'prep', fight = S.phase === 'fight', base = !!G.CLASSES[u.key], mates = owned();
-  const join = (o, big, small) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; const a = o.key, b = u.key; act('combine', [G.refOf(S, o), G.refOf(S, u)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)));
+  const join = (o, big, small, tun) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; /* Steht einer auf dem Feld, bleibt der neue Trupp dort und fällt nicht in die Reserve */ const [x, y] = u.c < 0 && o.c >= 0 ? [u, o] : [o, u], a = x.key, b = y.key; act('combine', [G.refOf(S, x), G.refOf(S, y)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)), h('b', { class: 'tun' }, tun));
   // Beide Trupps sind so weit, nur der Lehrbrief fehlt: hier lernen und gleich verschmelzen
   const zu = (o, key) => {
     const ks = S.fehlt(o, u), B = G.CHRONIK.baum, neu = ks.filter(k => !B.stand.lehr.includes(k)).length, verdient = S.reise ? S.reise.ruhm : 0, rest = B.reicht(ks, verdient), wer = ks.map(nameOf).join(' und '), habt = Math.max(0, B.stand.ruhm + verdient);
@@ -395,7 +381,7 @@ function unitCard(u) {
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
   const all = base ? G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
-    if (o) return [0, join(o, nameOf(key), `Jetzt mit ${nameOf(k)} verschmelzen`)];
+    if (o) return [0, join(o, nameOf(key), `mit ${nameOf(k)}`, 'Fusionieren')];
     const w = prep && mates.find(m => m.key === k && S.fehlt(m, u)); if (w) return [0, zu(w, key)];
     return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, `mit ${nameOf(k)}${S.kennt(key, u.owner) ? '' : ', noch gesperrt'}`)))];
   }) : [], now = all.filter(x => !x[0]).map(x => x[1]), list = all.filter(x => x[0]).map(x => x[1]);
@@ -407,7 +393,7 @@ function unitCard(u) {
     werte([num(st.hp), 'Leben'], [num(st.dmg), 'Schaden'], [num(st.armor), 'Rüstung']),
     fight ? h('p', { class: 'imkampf' }, DU.an ? 'Schaden in diesem Kampf: ' : 'Schaden in dieser Welle: ', ui.dmg) : h('p', { class: 'satz' }, kurzSatz(u.key)), fight && ui.squad,
     !inSand() && RUEST.karte(u),
-    (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Aufwerten auf Stufe ${u.lvl + 1}`, 'Mit dem zweiten Trupp dieser Art'), now),
+    (same || now.length > 0) && h('div', { class: 'ready-list' }, same && join(same, `Stufe ${u.lvl + 1}`, `mit ${nameOf(u.key)}`, 'Aufwerten'), now),
     h('div', { class: 'acts' }, prep && DU.an && mine(u) && DU.reserveKnopf(u), prep && inRun() && u.c >= 0 && mine(u) && S.bench.includes(null) && btn('In die Reserve', () => moveTo(u, { bench: S.bench.indexOf(null) }), 'still'), prep && mine(u) && btn(inSand() ? 'Entfernen' : ['Verkaufen', h('span', { class: 'price' }, `${S.value(u)} Gold`)], () => sell(u), 'still'),
       btn(cardOpen ? 'Weniger' : 'Mehr', () => { cardOpen = !cardOpen; render(); const k = document.querySelector('.acts .mehr'); if (k) k.focus({ preventScroll: true }); }, 'still mehr', { 'aria-expanded': String(cardOpen) })),
     cardOpen && h('div', { class: 'more' }, G.def(u.key).desc !== kurzSatz(u.key) && h('p', {}, G.def(u.key).desc), !base && h('p', { class: 'dim' }, 'Aus ' + G.parts(u.key).map(nameOf).join(' und ')), attackText(u.key, st),

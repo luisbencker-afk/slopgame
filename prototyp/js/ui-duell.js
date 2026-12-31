@@ -99,7 +99,7 @@ G.UI_DUELL = X => {
   function lenkZeigen() {
     const an = !!F && F.phase === 'fight' && rolle() === 'a', u = an && X.sel(), meiner = u && u.owner === ich && u.alive ? u : null, D = F && F.bel; let k = '';
     if (an) k = meiner ? [F.nummer(meiner), meiner.linie, meiner.um, D.lenk, ...[-1, 1].map(d => F.darfLenken(meiner, meiner.linie + d))].join('|') : 'leer' + D.lenk; if (k === lenkWas) return; lenkWas = k; lenk.hidden = !an; if (!an) return;
-    const noch = h('small', {}, D.lenk ? `noch ${D.lenk}×` : 'verbraucht'); if (!meiner) return lenk.replaceChildren(h('p', {}, D.lenk ? 'Trupp antippen und auf den Nachbarweg lenken: Sein erster Angriff dort trifft doppelt.' : 'Alle Umlenkungen sind verbraucht.', ' ', noch));
+    const noch = D.lenk ? h('small', {}, `noch ${D.lenk}×`) : ''; if (!meiner) return lenk.replaceChildren(h('p', {}, D.lenk ? `Trupp antippen und auf den Nachbarweg lenken: Dort trifft er ab dem ersten Schlag ${B.FLANKENZEIT} Sekunden lang doppelt.` : 'Alle Umlenkungen sind verbraucht.', ' ', noch));
     if (meiner.um >= 0) return lenk.replaceChildren(h('p', {}, `${X.nameOf(meiner.key)} wechselt auf: ${B.WEGE[meiner.um]}.`, ' ', noch));
     const l = [meiner.linie - 1, meiner.linie + 1].filter(n => n >= 0 && n <= 2), grund = l.map(n => F.darfLenken(meiner, n));
     lenk.replaceChildren(h('p', {}, h('b', {}, X.nameOf(meiner.key)), `, ${B.WEGE[meiner.linie]}. `, grund.every(Boolean) ? grund[0] : 'Umlenken auf:', ' ', noch), ...l.map((n, i) => !grund[i] && btn(B.WEGE[n], () => befehl({ n: 'lenken', i: F.nummer(meiner), nach: n }, r => { if (r.err) return say(r.err, 'bad'); lenkWas = ''; lenkZeigen(); }))).filter(Boolean));

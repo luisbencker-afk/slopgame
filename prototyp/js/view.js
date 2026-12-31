@@ -96,7 +96,7 @@ class Quads {
   }
   flush() { this.g.setDrawRange(0, this.n * 6); this.mesh.visible = this.n > 0; for (const a of [this.aP, this.aU, this.aC]) { a.updateRange.count = this.n * 4 * a.itemSize; a.needsUpdate = true; } this.n = 0; }
 }
-const COL = { back: [.05, .04, .035], foe: [.72, .2, .15], ally: [.42, .64, .72], hurt: [.82, .58, .24], summon: [.52, .66, .61], pip: [.86, .7, .36], foeRing: [.74, .16, .1], allyRing: [.46, .68, .82], straw: [.8, .7, .5], dirt: [.26, .1, .07], ghost: [.55, .76, .7], sel: [.92, .8, .52], ok: [.5, .76, .52], bad: [.8, .24, .17], join: [.92, .73, .32] };
+const COL = { schwung: [1, .9, .55], back: [.05, .04, .035], foe: [.72, .2, .15], ally: [.42, .64, .72], hurt: [.82, .58, .24], summon: [.52, .66, .61], pip: [.86, .7, .36], foeRing: [.74, .16, .1], allyRing: [.46, .68, .82], straw: [.8, .7, .5], dirt: [.26, .1, .07], ghost: [.55, .76, .7], sel: [.92, .8, .52], ok: [.5, .76, .52], bad: [.8, .24, .17], join: [.92, .73, .32] };
 
 // ---------- Niedergetretenes Gras: kleine Karte des Feldes, die Pflanzen der Welt ducken sich dort ----------
 const TR = 4, TW = G.CFG.W * TR, TH = G.CFG.H * TR, trod = new Uint8Array(TW * TH * 4), trodTex = new THREE.DataTexture(trod, TW, TH, THREE.RGBAFormat); trodTex.magFilter = trodTex.minFilter = THREE.LinearFilter;
@@ -486,7 +486,7 @@ G.createView = function (canvas, floatLayer) {
     if (world.gridAt) world.gridAt(fleck);
   }
   function overlays(dt) {
-    if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) { const g = S.ich !== undefined; Qg.circle(v.x, v.z, .95, g ? .06 : .045, g ? gegner(u) ? COL.foe : ownCol(0) : ownCol(u.owner), g ? .8 : .55, 24, .05); } } if (S.schau) for (const u of S.schau) Qg.circle(u.x, u.z, .95, .06, COL.foe, .8, 24, .05);
+    if (ziel) zielkreis(); commanders(dt); if (KO) for (const u of S.units) if (u.c >= 0) { const v = views.get(u.id); if (v) { const g = S.ich !== undefined; if (g && S.phase !== 'prep' && !u.alive && !(u.grave > 0)) continue; /* Belagerung: Gefallene kommen nicht wieder */ if (u.flanke && u.alive && !versteckt(u)) { const p = calm ? .5 : .5 + .5 * Math.sin(T * 6); Qg.circle(v.x, v.z, 1.16 + .06 * p, .11, COL.schwung, .7 + .3 * p, 28, .06); } Qg.circle(v.x, v.z, .95, g ? .06 : .045, g ? gegner(u) ? COL.foe : ownCol(0) : ownCol(u.owner), g ? .8 : .55, 24, .05); } } if (S.schau) for (const u of S.schau) Qg.circle(u.x, u.z, .95, .06, COL.foe, .8, 24, .05);
     const an = drag || gridOn && sel ? 'stark' : gridOn; umkreis(dt, an); const show = an || fleck[2] > 0 && gridWas; if (show !== gridWas) { gridWas = show; world.setGrid(show); }
     if (pfeile) pfeile.update(dt, T, S, sel && sel.c >= 0 && S.units.includes(sel) ? sel.owner || 0 : -1);
     if (sel && sel.c >= 0 && S.units.includes(sel)) { const v = views.get(sel.id); if (sel.ding && G.DINGE[G.DING.id(sel.ding)].banner && G.DING.rang(sel.ding) < 3 && v) Qg.circle(v.x, v.z, G.DING.NAH, .06, 0xffb84a, .8, 72, .07); // so weit wirkt das Banner

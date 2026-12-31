@@ -4,7 +4,7 @@
 {
 const Math = G.MATH, C = G.CFG;
 G.PARTIE_KI = (M, p, staerke = 1, seed = 1, test = {}) => { // test: einzelne Werte zum Messen überschreiben
-  const q = G.mulberry(seed * 31 + 7), B = G.BELAG, K = [{ wuerfe: 0, fehl: .45, takt: 3.2, plan: 0, lenk: 0, halt: 0, flach: 1, zulage: -.2 }, { wuerfe: 2, fehl: .12, takt: 1.6, plan: .6, lenk: 1, halt: 2, flach: .6 }, { wuerfe: 5, fehl: 0, takt: .8, plan: 1, lenk: 1, halt: 2, flach: 0, probe: 7, zulage: .1 }][staerke]; Object.assign(K, test);
+  const q = G.mulberry(seed * 31 + 7), B = G.BELAG, K = [{ wuerfe: 0, fehl: .45, takt: 3.2, plan: 0, lenk: 0, halt: 0, flach: 1, zulage: -.2 }, { wuerfe: 2, fehl: .12, takt: 1.6, plan: .6, lenk: 1, flanke: 1, halt: 2, flach: .6 }, { wuerfe: 5, fehl: 0, takt: .8, plan: 1, lenk: 1, flanke: 1, halt: 2, flach: 0, probe: 7, zulage: .1 }][staerke]; Object.assign(K, test);
   const S = () => M.spieler[p].S, tat = (n, ...a) => M.tat(p, n, a), alle = () => [...S().units, ...S().bench].filter(Boolean), nah = k => ['melee', 'leap'].includes(G.def(k).kind);
   const wert = k => ({ wache: 1.25, speer: 1.15, toten: 1.1, glocke: 1.05, bogen: 1.05, alch: 1.1, imker: 1, licht: .75, falle: .85, floete: .9, assa: 1 })[k] || 1;
   function verbinde() { for (let n = 0; n < 20; n++) { let tat1 = null; const l = alle(); for (const a of l) for (const b of l) { const r = !tat1 && S().canCombine(a, b); if (r && !(r.type === 'fuse' && l.length < 5)) tat1 = [a, b]; } if (!tat1) return; const [a, b] = tat1[0].c >= 0 ? [tat1[1], tat1[0]] : tat1; if (!tat('combine', G.refOf(S(), a), G.refOf(S(), b)).ok) return; } }
@@ -68,7 +68,13 @@ G.PARTIE_KI = (M, p, staerke = 1, seed = 1, test = {}) => { // test: einzelne We
       }
       if (!K.lenk || D.lenk < 1) return null; // Angreifer: weg von dem Weg, auf dem es nicht vorangeht
       const v = F.units.filter(u => u.alive && u.owner === D.v), druck = [0, 1, 2].map(k => v.filter(u => G.weglinie(k).naechste(u.x, u.z).d < 3.5).reduce((s, u) => s + F.value(u), 0) + (D.tore[k] > 0 ? 0 : 8));
-      const l = F.units.filter(u => u.owner === p && u.alive); for (const u of l) for (const nach of [u.linie - 1, u.linie + 1]) if (!F.darfLenken(u, nach) && G.prog(u.x, u.z) > 6 && druck[nach] + 5 < druck[u.linie] * (staerke > 1 ? .8 : .6)) return { n: 'lenken', i: F.nummer(u), nach };
+      // Zwei Gründe: Auf dem eigenen Weg geht es nicht voran, oder auf dem Nachbarweg wird schon gekämpft und der doppelte erste Schlag fällt dort ins Gewicht
+      const l = F.units.filter(u => u.owner === p && u.alive), front = [0, 1, 2].map(k => l.filter(u => u.kampf > 0 && u.linie === k && v.some(w => Math.hypot(w.x - u.x, w.z - u.z) < 4)).length); let best = null, bw = 0;
+      for (const u of l) for (const nach of [u.linie - 1, u.linie + 1]) {
+        if (F.darfLenken(u, nach) || G.prog(u.x, u.z) < 5) continue; const weg = druck[nach] + 5 < druck[u.linie] * (staerke > 1 ? .8 : .6) ? 2 : 0, voraus = l.some(w => w !== u && w.linie === u.linie && w.kampf > 0) ? 1 : 0; // der eigene Weg ist schon besetzt, dieser Trupp stünde nur an
+        const flanke = K.flanke && front[nach] && D.tore[nach] > 0 && nah(u.key) ? K.flanke + voraus * .5 : 0, w = weg + flanke; if (w > bw && w >= 1) { bw = w; best = { n: 'lenken', i: F.nummer(u), nach }; }
+      }
+      if (best) return best;
       return null;
     },
   };

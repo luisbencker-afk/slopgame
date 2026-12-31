@@ -6,7 +6,7 @@
 const Math = G.MATH, C = G.CFG;
 G.PARTIE = {
   RUNDEN: 6, GOLD: [14, 10, 13, 16, 20, 25], WELLE: [1, 3, 5, 7, 9, 10], // WELLE: Diesem Stand im Hauptspiel entsprechen Truppgrenze, Laden und Tageszeit
-  AUSGLEICH: [2, 0, 0, 0, 0, 0], // Gold für den, der zuerst angreift: Der andere hat dafür den letzten und stärksten Angriff
+  AUSGLEICH: [1, 0, 0, 0, 0, 0], // Gold für den, der zuerst angreift: Der andere hat dafür den letzten und stärksten Angriff
   AUFBAU: [90, 75], AUFBRUCH: 40, // Sekunden online: erste Runde und danach, Zeit des Angreifers
   HILFE: { JE: 15, MAX: 4 }, // Gold für den, der hinten liegt: 1 je so viel Schaden Rückstand
   TIEFE: 7, // so weit vor dem Waldrand beginnt das Feld des Verteidigers

@@ -15,7 +15,7 @@ Die Trupps laufen und kämpfen selbst. Blind einen Weg zu wählen wäre Raten, u
    - Straße: offen, dafür das wichtigste Tor. Haupttor, 60 Leben.
    - Moor: Nebel, der Verteidiger sieht erst spät, wer kommt. Wassertor, 30 Leben.
    - **Gefallene Tore wirken bis zum Ende der Partie.** Nordtor: Der Verteidiger hat keinen Pfeilhagel mehr. Haupttor: Die übrigen Tore nehmen 25 % mehr Schaden. Wassertor: Der Angreifer bekommt jede Runde 2 Gold mehr.
-   - **Flanke:** Wer über einen Querweg auf den Nachbarweg kommt, trifft Trupps beim ersten Angriff doppelt.
+   - **Flanke:** Wer über einen Querweg auf den Nachbarweg kommt, trifft ab dem ersten Schlag 7 Sekunden lang doppelt, Trupps wie Tore. Gemessen über gleiche Angriffe: Ohne Bonus kostet Umlenken 2 bis 3 Schaden, bei 5 s gleicht es sich aus, bei 7 s lohnt es sich leicht.
 3. **Im Kampf setzt der Verteidiger seine Reserve einmal ein**, wo es brennt. Der Angreifer lenkt an den Querwegen Trupps auf den Nachbarweg um, dreimal je Angriff. Wer schon kämpft, kann nicht mehr weg.
 
 Jeder Weg hat ein eigenes Tor. Endeten alle vor einem Tor, stellte sich der Verteidiger einfach dorthin. Skizze: werkzeug/ui/hand/vorbild/belagerung.jpg

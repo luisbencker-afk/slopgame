@@ -12,7 +12,7 @@ G.BELAG = {
   AUSFALL: 3.4, SUCHE: 3, // so weit läuft ein Verteidiger von seinem Platz weg; so weit weicht ein Angreifer vom Weg ab
   FELS: { VON: 5, BIS: 18, SCHUTZ: .5 }, // Bergpfad: Anteil, den Schüsse dort verlieren
   NEBEL: { BIS: 15, SICHT: 4.5 }, // Moor: bis zu dieser Tiefe sieht der Verteidiger nur, wer ihm so nahe kommt
-  FLANKE: 2, // Wer über einen Querweg kommt, trifft beim ersten Angriff so viel härter
+  FLANKE: 2, FLANKENZEIT: 7, // Wer über einen Querweg kommt, trifft ab dem ersten Schlag so viele Sekunden lang doppelt, auch ein Tor. Ohne Bonus kostet Umlenken 2 bis 3 Schaden je Angriff, bei 5 s gleicht es sich aus
   LOHN: { BRUCH: 1.25, GOLD: 2 }, // Gefallene Tore wirken bis zum Ende der Partie: Haupttor = Schaden an den übrigen Toren, Wassertor = Gold je Runde für den Angreifer, Nordtor = kein Pfeilhagel mehr
   VORTEIL: ['Felsen halbieren Schüsse', 'Führt zum stärksten Tor', 'Nebel verbirgt den Angreifer'],
   ANGRIFF: { HP: 1.25, DMG: 1.1 }, // Regler für die Balance zwischen Angriff und Verteidigung
@@ -46,11 +46,13 @@ G.BELAGERUNG_KAMPF = X => {
   const imFels = u => { if (u.um >= 0 || u.linie !== 0) return false; const p = G.prog(u.x, u.z); return p > B.FELS.VON && p < B.FELS.BIS; };
   let antwort = 0; // Gegenwehr (parry, hurt) löst beim anderen keine weitere aus, sonst schaukeln sich zwei gleiche Trupps endlos hoch
   const wehr = fn => { antwort++; try { return fn(); } finally { antwort--; } };
+  // Flanke: Die Zeit läuft ab dem ersten Schlag, auf Trupps wie auf ein Tor
+  const schwung = (u, e) => { if (!u.flanke) return 1; if (u.flankeAb < 0) { u.flankeAb = S.schritt; fx('crit', { x: e.x, z: e.z }); } if (S.schritt - u.flankeAb <= B.FLANKENZEIT * 30) return B.FLANKE; u.flanke = false; return 1; };
   function treffer(e, amount, src, o = {}) {
     if (!e.alive || !(amount > 0)) return; const w = src && (src.unit ? src : src.owner), vs = seite(e);
     if (e.unit && (e.inv > 0 || e.dying > 0)) return;
     if (e.mark > 0) amount *= 1.35; if (e.lit > 0) amount *= 1 + e.litF;
-    if (w && w.flanke && vs === S.bel.v && !o.dot && !o.shared) { if (w.flankeAb < 0) { w.flankeAb = S.schritt; fx('crit', { x: e.x, z: e.z }); } if (S.schritt === w.flankeAb) amount *= B.FLANKE; else w.flanke = false; } // alle Treffer desselben Schlags zählen
+    if (w && w.flanke && vs === S.bel.v && !o.dot && !o.shared) amount *= schwung(w, e);
     if (e.sleep > 0 && !o.dot && !o.shared) { amount *= 2; e.sleep = 0; fx('crit', { x: e.x, z: e.z }); }
     if (e.honey && !o.shared) { const g = [...U[vs], ...A[vs]].filter(x => x.alive && x !== e && x.honey === e.honey), t = amount * .5; for (const x of g) treffer(x, t, src, { dot: 1, shared: 1 }); if (!e.alive) return; }
     if (vs === S.bel.v && S.zonen.length) amount *= KAMPF.schutz(e);
@@ -101,7 +103,7 @@ G.BELAGERUNG_KAMPF = X => {
     if (dist(u, g) < nah) { // am Tor: schlagen, bis es fällt
       u.face = Math.atan2(g.x - u.x, g.z - u.z); u.kampf = Math.max(u.kampf, .4); u.torCd = (u.torCd || 0) - dt; if (u.torCd > 0) return; u.torCd = .9; u.anim = .3; u.wucht = u.wucht || B.TOR[u.s.kind] * Math.pow(B.TORSTUFE, u.lvl - 1) * (G.parts(u.key).length > 1 ? 1.5 : 1);
       if (u.s.kind === 'ranged') fx('shot', { x: u.x, z: u.z, x2: g.x, z2: g.z, dur: .25, color: 0xd9cfae, arc: .4 }); else fx('slash', { x: u.x, z: u.z, x2: g.x, z2: g.z });
-      const n = Math.min(S.bel.tore[k], u.wucht * .9 * (S.bel.tore[1] <= 0 ? B.LOHN.BRUCH : 1)); S.bel.tore[k] -= n; S.bel.schaden += n; S.bel.je[k] += n; u.tor = (u.tor || 0) + n; fx('tor', { k, x: g.x, z: g.z, n, zu: S.bel.tore[k] <= 0 }); if (S.bel.tore[k] < .01) S.bel.tore[k] = 0; return;
+      const n = Math.min(S.bel.tore[k], u.wucht * .9 * schwung(u, g) * (S.bel.tore[1] <= 0 ? B.LOHN.BRUCH : 1)); S.bel.tore[k] -= n; S.bel.schaden += n; S.bel.je[k] += n; u.tor = (u.tor || 0) + n; fx('tor', { k, x: g.x, z: g.z, n, zu: S.bel.tore[k] <= 0 }); if (S.bel.tore[k] < .01) S.bel.tore[k] = 0; return;
     }
     if (vorn(u) > -4 && (k !== wegziel(u) || vorn(u) > -1.6)) return void geh(u, vorm, dt);
     // Leichte und Schützen bleiben hinter den Nahkämpfern ihres Wegs
@@ -127,7 +129,7 @@ G.BELAGERUNG_KAMPF = X => {
     if (!u.alive || u.grave > 0) return void X.stepUnit(u, dt);
     if (zustand(u, dt)) return; const an = u.owner === S.bel.a, K = u.s.kind, cd = u.cd;
     if (an && !u.out) { u.hx = u.x; u.hz = u.z; }
-    X.stepUnit(u, dt); if (!u.alive) return; if (u.cd > cd) u.kampf = Math.max(u.kampf, .9);
+    X.stepUnit(u, dt); if (!u.alive) return; if (u.cd > cd && (K !== 'support' || S.enemies.some(e => e.alive && dist(e, u) < 7))) u.kampf = Math.max(u.kampf, .9); // wer nur die eigenen Leute stützt, kämpft noch nicht und lässt sich umlenken
     if (K === 'leap') { if (an) { if (u.tgt) { u.out = false; u.kampf = Math.max(u.kampf, .5); } else marsch(u, dt); folge2(u, an); } return; }
     const naht = u.taunt && u.tauntT > 0 && u.taunt.alive ? u.taunt : null, ziel = naht && dist(u, naht) > u.s.range ? naht : K === 'melee' || K === 'ranged' ? X.target(u) : null;
     if (K === 'melee') {

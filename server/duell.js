@@ -5,7 +5,7 @@ const VORLAUF = 8, TAKT = 100, BILANZ = 45, WEG = 120; // Schritte Vorlauf der B
 class Duell {
   constructor(raum, G, seed) {
     this.raum = raum; this.G = G; this.F = null; this.frist = 0; this.bereit = [false, false]; this.weg = [0, 0];
-    this.M = G.PARTIE_NEU({ seed, erster: seed % 2, namen: raum.seats.map(s => s.name) }); this.runde(); this.timer = setInterval(() => this.takt(), TAKT); this.timer.unref();
+    this.M = G.PARTIE_NEU({ seed, erster: seed % 2, namen: raum.seats.map(s => s.name) }); this.runde(); this.timer = setInterval(() => { try { this.takt(); } catch (e) { console.error('Belagerung', e); this.F = null; this.stop(); raum.toLobby(); } }, TAKT); /* ein Fehler beendet nur diese Partie, nicht den Server */ this.timer.unref();
   }
   stop() { clearInterval(this.timer); this.timer = null; }
   get da() { return this.raum.seats.some(s => s.ws && s.loaded); }

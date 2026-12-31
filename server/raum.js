@@ -85,12 +85,12 @@ class Raum {
     if (duell) { this.G = rules(1, this.karte, 1); this.phase = 'spiel'; for (const s of seats) s.loaded = false; this.duell = new Duell(this, this.G, this.seed); return this.fresh(); }
     this.G = rules(this.koop, this.karte); this.S = this.G.createGame({ seed: this.seed, heer: true, reise: true }); this.phase = 'spiel'; this.speed = 1; this.paused = false; this.tick = 0; for (const s of seats) s.loaded = false; this.fresh();
   }
-  toLobby() { this.stop(); if (this.duell) this.duell.stop(); this.duell = null; this.art = ''; this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
+  toLobby() { this.stop(); this.duell = null; this.art = ''; this.phase = 'lobby'; this.S = this.G = null; this.seats = this.online; this.fresh(); }
   stand(ws) { const S = this.S; this.send(ws, { t: 'stand', seed: this.seed, save: S.save(), fight: S.phase === 'fight', rufe: S.phase === 'fight' ? S.auftraege : [], tick: this.now(), speed: this.speed, paused: this.paused }); }
   // Uhr des Kampfes in Schritten; steht, solange niemand da ist
   mark() { const t = Date.now(); if (!this.paused && this.seats.some(s => s.ws && s.loaded)) this.tick += (t - this.last) * .06 * this.speed; this.last = t; }
   now() { if (this.S && this.S.phase === 'fight') this.mark(); return Math.floor(this.tick); }
   beat(by) { this.all({ t: 'takt', tick: Math.floor(this.tick), speed: this.speed, paused: this.paused, by }); }
-  stop() { clearInterval(this.timer); this.timer = null; }
+  stop() { if (this.duell) this.duell.stop(); clearInterval(this.timer); this.timer = null; }
 }
 module.exports = { Raum, rules };

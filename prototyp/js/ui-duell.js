@@ -15,9 +15,9 @@ G.UI_DUELL = X => {
   const los = (karte, st) => X.goto({ koop: 1, duell: 1, karte, los: 1, staerke: st });
   function menue() {
     const alt = lies(), nr = h('input', { id: 'karte', inputmode: 'numeric', maxlength: 7, autocomplete: 'off', placeholder: 'zufällig' }), wahl = h('div', {}); let st = '1';
-    const zeig = () => wahl.replaceChildren(segment('Stärke des Gegners', STUFEN, st, v => { st = v; zeig(); wahl.querySelector('[aria-pressed=true]').focus(); })); zeig();
+    const zeig = () => wahl.replaceChildren(segment('Stärke des Gegners', STUFEN, st, v => { st = v; zeig(); wahl.querySelector('[aria-pressed=true]').focus(); }), h('p', { class: 'note-line' }, ['Der Gegner bekommt etwas weniger Gold als ihr.', 'Ihr bekommt beide gleich viel Gold.', 'Der Gegner plant voraus und bekommt etwas mehr Gold als ihr.'][st])); zeig();
     const start = () => { schreib(null); los(parseInt(nr.value, 10) || G.neueKarte(), st); };
-    X.dialog('dKoop', [dhead('Belagerung', 'dKoop'), h('p', {}, `Zwei Burgen, sechs Runden. Abwechselnd verteidigt ihr eure Tore und stürmt die des Gegners. Beide bekommen dasselbe Gold und dieselben Angebote.`), h('p', { class: 'note-line' }, 'Es gewinnt, wer mehr Schaden an den Toren macht. Fallen alle drei, ist es sofort vorbei.'),
+    X.dialog('dKoop', [dhead('Belagerung', 'dKoop'), h('p', {}, `Zwei Burgen, sechs Runden. Abwechselnd verteidigt ihr eure Tore und stürmt die des Gegners. Beide sehen dieselben Angebote im Laden.`), h('p', { class: 'note-line' }, 'Es gewinnt, wer mehr Schaden an den Toren macht. Fallen alle drei, ist es sofort vorbei.'),
       alt && h('div', { class: 'stack' }, btn('Angefangene Belagerung fortsetzen', () => X.goto({ koop: 1, duell: 1, karte: alt.karte, weiter: 1 }), 'main')),
       h('div', { class: 'field' }, h('b', {}, 'Gegen den Computer'), wahl), h('div', { class: 'field' }, h('label', { for: 'karte' }, 'Kartennummer'), nr),
       h('div', { class: 'stack' }, alt ? sureBtn('Neue Belagerung', 'Die alte verwerfen?', start) : btn('Belagerung beginnen', start, 'main'), btn('Online gegen einen Freund', () => { shut(); X.online(); }))], { label: 'Belagerung' });
@@ -60,7 +60,7 @@ G.UI_DUELL = X => {
       if (on) { if (G.NETZ.up) on.ziel += dt * 30; let n = 0; const t0 = performance.now(); acc = Math.min(acc + dt * 30, 3); while (F.phase === 'fight' && F.schritt < on.ziel - LAG && (acc >= 1 || on.ziel - LAG - F.schritt > 12) && performance.now() - t0 < 14) { F.step(DT); acc = Math.max(0, acc - 1); if (++n > 4) F.fx.length = 0; } }
       else if (!X.paused() && !X.modal()) { acc += dt * X.speed(); while (acc >= DT && F.phase === 'fight') { const b = ki && ki.kampf(F, DT); if (b) F.befehl(er(), b, F.schritt + 6); F.step(DT); acc -= DT; } }
       F.castle = Math.max(.01, summe(F.bel.tore)); if (F.phase !== 'fight') { rest = F.bel.fertig.wie === 'burg' ? 3.4 : 1.8; if (F.bel.fertig.wie === 'burg') { F.castle = 0; F.phase = 'lost'; } ab(); X.render(); }
-    } else if (F && (rest -= dt) <= 0) { if (on) { if (on.spaeter) { const m = on.spaeter; on.spaeter = null; stand(m); } else if (rest < -3) { rest = 1e9; G.NETZ.send({ t: 'dstand' }); } } else { M.werten(F.bel.fertig); sichern(); bilanz(); } }
+    } else if (F && (rest -= dt) <= 0) { if (on) { if (on.spaeter) { const m = on.spaeter; on.spaeter = null; stand(m); } else if (rest < -3) { rest = 1e9; G.NETZ.send({ t: 'dstand' }); } } else { rest = 1e9; M.werten(F.bel.fertig); sichern(); bilanz(); } }
   }
 
   // ---------- Kopfzeile, Runde, Tore ----------
@@ -80,15 +80,15 @@ G.UI_DUELL = X => {
     X.put(ui.wave, 'w', `Runde ${M.runde}/${P.RUNDEN}`); X.put(ui.gold, 'g', String(S().gold)); X.put(ui.men, 'm', kampft ? String(F.units.filter(u => u.owner === ich && u.alive).length) : `${T.fielded()}/${T.cap()}`);
     put('burgE', String(jetzt(ich))); put('burgG', String(jetzt(er()))); const s = kampft ? Math.max(0, Math.ceil(B.ZEIT - F.time)) : on && on.bis ? Math.max(0, Math.ceil((on.bis - performance.now()) / 1000)) : -1; put('zeit', s < 0 ? '' : T_(s)); if (kopf.zeit) { kopf.zeit.parentNode.hidden = s < 0; kopf.zeit.parentNode.classList.toggle('low', s >= 0 && s < 11); }
     const stand = F ? F.bel.tore : zielBurg();
-    for (const [k, t] of tore.entries()) { const n = Math.ceil(stand[k] - 1e-6), p = V().ort(t.g.x, t.g.z, 4.1); t.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; t.el.style.visibility = p.visible ? '' : 'hidden'; if (n !== t.was) { t.was = n; t.b.style.transform = `scaleX(${stand[k] / B.TORE[k]})`; t.z.textContent = n > 0 ? String(n) : 'gefallen'; t.el.classList.toggle('zu', n <= 0); if (F && n <= 0 && !tote[k]) { tote[k] = true; say(`Das ${B.TORNAMEN[k]} ist gefallen!`, rolle() === 'a' ? 'boo' : 'bad'); } } }
-    for (const w of wege) { const p = V().ort(w.p.x, w.p.z, .5); w.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; w.el.style.visibility = p.visible && !kampft ? '' : 'hidden'; }
+    for (const [k, t] of tore.entries()) { const n = Math.ceil(stand[k] - 1e-6), p = V().ort(t.g.x, t.g.z, 4.1); t.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-100%)`; t.el.style.visibility = p.visible && p.y > 104 ? '' : 'hidden'; if (n !== t.was) { t.was = n; t.b.style.transform = `scaleX(${stand[k] / B.TORE[k]})`; t.z.textContent = n > 0 ? String(n) : 'gefallen'; t.el.classList.toggle('zu', n <= 0); if (F && n <= 0 && !tote[k]) { tote[k] = true; say(`Das ${B.TORNAMEN[k]} ist gefallen!`, rolle() === 'a' ? 'boo' : 'bad'); } } }
+    for (const w of wege) { const p = V().ort(w.p.x, w.p.z, .5); w.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px) translate(-50%,-50%)`; w.el.style.visibility = p.visible && !kampft && p.y > 60 && !(p.x < 420 && p.y < 190) ? '' : 'hidden'; }
     if ((takt5 += 1) % 8 === 0) { lenkZeigen(); haltZeigen(); }
     if (X.S() === F) X.kb();
   }
   function omen() {
     const T = X.S(); ui.omen.hidden = !!F; if (F) return; const o = M.offen(ich), an = rolle() === 'a', hat = T.units.filter(u => u.res).length;
-    const satz = an ? o.trupps ? `Die Verteidigung steht. Verteilt eure Trupps am Waldrand auf die drei Wege.` : `${name(er())} stellt gerade auf. Kauft schon ein, danach seht ihr die Verteidigung.` : 'Stellt eure Trupps vor die Tore. Der Gegner sieht sie, bevor er angreift.';
-    const zusatz = an ? o.reserve ? `${o.reserve === 1 ? 'Ein Trupp ist' : 'Zwei Trupps sind'} verdeckt, der Gegner schickt sie erst im Kampf.` : '' : `Bis zu zwei Trupps könnt ihr verdeckt zurückhalten: Trupp antippen. ${hat ? `Jetzt: ${hat}.` : ''}`;
+    const satz = an ? o.trupps ? `Die Verteidigung steht. Verteilt eure Trupps am Waldrand auf die drei Wege.` : `${name(er())} stellt gerade auf. Kauft schon ein, danach seht ihr die Verteidigung.` : M.phase === 'aufbruch' ? `Eure Verteidigung steht. ${name(er())} verteilt jetzt die Trupps auf die drei Wege.` : 'Stellt eure Trupps vor die Tore. Der Gegner sieht sie, bevor er angreift.';
+    const zusatz = an ? o.reserve ? `${o.reserve === 1 ? 'Ein Trupp ist' : 'Zwei Trupps sind'} verdeckt, der Gegner schickt sie erst im Kampf.` : '' : M.phase === 'aufbruch' ? (hat ? 'Eure verdeckte Reserve sieht der Gegner nicht.' : '') : `Bis zu zwei Trupps könnt ihr verdeckt zurückhalten: Trupp antippen. ${hat ? `Jetzt: ${hat}.` : ''}`;
     ui.omen.replaceChildren(h('h2', {}, an ? 'Ihr greift an' : 'Ihr verteidigt'), h('p', { class: 'erklaert' }, satz), zusatz && h('p', { class: 'erklaert leise' }, zusatz), M.spieler[ich].bonus ? h('p', { class: 'erklaert leise' }, `+${M.spieler[ich].bonus} Gold, weil ihr zurückliegt.`) : '');
   }
 
@@ -123,16 +123,17 @@ G.UI_DUELL = X => {
 
   // ---------- Bilanz und Ende ----------
   const leute = v => { const l = v.bericht.filter(r => r.owner === ich), an = v.a === ich, w = r => an && v.schaden > 0 ? r.tor : r.done; return l.sort((a, b) => w(b) - w(a)).slice(0, 5).map(r => h('li', { class: r.fell ? 'tot' : '' }, face(r.key, 96), h('span', {}, X.soft(r.key), h('small', {}, `Stufe ${r.lvl}`)), h('b', {}, num(w(r)), h('small', {}, an && v.schaden > 0 ? 'am Tor' : 'Schaden')))); };
+  const was = v => v.a === ich && v.schaden > 0 ? 'Was eure Trupps den Toren zugefügt haben:' : 'Schaden eurer Trupps in diesem Kampf:';
   const je = v => { const l = v.je.map((n, k) => n >= .5 && `${B.TORNAMEN[k]} −${Math.round(n)}`).filter(Boolean); return l.length ? l.join(', ') + '.' : 'Kein Tor wurde beschädigt.'; };
   const zahlen = () => h('div', { class: 'zahlen' }, h('span', {}, h('b', {}, String(summe(M.spieler[ich].tore))), h('small', {}, 'Eure Burg')), h('span', {}, h('b', {}, String(summe(M.spieler[er()].tore))), h('small', {}, on ? `Burg von ${name(er())}` : 'Burg des Gegners')));
   function bilanz() {
-    if (M.phase === 'ende') return ende(); const v = M.verlauf[M.verlauf.length - 1], an = v.a === ich, auf = v.wie === 'abgewehrt', titel = an ? auf ? 'Euer Angriff ist gebrochen' : 'Die Zeit ist um' : auf ? 'Angriff abgewehrt' : 'Ihr habt standgehalten', dann = an ? 'verteidigt ihr' : 'greift ihr an'; let gesagt = false;
+    if (M.phase === 'ende') return ende(); const v = M.verlauf[M.verlauf.length - 1], an = v.a === ich, auf = v.wie === 'abgewehrt', titel = an ? auf ? 'Euer Angriff ist gebrochen' : 'Die Zeit ist um' : auf ? 'Angriff abgewehrt' : 'Ihr habt standgehalten'; let gesagt = false;
     const w = btn(`Runde ${M.runde + 1}: ${an ? 'Ihr verteidigt' : 'Ihr greift an'}`, () => { if (on) { if (gesagt) return; gesagt = true; w.textContent = `Warten auf ${name(er())}`; w.disabled = true; return G.NETZ.send({ t: 'dweiter' }); } shut(); F = null; runde(); }, 'main');
-    X.dialog('dEnd', [h('h2', {}, titel), h('p', {}, je(v)), zahlen(), h('ul', { class: 'bars' }, leute(v)), h('p', { class: 'dim' }, `Als Nächstes ${dann}.`), h('div', { class: 'stack' }, w)], { lock: true, label: 'Runde' });
+    X.dialog('dEnd', [h('h2', {}, titel), h('p', {}, je(v)), zahlen(), h('p', { class: 'dim was' }, was(v)), h('ul', { class: 'bars' }, leute(v)), h('div', { class: 'stack' }, w)], { lock: true, label: 'Runde' });
   }
   function ende() {
     const sieg = M.sieger === ich, gleich = M.sieger < 0, v = M.verlauf[M.verlauf.length - 1], weg = () => { shut(); aus(); X.showTitle(); };
-    X.dialog('dEnd', [h('h2', {}, gleich ? 'Unentschieden' : sieg ? 'Ihr habt gewonnen' : on ? `${name(er())} hat gewonnen` : 'Der Gegner hat gewonnen'), h('p', {}, M.grund === 'burg' ? sieg ? 'Alle drei Tore des Gegners sind gefallen.' : 'Alle drei eurer Tore sind gefallen.' : M.grund === 'aufgabe' ? sieg ? `${name(er())} hat aufgegeben.` : 'Ihr habt aufgegeben.' : `Schaden an den Toren: ihr ${Math.round(M.schaden(ich))}, ${on ? name(er()) : 'der Gegner'} ${Math.round(M.schaden(er()))}.`), zahlen(), v && h('ul', { class: 'bars' }, leute(v)),
+    X.dialog('dEnd', [h('h2', {}, gleich ? 'Unentschieden' : sieg ? 'Ihr habt gewonnen' : on ? `${name(er())} hat gewonnen` : 'Der Gegner hat gewonnen'), h('p', {}, M.grund === 'burg' ? sieg ? 'Alle drei Tore des Gegners sind gefallen.' : 'Alle drei eurer Tore sind gefallen.' : M.grund === 'aufgabe' ? sieg ? `${name(er())} hat aufgegeben.` : 'Ihr habt aufgegeben.' : `Schaden an den Toren: ihr ${Math.round(M.schaden(ich))}, ${on ? name(er()) : 'der Gegner'} ${Math.round(M.schaden(er()))}.`), zahlen(), v && h('p', { class: 'dim was' }, was(v)), v && h('ul', { class: 'bars' }, leute(v)),
       h('div', { class: 'stack' }, on ? btn('Zurück in den Raum', () => G.NETZ.send({ t: 'lobby' }), 'main') : btn('Noch eine Belagerung', () => { shut(); los(G.neueKarte(), stufe); }, 'main'), btn(on ? 'Raum verlassen' : 'Zur Startansicht', () => on ? X.verlasse() : weg()))].filter(Boolean), { lock: true, label: gleich ? 'Runde' : sieg ? 'Sieg' : 'Niederlage' });
   }
   function pause() {

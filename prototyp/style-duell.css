@@ -14,3 +14,4 @@
 .duell:not(.greiftan) #trupps { max-width: calc(100% - 3 * var(--pad) - 430px); } .greiftan #trupps { max-width: calc(50% - var(--pad)); }
 @media (max-width: 759px) { #lenkung { right: var(--pad); left: var(--pad); bottom: 104px; max-width: none; justify-content: center; } #lenkung p { text-align: center; } #rueckhalt { right: var(--pad); bottom: 150px; } .greiftan #trupps { max-width: calc(100% - 2 * var(--pad)); } }
 #lenkung .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--bronze); border-radius: 6px; background: #0a0706e6; box-shadow: 0 0 0 1px #000, 0 6px 16px #000a; color: var(--head); font-size: 19px; } #lenkung .btn:hover { border-color: #d8ac66; color: var(--gold); }
+#dEnd > p.was { margin: 16px 0 -6px; font-size: 16px; }

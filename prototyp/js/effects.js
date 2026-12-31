@@ -190,6 +190,8 @@ G.createEffects = function ({ scene, floatLayer, project }) {
         const cx = f.x ?? (G.GATE ? G.GATE.x - .1 : G.CFG.CASTLE_X - .1), cy = gy(cx, z); text(cx, z, '−' + f.n, f.n);
         burst(DUST, 13, cx, cy + .35, z, 2.4, 1.5, 1.1, .55, 0, C(P.stone)); burst(CHIP, 8, cx, cy + .9, z, 2.2, 3.2, 1, .17, 9, C(P.stoneDark)); burst(WOOD, 6, cx, cy + .8, z, 2, 3, 1, .22, 9, C(P.wood)); return;
       }
+      case 'umgelenkt': return begin({ t: 'ring', x, z, r: 1.5, color: 0xe8c27a });
+      case 'reserve': burst(DUST, 8, x, y + .2, z, 1.6, .8, .8, .4, 0, C(P.path)); return begin({ t: 'ring', x, z, r: 2.2, color: 0xe8c27a });
       case 'tor': // Hieb gegen ein Tor der Belagerung; zu: es fällt
         if (!f.zu) { burst(CHIP, 3, x, y + .9, z, 1.4, 2, .7, .08, 9, C(P.wood)); burst(DUST, 2, x, y + .6, z, 1.1, .8, .7, .3, 0, C(P.stone)); return; }
         kick = .9; burst(DUST, 22, x, y + .8, z, 3, 1.5, 1.4, .8, 0, C(P.stone)); burst(CHIP, 16, x, y + 1.2, z, 3, 3.6, 1.2, .16, 9, C(P.stoneDark)); burst(WOOD, 14, x, y + 1.2, z, 2.8, 3.4, 1.2, .24, 9, C(P.wood)); return;

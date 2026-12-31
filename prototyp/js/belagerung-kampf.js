@@ -41,6 +41,8 @@ G.BELAGERUNG_KAMPF = X => {
 
   // ---------- Schaden: für beide Seiten derselbe Weg ----------
   const imFels = u => { if (u.um >= 0 || u.linie !== 0) return false; const p = G.prog(u.x, u.z); return p > B.FELS.VON && p < B.FELS.BIS; };
+  let antwort = 0; // Gegenwehr (parry, hurt) löst beim anderen keine weitere aus, sonst schaukeln sich zwei gleiche Trupps endlos hoch
+  const wehr = fn => { antwort++; try { return fn(); } finally { antwort--; } };
   function treffer(e, amount, src, o = {}) {
     if (!e.alive || !(amount > 0)) return; const w = src && (src.unit ? src : src.owner), vs = seite(e);
     if (e.unit && (e.inv > 0 || e.dying > 0)) return;
@@ -56,13 +58,13 @@ G.BELAGERUNG_KAMPF = X => {
     const a = ACT[e.key], roh = amount;
     if (!o.dot) {
       if (e.s.kind === 'leap' && rng() < .5) return fx('miss', { x: e.x, z: e.z });
-      if (a.parry && w && !o.shot && als(vs, () => a.parry(e, w))) return;
+      if (!antwort && a.parry && w && !o.shot && wehr(() => als(vs, () => a.parry(e, w)))) return;
       const r = e.s.armor + (e.post && dist(e, e.post) < .6 ? e.ground.armor : 0) + e.armor; amount = Math.max(amount * .25, amount - r * (o.shot ? 1.5 : 1));
     }
     if (A[vs].some(q => q.alive && q.kind === 'pavese' && dist(q, e) < 3.2)) amount *= .5;
     if (e.guard > 0) amount *= .5;
     const real = Math.min(Math.max(0, e.hp), amount); e.fing += Math.max(0, roh - amount) + real; if (src) src.done += real; if (w && w !== src) w.done += real; e.hp -= amount; e.flash = .12; e.kampf = 1.2;
-    if (a.hurt && !o.dot) als(vs, () => a.hurt(e, amount, w)); if (e.alive && e.hp <= 0) stirb(e, src, w);
+    if (!antwort && a.hurt && !o.dot) wehr(() => als(vs, () => a.hurt(e, amount, w))); if (e.alive && e.hp <= 0) stirb(e, src, w);
   }
   function stirb(e, src, w) {
     const vs = seite(e); als(vs, () => X.fall(e)); if (e.alive || e.grave > 0) return; S.kills++;

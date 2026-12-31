@@ -1,9 +1,10 @@
 // Belagerung: der Computergegner. Er handelt nur über M.tat und S.befehl, wie ein Mensch, und kennt vom Gegner nur M.offen. Verdeckte Reserve und Wege im Nebel sieht er nicht.
-// Stärke 0 leicht, 1 normal, 2 schwer: Wie gut er einkauft, wie genau er die Verteidigung liest und wie schnell er im Kampf reagiert
+// Stärke 0 leicht, 1 normal, 2 schwer: zulage = mehr oder weniger Gold je Runde (steht im Menü), probe = so viele Angriffspläne rechnet er vorher durch.
+// Dazu: Wie gut er einkauft, wie genau er die Verteidigung liest und wie schnell er im Kampf reagiert
 {
 const Math = G.MATH, C = G.CFG;
-G.PARTIE_KI = (M, p, staerke = 1, seed = 1) => {
-  const q = G.mulberry(seed * 31 + 7), B = G.BELAG, K = [{ wuerfe: 0, fehl: .45, takt: 3.2, plan: 0, lenk: 0, sparen: 0 }, { wuerfe: 2, fehl: .12, takt: 1.6, plan: .6, lenk: 1, sparen: 1 }, { wuerfe: 5, fehl: 0, takt: .8, plan: 1, lenk: 1, sparen: 1 }][staerke];
+G.PARTIE_KI = (M, p, staerke = 1, seed = 1, test = {}) => { // test: einzelne Werte zum Messen überschreiben
+  const q = G.mulberry(seed * 31 + 7), B = G.BELAG, K = [{ wuerfe: 0, fehl: .45, takt: 3.2, plan: 0, lenk: 0, halt: 0, flach: 1, zulage: -.2 }, { wuerfe: 2, fehl: .12, takt: 1.6, plan: .6, lenk: 1, halt: 2, flach: .6 }, { wuerfe: 5, fehl: 0, takt: .8, plan: 1, lenk: 1, halt: 2, flach: 0, probe: 7, zulage: .1 }][staerke]; Object.assign(K, test);
   const S = () => M.spieler[p].S, tat = (n, ...a) => M.tat(p, n, a), alle = () => [...S().units, ...S().bench].filter(Boolean), nah = k => ['melee', 'leap'].includes(G.def(k).kind);
   const wert = k => ({ wache: 1.25, speer: 1.15, toten: 1.1, glocke: 1.05, bogen: 1.05, alch: 1.1, imker: 1, licht: .75, falle: .85, floete: .9, assa: 1 })[k] || 1;
   function verbinde() { for (let n = 0; n < 20; n++) { let tat1 = null; const l = alle(); for (const a of l) for (const b of l) { const r = !tat1 && S().canCombine(a, b); if (r && !(r.type === 'fuse' && l.length < 5)) tat1 = [a, b]; } if (!tat1) return; const [a, b] = tat1[0].c >= 0 ? [tat1[1], tat1[0]] : tat1; if (!tat('combine', G.refOf(S(), a), G.refOf(S(), b)).ok) return; } }
@@ -32,20 +33,24 @@ G.PARTIE_KI = (M, p, staerke = 1, seed = 1) => {
     const T = S(), l = [...T.units].filter(u => !u.res).sort((a, b) => nah(b.key) - nah(a.key) || T.value(b) - T.value(a) || a.id - b.id), n = [0, 0, 0];
     for (const u of l) { const k = [0, 1, 2].reduce((b, i) => anteil[i] > 0 && (anteil[b] <= 0 || n[i] / anteil[i] < n[b] / anteil[b]) ? i : b, 1), f = platz(u, k); n[k] += T.value(u); if (f && (f.c !== u.c || f.r !== u.r)) tat('move', ['f', u.c, u.r], { c: f.c, r: f.r }); }
   }
+  const probe = () => { const F = G.PARTIE_KAMPF(JSON.parse(JSON.stringify(M.aufstellung(p)))); while (F.phase === 'fight') { F.step(1 / 30); F.fx.length = 0; } return F.bel.fertig.schaden; };
   const KI = {
     aufbau() {
-      const T = S(), t = M.spieler[p].tore; if (T.rolle === 'v') { const lebt = t.map(x => x > 0 ? 1 : 0); anteil = [.8, 1.35, .8].map((x, i) => (x + (q() - .5) * .4) * (lebt[i] || .35)); }
+      const T = S(), t = M.spieler[p].tore; if (K.zulage) T.gold = Math.max(0, T.gold + Math.round(G.PARTIE.GOLD[M.runde - 1] * K.zulage)); if (T.rolle === 'v') { const lebt = t.map(x => x > 0 ? 1 : 0); anteil = [.8, 1.35, .8].map((x, i) => (x + (q() - .5) * .4) * (lebt[i] || .35)); }
       else anteil = [1, 1, 1]; kaufe(); fuelle(); verbinde(); fuelle(); if (T.rolle !== 'v') return; ordne();
-      if (staerke) { const l = T.units.filter(u => !u.res), hat = T.units.filter(u => u.res).length; if (l.length >= 6) l.sort((a, b) => nah(b.key) - nah(a.key) || T.value(a) - T.value(b)).slice(0, (l.length >= 8 ? 2 : 1) - hat).forEach(u => tat('reserve', ['f', u.c, u.r], true)); else T.units.filter(u => u.res).forEach(u => tat('reserve', ['f', u.c, u.r], false)); }
+      { const l = T.units.filter(u => !u.res), hat = T.units.filter(u => u.res).length; if (K.halt && l.length >= 6) l.sort((a, b) => nah(b.key) - nah(a.key) || T.value(a) - T.value(b)).slice(0, Math.max(0, Math.min(K.halt, l.length >= 8 ? 2 : 1) - hat)).forEach(u => tat('reserve', ['f', u.c, u.r], true)); else T.units.filter(u => u.res).forEach(u => tat('reserve', ['f', u.c, u.r], false)); }
     },
     // Angriffsplan: Wo steht wenig vor einem Tor, das noch hält?
     aufbruch() {
       const o = M.offen(p), t = M.spieler[1 - p].tore; if (!o.trupps) return; const T = S(), macht = [0, 0, 0];
       for (const u of o.trupps) { const x = u.c + 1, z = u.r + 1, w = T.value(u), r = G.def(u.key).kind === 'ranged' ? 7 : 3.4; [0, 1, 2].forEach(i => { const d = G.weglinie(i).naechste(x, z).d; if (d < r) macht[i] += w * (1 - d / r * .5) * (i === 0 && r > 5 ? .65 : 1); }); }
       const reiz = [0, 1, 2].map(i => (t[i] > 0 ? 12 + Math.min(t[i], 45) * .5 : 4) / (3 + macht[i])), rang = [0, 1, 2].sort((a, b) => reiz[b] - reiz[a]); anteil = [1, 1, 1];
-      if (K.plan) { anteil = [.12, .12, .12]; anteil[rang[0]] = 1; anteil[rang[1]] = reiz[rang[1]] > reiz[rang[0]] * .75 ? .8 : .35; if (staerke === 1) anteil = anteil.map(x => x * .6 + .35); }
+      if (K.plan) { anteil = [.12, .12, .12]; anteil[rang[0]] = 1; anteil[rang[1]] = reiz[rang[1]] > reiz[rang[0]] * .75 ? .8 : .35; anteil = anteil.map(x => x * (1 - K.flach) + .35 * K.flach * 1.6); }
       else anteil = anteil.map(() => .4 + q());
       kaufe(); fuelle(); ordne();
+      if (K.probe) { // schwer: rechnet jeden Plan mit dem durch, was er sehen darf, und nimmt den besten
+        let best = anteil, bw = probe(); for (const a of [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 0], [0, 1, 1], [1, 0, 1], [1, 1, 1]].slice(0, K.probe)) { anteil = a; ordne(); const w = probe(); if (w > bw) { bw = w; best = a; } } anteil = best; ordne();
+      }
     },
     // Im Kampf: gibt Befehle, die der Aufrufer über S.befehl ausführt
     kampf(F, dt) {

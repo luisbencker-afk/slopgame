@@ -12,6 +12,9 @@ G.BELAG = {
   AUSFALL: 3.4, SUCHE: 3, // so weit läuft ein Verteidiger von seinem Platz weg; so weit weicht ein Angreifer vom Weg ab
   FELS: { VON: 5, BIS: 18, SCHUTZ: .5 }, // Bergpfad: Anteil, den Schüsse dort verlieren
   NEBEL: { BIS: 15, SICHT: 4.5 }, // Moor: bis zu dieser Tiefe sieht der Verteidiger nur, wer ihm so nahe kommt
+  FLANKE: 2, // Wer über einen Querweg kommt, trifft beim ersten Angriff so viel härter
+  LOHN: { BRUCH: 1.25, GOLD: 2 }, // Gefallene Tore wirken bis zum Ende der Partie: Haupttor = Schaden an den übrigen Toren, Wassertor = Gold je Runde für den Angreifer, Nordtor = kein Pfeilhagel mehr
+  VORTEIL: ['Felsen halbieren Schüsse', 'Führt zum stärksten Tor', 'Nebel verbirgt den Angreifer'],
   ANGRIFF: { HP: 1.25, DMG: 1.1 }, // Regler für die Balance zwischen Angriff und Verteidigung
 };
 const LEER = { armor: 0, mark: 0, stun: 0, slow: 0, slowF: 1, root: 0, sleep: 0, lure: 0, conf: 0, lit: 0, litF: 0, tired: 0, burn: null, poison: null, bees: null, honey: null, motes: 0, hoist: 0, kalt: 0, frost: 0, sting: 0, dance: null, big: false, fly: false, range: 0 };
@@ -47,6 +50,7 @@ G.BELAGERUNG_KAMPF = X => {
     if (!e.alive || !(amount > 0)) return; const w = src && (src.unit ? src : src.owner), vs = seite(e);
     if (e.unit && (e.inv > 0 || e.dying > 0)) return;
     if (e.mark > 0) amount *= 1.35; if (e.lit > 0) amount *= 1 + e.litF;
+    if (w && w.flanke && vs === S.bel.v && !o.dot && !o.shared) { if (w.flankeAb < 0) { w.flankeAb = S.schritt; fx('crit', { x: e.x, z: e.z }); } if (S.schritt === w.flankeAb) amount *= B.FLANKE; else w.flanke = false; } // alle Treffer desselben Schlags zählen
     if (e.sleep > 0 && !o.dot && !o.shared) { amount *= 2; e.sleep = 0; fx('crit', { x: e.x, z: e.z }); }
     if (e.honey && !o.shared) { const g = [...U[vs], ...A[vs]].filter(x => x.alive && x !== e && x.honey === e.honey), t = amount * .5; for (const x of g) treffer(x, t, src, { dot: 1, shared: 1 }); if (!e.alive) return; }
     if (vs === S.bel.v && S.zonen.length) amount *= KAMPF.schutz(e);
@@ -97,7 +101,7 @@ G.BELAGERUNG_KAMPF = X => {
     if (dist(u, g) < nah) { // am Tor: schlagen, bis es fällt
       u.face = Math.atan2(g.x - u.x, g.z - u.z); u.kampf = Math.max(u.kampf, .4); u.torCd = (u.torCd || 0) - dt; if (u.torCd > 0) return; u.torCd = .9; u.anim = .3; u.wucht = u.wucht || B.TOR[u.s.kind] * Math.pow(B.TORSTUFE, u.lvl - 1) * (G.parts(u.key).length > 1 ? 1.5 : 1);
       if (u.s.kind === 'ranged') fx('shot', { x: u.x, z: u.z, x2: g.x, z2: g.z, dur: .25, color: 0xd9cfae, arc: .4 }); else fx('slash', { x: u.x, z: u.z, x2: g.x, z2: g.z });
-      const n = Math.min(S.bel.tore[k], u.wucht * .9); S.bel.tore[k] -= n; S.bel.schaden += n; S.bel.je[k] += n; u.tor = (u.tor || 0) + n; fx('tor', { k, x: g.x, z: g.z, n, zu: S.bel.tore[k] <= 0 }); if (S.bel.tore[k] < .01) S.bel.tore[k] = 0; return;
+      const n = Math.min(S.bel.tore[k], u.wucht * .9 * (S.bel.tore[1] <= 0 ? B.LOHN.BRUCH : 1)); S.bel.tore[k] -= n; S.bel.schaden += n; S.bel.je[k] += n; u.tor = (u.tor || 0) + n; fx('tor', { k, x: g.x, z: g.z, n, zu: S.bel.tore[k] <= 0 }); if (S.bel.tore[k] < .01) S.bel.tore[k] = 0; return;
     }
     if (vorn(u) > -4 && (k !== wegziel(u) || vorn(u) > -1.6)) return void geh(u, vorm, dt);
     // Leichte und Schützen bleiben hinter den Nahkämpfern ihres Wegs
@@ -106,7 +110,7 @@ G.BELAGERUNG_KAMPF = X => {
     const o = L.at(u.gang + .9 + Math.min(u.neben, 1.2)), q = u.quer, x = u.x, z = u.z; geh(u, { x: o.x - o.dz * q, z: o.z + o.dx * q }, dt, f);
     if (Math.hypot(u.x - x, u.z - z) < u.spd * dt * .15 && f > .5) u.fest += dt; else u.fest = Math.max(0, u.fest - dt * (u.fest > 2 ? .5 : 2)); // hängt fest: steigt nach zwei Sekunden über den Fels
   }
-  const folge = u => { const L = bahn(u), n = L.naechste(u.x, u.z, u.gang - 2, u.gang + (u.neben > 2 ? 6 : 2)); u.gang = n.s; u.neben = n.d; if (u.um >= 0 && u.gang >= L.ende) { const s = u.gang - L.ende; u.linie = u.um; u.um = -1; u.gang = L.neu + s; } };
+  const folge = u => { const L = bahn(u), n = L.naechste(u.x, u.z, u.gang - 2, u.gang + (u.neben > 2 ? 6 : 2)); u.gang = n.s; u.neben = n.d; if (u.um >= 0 && u.gang >= L.ende) { const s = u.gang - L.ende; u.linie = u.um; u.um = -1; u.gang = L.neu + s; u.flanke = true; u.flankeAb = -1; } };
 
   // ---------- Ein Trupp, ein Schritt ----------
   function zustand(u, dt) { // Nachwirkungen; true: tut in diesem Schritt nichts mehr
@@ -151,9 +155,10 @@ G.BELAGERUNG_KAMPF = X => {
     if (!u || !u.alive || u.owner !== S.bel.a) return 'Diesen Trupp könnt ihr nicht umlenken.'; if (S.bel.lenk < 1) return 'Ihr habt eure drei Umlenkungen verbraucht.'; if (u.um >= 0) return 'Dieser Trupp wechselt schon den Weg.';
     if (!Number.isInteger(nach) || Math.abs(nach - u.linie) !== 1 || nach < 0 || nach > 2) return 'Ein Querweg führt nur zum Nachbarweg.'; if (u.kampf > 0) return 'Wer kämpft, kann nicht weg.'; if (u.gang > ab[Math.min(nach, u.linie)][u.linie - Math.min(nach, u.linie)] + .4) return 'Dieser Trupp ist schon am Querweg vorbei.'; return '';
   };
+  S.gesperrt = n => n === 'pfeile' && S.bel.tore[0] <= 0;
   S.prueft = (p, b) => {
     if (S.phase !== 'fight') return 'Der Kampf läuft nicht.'; const D = S.bel; if (!b || typeof b !== 'object') return 'Unbekannter Befehl.';
-    if (b.n === 'pfeile' || b.n === 'schild') { if (p !== D.v) return 'Diesen Befehl hat nur der Verteidiger.'; if (!Number.isFinite(b.x) || !Number.isFinite(b.z) || b.x < 0 || b.z < 0 || b.x > C.W || b.z > C.H) return 'Dort reicht der Befehl nicht hin.'; return S.abkling(p, b.n) > 0 ? `${G.BEFEHLE[b.n].name} ist noch nicht wieder bereit.` : ''; }
+    if (b.n === 'pfeile' || b.n === 'schild') { if (p !== D.v) return 'Diesen Befehl hat nur der Verteidiger.'; if (!Number.isFinite(b.x) || !Number.isFinite(b.z) || b.x < 0 || b.z < 0 || b.x > C.W || b.z > C.H) return 'Dort reicht der Befehl nicht hin.'; if (S.gesperrt(b.n)) return 'Euer Nordtor ist gefallen, es gibt keinen Pfeilhagel mehr.'; return S.abkling(p, b.n) > 0 ? `${G.BEFEHLE[b.n].name} ist noch nicht wieder bereit.` : ''; }
     if (b.n === 'reserve') { if (p !== D.v) return 'Nur der Verteidiger hat eine Reserve.'; if (!Number.isInteger(b.i) || !D.reserve[b.i]) return 'Dieser Trupp ist schon im Feld.'; return platzFrei(b.c, b.r) ? '' : 'Dort ist kein Platz für einen Trupp.'; }
     if (b.n === 'lenken') return p !== D.a ? 'Nur der Angreifer lenkt um.' : S.darfLenken(U[D.a][b.i], b.nach);
     return 'Unbekannter Befehl.';
@@ -171,7 +176,7 @@ G.BELAGERUNG_KAMPF = X => {
 
   // ---------- Beginn, Schritt, Ende ----------
   function stelle(u) {
-    X.reset(u); const an = u.owner === S.bel.a, k = u.s.kind; Object.assign(u, LEER, { nr: u.id, int: u.s.int, range: k === 'ranged' ? u.s.range : 0, scale: 1, met: null, taunt: null, tauntT: 0, kampf: 0, geht: 0, fest: 0, neben: 0, torCd: 0, wucht: 0, tor: 0, nebel: false, post: an ? null : { x: u.x, z: u.z }, spd: B.TEMPO[k] * (G.parts(u.key).includes('wache') ? B.SCHILD / B.TEMPO.melee : 1) });
+    X.reset(u); const an = u.owner === S.bel.a, k = u.s.kind; Object.assign(u, LEER, { nr: u.id, int: u.s.int, range: k === 'ranged' ? u.s.range : 0, scale: 1, met: null, taunt: null, tauntT: 0, kampf: 0, geht: 0, fest: 0, neben: 0, torCd: 0, wucht: 0, tor: 0, nebel: false, flanke: false, flankeAb: -1, post: an ? null : { x: u.x, z: u.z }, spd: B.TEMPO[k] * (G.parts(u.key).includes('wache') ? B.SCHILD / B.TEMPO.melee : 1) });
     if (an) { u.s.dmg *= B.ANGRIFF.DMG; u.maxHp = u.hp = Math.round(u.hp * B.ANGRIFF.HP); u.ground = { armor: 0, heal: 0 }; u.linie = clamp(u.weg | 0, 0, 2); u.um = -1; const n = LINIE[u.linie].naechste(u.x, u.z); u.gang = n.s; u.neben = n.d; u.quer = ((u.id * .618) % 1 - .5) * .7; u.hx = u.x; u.hz = u.z; }
     u.dmg = u.s.dmg; u.done = u.fing = u.half = 0;
   }

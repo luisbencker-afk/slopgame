@@ -9,7 +9,7 @@ G.UI_KAMPF = X => {
   const zeige = () => V().setZiel(ziel && zeiger ? { k: ziel, r: G.BEFEHLE[ziel].R, ...V().pickCell(zeiger.x, zeiger.y) } : null);
   function ab() { if (!ziel) return; ziel = zeiger = finger = null; V().setZiel(null); document.body.classList.remove('zielt'); male(); }
   function waehle(k) {
-    if (!kann()) return; if (ziel === k) return ab(); if (wartet[k] > performance.now()) return; const s = Math.ceil(rest(k)); if (s > 0) return say(`${G.BEFEHLE[k].name}: noch ${s} s.`, 'bad');
+    if (!kann()) return; if (ziel === k) return ab(); if (wartet[k] > performance.now()) return; if (S().gesperrt && S().gesperrt(k)) return say('Euer Nordtor ist gefallen, es gibt keinen Pfeilhagel mehr.', 'bad'); const s = Math.ceil(rest(k)); if (s > 0) return say(`${G.BEFEHLE[k].name}: noch ${s} s.`, 'bad');
     ziel = k; finger = null; document.body.classList.add('zielt'); V().setSelected(null); male(); zeige();
   }
   function gib(x, y) {
@@ -43,7 +43,7 @@ G.UI_KAMPF = X => {
   // jeden Frame
   function takt() {
     if (!box) return; const an = kann(); if (box.hidden === an) { box.hidden = trupps.hidden = !an; if (an) stelleAuf(); else ab(); } if (an) trupptakt();
-    if (an) for (const k of KEYS) { const n = knopf[k], r = rest(k), q = Math.ceil(r * 5) / 5; if (q === n.was) continue; n.was = q; n.zahl.textContent = r > 0 ? String(Math.ceil(r)) : ''; n.el.style.setProperty('--k', (r / G.BEFEHLE[k].CD).toFixed(3)); n.el.classList.toggle('kalt', r > 0); n.el.setAttribute('aria-label', `${G.BEFEHLE[k].name}${r > 0 ? `, bereit in ${Math.ceil(r)} Sekunden` : ', bereit'}`); }
+    if (an) for (const k of KEYS) { const n = knopf[k], zu = !!S().gesperrt && S().gesperrt(k), r = zu ? 0 : rest(k), q = zu ? -2 : Math.ceil(r * 5) / 5; if (zu && ziel === k) ab(); if (q === n.was) continue; n.was = q; n.zahl.textContent = r > 0 ? String(Math.ceil(r)) : ''; n.el.style.setProperty('--k', (r / G.BEFEHLE[k].CD).toFixed(3)); n.el.classList.toggle('kalt', r > 0); n.el.classList.toggle('weg', zu); n.el.setAttribute('aria-label', `${G.BEFEHLE[k].name}${zu ? ', verloren mit dem Nordtor' : r > 0 ? `, bereit in ${Math.ceil(r)} Sekunden` : ', bereit'}`); }
     if (ziel && zeiger) zeige(); // die Kamera kann sich unter dem Zeiger bewegen
     const l = S().phase === 'fight' ? S().enemies.filter(e => (e.boss || e.anf) && e.alive).slice(0, 3) : [];
     let neu = false; for (const [e, b] of balken) if (!l.includes(e)) { b.el.remove(); balken.delete(e); }

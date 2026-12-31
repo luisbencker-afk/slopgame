@@ -39,6 +39,7 @@ const spiel = seed => { const S = G.createGame({ belag: 'vor', seed }); S.gold =
 function art(M) {
   M.verteidiger = () => (M.runde + M.erster + 1) % 2; M.angreifer = () => 1 - M.verteidiger(); // Spieler ‚erster' verteidigt in Runde 1
   M.rolle = p => p === M.verteidiger() ? 'v' : 'a';
+  M.beute = p => M.spieler[1 - p].tore[2] <= 0 ? B.LOHN.GOLD : 0; // Gold je Runde aus dem gefallenen Wassertor des Gegners
   M.schaden = p => { const t = M.spieler[1 - p].tore; return Math.round((B.TORE.reduce((a, n) => a + n, 0) - t.reduce((a, n) => a + n, 0)) * 10) / 10; }; // was p der anderen Burg angetan hat
   // Rolle eines Vorbereitungsspiels wechseln: Plätze der alten merken, die der neuen herstellen, wer keinen hat, bekommt einen
   M.stelleUm = p => {
@@ -50,7 +51,7 @@ function art(M) {
   };
   M.weiter = () => { // nächste Runde
     if (M.phase !== 'bilanz') return false; M.runde++; const w = P.WELLE[M.runde - 1];
-    for (const p of [0, 1]) { const S = M.spieler[p].S, zurueck = M.schaden(1 - p) - M.schaden(p); S.wave = w; M.spieler[p].bonus = zurueck > 0 ? Math.min(P.HILFE.MAX, Math.floor(zurueck / P.HILFE.JE)) : 0; if (p !== M.erster && P.AUSGLEICH[M.runde - 1]) M.spieler[p].bonus += P.AUSGLEICH[M.runde - 1]; S.gold += P.GOLD[M.runde - 1] + M.spieler[p].bonus; M.stelleUm(p); S.wuerfel(frisch(M.seed, M.runde)); S.rollShop(true); S.eis = false; }
+    for (const p of [0, 1]) { const S = M.spieler[p].S, zurueck = M.schaden(1 - p) - M.schaden(p); S.wave = w; M.spieler[p].bonus = zurueck > 0 ? Math.min(P.HILFE.MAX, Math.floor(zurueck / P.HILFE.JE)) : 0; if (p !== M.erster && P.AUSGLEICH[M.runde - 1]) M.spieler[p].bonus += P.AUSGLEICH[M.runde - 1]; S.gold += P.GOLD[M.runde - 1] + M.spieler[p].bonus + M.beute(p); M.stelleUm(p); S.wuerfel(frisch(M.seed, M.runde)); S.rollShop(true); S.eis = false; }
     M.phase = 'aufbau'; return true;
   };
   // Handeln in der Vorbereitung. Nach dem Aufbruch steht die Verteidigung fest, der Verteidiger darf dann nur noch zusehen

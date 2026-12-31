@@ -4,6 +4,8 @@
 .tor b { display: block; font: 700 18px/1.1 var(--title); } .tor .kraft { width: 86px; margin: 4px auto 0; } .tor .kraft i { background: #b9955a; } .tor small { display: block; margin-top: 3px; font: 700 15px/1 var(--body); color: var(--bone); }
 .tor.zu b { color: var(--dim); } .tor.zu small { color: var(--blood); } .tor.zu .kraft { opacity: .5; }
 #marken .weg { font: 700 20px/1 var(--title); color: var(--bone); }
+#omen .wege { margin: 12px 0 0; padding: 0; list-style: none; font-size: 16px; line-height: 1.3; color: var(--bone); text-shadow: var(--imbild); } #omen .wege li { margin-top: 9px; } #omen .wege span { display: block; white-space: nowrap; } #omen .wege i { font-style: normal; color: var(--gold); } #omen .wege b { display: block; font: 700 18px/1.15 var(--title); color: var(--head); } #omen .wege .zu { color: var(--dim); }
+#befehle .befehl.weg { filter: grayscale(1) brightness(.45); }
 .duell #sides, .duell #omen .foes { display: none; } #omen .leise { color: var(--dim); }
 .duell #top .stat.zeit.low b { color: var(--blood); }
 .greiftan #befehle { display: none; }
@@ -15,3 +17,4 @@
 @media (max-width: 759px) { #lenkung { right: var(--pad); left: var(--pad); bottom: 104px; max-width: none; justify-content: center; } #lenkung p { text-align: center; } #rueckhalt { right: var(--pad); bottom: 150px; } .greiftan #trupps { max-width: calc(100% - 2 * var(--pad)); } }
 #lenkung .btn { min-height: 44px; padding: 0 18px; border: 1.5px solid var(--bronze); border-radius: 6px; background: #0a0706e6; box-shadow: 0 0 0 1px #000, 0 6px 16px #000a; color: var(--head); font-size: 19px; } #lenkung .btn:hover { border-color: #d8ac66; color: var(--gold); }
 #dEnd > p.was { margin: 16px 0 -6px; font-size: 16px; }
+.duell #omen::before { content: ''; position: absolute; inset: -70px -90px -60px -40px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 22% 40%, #0a0706d9 0, #0a0706a6 45%, transparent 72%); }

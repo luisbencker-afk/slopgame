@@ -33,7 +33,7 @@ G.PARTIE_KI = (M, p, staerke = 1, seed = 1, test = {}) => { // test: einzelne We
     const T = S(), l = [...T.units].filter(u => !u.res).sort((a, b) => nah(b.key) - nah(a.key) || T.value(b) - T.value(a) || a.id - b.id), n = [0, 0, 0];
     for (const u of l) { const k = [0, 1, 2].reduce((b, i) => anteil[i] > 0 && (anteil[b] <= 0 || n[i] / anteil[i] < n[b] / anteil[b]) ? i : b, 1), f = platz(u, k); n[k] += T.value(u); if (f && (f.c !== u.c || f.r !== u.r)) tat('move', ['f', u.c, u.r], { c: f.c, r: f.r }); }
   }
-  const probe = () => { const F = G.PARTIE_KAMPF(JSON.parse(JSON.stringify(M.aufstellung(p)))); while (F.phase === 'fight') { F.step(1 / 30); F.fx.length = 0; } return F.bel.fertig.schaden; };
+  const probe = () => { const F = G.PARTIE_KAMPF(JSON.parse(JSON.stringify(M.aufstellung(p)))); while (F.phase === 'fight') { F.step(1 / 30); F.fx.length = 0; } return F.bel.fertig.schaden + F.bel.fertig.tore.filter((t, i) => t <= 0 && F.bel.vorher[i] > 0).length * (G.PARTIE.RUNDEN - M.runde) * 1.5; }; // ein gefallenes Tor zahlt sich bis zum Ende aus
   const KI = {
     aufbau() {
       const T = S(), t = M.spieler[p].tore; if (K.zulage) T.gold = Math.max(0, T.gold + Math.round(G.PARTIE.GOLD[M.runde - 1] * K.zulage)); if (T.rolle === 'v') { const lebt = t.map(x => x > 0 ? 1 : 0); anteil = [.8, 1.35, .8].map((x, i) => (x + (q() - .5) * .4) * (lebt[i] || .35)); }
@@ -58,7 +58,7 @@ G.PARTIE_KI = (M, p, staerke = 1, seed = 1, test = {}) => { // test: einzelne We
       if (p === D.v) {
         const l = F.units.filter(u => u.alive && u.owner === D.a && !u.nebel), mein = F.units.filter(u => u.alive && u.owner === p); if (!l.length) return null;
         const dicht = l.map(u => ({ u, n: l.filter(w => Math.hypot(w.x - u.x, w.z - u.z) < G.BEFEHLE.pfeile.r).length })).sort((a, b) => b.n - a.n)[0];
-        if (F.abkling(p, 'pfeile') <= 0 && (dicht.n >= (staerke > 1 ? 3 : 2) || F.time > 30)) return { n: 'pfeile', x: dicht.u.x + (q() - .5) * K.fehl * 5, z: dicht.u.z + (q() - .5) * K.fehl * 5 };
+        if (!F.gesperrt('pfeile') && F.abkling(p, 'pfeile') <= 0 && (dicht.n >= (staerke > 1 ? 3 : 2) || F.time > 30)) return { n: 'pfeile', x: dicht.u.x + (q() - .5) * K.fehl * 5, z: dicht.u.z + (q() - .5) * K.fehl * 5 };
         const not = mein.filter(u => u.kampf > 0 && u.hp < u.maxHp * .7).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0]; if (F.abkling(p, 'schild') <= 0 && not && staerke) return { n: 'schild', x: not.x, z: not.z };
         const i = D.reserve.findIndex(Boolean); if (i >= 0) { // dorthin, wo der Vorsprung des Angreifers am größten ist
           const druck = [0, 1, 2].map(k => { const g = G.GATES[k]; if (D.tore[k] <= 0) return -9; const an = l.filter(u => (u.um >= 0 ? u.um : u.linie) === k && G.prog(u.x, u.z) > 9).length, da = mein.filter(u => Math.hypot(u.x - g.x, u.z - g.z) < 9).length; return an - da * .8 + (l.some(u => Math.hypot(u.x - g.x, u.z - g.z) < 3) ? 2 : 0); }), k = [0, 1, 2].reduce((b, x) => druck[x] > druck[b] ? x : b, 0);

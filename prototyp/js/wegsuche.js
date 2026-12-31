@@ -9,7 +9,7 @@
 const Math = G.MATH; // gleiche Ergebnisse auf jedem Rechner, siehe math.js
 const VORN = -2, REIHEN = 25, HALB = 21, SPALTEN = HALB * 2 + 1, SEIT = 3, ZUEGE = SEIT * 2 + 1, STEIL = .6, RAND = 1.1; // Reihen von Tiefe −2 bis 22, Schritt 1 Feld
 const HERZ = [1, 1.35, 2.1, 3.0]; // Bogen je Reihe: so lang ist ein Schritt mit 0 bis 3 Feldern Versatz ungefähr
-G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, nass, hoehe, smooth, bremse, ziel, genau }) => {
+G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, nass, hoehe, smooth, bremse, ziel, genau, tore }) => {
   const ROUTES = [], ROUTE_SIDE = [], radius = q => 35.46 - VORN - q, breit = q => radius(q) * Math.PI / 6;
   const ort = (i, q, s) => at(i, VORN + q, s);
   // Grundkosten je Netzpunkt einer Seite
@@ -27,7 +27,7 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, 
   };
   // billigster Lauf vom Waldrand nahe Spalte s0 zum Tor. fern: Wege, von denen er bis zur Reihe treff Abstand hält; danach ist es auf ihnen billiger
   const D = new Float64Array(REIHEN * SPALTEN * ZUEGE), VON = new Int8Array(REIHEN * SPALTEN * ZUEGE), K = new Float32Array(REIHEN * SPALTEN);
-  const lauf = (i, { F, X, Z, BACH, LOT }, s0, fern, treff) => {
+  const lauf = (i, { F, X, Z, BACH, LOT }, s0, fern, treff, hin = 0) => { // hin: Spalte, in der er an der Mauer ankommt
     const ox = rr(0, 300), oz = rr(0, 300), art = rr(.13, .22), kraft = rr(1.2, 2.6);
     for (let q = 0; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) { const k = q * SPALTEN + j; let f = F[k]; if (f < 30) { f += noise(X[k] * art + ox, Z[k] * art + oz) * kraft;
       let d = 99; for (const L of fern) d = Math.min(d, Math.abs(j - HALB - L[q])); f += q < treff ? Math.max(0, 1 - d / 6) * 3.5 : -Math.max(0, 1 - d / 2) * .6; } K[k] = Math.max(.3, f); }
@@ -35,7 +35,7 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, 
     for (let q = 1; q < REIHEN; q++) for (let j = 0; j < SPALTEN; j++) { const k = q * SPALTEN + j; if (K[k] > 30) continue; // s: Versatz, mit dem der Lauf hier ankommt
       for (let s = 0; s < ZUEGE; s++) { const v = j - s + SEIT; if (v < 0 || v >= SPALTEN) continue; const e = (k - j - SPALTEN + v), w = (K[e] + K[k]) / 2 * HERZ[Math.abs(s - SEIT)] + (q > REIHEN - 6 ? (s - SEIT) * (s - SEIT) * 1.1 : 0) + BACH[k] * 4 * Math.pow(s - SEIT - LOT[k], 2); let b = 1e9, a = 0;
         for (let t = 0; t < ZUEGE; t++) { const c = D[e * ZUEGE + t] + (s - t) * (s - t) * .8; if (c < b) { b = c; a = t; } } D[k * ZUEGE + s] = b + w; VON[k * ZUEGE + s] = a; } }
-    let j = HALB, s = SEIT, b = 1e9; for (let t = 0; t < ZUEGE; t++) { const c = D[((REIHEN - 1) * SPALTEN + j) * ZUEGE + t] + Math.pow(t - SEIT, 2) * 1.5; if (c < b) { b = c; s = t; } }
+    let j = HALB + hin, s = SEIT, b = 1e9; for (let t = 0; t < ZUEGE; t++) { const c = D[((REIHEN - 1) * SPALTEN + j) * ZUEGE + t] + Math.pow(t - SEIT, 2) * 1.5; if (c < b) { b = c; s = t; } }
     let L = Array(REIHEN); for (let q = REIHEN - 1; q >= 0; q--) { L[q] = j - HALB; const a = VON[(q * SPALTEN + j) * ZUEGE + s]; j -= s - SEIT; s = a; }
     for (let n = 0; n < 3; n++) L = L.map((v, q) => q && q < REIHEN - 1 ? (L[q - 1] + v * 2 + L[q + 1]) / 4 : v); return L;
   };
@@ -51,6 +51,15 @@ G.WEGSUCHE = ({ N, BORDERS, rng, rr, at, W2, clamp, noise, prog, reach, ringAt, 
   const wald = (i, L) => { const t = s => i + s / radius(0) * 3 / Math.PI, u = clamp(L[1] - L[0], -.9, .9); return [at(t(L[0] - u * 4) + rr(-.05, .05), -12), at(t(L[0] - u * 2.6), -6.5)]; };
 
   const netze = Array.from({ length: N }, (_, i) => netz(i)), rand = netze.map(() => []), WEGE = []; let roh = 0;
+  if (tore) { // Belagerung: drei etwa gleich lange Wege zu drei Toren (0 Bergpfad, 1 Straße, 2 Moor), dazu die Querwege 3 (zwischen 0 und 1) und 4 (zwischen 1 und 2). tore: seitliche Lage der Tore
+    const g = netze[0], START = [-11.5, 0, 11.5], wahl = tore.map((t, k) => { const andere = [0, 1, 2].filter(n => n !== k).map(n => Array.from({ length: REIHEN }, (_, q) => START[n] + (tore[n] - START[n]) * Math.pow(q / (REIHEN - 1), 1.6))); return Array.from({ length: 7 }, () => { const L = lauf(0, g, START[k] + rr(-2, 2), andere, 18, Math.round(t)); return { L, x: lang(0, L), w: oben(g, L) + nasse(0, L) }; }); });
+    let best = null; for (const a of wahl[0]) for (const b of wahl[1]) for (const c of wahl[2]) { const lo = Math.min(a.x, b.x, c.x), hi = Math.max(a.x, b.x, c.x); let nah = 0; for (let q = 3; q < 18; q++) nah += (b.L[q] - a.L[q] < 5) + (c.L[q] - b.L[q] < 5); const wert = hi / lo - 1 + nah * .02 + (a.w + b.w + c.w) * .3 + Math.abs((lo + hi) / 2 / ziel - 1) * .3; if (!best || wert < best.wert) best = { l: [a.L, b.L, c.L], wert, roh: hi / lo - 1 + nah * .01 }; }
+    best.l.forEach((L, k) => { const [, z0] = [0, tore[k]]; ROUTES.push([...wald(0, L), ...L.filter((_, q) => q % 2 === 0 && q < REIHEN - 1).map((s, n) => ort(0, n * 2, s)), ort(0, 23.9, z0 + (L[REIHEN - 3] - z0) * .3), W2(0, [23.8, 6.5 - z0])]); ROUTE_SIDE.push(0); });
+    for (const [a, b] of [[0, 1], [1, 2]]) { let gut = null; const A = best.l[a], B = best.l[b]; // Querweg: wo das Land dazwischen am leichtesten ist
+      for (let q = 9; q <= 14; q++) for (const v of [-1, 0, 1]) { const u = q + v; let sum = Math.abs(q - 11.5) * 2; for (let n = 0; n <= 10; n++) { const f = n / 10, r = Math.round(q + (u - q) * f), j = clamp(Math.round(A[q] + (B[u] - A[q]) * f) + HALB, 0, SPALTEN - 1); sum += Math.min(30, g.F[r * SPALTEN + j]) * (B[u] - A[q]) / 10; } if (!gut || sum < gut.sum) gut = { q, u, sum }; }
+      const { q, u } = gut, bug = rr(-.7, .7); ROUTES.push([0, .2, .5, .8, 1].map(f => ort(0, q + (u - q) * f + Math.sin(f * Math.PI) * bug, A[q] + (B[u] - A[q]) * f))); ROUTE_SIDE.push(0); }
+    return { ROUTES, ROUTE_SIDE, ROH: best.roh };
+  }
   // an jeder Grenze ein gemeinsamer Anfang im Wald, der sich auf beide Seiten teilt
   for (const b of BORDERS) { let best = null;
     for (let n = 0; n < 4 && (!best || best.wert > genau * 2); n++) { const t0 = rr(-.08, .08), l = [[b, .5], [(b + 1) % 6, -.5]].map(([i, s]) => { const s0 = (s + t0) * Math.PI / 3 * radius(0), L = lauf(i, netze[i], s0, [], 0); return { i, s0, L, x: lang(i, L) }; });

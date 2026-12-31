@@ -89,7 +89,7 @@ G.UI_DUELL = X => {
     const T = X.S(); ui.omen.hidden = !!F; if (F) return; const o = M.offen(ich), an = rolle() === 'a', hat = T.units.filter(u => u.res).length;
     const satz = an ? o.trupps ? `Die Verteidigung steht. Verteilt eure Trupps am Waldrand auf die drei Wege.` : `${name(er())} stellt gerade auf. Kauft schon ein, danach seht ihr die Verteidigung.` : M.phase === 'aufbruch' ? `Eure Verteidigung steht. ${name(er())} verteilt jetzt die Trupps auf die drei Wege.` : 'Stellt eure Trupps vor die Tore. Der Gegner sieht sie, bevor er angreift.';
     const zusatz = an ? o.reserve ? `${o.reserve === 1 ? 'Ein Trupp ist' : 'Zwei Trupps sind'} verdeckt, der Gegner schickt sie erst im Kampf.` : '' : M.phase === 'aufbruch' ? (hat ? 'Eure verdeckte Reserve sieht der Gegner nicht.' : '') : `Bis zu zwei Trupps könnt ihr verdeckt zurückhalten: Trupp antippen. ${hat ? `Jetzt: ${hat}.` : ''}`;
-    ui.omen.replaceChildren(h('h2', {}, an ? 'Ihr greift an' : 'Ihr verteidigt'), h('p', { class: 'erklaert' }, satz), zusatz && h('p', { class: 'erklaert leise' }, zusatz), M.spieler[ich].bonus ? h('p', { class: 'erklaert leise' }, `+${M.spieler[ich].bonus} Gold, weil ihr zurückliegt.`) : '');
+    ui.omen.replaceChildren(h('h2', {}, an ? 'Ihr greift an' : 'Ihr verteidigt'), h('p', { class: 'erklaert' }, satz), zusatz && h('p', { class: 'erklaert leise' }, zusatz), M.spieler[ich].bonus ? h('p', { class: 'erklaert leise' }, M.runde === 1 ? `+${M.spieler[ich].bonus} Gold, weil der Gegner den letzten Angriff hat.` : `+${M.spieler[ich].bonus} Gold als Aufholhilfe.`) : '');
   }
 
   // ---------- Angreifer: umlenken ----------

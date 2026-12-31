@@ -6,6 +6,7 @@
 const Math = G.MATH, C = G.CFG;
 G.PARTIE = {
   RUNDEN: 6, GOLD: [14, 10, 13, 16, 20, 25], WELLE: [1, 3, 5, 7, 9, 10], // WELLE: Diesem Stand im Hauptspiel entsprechen Truppgrenze, Laden und Tageszeit
+  AUSGLEICH: [2, 0, 0, 0, 0, 0], // Gold für den, der zuerst angreift: Der andere hat dafür den letzten und stärksten Angriff
   AUFBAU: [90, 75], AUFBRUCH: 40, // Sekunden online: erste Runde und danach, Zeit des Angreifers
   HILFE: { JE: 15, MAX: 4 }, // Gold für den, der hinten liegt: 1 je so viel Schaden Rückstand
   TIEFE: 7, // so weit vor dem Waldrand beginnt das Feld des Verteidigers
@@ -49,7 +50,7 @@ function art(M) {
   };
   M.weiter = () => { // nächste Runde
     if (M.phase !== 'bilanz') return false; M.runde++; const w = P.WELLE[M.runde - 1];
-    for (const p of [0, 1]) { const S = M.spieler[p].S, zurueck = M.schaden(1 - p) - M.schaden(p); S.wave = w; M.spieler[p].bonus = zurueck > 0 ? Math.min(P.HILFE.MAX, Math.floor(zurueck / P.HILFE.JE)) : 0; S.gold += P.GOLD[M.runde - 1] + M.spieler[p].bonus; M.stelleUm(p); S.wuerfel(frisch(M.seed, M.runde)); S.rollShop(true); S.eis = false; }
+    for (const p of [0, 1]) { const S = M.spieler[p].S, zurueck = M.schaden(1 - p) - M.schaden(p); S.wave = w; M.spieler[p].bonus = zurueck > 0 ? Math.min(P.HILFE.MAX, Math.floor(zurueck / P.HILFE.JE)) : 0; if (p !== M.erster && P.AUSGLEICH[M.runde - 1]) M.spieler[p].bonus += P.AUSGLEICH[M.runde - 1]; S.gold += P.GOLD[M.runde - 1] + M.spieler[p].bonus; M.stelleUm(p); S.wuerfel(frisch(M.seed, M.runde)); S.rollShop(true); S.eis = false; }
     M.phase = 'aufbau'; return true;
   };
   // Handeln in der Vorbereitung. Nach dem Aufbruch steht die Verteidigung fest, der Verteidiger darf dann nur noch zusehen

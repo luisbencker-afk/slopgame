@@ -313,6 +313,16 @@ Der Server rechnet dieselben Regeln mit (`sim.js` in einem eigenen `vm`-Kontext 
 
 **Ablauf:** Welle startet, wenn alle Anwesenden bereit sind. Über Boni entscheidet die Mehrheit, bei Gleichstand die frühere Stimme. Tempo und Pause gelten für alle. Fällt jemand aus, dürfen die anderen dessen Seite steuern, bis der Platz wieder besetzt ist. Ahnen gibt es online noch nicht.
 
+## Belagerung (js/belagerung*.js, js/ui-duell.js, js/wegsuche.js, server/duell.js)
+Idee und Messwerte: `KONZEPT-BELAGERUNG.md`. Adresse `?koop=1&duell=1&karte=N`, in Node `global.G = { KOOP: 1, MAPSEED: N, DUELL: 1 }`.
+- **Karte:** `G.DUELL` schaltet in `terrain-koop.js` drei gleich lange Wege, zwei Querwege und drei Tore (`G.GATES`) ein. `G.sammel(c, r)` nennt den Weg eines Sammelplatzes am Waldrand oder -1.
+- **Partie** (`belagerung.js`): `G.PARTIE_NEU` mit Phasen `aufbau` → `aufbruch` → `kampf` → `bilanz` → … → `ende`. Alles über `M.tat(p, name, args)`. `M.offen(p)` ist alles, was Spieler p vom Gegner wissen darf, `M.aufstellung(p)` der Kampf aus seiner Sicht. Verdeckte Reserve ist darin eine Schildwache mit `zu: 1`.
+- **Kampf** (`belagerung-kampf.js`): `G.PARTIE_KAMPF(auf)` liefert ein `S` mit `S.bel`. Beide Seiten nutzen dieselben Trupps aus `sim.js`; `als(p, fn)` stellt `S.units`, `S.enemies` … auf die Sicht von p um. Fester Schritt 1/30 s. Befehle nur über `S.befehl(p, b, schritt)`, vorher fragen mit `S.prueft(p, b)`.
+- **Gegenwehr** (`parry`, `hurt`) löst beim anderen keine weitere Gegenwehr aus, sonst entsteht eine endlose Kette.
+- **Computergegner** (`belagerung-ki.js`): `G.PARTIE_KI(M, p, stärke, samen)` mit `aufbau`, `aufbruch`, `kampf(F, dt)`. Kennt nur `M.offen`.
+- **Online:** Der Server führt die Partie und rechnet den Kampf in Echtzeit mit. Er ist maßgeblich. Vom Spieler: `los` mit `art: 'duell'`, dann `dtat` (mit `G.PARTIE_HASH`), `dbereit`, `dbefehl`, `dweiter`, `dauf`, `dstand`. Vom Server: `duell` (ganzer Stand nach jedem Wechsel), `dbefehl`, `dnein`, `dtakt`. Nach zwei Minuten Abwesenheit gilt eine Partie als aufgegeben.
+- **Prüfen:** `node test/belagerung.test.js [karte]` und `node server/test-duell.js` nach jeder Änderung an den Regeln.
+
 ## Fertige Modelle (GLB aus Unreal, Blender …)
 - `js/figures-glb.js` liefert alle Klassen, Fusionen, Gegner und Helfer aus `assets/figuren/liste.json`. Namen, Felder und Export: `assets/figuren/LIESMICH.md`. Gebaute Figuren gibt es nicht mehr. Solange ein Modell lädt, steht ein schon geladenes für es ein (Klasse der Fusion, sonst Wache oder Plünderer); scheitert ein Modell, folgt nach 10 Sekunden der nächste Versuch. Über `file://` gibt es keine Figuren, das Spiel sagt es (`G.GLB.fehler`).
 - Wer eine Klasse, Fusion oder einen Gegner ergänzt, liefert das Modell gleich mit. `test/figuren.html` lädt alle und meldet Fehlendes.

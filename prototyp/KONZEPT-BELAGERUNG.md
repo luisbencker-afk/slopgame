@@ -1,6 +1,6 @@
-# Konzept „Belagerung" (Entwurf, nichts davon ist gebaut)
+# Belagerung (gebaut, Technik: SCHNITTSTELLE.md)
 
-Zwei Burgen, dieselben Trupps verteidigen und greifen an. Später online als Duell.
+Zwei Burgen, dieselben Trupps verteidigen und greifen an. Gegen den Computer oder online zu zweit.
 
 ## Ablauf
 - 6 Runden im Wechsel, jeder greift dreimal an. Wer der anderen Burg mehr Schaden macht, gewinnt; fällt eine Burg, ist sofort Schluss.
@@ -20,14 +20,11 @@ Jeder Weg hat ein eigenes Tor. Endeten alle vor einem Tor, stellte sich der Vert
 
 Verteidigen läuft sonst wie im Hauptspiel, mit Pfeilhagel und Schildwall.
 
-## Was es dafür braucht
-- **Karten:** Solo-Karten haben heute zwei Wege, die erst kurz vor der Burg zusammenlaufen (geprüft an 12 Karten). Nötig sind drei gleich lange Wege zu drei Toren, verbunden durch zwei Querwege.
-- **Trupps müssen laufen:** Heute stehen sie fest. Jede Klasse braucht ein Verhalten im Angriff, etwa: Schildwache geht voran und zieht Angriffe auf sich, Glöckner heilt den Zug, Fallensteller entschärft Fallen, Assassine springt hinter die Linie.
-- **Online:** Der Server muss die Wege bis zum Kampfbeginn und die Reserve bis zum Einsatz geheim halten. Bisher sieht jeder alles.
-- **Balance:** Angriff und Verteidigung mit Bots messen, bevor Menschen gegeneinander spielen.
+## Gemessen (Computer gegen Computer)
+- Ein Angriff macht im Mittel (Median) etwa 25 von 120 Schaden. Eine Burg fällt selten vor der letzten Runde.
+- Gold wirkt sehr stark: 20 % mehr je Runde gewinnen 86 % der Partien. Darum steuert vor allem Gold die Stärke des Gegners: leicht 20 % weniger, schwer 10 % mehr.
+- Planen lohnt sich: Wer die Verteilung auf die Wege vorher durchrechnet (schwer), macht je Partie etwa 15 bis 20 Schaden mehr. „Normal" schlägt „Leicht" in gut 80 %, „Schwer" schlägt „Normal" in knapp 70 %.
 
-## Reihenfolge
-1. Prototyp solo: eine Karte mit drei Wegen, zwei Querwegen und drei Toren, sechs Klassen, keine Fusionen, eine Computer-Burg. Frage: Macht die Wegwahl Spaß?
-2. Voller Solo-Modus: alle Klassen, Fusionen, Gold, Gegner mit eigenem Stil.
-3. Online-Duell über den Raumcode.
-4. Später: Burgen von Freunden per Code angreifen, auch wenn sie offline sind.
+## Später möglich
+- Burgen von Freunden per Code angreifen, auch wenn sie offline sind.
+- Eigener Stil je Gegner, Rangliste.

@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '../../prototyp/'), [ziel, was, groessen = '13
 const DREID = /js\/(kit|surfaces|orte-bild|figures[a-z-]*|geraet|world-[a-z]+|wegrand|models-world|life|life-koop|magic|effects[a-z-]*|heere-bild|namenlos-bild|elemente-bild|el-[a-z]+|aura|crowd|wege|view|musik|klang)\.js/;
 const VIEW = `window.LOADVIEW=null;G.SURF={ready:Promise.resolve(),progress:1};G.createView=()=>{const o={side:0,ready:true,progress:1,density:'voll',stats:{px:[1,1]},pickCell:()=>null,ort:(x,z)=>({x:260+x*20,y:120+z*13,visible:true}),pickUnit:()=>null,portraitLater:(k,p,f)=>f(''),setSide(i){o.side=i},frame(){const S=G.ui&&G.ui.S;if(S&&S.fx)S.fx.length=0}};return new Proxy(o,{get:(t,k)=>k in t?t[k]:k==='then'?undefined:()=>undefined,set:(t,k,v)=>(t[k]=v,true)})};document.querySelector('#load')?.remove();document.querySelector('#field').style.cssText='background:url(/__feld) 78% 0/auto 112% #0a0706';`;
 // Szenen: [Suchteil der Adresse, Vorbereitung im Spiel (g = Spielstand, G), danach in der Oberfläche]
-const reise = `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],G.CLASS_KEYS,2);g.swear('ohne');g.gold=57;`;
+const reise = `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],2);g.swear('ohne');g.gold=57;`;
 const heer = `const fr=[];for(let c=G.CFG.BUILD_MIN;c<=G.CFG.BUILD_MAX;c++)for(let r=0;r<G.CFG.H;r++)if(G.canPlace(c,r)&&!fr.some(q=>Math.abs(q[0]-c)<2&&Math.abs(q[1]-r)<2))fr.push([c,r]);['wache','speer','wache','bogen','alch'].forEach((t,i)=>g.place(t,i?2:3,...fr[i*3+2]));g.reise.akte.forEach(a=>{a.karte=0});`;
 const zu = art => `const {liste,kant}=G.reiseKarte(g.trail),k=Object.values(liste).find(k=>k.art==='${art}'&&k.z>2)||Object.values(liste).find(k=>k.art==='${art}'&&k.z>0),v=kant.find(e=>e[1]===k.id)[0];g.reise.pos=v;g.reise.weg=[v];g.wave=k.z+1;g.phase='bless';g.offerKind='karte';g.offers=[k.id];`;
 const hin = `g.chooseBlessing(k.id);`, wahl = art => `g.phase='bless';g.offerKind='${art}';`;
@@ -45,13 +45,12 @@ const SZ = {
   markttrupp: ['?karte=alt', reise + heer + `g.dinge.gib(0,'a_glut~2');g.dinge.gib(0,'a_speer~2');` + zu('markt') + hin, klick('.eigen')],
   markt: ['?karte=alt', reise + heer + zu('markt') + `g.dinge.gib(0,'a_glut~2');` + hin, null],
   weg: ['?karte=alt', reise + heer + zu('elite'), null],
-  heer: ['?karte=alt', `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],G.CLASS_KEYS,2);`, null],
+  heer: ['?karte=alt', `const g=G.createGame({seed:SEED,heer:'wolf',reise:true});g.baum([],2);`, null],
   menue: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await p.evaluate(() => { for (const k of ['MUSIK', 'KLANG']) G[k] = { laut: .5, an: true, stelle(o) { Object.assign(this, o); } }; }); await klick('.btn', 'Menü')(p); }],
   buch: ['?karte=alt', reise + heer + zu('kampf') + hin, async p => { await klick('.btn', 'Eure Fusionen')(p); await klick('.btn', 'Fusionsbuch öffnen')(p); }],
   fusionen: ['?karte=alt', reise + heer + zu('kampf') + hin, klick('.btn', 'Eure Fusionen')],
   baum: ['?karte=alt', null, klick('button', 'Ahnenbaum')],
   chronik: ['?karte=alt', null, klick('button', 'Chronik')],
-  briefe: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Lehrbriefe')(p); }],
   schwuere: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Schwüre')(p); }],
   finster: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('#dBaum button', 'Finsternis')(p); }],
   astwahl: ['?karte=alt', null, async p => { await klick('button', 'Ahnenbaum')(p); await klick('.frucht2', 'Langes Feuer')(p); }],
@@ -105,7 +104,7 @@ const SZ = {
     await p.route(/three\.min\.js/, r => r.fulfill({ contentType: T.js, body: 'window.THREE={}' })); await p.route(/googleapis|gstatic/, r => r.abort());
     await p.route(DREID, r => r.fulfill({ contentType: T.js, body: /view\.js/.test(r.request().url()) ? VIEW : '' })); await p.route(/figures-glb/, r => r.fulfill({ contentType: T.js, body: '' }));
     try {
-      await p.addInitScript(() => { if (!localStorage.getItem('ahnenwacht.chronik')) localStorage.setItem('ahnenwacht.chronik', JSON.stringify({ taten: { welle5: 1 }, runs: [], siege: [], name: {}, reise: { ruhm: 23, baum: ['b1', 'b1_2', 'b2', 'b3', 'k1', 'k2', 'i1', 'i2', 'h1', 'h1_2', 'h2', 'h3', 'm1'], lehr: ['wache', 'bogen'], finster: 3, stufe: 2, gezahlt: [], tage: {} } })); });
+      await p.addInitScript(() => { if (!localStorage.getItem('ahnenwacht.chronik')) localStorage.setItem('ahnenwacht.chronik', JSON.stringify({ taten: { welle5: 1 }, runs: [], siege: [], name: {}, reise: { ruhm: 23, baum: ['b1', 'b1_2', 'b2', 'b3', 'k1', 'k2', 'i1', 'i2', 'h1', 'h1_2', 'h2', 'h3', 'm1'], finster: 3, stufe: 2, gezahlt: [], tage: {} } })); });
       await p.goto(url + q); await p.waitForFunction(() => !!(window.G && G.ui && G.ui.V));
       if (vor) { await p.evaluate(code => { const run = new Function('SEED', code + ';return g.save()'); let s, e0; for (let sd = 3; sd < 60 && !s; sd++) try { s = run(sd); } catch (e) { e0 = e; } if (!s) throw e0; localStorage.setItem('ahnenwacht.v1', JSON.stringify({ run: s, best: 3, hints: 1 })); Storage.prototype.setItem = () => {}; }, vor); await p.reload(); await p.waitForFunction(() => !!(window.G && G.ui && G.ui.V)); await klick('button', 'Weiterspielen')(p); }
       await p.waitForTimeout(vor ? 1600 : 700); if (nach) { await nach(p); await p.waitForTimeout(900); }

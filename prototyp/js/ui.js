@@ -395,21 +395,11 @@ const werte = (...l) => h('dl', { class: 'werte3' }, l.map(([n, wort]) => h('div
 function unitCard(u) {
   const prep = S.phase === 'prep', fight = S.phase === 'fight', base = !!G.CLASSES[u.key], mates = owned();
   const join = (o, big, small, tun) => h('button', { type: 'button', class: 'fus ready', 'data-tip': S.canCombine(o, u).key + ':' + S.canCombine(o, u).lvl, onclick: () => { const r0 = S.canCombine(o, u); if (!r0 || !prep) return; /* Steht einer auf dem Feld, bleibt der neue Trupp dort und fällt nicht in die Reserve */ const [x, y] = u.c < 0 && o.c >= 0 ? [u, o] : [o, u], a = x.key, b = y.key; act('combine', [G.refOf(S, x), G.refOf(S, y)], r => { if (r.err) return say(r.err, 'bad'); joined(r.res, a, b); changed(); }); } }, face(S.canCombine(o, u).key, 96), h('span', {}, big, h('small', {}, small)), h('b', { class: 'tun' }, tun));
-  // Beide Trupps sind so weit, nur der Lehrbrief fehlt: hier lernen und gleich verschmelzen
-  const zu = (o, key) => {
-    const ks = S.fehlt(o, u), B = G.CHRONIK.baum, neu = ks.filter(k => !B.stand.lehr.includes(k)).length, verdient = S.reise ? S.reise.ruhm : 0, rest = B.reicht(ks, verdient), wer = ks.map(nameOf).join(' und '), habt = Math.max(0, B.stand.ruhm + verdient);
-    const text = !neu ? `Lehrbrief für ${wer} ist da: freischalten und verschmelzen` : rest >= 0 ? `Lehrbrief für ${wer} lernen und verschmelzen: ${neu * G.REISE.LEHR} von euren ${habt} Ruhm` : `Gesperrt. Lehrbrief für ${wer} kostet ${neu * G.REISE.LEHR} Ruhm, ihr habt ${habt}. Jeder Kampf bringt Ruhm.`;
-    return h('button', { type: 'button', class: 'fus ready' + (rest < 0 ? ' zu' : ''), 'aria-disabled': rest < 0 ? 'true' : null, 'data-tip': key + ':1', onclick: () => {
-      if (rest < 0) return say(`Euch fehlen noch ${-rest} Ruhm für den Lehrbrief.`, 'bad'); const a = o.key, b = u.key;
-      act('brief', [ks], r => { if (r.err) return say(r.err, 'bad'); B.lehreJetzt(ks); act('combine', [G.refOf(S, o), G.refOf(S, u)], r2 => { if (r2.err) { changed(); return say(r2.err, 'bad'); } joined(r2.res, a, b); changed(); }); });
-    } }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, text)));
-  };
   const same = prep && mates.find(o => (S.canCombine(o, u) || {}).type === 'level');
   const all = base ? G.CLASS_KEYS.filter(k => k !== u.key && (!absent().includes(k) || mates.some(m => m.key === k))).map(k => {
     const key = G.fuseKey(u.key, k), o = prep && mates.find(m => m.key === k && S.canCombine(m, u));
     if (o) return [0, join(o, nameOf(key), `mit ${nameOf(k)}`, 'Fusionieren')];
-    const w = prep && mates.find(m => m.key === k && S.fehlt(m, u)); if (w) return [0, zu(w, key)];
-    return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, `mit ${nameOf(k)}${S.kennt(key, u.owner) ? '' : ', noch gesperrt'}`)))];
+    return [1, h('button', { type: 'button', class: 'fus', 'data-tip': key, onclick: () => openBook(key) }, face(key, 96), h('span', {}, nameOf(key), h('small', {}, `mit ${nameOf(k)}`)))];
   }) : [], now = all.filter(x => !x[0]).map(x => x[1]), list = all.filter(x => x[0]).map(x => x[1]);
   ui.dmg = h('b', {}, num(u.done || 0));
   ui.squad = h('p', { class: 'dim' }, men(u));
@@ -444,7 +434,7 @@ const attackText = (key, s) => { const t = G.TIPS && G.TIPS[key]; return t && h(
 const statsAt = (key, lvl) => { try { return S.stats({ key, lvl }); } catch { return G.def(key); } };
 function infoCard(key, lvl, ding) {
   const t = (G.TIPS || {})[key], s = ding ? S.stats({ key, lvl, ding, owner: S.cur, c: -1, r: -1 }) : statsAt(key, lvl), fus = !!G.FUSIONS[key];
-  const have = !fus && inRun() ? [...new Set(owned().map(u => u.key))].filter(k => G.CLASSES[k] && k !== key && S.kennt(G.fuseKey(key, k))).map(k => `${nameOf(G.fuseKey(key, k))} (mit ${nameOf(k)})`) : [];
+  const have = !fus && inRun() ? [...new Set(owned().map(u => u.key))].filter(k => G.CLASSES[k] && k !== key).map(k => `${nameOf(G.fuseKey(key, k))} (mit ${nameOf(k)})`) : [];
   return [h('div', { class: 'head' }, face(key, 128), h('div', {}, h('h3', {}, nameOf(key)), h('p', { class: 'dim' }, ['Stufe ' + lvl, t && t.art].filter(Boolean).join(', ')))),
     werte([num(s.hp), 'Leben'], [num(s.dmg), 'Schaden'], [num(s.armor), 'Rüstung'], [dec(s.range), 'Reichweite']),
     h('p', {}, G.def(key).desc), t && h('p', { class: 'good' }, 'Stark: ' + t.good), t && h('p', { class: 'bad' }, 'Schwach: ' + t.bad),
@@ -550,8 +540,7 @@ function aim() {
   if (res && res.type === 'fuse') { tip = [`${nameOf(u.key)} + ${nameOf(other.key)} = ${nameOf(res.key)}`, G.def(res.key).desc]; cls = 'join'; }
   else if (res) { tip = [`${nameOf(res.key)} wird Stufe ${res.lvl}`, `Leben und Schaden × ${dec(G.CFG.LVL_MULT)}`]; cls = 'join'; }
   else if (u && other && !ware) {
-    const both = G.CLASSES[u.key] && G.CLASSES[other.key], ks = S.fehlt(u, other);
-    if (ks) tip = ['Plätze tauschen', `${nameOf(G.fuseKey(u.key, other.key))} ist noch gesperrt: Lehrbrief für ${ks.map(nameOf).join(' und ')} fehlt. Tippt einen der beiden Trupps an.`]; else
+    const both = G.CLASSES[u.key] && G.CLASSES[other.key];
     tip = ['Plätze tauschen', both && u.key !== other.key ? `Auf Stufe 2 ergäben beide: ${nameOf(G.fuseKey(u.key, other.key))}` : ''];
   }
   const g = valid && cell && ground(cell.c, cell.r); let land = '';
@@ -740,7 +729,7 @@ const wegCard = (id, b, pick, i) => G.UI.wahlkarte({ cls: 'geist', bild: gemalt(
 // Vor der ersten Welle: Welches Heer kommt, und welchem Ahnen schwört ihr? Online schwört jeder für sich
 function openSchwur() {
   if (!inRun() || !S.heer || !S.canSwear() || $('#dBless')) return false;
-  if (S.reise && !S.reise.tag && !S.players[S.cur].baum) { const q = G.CHRONIK.baum; act('baum', [q.stand.baum, q.stand.lehr, q.stufe], r => { if (r.err) return say(r.err, 'bad'); changed(); openSchwur(); }); return true; } // erst wirkt der Ahnenbaum, dann folgt der Schwur
+  if (S.reise && !S.reise.tag && !S.players[S.cur].baum) { const q = G.CHRONIK.baum; act('baum', [q.stand.baum, q.stufe], r => { if (r.err) return say(r.err, 'bad'); changed(); openSchwur(); }); return true; } // erst wirkt der Ahnenbaum, dann folgt der Schwur
   const Z = S.reise, H = G.HEERE[S.heer];
   const erbe = G.CHRONIK.erbe(); let stueck = erbe.includes(G.CHRONIK.wahl) ? G.CHRONIK.wahl : null;
   const swear = id => stueck && !S.players[S.cur].erbe ? act('erbe', [stueck], () => eid(id)) : eid(id), eid = id => act('schwur', [id], r => {
@@ -857,17 +846,16 @@ function openToggles() {
 
 // ---------- Fusionsbuch ----------
 let bookKey = 'bogen+assa', bookCls = null;
-const gesperrt = k => { const l = inRun() ? S.players[S.cur].lehr : G.CHRONIK.baum.stand.lehr, fehlt = l ? G.parts(k).filter(c => !l.includes(c)) : []; return fehlt.length > 0 && h('p', { class: 'curse' }, `Noch gesperrt: Lehrbrief für ${fehlt.map(nameOf).join(' und ')} fehlt. Ihn gibt es am Ahnenbaum.`); };
 function bookDetail(k) {
   const d = G.def(k), fus = !!G.FUSIONS[k]; if (V.zeigt) V.zeigt(k);
-  return h('div', { class: 'detail' }, face(k, 512, 'big'), h('div', {}, h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? G.parts(k).map(nameOf).join(' und ') : 'Grundklasse'), werte([num(d.hp), 'Leben'], [num(d.dmg), 'Schaden'], [dec(d.int) + ' s', 'je Angriff'], [dec(d.range), 'Reichweite'], [d.armor || 0, 'Rüstung'], [dec(d.block || 0), 'Hält auf']), attackText(k, d), h('p', {}, d.desc), fus && gesperrt(k), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main')));
+  return h('div', { class: 'detail' }, face(k, 512, 'big'), h('div', {}, h('h3', {}, d.name), h('p', { class: 'parts' }, fus ? G.parts(k).map(nameOf).join(' und ') : 'Grundklasse'), werte([num(d.hp), 'Leben'], [num(d.dmg), 'Schaden'], [dec(d.int) + ' s', 'je Angriff'], [dec(d.range), 'Reichweite'], [d.armor || 0, 'Rüstung'], [dec(d.block || 0), 'Hält auf']), attackText(k, d), h('p', {}, d.desc), btn('Ausprobieren', () => { shut(); runDemo(k); }, 'main')));
 }
 // Oben die elf Klassen, darunter die zehn Fusionen der gewählten Klasse, daneben (schmal: darunter eingeschoben) die gewählte Figur
 function openBook(k) {
   const K = G.CLASS_KEYS, away = absent(), body = h('div', { class: 'buch' });
   const passt = () => { if (!G.def(bookKey)) bookKey = 'bogen+assa'; if (!bookCls || !G.parts(bookKey).includes(bookCls)) bookCls = G.parts(bookKey)[0]; }; if (k) bookKey = k; passt();
   const pick = (key, art) => { bookKey = key; if (art === 'klasse') bookCls = key; passt(); draw(); const f = body.querySelector(`.${art} [aria-pressed=true]`); if (f) f.focus({ preventScroll: true }); };
-  const kachel = (key, art) => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': innerWidth >= 1000 ? null : key, 'aria-pressed': String(art === 'klasse' ? key === bookCls : key === bookKey), class: G.parts(key).some(p => away.includes(p)) ? 'away' : G.FUSIONS[key] && gesperrt(key) ? 'zu' : null, onclick: () => pick(key, art) }, face(key, art === 'klasse' ? 128 : 256), h('span', {}, soft(key)));
+  const kachel = (key, art) => h('button', { type: 'button', 'aria-label': nameOf(key), 'data-tip': innerWidth >= 1000 ? null : key, 'aria-pressed': String(art === 'klasse' ? key === bookCls : key === bookKey), class: G.parts(key).some(p => away.includes(p)) ? 'away' : null, onclick: () => pick(key, art) }, face(key, art === 'klasse' ? 128 : 256), h('span', {}, soft(key)));
   const draw = () => { const alt = body.querySelector('.klasse'), x = alt ? alt.scrollLeft : 0; body.replaceChildren(h('div', { class: 'klasse', role: 'group', 'aria-label': 'Klassen' }, K.map(c => kachel(c, 'klasse'))), h('div', { class: 'fusion', role: 'group', 'aria-label': `Fusionen mit ${nameOf(bookCls)}` }, K.filter(c => c !== bookCls).map(c => kachel(G.fuseKey(bookCls, c), 'fusion'))), bookDetail(bookKey)); body.querySelector('.klasse').scrollLeft = x; };
   draw(); dialog('dBook', [dhead('Fusionsbuch', 'dBook'), body, away.length > 0 && h('p', { class: 'roster' }, `In diesem Run nicht dabei: ${listed(away.map(nameOf))}.`)], { label: 'Fusionsbuch' });
   const z = body.querySelector('.klasse [aria-pressed=true]'); if (z) z.parentNode.scrollLeft = z.offsetLeft - z.parentNode.clientWidth / 2;

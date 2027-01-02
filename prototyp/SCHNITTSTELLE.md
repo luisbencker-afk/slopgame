@@ -454,7 +454,7 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Bild:** `G.BILD` (im Waldland `null`) beschreibt Licht, Boden, Wasser, Überzug aller Welt-Materialien, Bäume, Pflanzenmengen, Zusatzbauten und Teilchen; Felder stehen im Kopf der Datei. Es gibt keine zusätzlichen Bilddateien, alles ist selbst gerechnet.
 - **Skripte in Node:** `orte` vor `terrain-koop` laden. **Test:** `test/orte.test.js`.
 
-## Reise: Wegekarte, Ahnenbaum, Lehrbriefe (js/reise.js, js/ui-reise.js, style-reise.css)
+## Reise: Wegekarte, Ahnenbaum (js/reise.js, js/ui-reise.js, style-reise.css)
 - **Ein:** nur mit `createGame({ heer, reise: true })` auf Zufallskarten und im Koop. Alte Stände ohne Reise und der Übungsplatz laufen wie bisher mit zehn Wellen, gewählte Karten und die alte Karte als Wellenspiel.
 - **Karte:** `G.reiseKarte(S.trail)` liefert Knoten und Kanten für elf Etappen, immer gleich für denselben Samen. Der Knoten bestimmt Wetter (`w`), Tageszeit (`std`, abfragen über `S.stunde()`, nicht über `S.wave`) und Kopfgeld (`kg`).
 - **Ablauf:** Alles läuft über Phase `bless` und `S.chooseBlessing`, online also über die Abstimmung. `S.offerKind`: `beute`, `anfuehrer`, `karte`, `geister`, `truhe`, `lager`, `ereignis`. Der Händler ist Phase `prep` mit `S.reise.markt`; dort rückt `S.startWave` ohne Kampf weiter.
@@ -462,7 +462,7 @@ Alles wird nach der ersten Eingabe im Browser berechnet (Web Audio), es gibt kei
 - **Ahnenbaum:** `G.BAUM`, sechs Äste mit je acht Plätzen (Wurzel 1 bis Krone 8). Weitere Ränge sind eigene Einträge (`b1_2`). `S.regeln.rang(spieler, id)` liefert den Rang, `hat(id)` gilt für die Gruppe, `selbst(id)` für den Spieler am Zug. Gezahlte Preise stehen in `stand.preis`, beim Zurückgeben gibt es genau das zurück. Balance: `node werkzeug/balance-baum.cjs`, jede Fähigkeit: `test/baum.test.js`.
 - **Karte:** `G.reiseKarte(S.trail, S.reise.alt)`. Jeder Weg hat sieben bis neun Kämpfe auf elf Etappen, nie zwei Stationen ohne Kampf nacheinander: Etappe 1 bis 3 höchstens eine Station, 4, 6 und 8 immer Kampf, 5 Truhe, 7 noch eine Station. `alt` steht in Runs, die vor dieser Regel begonnen haben. Prüfen: `test/reise.test.js`.
 - **Tempo:** Ruhm in `G.REISE.RUHM`, Kosten in `KOST` (ganzer Baum 1809). Gemessen mit `werkzeug/balance-baum.cjs`: nach 60 Runs gut die Hälfte der Ränge.
-- **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Lehrbriefe, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. `S.kennt(fusion, spieler)` sagt, ob eine Fusion erlaubt ist, `S.fehlt(a, b)` nennt die fehlenden Klassen zweier fertiger Trupps. Die Aktion `brief` lernt sie mitten im Run; bezahlt wird in der Oberfläche über `G.CHRONIK.baum.lehreJetzt`.
+- **Fortschritt:** `G.CHRONIK.baum` (Ruhm, Fähigkeiten, Finsternis). In den Run kommt er nur über die Aktion `baum` vor dem ersten Kampf, je Spieler. Fusionen sind immer frei, sobald beide Trupps Stufe 2 haben.
 - **Zahlen:** `G.REISE`, `G.BAUM`, `G.FUNDE`, `G.EREIGNISSE`, `G.FINSTER`. **Test:** `test/reise.test.js`, mit `-v` auch Siegquoten.
 
 ### Abwechslung: Fundstücke, Ereignisse, Anführer (js/funde.js, Bilder `assets/karten/x_*`)
@@ -491,7 +491,7 @@ Jede Klasse hat ihre eigene Aufstellung und nutzt die 2 × 2 Felder bis `RAND` a
 
 - `js/karte-bild.js`: `G.KARTENBILD({ W, H, samen, orte, grenzen })` setzt je Akt ein Gemälde aus `assets/karten` untereinander, mit dunklen Übergängen, und liefert eine Bildadresse. `js/ui-reise.js` legt Wege, Stationen und die Tafel darüber.
 - Weiterziehen: `REISE.zieh` lässt die Gruppe auf der Karte wandern, danach folgt sofort das nächste Fenster. `S.umzug()` ist erst wahr, wenn im neuen Akt ein Kampf ansteht. Schrein, Lager, Truhe, Ereignis und Händler laden keine Landschaft.
-- `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach Lehrbriefen und vorhandenen Trupps, `marke(klasse)` zeigt im Laden freie Partner.
+- `js/ui-fusionen.js`: `offen()` zeigt alle Fusionen nach vorhandenen Trupps, `marke(klasse)` zeigt im Laden passende Partner.
 - `js/wappen.js`: `G.WAPPEN[klasse]` mit Farben und Sinnbild, genutzt von Fahnen (`crowd.js`) und Oberfläche.
 
 ## Wege im Bild (js/wegrand.js, js/models-world.js, js/orte-bild.js)

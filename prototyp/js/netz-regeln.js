@@ -12,8 +12,7 @@ const DO = {
   },
   schwur: (S, [id]) => S.swear(id),
   erbe: (S, [id]) => S.erben(id),
-  baum: (S, [ids, lehr, finster]) => S.baum(ids, lehr, finster),
-  brief: (S, [ks]) => S.brief(ks),
+  baum: (S, [ids, finster]) => S.baum(ids, finster),
   reroll: S => S.reroll() ? { ok: true } : { err: 'Nicht genug Gold.' },
   handeln: (S, [k]) => typeof k === 'string' ? S.regeln.handeln(k) : WEG,
   eis: (S, [an]) => typeof an === 'boolean' ? S.frieren(an) : WEG,
@@ -29,7 +28,7 @@ G.TAT = (S, p, name, args) => {
 };
 // Fingerabdruck des Spielstands: Stimmt er nicht mit dem des Servers überein, holt sich der Mitspieler den ganzen Stand neu
 G.fingerprint = S => {
-  const d = JSON.parse(S.save()), t = JSON.stringify([d.phase, d.wave, d.heer, d.bosse, d.weg || 0, d.fund || 0, d.castle, d.wuerfel, d.kills, d.blessings, d.offers, d.chosen, d.banned, d.endless, d.nacht || 0, d.reise || 0, d.players.map(p => [p.gold, p.schwur, p.erbe, p.baum || 0, p.lehr || 0, p.shop, !!p.eis, p.freeRolls, p.dice, p.ruest || [], p.hand || [], p.bench.map(u => u && [u[0], u[1], u[3] || 0])]), d.units.map(u => [u[0], u[1], u[2], u[3], u[5], u[6] || 0]).sort((a, b) => a[2] - b[2] || a[3] - b[3])]);
+  const d = JSON.parse(S.save()), t = JSON.stringify([d.phase, d.wave, d.heer, d.bosse, d.weg || 0, d.fund || 0, d.castle, d.wuerfel, d.kills, d.blessings, d.offers, d.chosen, d.banned, d.endless, d.nacht || 0, d.reise || 0, d.players.map(p => [p.gold, p.schwur, p.erbe, p.baum || 0, p.shop, !!p.eis, p.freeRolls, p.dice, p.ruest || [], p.hand || [], p.bench.map(u => u && [u[0], u[1], u[3] || 0])]), d.units.map(u => [u[0], u[1], u[2], u[3], u[5], u[6] || 0]).sort((a, b) => a[2] - b[2] || a[3] - b[3])]);
   let h = 2166136261; for (let i = 0; i < t.length; i++) h = G.MATH.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0;
 };
 }

@@ -12,7 +12,7 @@ const Z = G.REISE = {
   RUHM: { kampf: 1, blut: 2, elite: 2, boss: 5, kopf: 1, tat: 3 }, FINSTER_RUHM: .1,
   // Preise beim Händler. MIT: Aufschlag je weiterem Spieler, weil die Ware für alle wirkt. STEIN: Burgleben
   MARKT: { segen: 15, fund: 12, silber: 7, fluch: 0, bann: 12, stein: 6, boten: 5, MIT: 2, STEIN: 15 },
-  RABATT: 2, LEHR: 4, START: ['wache', 'bogen', 'speer', 'alch', 'glocke'],
+  RABATT: 2,
 };
 G.ARTEN = {
   kampf: { name: 'Kampf' }, elite: { name: 'Anführer' }, markt: { name: 'Händler' }, schrein: { name: 'Ahnenschrein' }, lager: { name: 'Lagerfeuer' }, frage: { name: 'Ereignis' }, truhe: { name: 'Truhe' }, boss: { name: 'Boss' },
@@ -216,22 +216,17 @@ G.REISE_REGELN = X => {
     start() { S.units.forEach(u => { const r = u.s.kind === 'ranged' ? rang(u.owner, 'm6') : 0; if (r) { u.haste = 8; u.hasteF = 1 + .1 * r; u.hasteVon = null; } }); if (has('u_trommel')) S.units.forEach(u => { u.haste = 10; u.hasteF = 1.25; u.hasteVon = null; }); if (!an()) return; // Gefangene stehen vor dem Tor und kämpfen bis zum Ende der Welle
       S.reise.gefangen.forEach((key, i) => { const d = G.ENEMIES[key], g = homeOf(i % N), p = out(g, 4.5), sc = G.waveScale(S.wave), [a, b] = G.outward(p.x, p.z), q = (i % 3 - 1) * 1.6; summon('shadow', p.x - b * q, p.z + a * q, d.hp * sc * 1.5, d.dmg * G.waveDmg(S.wave) * 1.5, null, { ttl: 999, scale: 1.15, von: key }); }); },
     mauer: () => S.reise ? [0, 10, 15, 20][bester('b1')] + (hat('b3') ? 10 : 0) - (S.reise.finster > 7 ? 25 : 0) + (S.reise.mauer || 0) : 0,
-    // Freischaltungen eines Spielers, einmal vor der ersten Welle: Fähigkeiten, gelernte Klassen, Stufe der Finsternis
-    baum(ids, lehr, finster) {
+    // Fortschritt eines Spielers, einmal vor der ersten Welle: Fähigkeiten und Stufe der Finsternis
+    baum(ids, finster) {
       const p = S.players[S.cur], R = S.reise; if (!R || R.tag || S.phase !== 'prep' || S.wave !== 1 || R.weg.length > 1 || p.baum) return { err: 'Der Ahnenbaum wirkt nur vor dem ersten Kampf.' };
-      if (!Array.isArray(ids) || !Array.isArray(lehr) || !Number.isInteger(finster) || finster < 0 || finster > G.FINSTER.length) return { err: 'Das kennt der Ahnenbaum nicht.' };
-      const wund = S.castleMax - S.castle; p.baum = Object.keys(G.BAUM).filter(k => ids.includes(k)); p.lehr = G.CLASS_KEYS.filter(k => Z.START.includes(k) || lehr.includes(k)); R.finster = M.max(R.finster, finster);
+      if (!Array.isArray(ids) || !Number.isInteger(finster) || finster < 0 || finster > G.FINSTER.length) return { err: 'Das kennt der Ahnenbaum nicht.' };
+      const wund = S.castleMax - S.castle; p.baum = Object.keys(G.BAUM).filter(k => ids.includes(k)); R.finster = M.max(R.finster, finster);
       const k1 = rang(S.cur, 'k1'); S.gold += (k1 ? 2 + k1 : 0) + (selbst('k4') ? 3 : 0); S.freeRolls += 2 * rang(S.cur, 'k2'); if (selbst('b5')) R.retter = 1; if (selbst('i5')) R.schleich = 1;
       // Gaben für alle folgen allein aus S.trail und stehen sortiert: Im Koop kommen die Bäume der Mitspieler auf jedem Rechner in anderer Reihenfolge an
       const wurf = (l, n) => l[(G.mulberry(S.trail * 19 + n)() * l.length) | 0], gabe = id => { if (!has(id)) S.addBlessing(id); };
       if (selbst('w7')) gabe(wurf(Object.keys(G.FUNDE), 3)); if (selbst('w8')) gabe(wurf(Object.keys(G.BLESSINGS).filter(k => { const b = G.BLESSINGS[k]; return b.tier === 'a' && !b.duo && !b.cls && b.g !== 'namenlos'; }), 5)); S.blessings.sort();
       X.wall(); S.castle = M.max(1, S.castleMax - wund); S.units.forEach(reset); if (selbst('k5')) S.shop.push(pick(X.classPool()));
       if (selbst('k8')) { const i = S.bench.indexOf(null); if (i >= 0) S.bench[i] = S.makeUnit(pick(X.classPool()), 2); } return { ok: 1 };
-    },
-    // Lehrbriefe mitten im Run: Klassen lernen, damit eine Fusion sofort geht. Den Ruhm zieht die Oberfläche ab (chronik.js)
-    brief(ks) {
-      const p = S.players[S.cur]; if (!S.reise || !p.lehr || S.phase !== 'prep' || !Array.isArray(ks) || !ks.length || !ks.every(k => G.CLASS_KEYS.includes(k) && !p.lehr.includes(k))) return { err: 'Diesen Lehrbrief gibt es gerade nicht.' };
-      p.lehr = G.CLASS_KEYS.filter(k => p.lehr.includes(k) || ks.includes(k)); return { ok: 1 };
     },
     laden(d) { const r = d.reise, K = r && Array.isArray(r.akte) && r.akte.length === 3 && r.akte.every(a => a && G.HEERE[a.heer]) && G.reiseKarte(S.trail, !r.regel); S.reise = K && K.liste[r.pos] ? r : null; if (S.reise && !r.regel) r.alt = 1; },
     // Neuer Akt: Jeder Trupp nimmt den nächsten freien Platz auf seiner Seite, sonst geht er in die Reserve, sonst gibt es sein Gold
